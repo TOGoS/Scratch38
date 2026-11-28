@@ -4,7 +4,7 @@ Quick startup context for coding agents working in this repository.
 
 ## What this project is
 
-TOGETL converts source documents (mostly TEF today) into TOGETLTSV statement streams, then loads/browses them.
+TOGETL converts source documents (mostly TEF today) into TOGETLTSV statement streams.
 
 Primary references:
 - [README.md](./README.md) for usage/build

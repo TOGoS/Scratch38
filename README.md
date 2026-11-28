@@ -1,13 +1,12 @@
 # TOGETL (TOGoS's Extract, Transform, Load system)
 
 Tools for converting TEF, Org, and music source documents into TOGETLTSV 202601
-statement streams, loading them into SQLite, and browsing the result read-only.
+statement streams.
 
 ## Architecture
 
 Source documents (TEF, Org, music) are parsed into TOGETLTSV 202601 statement
-streams (a line-oriented RDF-like format: `source location subject predicate object`),
-which are then loaded into a SQLite database and browsed read-only via a PHP viewer.
+streams (a line-oriented RDF-like format: `source location subject predicate object`).
 
 ## Current status
 
@@ -15,8 +14,6 @@ Implemented:
 - TEF reader (streams its input; syntax errors are fatal) and generic TEF dialect (source metadata, entries, headers, comments, directives)
 - Declarative mapping dialects (`parts`, `namespaces`) driven by TSV tables under `mappings/`
 - TOGETLTSV 202601 writer and reader, with alias handling and round-trip tests
-- SQLite loader (`togetl load`) with source-agnostic schema, deterministic batch/loading IRIs
-- Read-only PHP browser in `web/`
 - Vocabulary reporting (`togetl vocab`)
 
 Not yet implemented:
@@ -32,9 +29,8 @@ Not yet implemented:
 make
 ```
 
-`make` builds `togetl`, runs the tests, fetches the SQLite JDBC jar if it is
-missing, and produces `out/thedb.sqlite3`.
-`make run-web-server` then serves the database read-only.
+`make` builds `togetl`, runs the tests, imports the demo source documents into
+TOGETLTSV streams, and generates `out/vocab-report.tsv`.
 See the [Makefile](Makefile) for the individual targets.
 
 See [SETUP.md](SETUP.md) for required packages, the Java selection order, and
@@ -71,15 +67,6 @@ The commands behind the Makefile rules are:
 ./togetl vocab --input=out/3DPrintingData.togetltsv \
     --input=out/namespaces.togetltsv \
     --report=out/vocab-report.tsv
-
-# Load the streams into SQLite.
-./togetl load --db=out/thedb.sqlite3 \
-    --input=out/3DPrintingData.togetltsv \
-    --report=out/3DPrintingData.report.tsv \
-    --input=out/namespaces.togetltsv
-
-# Browse read-only.
-TOGETL_DB=out/thedb.sqlite3 php -S localhost:8080 web/router.php
 ```
 
 `import` defaults to the `generic` dialect. Every import needs a source URI,

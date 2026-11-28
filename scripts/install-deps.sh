@@ -11,7 +11,7 @@ Options:
   --dry-run      Print the commands instead of running them.
   -h, --help     Show this message.
 
-Does not install JDK 8, the SQLite JDBC jar, or uv; see SETUP.md.
+Does not install JDK 8 or uv; see SETUP.md.
 EOF
 }
 
@@ -60,10 +60,10 @@ run() {
 case "$distro" in
 	debian)
 		run $SUDO apt-get update
-		run $SUDO apt-get install -y curl ca-certificates php-cli php-sqlite3
+		run $SUDO apt-get install -y curl ca-certificates
 		;;
 	alpine)
-		run $SUDO apk add --no-cache curl ca-certificates openjdk8-jdk php php-pdo_sqlite
+		run $SUDO apk add --no-cache curl ca-certificates openjdk8-jdk
 		;;
 	"")
 		usage >&2
