@@ -25,3 +25,12 @@ PHP7.4 array-node model and has hammered out rules S0036 only sketched:
   leading colon -- likely worth fixing in the source docs too
 Worth folding into the TEF->org import path when we get serious about
 org semantics here.
+
+** TODO S36CR-18 - Put content-type in the right place
+
+In the case of literal data, it can go right there in the ~data:~ URL.
+
+~uri-res~ URLs can hint at it with a filename extension,
+or give it explicitly with ~?type=...~ (see ~PHPN2R/lib/TOGoS/PHPN2R/Server.php~).
+
+** TODO S36CR-20 - Use 3dp-files.nuke24.net instead of wherever-files.nuke24.net for STL links
