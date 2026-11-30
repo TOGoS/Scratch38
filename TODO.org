@@ -1,3 +1,27 @@
 ** DONE S36CR-012 - ~WSITEM-~ maps to ~urn:oid:1.3.6.1.4.1.44848.260.~
 
 We can update that in the importers.
+
+** TODO S36CR-016 - Harvest org-parsing rules proven in Scratchier46-C15005
+
+C15005 (/home/tog/proj/Scratchier46, branch subtrees/c15005/master,
+worktree .worktrees/c15005-master) now parses org bodies with a
+PHP7.4 array-node model and has hammered out rules S0036 only sketched:
+- affiliated keywords: #+NAME/#+TBLNAME/#+CAPTION/#+LABEL/ATTR_* attach
+  to the ADJACENT following block (blank line breaks it); #+TBLFM
+  attaches AFTER the preceding table and CONSECUTIVE TBLFM lines chain
+  (org concatenates multi-line formulas) -- see Parser_OrgTransform.php
+  and AGENT-DEVLOG.md there, incl. pickle-review rationale
+- :PROPERTIES: drawers: delimiter lines case-insensitive, spelling kept
+  verbatim (':eND:' re-emits as-is); every interior line must be
+  ':key: value' or the whole run demotes to prose -- but structure-
+  defining delimiters (headlines inside the run still open sections)
+- recoverable malformed input: keep verbatim content AND emit a
+  Warning annotation node (span over the offending region) so
+  importers can report/escalate; org/md emission renders them as
+  nothing, html visibly
+- corpus warnings found in 3DPrintingLog.org via this: L12541 drawer
+  with no :END: (doubled :PROPERTIES:), L17661 Z_OFFSET line missing a
+  leading colon -- likely worth fixing in the source docs too
+Worth folding into the TEF->org import path when we get serious about
+org semantics here.
