@@ -124,3 +124,42 @@ about a source resource's own content type) and is now simply "unused" in
 the vocab report. Invalid media types are reported as `unparsed-value`;
 differing values on one entry are a `conflict` (first valid value wins, no
 silent last-write-win).
+
+## 2026-11-30 - S36CR-016 harvest: org rules from C15005, severities, exit 2 - Master Qwen
+
+Ported the classification rules proven in Scratchier46-C15005 into the
+Java OrgParser, adapted to a read-only data extractor:
+
+- Affiliated keywords `#+NAME`/`#+TBLNAME` (legacy synonym; spelling stays
+  visible in the directives list)/`#+CAPTION`/`#+LABEL`/`#+ATTR_*` attach
+  only to a table starting on the immediately adjacent line; a blank line
+  or other content breaks the run. Previously pending survived blank lines
+  and unrecognized affiliated keywords cleared it.
+- `#+TBLFM` attaches backward to the adjacent preceding table and
+  consecutive lines chain (new `OrgTable.getFormulas()`); a table row
+  after a TBLFM line starts a new table.
+- `:END:` now closes drawers case-insensitively (`:eND:`); other drawers
+  than :PROPERTIES: still keep content verbatim-ish.
+- A line inside :PROPERTIES: that isn't ':key: value' is an error: it
+  ends the drawer (real org behavior per C15005's notes) and an
+  OrgDiagnostic is recorded instead of silently swallowing or aborting.
+  A stray `:END:` with no open drawer is prose, not a drawer opener.
+
+Design fork settled with TOGoS: error and give-up are orthogonal.
+`OrgDiagnostic` gained WARNING/ERROR severity; `finish()` records unclosed
+blocks/drawers as ERROR and delivers the document, so `OrgSyntaxException`
+was deleted (nothing aborts org parsing now). CONTRIBUTING.md's
+"recovery is a non-goal" directive was revised to match: keep parsing when
+the continuation is obvious and costs a line or two, mainly so one run
+surfaces every problem worth fixing in the source docs.
+
+Import exit codes: 0 clean-or-warnings, 2 wrote output but source had
+syntax errors (INVALID_IRI / UNPARSED_VALUE / EMPTY_VALUE rows in the
+ImportReport; see `ImportReport.getSyntaxErrorCount()`), 1 could not
+complete (usage, I/O, TEF syntax errors still abort -- no output).
+
+Deliberately NOT ported from C15005: warning annotation nodes with spans,
+verbatim re-emission, whole-drawer demotion/replay -- that machinery is
+for a round-trip editor, not a data extractor. The two corpus findings
+there (3DPrintingLog.org L12541 doubled :PROPERTIES:, L17661 Z_OFFSET
+missing a colon) still want fixing in the source doc.

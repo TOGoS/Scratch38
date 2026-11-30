@@ -5,9 +5,12 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import net.nuke24.togetl.rdf.Location;
@@ -32,10 +35,28 @@ public final class ImportReport {
 	public static final String EMPTY_VALUE = "empty-value";
 	public static final String UNPARSED_VALUE = "unparsed-value";
 	
+	// Kinds that mean the source material is malformed, as opposed to soft
+	// warnings about unmapped or legacy fields. The import exit code
+	// distinguishes them: syntax errors yield 2, warnings stay 0.
+	// (S36CR-016 discussion: error vs. give-up are orthogonal.)
+	private static final Set<String> SYNTAX_ERROR_KINDS = new HashSet<String>(Arrays.asList(
+			INVALID_IRI, UNPARSED_VALUE, EMPTY_VALUE));
+	
 	public static final String TSV_HEADER =
 			"kind\tentryType\tfield\tcount\tfirstLocation";
 	
 	private final Map<String, Row> rows = new TreeMap<String, Row>();
+	
+	/** Total occurrences of rows indicating syntax errors in the source. */
+	public int getSyntaxErrorCount() {
+		int total = 0;
+		for (Row row : rows.values()) {
+			if (SYNTAX_ERROR_KINDS.contains(row.getKind())) {
+				total += row.getCount();
+			}
+		}
+		return total;
+	}
 	
 	public void unmappedEntryType(String entryType, Location location) {
 		record(UNMAPPED_ENTRY_TYPE, entryType, "", location);

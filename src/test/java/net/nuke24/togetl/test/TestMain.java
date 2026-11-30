@@ -42,11 +42,11 @@ import net.nuke24.togetl.hash.TigerTree;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
+import net.nuke24.togetl.org.OrgDiagnostic;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
 import net.nuke24.togetl.org.OrgParser;
 import net.nuke24.togetl.org.OrgReader;
-import net.nuke24.togetl.org.OrgSyntaxException;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
 import net.nuke24.togetl.rdf.BlankNode;
@@ -155,6 +155,8 @@ public final class TestMain {
 		run("org heading metadata", TestMain::testOrgHeadingMetadata);
 		run("org directives and tables", TestMain::testOrgDirectivesAndTables);
 		run("org recovery", TestMain::testOrgRecovery);
+		run("org affiliated keywords", TestMain::testOrgAffiliatedKeywords);
+		run("org property drawers", TestMain::testOrgPropertyDrawers);
 		run("org line endings and cells", TestMain::testOrgLineEndingsAndCells);
 		run("org chunked input", TestMain::testOrgChunkedInput);
 		run("org keywords and duplicates", TestMain::testOrgKeywordsAndDuplicates);
@@ -162,6 +164,8 @@ public final class TestMain {
 		run("import command", TestMain::testImportCommand);
 		
 		run("file-tests", "import leaves no output on syntax error", TestMain::testImportNoOutputOnError);
+		run("file-tests", "import syntax error exits 2", TestMain::testImportSyntaxErrorExitCode2);
+		run("file-tests", "import warning keeps exit 0", TestMain::testImportWarningDoesNotChangeExitCode);
 		run("file-tests", "import rejects --tolerance", TestMain::testImportRejectsTolerance);
 		run("file-tests", "import writes provenance", TestMain::testImportWritesProvenance);
 		run("file-tests", "import from stdin", TestMain::testImportFromStdin);
@@ -1322,25 +1326,40 @@ public final class TestMain {
 		assertEquals(0, document.getDirectives().get(4).getHeadingIndex(), "directive heading index");
 	}
 	
-	private static void checkOrgError(String text, int line, String fragment) {
-		boolean threw = false;
-		try {
-			OrgReader.read(text.getBytes(StandardCharsets.UTF_8));
-		} catch (OrgSyntaxException expected) {
-			threw = true;
-			assertEquals(line, expected.getLine(), "org error line");
-			check(expected.getMessage().contains(fragment), "org error should mention " + fragment);
+	private static void checkOrgError(OrgDocument document, int line, String fragment) {
+		boolean found = false;
+		for (OrgDiagnostic diagnostic : document.getDiagnostics()) {
+			if (diagnostic.getLine() == line
+					&& diagnostic.getSeverity() == OrgDiagnostic.Severity.ERROR
+					&& diagnostic.getMessage().contains(fragment)) {
+				found = true;
+			}
 		}
-		check(threw, "org syntax error should be fatal: " + fragment);
+		check(found, "org error diagnostic expected: " + fragment);
 	}
 	
 	private static void testOrgRecovery() {
 		OrgDocument bom = OrgReader.read("\uFEFF* A\n".getBytes(StandardCharsets.UTF_8));
 		check(bom.hasBom(), "byte order mark detected");
 		
-		checkOrgError("* A\n#+begin_src\n* B\n* C\n", 2, "unclosed block");
-		checkOrgError("* A\n:PROPERTIES:\n:CUSTOM_ID: a\n* B\n", 2, "unclosed drawer");
-		checkOrgError("* A\n:notes:\nno end here\n", 2, "unclosed drawer");
+		// Unclosed constructs are recorded as ERROR diagnostics; parsing does
+		// not give up on the document (S36CR-016: error and give-up are
+		// orthogonal, and one run should list every problem).
+		OrgDocument unclosedBlock = OrgReader.read(
+				"* A\n#+begin_src\n* B\n* C\n".getBytes(StandardCharsets.UTF_8));
+		checkOrgError(unclosedBlock, 2, "unclosed block");
+		assertEquals(1, unclosedBlock.getHeadings().size(), "block swallows heading-looking lines");
+		
+		OrgDocument drawerAtHeading = OrgReader.read(
+				"* A\n:PROPERTIES:\n:CUSTOM_ID: a\n* B\n".getBytes(StandardCharsets.UTF_8));
+		checkOrgError(drawerAtHeading, 2, "unclosed drawer");
+		assertEquals(2, drawerAtHeading.getHeadings().size(), "a heading still opens its section");
+		assertEquals("a", drawerAtHeading.getHeadings().get(0).getCustomId(),
+				"properties parsed before the abort survive");
+		
+		OrgDocument drawerAtEof = OrgReader.read(
+				"* A\n:notes:\nno end here\n".getBytes(StandardCharsets.UTF_8));
+		checkOrgError(drawerAtEof, 2, "unclosed drawer");
 		
 		OrgDocument tables = OrgReader.read(
 				"* T\n|-|-|\n| a | b |\n|---+---|\n".getBytes(StandardCharsets.UTF_8));
@@ -1350,6 +1369,77 @@ public final class TestMain {
 		check(!table.getRows().get(1).isSeparator(), "data row is not a separator");
 		check(table.getRows().get(2).isSeparator(), "|---+---| is a separator");
 		assertEquals(0, tables.getDiagnostics().size(), "well-formed document has no diagnostics");
+	}
+	
+	private static void testOrgAffiliatedKeywords() {
+		// Adjacency rules proven in Scratchier46-C15005 (S36CR-016).
+		OrgDocument blankBreaks = OrgReader.read((
+				"* H\n"
+				+ "#+NAME: t\n"
+				+ "\n"
+				+ "| a |\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(null, blankBreaks.getTables().get(0).getName(),
+				"a blank line breaks affiliation");
+		
+		OrgDocument run = OrgReader.read((
+				"#+TBLNAME: legacy\n"
+				+ "#+CAPTION: Items\n"
+				+ "#+LABEL: lbl\n"
+				+ "#+ATTR_HTML: :width 100\n"
+				+ "| a |\n"
+				+ "#+TBLFM: $1=1\n"
+				+ "#+TBLFM: $2=2\n"
+				+ "| b |\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(2, run.getTables().size(), "a row after TBLFM starts a new table");
+		OrgTable affiliated = run.getTables().get(0);
+		assertEquals("legacy", affiliated.getName(), "TBLNAME is a synonym of NAME");
+		assertEquals("Items", affiliated.getCaption(), "caption attached");
+		assertEquals("lbl", affiliated.getLabel(), "label attached");
+		assertEquals(1, affiliated.getAttributes().size(), "attribute count");
+		check(affiliated.getAttributes().get(0).startsWith("ATTR_HTML"),
+				"attribute keeps its keyword");
+		assertEquals(2, affiliated.getFormulas().size(), "consecutive TBLFM lines chain");
+		assertEquals("$1=1", affiliated.getFormulas().get(0), "first formula value");
+		assertEquals("$2=2", affiliated.getFormulas().get(1), "second formula value");
+		assertEquals(null, run.getTables().get(1).getName(), "second table has no affiliation");
+		assertEquals(6, run.getDirectives().size(), "every #+ line stays in the directive list");
+		assertEquals(0, run.getDiagnostics().size(), "no diagnostics for affiliated runs");
+		
+		OrgDocument detachedFormula = OrgReader.read((
+				"| a |\n"
+				+ "\n"
+				+ "#+TBLFM: $1=1\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(0, detachedFormula.getTables().get(0).getFormulas().size(),
+				"a blank line also breaks TBLFM back-attachment");
+		assertEquals(1, detachedFormula.getDirectives().size(), "dangling TBLFM is still a directive");
+	}
+	
+	private static void testOrgPropertyDrawers() {
+		OrgDocument mixedCase = OrgReader.read((
+				"* A\n"
+				+ ":PROPERTIES:\n"
+				+ ":ID: x\n"
+				+ ":eND:\n"
+				+ "* B\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(0, mixedCase.getDiagnostics().size(), ":eND: closes the drawer");
+		assertEquals(1, mixedCase.getHeadings().get(0).getProperties().size(), "property parsed");
+		
+		OrgDocument bogus = OrgReader.read((
+				"* A\n"
+				+ ":PROPERTIES:\n"
+				+ ":ID: x\n"
+				+ "Z_OFFSET 5\n"
+				+ ":END:\n"
+				+ "* B\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(1, bogus.getDiagnostics().size(), "one bogus-line diagnostic");
+		OrgDiagnostic diagnostic = bogus.getDiagnostics().get(0);
+		assertEquals(4, diagnostic.getLine(), "diagnostic line is the bogus line");
+		assertEquals(OrgDiagnostic.Severity.ERROR, diagnostic.getSeverity(),
+				"a line in :PROPERTIES: that is not ':key: value' is an error");
+		check(diagnostic.getMessage().contains("Z_OFFSET 5"), "diagnostic quotes the line");
+		assertEquals(2, bogus.getHeadings().size(), "structure resumes; * B still opens");
+		check(bogus.getHeadings().get(0).getProperties().size() >= 1,
+				"properties before the bogus line survive");
 	}
 	
 	private static void testOrgLineEndingsAndCells() {
@@ -1520,6 +1610,48 @@ public final class TestMain {
 				"--input", input.toString(), "--output", output.toString()
 		}), "syntax error exit code");
 		check(!Files.exists(output), "partial output should be removed after a syntax error");
+	}
+	
+	private static void testImportSyntaxErrorExitCode2() throws Exception {
+		// The TEF parses fine, so output is written, but a field value is
+		// syntactically bad (INVALID_IRI). Give-up and error are orthogonal:
+		// here we complete the parse yet still signal a nonzero code (S36CR-016).
+		Path dir = tempDir();
+		Path input = dir.resolve("bad-value.tef");
+		Path output = dir.resolve("bad-value.togetltsv");
+		Path report = dir.resolve("bad-value.report.tsv");
+		Files.write(input, ("=part p1\n"
+				+ "short-description: Widget\n"
+				+ "project-homepage-url: not a uri\n").getBytes(StandardCharsets.UTF_8));
+		
+		assertEquals(2, ImportCommand.run(new String[] {
+				"--dialect", "parts",
+				"--input", input.toString(),
+				"--output", output.toString(),
+				"--report", report.toString(),
+				"--source-uri", "file:///bad-value.tef"
+		}), "field-level syntax error exit code");
+		check(Files.exists(output), "output is written despite the field error");
+		List<Statement> read = TOGETLTSVReader.readAll(
+				new StringReader(new String(Files.readAllBytes(output), StandardCharsets.UTF_8)));
+		check(has(read, Namespaces.PARTS3D_PARTS_NS + "1", Namespaces.GENERAL_PROJECT_HOMEPAGE,
+				"data:,not%20a%20uri"), "bad value emitted as a literal and reported");
+	}
+	
+	private static void testImportWarningDoesNotChangeExitCode() throws Exception {
+		// An unmapped field is a soft warning, not a syntax error: exit stays 0.
+		Path dir = tempDir();
+		Path input = dir.resolve("unmapped.tef");
+		Path output = dir.resolve("unmapped.togetltsv");
+		Files.write(input, ("=part p1\n"
+				+ "short-description: Widget\n"
+				+ "totally-unknown-field: value\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--dialect", "parts",
+				"--input", input.toString(),
+				"--output", output.toString(),
+				"--source-uri", "file:///unmapped.tef"
+		}), "unmapped-field warning must not change the exit code");
 	}
 	
 	private static void testImportRejectsTolerance() throws Exception {

@@ -64,8 +64,7 @@ public final class ImportCommand {
 		ImportCommand command = new ImportCommand();
 		try {
 			command.parse(args);
-			command.execute();
-			return 0;
+			return command.execute();
 		} catch (UsageException e) {
 			System.err.println("togetl import: " + e.getMessage());
 			usage(System.err);
@@ -135,12 +134,12 @@ public final class ImportCommand {
 		return args[index];
 	}
 	
-	private void execute() throws IOException, TEFReadException {
+	private int execute() throws IOException, TEFReadException {
 		TEFDialect selectedDialect = Dialects.byName(dialect);
 		boolean stdin = "-".equals(input);
 		Path file = stdin ? spoolStdin() : Paths.get(input);
 		try {
-			importFile(selectedDialect, file);
+			return importFile(selectedDialect, file);
 		} finally {
 			if (stdin) {
 				Files.deleteIfExists(file);
@@ -148,7 +147,7 @@ public final class ImportCommand {
 		}
 	}
 	
-	private void importFile(TEFDialect selectedDialect, Path file) throws IOException, TEFReadException {
+	private int importFile(TEFDialect selectedDialect, Path file) throws IOException, TEFReadException {
 		SourceProvenance provenance = digest(file);
 		String effectiveSourceUri;
 		if (sourceUriDm != null) {
@@ -202,6 +201,11 @@ public final class ImportCommand {
 			System.err.println("  entries " + entries.entryCount + ", statements " + counter.count);
 			System.err.println("  unmapped " + report.getOccurrenceCount()
 					+ " occurrence(s) in " + report.getRowCount() + " row(s)");
+			int syntaxErrors = report.getSyntaxErrorCount();
+			if (syntaxErrors > 0) {
+				System.err.println("  source syntax errors: " + syntaxErrors
+						+ " (exit code 2; the output was still written)");
+			}
 		} finally {
 			if (fileOutput) {
 				outputWriter.close();
@@ -212,6 +216,7 @@ public final class ImportCommand {
 				outputWriter.flush();
 			}
 		}
+		return report.getSyntaxErrorCount() > 0 ? 2 : 0;
 	}
 	
 	private static Path spoolStdin() throws IOException {
@@ -279,6 +284,10 @@ public final class ImportCommand {
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint)");
 		err.println("  --dialect=<name>       " + Dialects.names() + " (default: generic)");
 		err.println("  --report=<file>        Write the unmapped-construct report as TSV");
+		err.println();
+		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
+		err.println("or a syntax error the reader could not continue past), 2 = output");
+		err.println("written, but the source material had syntax errors.");
 	}
 	
 	private static final class CountingSink implements TEFSink {

@@ -2,7 +2,7 @@
 
 We can update that in the importers.
 
-** TODO S36CR-016 - Harvest org-parsing rules proven in Scratchier46-C15005
+** DONE S36CR-016 - Harvest org-parsing rules proven in Scratchier46-C15005
 
 C15005 (/home/tog/proj/Scratchier46, branch subtrees/c15005/master,
 worktree .worktrees/c15005-master) now parses org bodies with a

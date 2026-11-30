@@ -5,21 +5,39 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * An Org table, optionally associated with a {@code #+NAME:} or
- * {@code #+CAPTION:} directive.
+ * An Org table, optionally associated with the affiliated keywords that
+ * immediately precede it ({@code #+NAME}/{@code #+TBLNAME},
+ * {@code #+CAPTION}, {@code #+LABEL}, {@code #+ATTR_*}) and the
+ * {@code #+TBLFM} directives that immediately follow it.
  */
 public final class OrgTable {
 	private final String name;
 	private final String caption;
+	private final String label;
+	private final List<String> attributes;
+	private final List<String> formulas = new ArrayList<String>();
 	private final int line;
 	private final int headingIndex;
 	private final List<OrgTableRow> rows = new ArrayList<OrgTableRow>();
+	private int lastAttachedLine;
+	private int lastRowLine;
 	
-	public OrgTable(String name, String caption, int line, int headingIndex) {
+	public OrgTable(
+			String name,
+			String caption,
+			String label,
+			List<String> attributes,
+			int line,
+			int headingIndex
+	) {
 		this.name = name;
 		this.caption = caption;
+		this.label = label;
+		this.attributes = Collections.unmodifiableList(new ArrayList<String>(attributes));
 		this.line = line;
 		this.headingIndex = headingIndex;
+		this.lastAttachedLine = line;
+		this.lastRowLine = line;
 	}
 	
 	public String getName() {
@@ -28,6 +46,24 @@ public final class OrgTable {
 	
 	public String getCaption() {
 		return caption;
+	}
+	
+	/** The {@code #+LABEL:} value, if one was adjacent to this table. */
+	public String getLabel() {
+		return label;
+	}
+	
+	/** Adjacent preceding {@code #+ATTR_*:} directives, as "KEYWORD: value". */
+	public List<String> getAttributes() {
+		return attributes;
+	}
+	
+	/**
+	 * Values of adjacent following {@code #+TBLFM:} lines, in source order.
+	 * Org concatenates multi-line formulas when they are chained.
+	 */
+	public List<String> getFormulas() {
+		return Collections.unmodifiableList(formulas);
 	}
 	
 	public int getLine() {
@@ -45,6 +81,24 @@ public final class OrgTable {
 	
 	public void addRow(OrgTableRow row) {
 		rows.add(row);
+		lastAttachedLine = row.getLine();
+		lastRowLine = row.getLine();
+	}
+	
+	/** Attaches one {@code #+TBLFM:} value and extends the attachment span. */
+	public void addFormula(String value, int line) {
+		formulas.add(value);
+		lastAttachedLine = line;
+	}
+	
+	/** Line of the last row or attached formula; TBLFM adjacency is measured against it. */
+	public int getLastAttachedLine() {
+		return lastAttachedLine;
+	}
+	
+	/** Line of the last row; a row not adjacent to it starts a new table. */
+	public int getLastRowLine() {
+		return lastRowLine;
 	}
 	
 	public int getWidth() {

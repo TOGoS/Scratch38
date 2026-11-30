@@ -5,11 +5,22 @@ The main conventions are here so that generated agents and humans follow the sam
 
 ## Design principles
 
-Aim for simplicity in API, then simplicity in implementation. Specifically,
-recovering from badly-formed input is a non-goal. Known typos should be errors.
-Other unrecognized terms should be warnings. Erroneous syntax (malformed TEF
-headers, unclosed tags in Org/JSON/XML, etc.) are definitely errors. Continue
-parsing only when doing so does not complicate the parser implementation.
+Aim for simplicity in API, then simplicity in implementation.
+
+Whether something counts as an error and whether parsing gives up entirely are
+orthogonal decisions. Fail fast when there is no easy way to continue. When
+there is an obvious continuation -- a line or two of code, not machinery --
+emit the error and keep parsing, so one run lists all the problems to fix in
+the source file. `togetl import` exits 2 when it wrote output but noticed
+syntax errors in the source material; soft warnings (an unrecognized header
+such as `slt-file`, as-written legacy spellings, cardinality conflicts) do
+not affect the exit code at all.
+
+Known typos should be errors. Other unrecognized terms should be warnings.
+Erroneous syntax (malformed TEF headers, unclosed drawers or blocks in Org,
+etc.) is always reported as an error, whether or not parsing continues past
+it; continuing is for letting the reader find the next error, not for
+guessing the author's intent.
 
 **Do** make an effort to provide clear and specific error messages
 so that problems in the source material can be easily identified and corrected
