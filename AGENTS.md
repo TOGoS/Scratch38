@@ -25,7 +25,8 @@ We may still decide to rename or reorganize terms in the tag:nuke24.net,2026-11`
 but when that happens we should update these files first,
 and then make sure their names and meanings elsewhere in the codebase match:
 - [vocab/togetl.tef](./vocab/togetl.tef): `togetl:*` terms (project/infrastructure)
-- [vocab/domain.tef](./vocab/domain.tef): non-`togetl` terms (`general:*`, `3dparts:*`, `wsitem:*`)
+- [vocab/domain.tef](./vocab/domain.tef): non-`togetl` terms (`general:*`, `3dparts:*`)
+  and the `wsitem:` alias for the Workspool item OID namespace
 - [vocab/tef-dialect.tef](./vocab/tef-dialect.tef): TEF structural terms
 
 Tag-URI base convention:

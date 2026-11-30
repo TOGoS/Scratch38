@@ -81,3 +81,13 @@ Answers from TOGoS on the open questions:
 If we settle on `#` fragments for sub-item/page URIs, we may want to allow
 `#...` fragments on all shorthand references and write `WSITEM-3424#p180` in
 source documents so reference resolution is a direct prefix/base expansion.
+
+## 2026-11-30 - S36CR-012 doc sync: wsitem is an OID instance namespace - Master Qwen
+
+The importer side of S36CR-012 landed earlier (`Namespaces.WSITEM_NS` is
+`urn:oid:1.3.6.1.4.1.44848.260.`). `vocab/domain.tef` still declared the
+stale `tag:nuke24.net,2026-11:wsitem:` namespace, which no term uses;
+it now declares the OID base instead, describing it as the expansion
+target of all `WS*-` shorthand references. AGENTS.md's phrase
+"`wsitem:*` terms" was updated to match: `wsitem:` is a TOGETLTSV alias
+for an instance namespace, not a vocabulary-term namespace.
