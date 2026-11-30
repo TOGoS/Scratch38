@@ -26,7 +26,7 @@ PHP7.4 array-node model and has hammered out rules S0036 only sketched:
 Worth folding into the TEF->org import path when we get serious about
 org semantics here.
 
-** TODO S36CR-18 - Put content-type in the right place
+** DONE S36CR-18 - Put content-type in the right place
 
 In the case of literal data, it can go right there in the ~data:~ URL.
 

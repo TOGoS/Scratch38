@@ -24,7 +24,7 @@ public final class ValueParsers {
 	// - `picture-files` for images in general
 	// - `3dp-files` for STLs, G-code (but not renderings; those go in `picture-files`)
 	// - `wherever-files` as a default for anything else
-	// Only the STL part of that split is wired up so far (S36CR-020); G-code can join
+	// Only the STL part of that split is wired up so far (S36CR-20); G-code can join
 	// `3dp-files` once G-code fileRefs appear in sources.
 	private static final String WHEREVER_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
 	private static final String THREEDP_GATEWAY_PREFIX = "http://3dp-files.nuke24.net/uri-res/raw/";
@@ -47,7 +47,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * The uri-res gateway prefix appropriate for a filename (S36CR-020:
+	 * The uri-res gateway prefix appropriate for a filename (S36CR-20:
 	 * STLs are 3D-printing files and belong on `3dp-files`).
 	 */
 	private static String fileGatewayPrefix(String filename) {

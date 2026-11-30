@@ -143,6 +143,7 @@ public final class TestMain {
 		run("generic dialect", TestMain::testGenericDialect);
 		run("generic dialect round trip", TestMain::testGenericDialectRoundTrip);
 		run("parts mapping", TestMain::testPartsMapping);
+		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
 		run("import report tsv", TestMain::testImportReportTsv);
@@ -205,6 +206,10 @@ public final class TestMain {
 		String value = "line1\nline2 \u00e9 \ud83d\ude00";
 		assertEquals(value, PercentCoder.decode(PercentCoder.encode(value)), "unicode round trip");
 		assertEquals("data:,Bob%20Hope", Literal.of("Bob Hope").getDataUri(), "literal data URI");
+		assertEquals(
+				"data:text/org,Bob%20Hope",
+				Literal.of("Bob Hope", null, "text/org").getDataUri(),
+				"literal data URI with media type");
 	}
 	
 	private static void testLocations() {
@@ -243,17 +248,22 @@ public final class TestMain {
 				Literal.of("42", IRI.of(XSD + "integer")));
 		Statement note = new Statement(
 				DOC, Location.at(15, 1), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
+		Statement body = new Statement(
+				DOC, Location.at(16, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+				Literal.of("Hi there", null, "text/org"));
 				
-		String text = write(type, name, count, note);
+		String text = write(type, name, count, note, body);
 		check(text.contains("data:,Bob%20Hope"), "literal is percent-encoded");
 		check(text.contains("data:,42|xsd:integer"), "datatype is compressed");
+		check(text.contains("data:text/org,Hi%20there"), "media type rides in the data URI");
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(text));
-		assertEquals(4, read.size(), "statement count");
+		assertEquals(5, read.size(), "statement count");
 		assertEquals(type, read.get(0), "statement 0");
 		assertEquals(name, read.get(1), "statement 1");
 		assertEquals(count, read.get(2), "statement 2");
 		assertEquals(note, read.get(3), "statement 3");
+		assertEquals(body, read.get(4), "media typed literal round trips");
 	}
 	
 	private static void testConcatenation() throws Exception {
@@ -841,6 +851,7 @@ public final class TestMain {
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
 				+ "openscad-rendering-ref: http://example.com/p2700.png\n"
 				+ "mystery: value\n"
+				+ "tef:content-type: text/org\n"
 				+ "\n"
 				+ "A part.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -878,13 +889,57 @@ public final class TestMain {
 		check(has(statements, part, Namespaces.PARTS3D_OPENSCAD_RENDERING,
 				"http://example.com/p2700.png"), "rendering reference");
 		check(has(statements, part, Namespaces.RDFS_COMMENT,
-				Literal.of("A part.\n").toString()), "content becomes a comment");
+				Literal.of("A part.\n", null, "text/org").toString()),
+				"content becomes a comment carrying the declared media type");
+		check(!has(statements, part, Namespaces.GENERAL_CONTENT_TYPE, "data:,text/org"),
+				"mapped subject gets no separate togetl:contentType statement");
+		check(!reportHas(report, "unmapped-field", "part", "tef:content-type"),
+				"content-type header is consumed, not reported unmapped");
 		check(reportHas(report, "unmapped-field", "part", "mystery"),
 				"unknown field is reported");
 		assertEquals(0, countObject(statements, Namespaces.TEF_KEY, Literal.of("mystery").toString()),
 				"unknown field is not emitted as TEF structure in mapped dialect");
 		check(!has(statements, part, Namespaces.TEF_ENTRY_TYPE, Literal.of("part").toString()),
 				"mapped subject does not get TEF entry metadata");
+	}
+	
+	private static void testEntryContentTypes() throws Exception {
+		String text =
+				"=part p2701\n"
+				+ "tef:content-type: text org\n"
+				+ "\n"
+				+ "No type for this.\n"
+				+ "\n"
+				+ "=part p2702\n"
+				+ "tef:content-type: text/markdown\n"
+				+ "tef:content-type: application/json\n"
+				+ "\n"
+				+ "Conflicting types; first wins.\n"
+				+ "\n"
+				+ "=part p2703\n"
+				+ "tef:content-type: text/plain;charset=utf-8\n"
+				+ "\n"
+				+ "Parameters ride along.\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		SourceDocument source = SourceDocument.of("https://example.com/types.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"parts", MappingTable.load("parts"));
+		List<Statement> statements = collect(dialect, bytes, source, report);
+		
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2701", Namespaces.RDFS_COMMENT,
+				Literal.of("No type for this.\n").toString()),
+				"invalid media type is dropped from the literal");
+		check(reportHas(report, "unparsed-value", "part", "tef:content-type"),
+				"invalid media type is reported");
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2702", Namespaces.RDFS_COMMENT,
+				Literal.of("Conflicting types; first wins.\n", null, "text/markdown").toString()),
+				"first valid media type wins on conflict");
+		check(reportHas(report, "conflict", "part", "tef:content-type"),
+				"differing media types are reported as a conflict");
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2703", Namespaces.RDFS_COMMENT,
+				Literal.of("Parameters ride along.\n", null, "text/plain;charset=utf-8").toString()),
+				"media type parameters are preserved");
 	}
 	
 	private static void testPartsReferenceAnnotations() throws Exception {

@@ -23,5 +23,4 @@ field	*	demo-ref	general:demo	iri	*
 field	*	project-homepage-url	general:projectHomepage	iri	1
 field	*	alias	general:alias	iri	*
 field	*	subformat-of	general:subformatOf	iri	1
-field	*	tef:content-type	togetl:contentType	plain	1
 field	*	created	general:created	plain	1

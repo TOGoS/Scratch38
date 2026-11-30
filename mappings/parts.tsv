@@ -27,7 +27,6 @@ field	*	project-homepage-url	general:projectHomepage	iri	1
 field	*	created	general:created	plain	1
 field	*	alias	general:alias	plain	*
 field	*	subformat-of	general:subformatOf	iri	1
-field	*	tef:content-type	togetl:contentType	plain	1
 field	*	tags	general:tag	csv	*
 field	*	keywords	general:keyword	csv	*
 field	*	member-of	general:isMemberOf	csvPartRef	*
