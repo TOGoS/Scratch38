@@ -838,6 +838,7 @@ public final class TestMain {
 				+ "tags: a, b\n"
 				+ "member-of: p2\n"
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
+				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
 				+ "openscad-rendering-ref: http://example.com/p2700.png\n"
 				+ "mystery: value\n"
 				+ "\n"
@@ -864,9 +865,12 @@ public final class TestMain {
 				Identifiers.shortNameToUri("p2")), "member-of resolves to a part IRI");
 		check(!has(statements, part, Namespaces.TOGETL_DOCUMENT_LINK, source.getDocumentIri()),
 				"mapped part should not be linked to source TEF document");
-		String stlResource = "http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl";
+		String stlResource = "http://3dp-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl";
 		check(has(statements, part, Namespaces.PARTS3D_STL_FILE, stlResource),
 				"stl file resource URL");
+		check(has(statements, part, Namespaces.PARTS3D_CSG_FILE,
+				"http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.csg"),
+				"non-STL file resource URL stays on wherever-files");
 		check(!has(statements, stlResource, Namespaces.GENERAL_FILENAME,
 				Literal.of("p2700.stl").toString()), "canonical file URL does not duplicate filename");
 		check(!has(statements, stlResource, Namespaces.RDF_TYPE,
@@ -915,7 +919,7 @@ public final class TestMain {
 		check(has(statements, part, Namespaces.GENERAL_OBSOLETED_BY,
 				Identifiers.shortNameToUri("p2199")), "obsoleted-by annotation is not part of the reference");
 		check(has(statements, part, Namespaces.PARTS3D_STL_FILE,
-				"http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl"),
+				"http://3dp-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl"),
 				"file annotation is not part of the file reference");
 		check(has(statements, part, Namespaces.GENERAL_IMAGE,
 				"http://example.com/p2700.png"), "iri annotation is not part of the IRI");

@@ -24,7 +24,10 @@ public final class ValueParsers {
 	// - `picture-files` for images in general
 	// - `3dp-files` for STLs, G-code (but not renderings; those go in `picture-files`)
 	// - `wherever-files` as a default for anything else
-	private static final String FILE_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
+	// Only the STL part of that split is wired up so far (S36CR-020); G-code can join
+	// `3dp-files` once G-code fileRefs appear in sources.
+	private static final String WHEREVER_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
+	private static final String THREEDP_GATEWAY_PREFIX = "http://3dp-files.nuke24.net/uri-res/raw/";
 	private static final Map<String, ValueParser> PARSERS = new LinkedHashMap<String, ValueParser>();
 	
 	static {
@@ -41,6 +44,20 @@ public final class ValueParsers {
 	}
 	
 	private ValueParsers() {
+	}
+	
+	/**
+	 * The uri-res gateway prefix appropriate for a filename (S36CR-020:
+	 * STLs are 3D-printing files and belong on `3dp-files`).
+	 */
+	private static String fileGatewayPrefix(String filename) {
+		return filename.toLowerCase(Locale.ROOT).endsWith(".stl")
+				? THREEDP_GATEWAY_PREFIX
+				: WHEREVER_GATEWAY_PREFIX;
+	}
+	
+	private static boolean isFileGatewayUri(String uri) {
+		return uri.startsWith(WHEREVER_GATEWAY_PREFIX) || uri.startsWith(THREEDP_GATEWAY_PREFIX);
 	}
 	
 	public static ValueParser byName(String name) {
@@ -173,7 +190,7 @@ public final class ValueParsers {
 			context.emit(object);
 			boolean isCanonicalGatewayResource =
 					(object instanceof IRI)
-					&& object.toString().startsWith(FILE_GATEWAY_PREFIX);
+					&& isFileGatewayUri(object.toString());
 			if (!isCanonicalGatewayResource
 					&& ref.name != null
 					&& !ref.name.isEmpty()) {
@@ -197,7 +214,7 @@ public final class ValueParsers {
 				!ref.name.isEmpty() &&
 				(ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX) || ref.uri.startsWith("urn:sha1:"))
 			) ? (
-				FILE_GATEWAY_PREFIX +
+				fileGatewayPrefix(ref.name) +
 				Identifiers.encodeKey(ref.uri) +
 				"/" +
 				Identifiers.encodeKey(ref.name)

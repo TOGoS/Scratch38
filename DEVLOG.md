@@ -91,3 +91,13 @@ it now declares the OID base instead, describing it as the expansion
 target of all `WS*-` shorthand references. AGENTS.md's phrase
 "`wsitem:*` terms" was updated to match: `wsitem:` is a TOGETLTSV alias
 for an instance namespace, not a vocabulary-term namespace.
+
+## 2026-11-30 - S36CR-020: STL links on 3dp-files - Master Qwen
+
+`fileRef` canonicalization now picks the uri-res gateway host by file
+extension: `.stl` -> `3dp-files.nuke24.net`, everything else still
+`wherever-files.nuke24.net`. The comment in `ValueParsers` still lists
+`gcode` as intended for `3dp-files` and images/renderings for
+`picture-files`; those hosts are not wired up until such refs appear in
+sources. The demo import moves 960 STL links; the 5 remaining
+wherever-files links are `.csg`, `.scad`, and two `.png`.

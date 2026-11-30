@@ -56,7 +56,8 @@ Some specific cases:
   (`--derive-source-uri=bitprint`) or a URI given explicitly (`--source-uri=<uri>`); the document
   IRI is the source URI itself. `togetl:sha256` is recorded as provenance.
 - For `fileRef` values with `filename + urn:bitprint:*`, importer canonicalizes to:
-  `http://wherever-files.nuke24.net/uri-res/raw/<urn>/<filename>`,
+  `http://<files-host>.nuke24.net/uri-res/raw/<urn>/<filename>`, where the host is
+  `3dp-files` for STLs and `wherever-files` otherwise (S36CR-020),
   avoiding having to emit a blank node with separate `general:filename` / `rdf:type togetl:File` properties.
 
 ## Mapping system constraints
