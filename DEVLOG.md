@@ -334,3 +334,14 @@ Makefile artifacts byte-identical to the old java-env/JDK-8 build):
   install-deps.sh now installs maven + a JDK on both distros.
 - ~/.m2 is the dependency cache; NOTICE still carries the MIT text for
   the (now external) Ducer code.
+
+## 2026-12-01 - ticket_next verified under the real runtime - Master Qwen
+
+Initial validation used a Python port because the host lacks `node`, but
+it does have `bun` (~/.bun/bin) and `deno` (~/.deno/bin), and OpenCode's
+server is bun-based, so the actual ticket-next.ts was executed under bun
+against a sandbox checkout: worktree-location upward search, already-
+issued skip + stale purge, sequential consumption, exhaustion error, and
+missing-file error all behave as documented. The `@opencode/plugin` stub
+in that harness is the only part not exercised against the real runtime;
+inside OpenCode the server provides it.

@@ -113,7 +113,17 @@ When doing work in a branch, create a worktree in `./.worktrees/` + short branch
 ## IDs for TODO items
 
 When adding new items to a project task queue (e.g. TODO.org),
-remove the first line from `.available-ticket-ids.txt` and use that as the ID.
+consume the first line of `.available-ticket-ids.txt` and use it as the ID.
+In OpenCode sessions, prefer the `ticket_next` tool (project plugin at
+`.opencode/plugins/ticket-next.ts`): it locates the file by walking up to
+the main checkout (worktrees don't carry it), skips blank lines, and
+complains when the file is missing or exhausted instead of handing out a
+stale ID. Manually, from the main checkout root:
+
+```sh
+ID=$(head -1 .available-ticket-ids.txt) && sed -i '1d' .available-ticket-ids.txt && echo "$ID"
+```
+
 This file is not versioned, and different IDs are listed in different checkouts.
 This guarantees each task gets a unique ID,
 races between checkouts notwithstanding (but this should not happen
