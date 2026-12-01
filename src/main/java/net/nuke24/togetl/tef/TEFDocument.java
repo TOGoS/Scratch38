@@ -8,13 +8,15 @@ import java.util.List;
  * The result of reading one TEF document.
  */
 public final class TEFDocument {
-	// TODO: document entity ID. Documents may want an entity ID in addition to the
-	// hash-based ID of a specific snapshot of the file.
+	// Document entity identity lives one level up: imports link this
+	// hash-identified version snapshot to a stable `togetl:sourceFile` IRI
+	// (S36CR-026); TEFDocument itself stays about the bytes.
 	private final String sourceIri;
 	private final long byteLength;
 	private final boolean bom;
 	private final List<TEFComment> comments;
 	private final List<TEFDirective> directives;
+	private final List<TEFHeader> headers;
 	private final List<TEFEntry> entries;
 	
 	public TEFDocument(
@@ -23,6 +25,7 @@ public final class TEFDocument {
 			boolean bom,
 			List<TEFComment> comments,
 			List<TEFDirective> directives,
+			List<TEFHeader> headers,
 			List<TEFEntry> entries
 	) {
 		this.sourceIri = sourceIri;
@@ -30,6 +33,7 @@ public final class TEFDocument {
 		this.bom = bom;
 		this.comments = Collections.unmodifiableList(new ArrayList<TEFComment>(comments));
 		this.directives = Collections.unmodifiableList(new ArrayList<TEFDirective>(directives));
+		this.headers = Collections.unmodifiableList(new ArrayList<TEFHeader>(headers));
 		this.entries = Collections.unmodifiableList(new ArrayList<TEFEntry>(entries));
 	}
 	
@@ -51,6 +55,11 @@ public final class TEFDocument {
 	
 	public List<TEFDirective> getDirectives() {
 		return directives;
+	}
+	
+	/** Headers from the file-level header block (before the first blank line). */
+	public List<TEFHeader> getHeaders() {
+		return headers;
 	}
 	
 	public List<TEFEntry> getEntries() {

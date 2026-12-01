@@ -45,3 +45,10 @@ wherever-files). Follow-up to S36CR-20's extension-based host split.
 Requested in conversation 2026-12-01: bare file arguments (and `-` for
 stdin) so multi-file runs don't need flag/value pairing; prerequisite
 for per-file config living in the files themselves (S36CR-26).
+
+** DONE S36CR-26 - Source-file identity: togetl:sourceFile, file-level headers, vocab/sources.tef
+
+Design settled in conversation 2025-11-30..2026-12-01 with TOGoS. Registry
+header for corpus hosting is `file-host:` (the `togetl:default-file-host`
+name idea was retracted; it was conflating file-level headers with registry
+entries). `--file-host` intentionally not exposed as a CLI option (YAGNI).

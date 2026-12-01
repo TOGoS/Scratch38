@@ -14,5 +14,11 @@ public interface TEFSink {
 	/** Every directive in the document, including those inside entries. */
 	void documentDirective(TEFDirective directive) throws IOException;
 
+	/**
+	 * A header in the file-level header block: the `key: value` lines at the
+	 * top of the document, before the first blank line (S36CR-026).
+	 */
+	void documentHeader(TEFHeader header) throws IOException;
+
 	void entry(TEFEntry entry) throws IOException;
 }

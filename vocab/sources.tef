@@ -1,0 +1,20 @@
+#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
+# Registry of TOGETL source-file entities (S36CR-026).
+# `=source` entries declare canonical URIs for the files themselves, as
+# opposed to the bitprint URIs of particular revisions. Documents may
+# self-declare one of these URIs (or an alias) with a `togetl:file-id:`
+# file-level header. `file-host` declares where that file's bare
+# filename+hash references are hosted, overriding the suffix heuristics.
+
+=source tag:nuke24.net,2026-11:togetl:source:3DPrintingData
+short-description: TOGoS's 3D printing data document
+alias: tag:nuke24.net,2026-11:togetl:source:3DPrintingData.tef
+
+=source tag:nuke24.net,2026-11:togetl:source:Namespaces
+short-description: shared namespace and ontology registry document
+alias: tag:nuke24.net,2026-11:togetl:source:namespaces
+alias: tag:nuke24.net,2026-11:togetl:source:namespaces.tef
+
+=source tag:nuke24.net,2026-11:togetl:source:TOGoSMusicMetadata
+short-description: TOGoS's music metadata document (music.txt)
+file-host: music-files

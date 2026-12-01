@@ -86,6 +86,26 @@ public final class MappingTEFDialect implements TEFDialect {
 		}
 		
 		@Override
+		protected String dialectName() {
+			return name;
+		}
+		
+		@Override
+		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
+			// Recognized togetl: configuration is consumed by the import
+			// command before parsing (S36CR-026); other file-level headers
+			// carry no domain meaning here, but should not vanish silently.
+			if (header.getKey().startsWith("togetl:")) {
+				return;
+			}
+			report.record(
+					ImportReport.UNMAPPED_FIELD,
+					"",
+					header.getKey(),
+					DialectSupport.locationOf(header.getSpan()));
+		}
+		
+		@Override
 		protected void mapEntry(TEFEntry entry, int entryIndex) throws IOException {
 			EntryRule entryRule = table.entryRule(entry.getType());
 			String subjectText = entryRule == null

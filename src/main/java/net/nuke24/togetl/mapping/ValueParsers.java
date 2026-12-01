@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
+import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
@@ -34,6 +36,10 @@ public final class ValueParsers {
 	private static final String[] IMAGE_SUFFIXES = {
 			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
 	};
+	// Any *-files-style uri-res gateway host counts as canonical, including
+	// registry-declared hosts (S36CR-026) not known to this class.
+	private static final Pattern GATEWAY_URI_PATTERN = Pattern.compile(
+			"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
 	private static final Map<String, ValueParser> PARSERS = new LinkedHashMap<String, ValueParser>();
 	
 	static {
@@ -53,11 +59,17 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * The uri-res gateway prefix appropriate for a filename: STLs belong on
-	 * `3dp-files` (S36CR-20) and image files on `picture-files` (S36CR-22);
-	 * anything else defaults to `wherever-files`.
+	 * The uri-res gateway prefix for a filename (S36CR-20, S36CR-22): STLs
+	 * belong on `3dp-files` and image files on `picture-files`; anything else
+	 * defaults to `wherever-files`. A source document with a registered
+	 * `file-host` (S36CR-026) overrides the suffix rules entirely: its whole
+	 * corpus lives under one host.
 	 */
-	private static String fileGatewayPrefix(String filename) {
+	private static String fileGatewayPrefix(SourceDocument source, String filename) {
+		String host = source == null ? null : source.getFileHost();
+		if (host != null && !host.isEmpty()) {
+			return "http://" + host + ".nuke24.net/uri-res/raw/";
+		}
 		String lower = filename.toLowerCase(Locale.ROOT);
 		if (lower.endsWith(".stl")) {
 			return THREEDP_GATEWAY_PREFIX;
@@ -71,9 +83,7 @@ public final class ValueParsers {
 	}
 	
 	private static boolean isFileGatewayUri(String uri) {
-		return uri.startsWith(WHEREVER_GATEWAY_PREFIX)
-				|| uri.startsWith(THREEDP_GATEWAY_PREFIX)
-				|| uri.startsWith(PICTURE_GATEWAY_PREFIX);
+		return GATEWAY_URI_PATTERN.matcher(uri).matches();
 	}
 	
 	public static ValueParser byName(String name) {
@@ -197,9 +207,15 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			FileRef ref = parseFileRef(referenceValue(context.getHeader().getValue()));
+			boolean hasHashUri = ref.uri != null
+					&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
+							|| ref.uri.startsWith("urn:sha1:"));
+			boolean hasName = ref.name != null && !ref.name.isEmpty();
 			Node object;
 			if (ref.uri != null && isAcceptableIri(ref.uri)) {
-				object = IRI.of(canonicalFileResourceIri(ref));
+				object = IRI.of(hasName && hasHashUri
+						? gatewayUri(context.getSource(), ref)
+						: ref.uri);
 			} else {
 				object = context.blankNode("file", 0);
 			}
@@ -221,20 +237,11 @@ public final class ValueParsers {
 			}
 		}
 		
-		private static String canonicalFileResourceIri(FileRef ref) {
-			if (ref.uri == null) {
-				throw new IllegalArgumentException("FileRef URI must not be null");
-			}
-			return (
-				ref.name != null &&
-				!ref.name.isEmpty() &&
-				(ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX) || ref.uri.startsWith("urn:sha1:"))
-			) ? (
-				fileGatewayPrefix(ref.name) +
-				Identifiers.encodeKey(ref.uri) +
-				"/" +
-				Identifiers.encodeKey(ref.name)
-			) : ref.uri;
+		private static String gatewayUri(SourceDocument source, FileRef ref) {
+			return fileGatewayPrefix(source, ref.name)
+					+ Identifiers.encodeKey(ref.uri)
+					+ "/"
+					+ Identifiers.encodeKey(ref.name);
 		}
 	}
 	

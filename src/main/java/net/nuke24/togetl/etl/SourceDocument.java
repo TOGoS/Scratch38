@@ -13,20 +13,44 @@ public final class SourceDocument {
 	private final String parserVersion;
 	private final String documentIri;
 	private final String documentImportIri;
+	private final String sourceFileIri;
+	private final String sourceFilename;
+	private final String fileHost;
 	
-	private SourceDocument(String sourceIri, String format, String parserVersion) {
+	private SourceDocument(
+			String sourceIri,
+			String format,
+			String parserVersion,
+			String sourceFileIri,
+			String sourceFilename,
+			String fileHost
+	) {
 		this.sourceIri = sourceIri;
 		this.format = format;
 		this.parserVersion = parserVersion;
 		this.documentIri = Identifiers.documentIri(sourceIri);
 		this.documentImportIri = Identifiers.documentImportIri(documentIri, parserVersion);
+		this.sourceFileIri = sourceFileIri;
+		this.sourceFilename = sourceFilename;
+		this.fileHost = fileHost;
 	}
 	
 	public static SourceDocument of(String sourceIri, String format, String parserVersion) {
+		return of(sourceIri, format, parserVersion, null, null, null);
+	}
+	
+	public static SourceDocument of(
+			String sourceIri,
+			String format,
+			String parserVersion,
+			String sourceFileIri,
+			String sourceFilename,
+			String fileHost
+	) {
 		if (sourceIri == null || sourceIri.isEmpty()) {
 			throw new IllegalArgumentException("sourceIri must not be empty");
 		}
-		return new SourceDocument(sourceIri, format, parserVersion);
+		return new SourceDocument(sourceIri, format, parserVersion, sourceFileIri, sourceFilename, fileHost);
 	}
 	
 	public String getSourceIri() {
@@ -49,5 +73,20 @@ public final class SourceDocument {
 	/** The minted document-import IRI used as statement source. */
 	public String getDocumentImportIri() {
 		return documentImportIri;
+	}
+	
+	/** Stable source-file entity IRI (S36CR-026), or null if unresolved. */
+	public String getSourceFileIri() {
+		return sourceFileIri;
+	}
+	
+	/** Filename the document was read from, or null (e.g. stdin). */
+	public String getSourceFilename() {
+		return sourceFilename;
+	}
+	
+	/** Registry-declared default gateway host for this source's files, or null. */
+	public String getFileHost() {
+		return fileHost;
 	}
 }

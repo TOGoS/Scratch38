@@ -82,6 +82,16 @@ given as exactly one of:
   the importer checks it against the content and fails on a mismatch. Any other
   URI is accepted with a warning.
 
+Source documents may carry a file-level header block: `key: value` lines at
+the top of the file, before the first blank line. Two configure the import:
+`togetl:file-id:` names the file's registered entity and
+`togetl:source-dialect:` selects the dialect; command-line flags override
+both. Registered file entities live in `vocab/sources.tef` (`=source` entries
+with `alias:` and `file-host:` headers); `file-host` sends that file's bare
+filename references to one gateway host instead of the per-suffix defaults.
+Imports record the resolution as `togetl:sourceFile`, `togetl:sourceFilename`,
+and `togetl:dialect`, so a loader can group revisions of the same file.
+
 Mapping tables live in `mappings/*.tsv` and are selected by name. Each table has
 an `#entry` section mapping entry types to subject templates and RDF types, and a
 `#field` section mapping headers to predicates, value parsers, and cardinality.

@@ -48,6 +48,7 @@ public final class Namespaces {
 	public static final IRI TOGETL_FILE = togetl("File");
 	public static final IRI TOGETL_NAMESPACE = togetl("Namespace");
 	public static final IRI TOGETL_NARRATION = togetl("Narration");
+	public static final IRI TOGETL_SOURCE_FILE_TYPE = togetl("SourceFile");
 	public static final IRI PARTS3D_PART = parts3d("Part");
 	public static final IRI PARTS3D_PART_CATEGORY = parts3d("PartCategory");
 	public static final IRI PARTS3D_PART_SET = parts3d("PartSet");
@@ -63,6 +64,9 @@ public final class Namespaces {
 	// Document metadata.
 	public static final IRI TOGETL_SOURCE_DOCUMENT = togetl("sourceDocument");
 	public static final IRI TOGETL_SOURCE_URI = togetl("sourceUri");
+	public static final IRI TOGETL_SOURCE_FILE = togetl("sourceFile");
+	public static final IRI TOGETL_SOURCE_FILENAME = togetl("sourceFilename");
+	public static final IRI TOGETL_DIALECT = togetl("dialect");
 	public static final IRI TOGETL_FORMAT = togetl("format");
 	public static final IRI TOGETL_PARSER_VERSION = togetl("parserVersion");
 	public static final IRI TOGETL_HAS_BOM = togetl("hasBom");

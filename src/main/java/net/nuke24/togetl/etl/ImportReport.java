@@ -34,6 +34,8 @@ public final class ImportReport {
 	public static final String INVALID_IRI = "invalid-iri";
 	public static final String EMPTY_VALUE = "empty-value";
 	public static final String UNPARSED_VALUE = "unparsed-value";
+	public static final String UNKNOWN_SOURCE_FILE = "unknown-source-file";
+	public static final String UNKNOWN_DIALECT = "unknown-dialect";
 	
 	// Kinds that mean the source material is malformed, as opposed to soft
 	// warnings about unmapped or legacy fields. The import exit code

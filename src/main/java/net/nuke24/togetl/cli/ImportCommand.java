@@ -24,11 +24,16 @@ import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.ident.Identifiers;
+import net.nuke24.togetl.ident.SourceRegistry;
+import net.nuke24.togetl.rdf.Location;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
+import net.nuke24.togetl.tef.FileHeaders;
 import net.nuke24.togetl.tef.TEFComment;
 import net.nuke24.togetl.tef.TEFDirective;
 import net.nuke24.togetl.tef.TEFEntry;
+import net.nuke24.togetl.tef.TEFHeader;
 import net.nuke24.togetl.tef.TEFReadException;
 import net.nuke24.togetl.tef.TEFReader;
 import net.nuke24.togetl.tef.TEFSink;
@@ -51,9 +56,12 @@ public final class ImportCommand {
 	private final List<String> inputs = new ArrayList<String>();
 	private String output = "-";
 	private String sourceUri;
+	private String sourceFileId;
 	private SourceURIDerivationMethod sourceUriDm;
 	private String dialect = "generic";
+	private boolean dialectFromCli;
 	private String reportPath;
+	private SourceRegistry registry = SourceRegistry.empty();
 	
 	private ImportCommand() {
 	}
@@ -106,6 +114,9 @@ public final class ImportCommand {
 				sourceUriDm = SourceURIDerivationMethod.named(sourceUriDmName);
 			} else if ("--dialect".equals(key)) {
 				dialect = value != null ? value : next(args, ++i, key);
+				dialectFromCli = true;
+			} else if ("--source-file-id".equals(key)) {
+				sourceFileId = value != null ? value : next(args, ++i, key);
 			} else if ("--report".equals(key)) {
 				reportPath = value != null ? value : next(args, ++i, key);
 			} else if ("-".equals(arg)) {
@@ -130,6 +141,16 @@ public final class ImportCommand {
 		if (sourceUri != null && inputs.size() > 1) {
 			throw new UsageException("--source-uri names one document; use it with a single input");
 		}
+		if (sourceFileId != null && inputs.size() > 1) {
+			throw new UsageException("--source-file-id names one document; use it with a single input");
+		}
+		if (dialect != null && dialect.indexOf(':') >= 0) {
+			try {
+				dialect = Dialects.nameForUri(dialect);
+			} catch (IllegalArgumentException e) {
+				throw new UsageException(e.getMessage());
+			}
+		}
 		if (sourceUri == null && sourceUriDm == null) {
 			throw new UsageException("--source-uri or --derive-source-uri is required");
 		}
@@ -151,6 +172,7 @@ public final class ImportCommand {
 	}
 	
 	private int execute() throws IOException {
+		registry = SourceRegistry.loadDefault();
 		boolean stdout = "-".equals(output);
 		OutputStream finalOut = stdout ? System.out : openOutputBytes(Paths.get(output));
 		Path stdinSpool = null;
@@ -170,7 +192,7 @@ public final class ImportCommand {
 				} else {
 					file = Paths.get(spec);
 				}
-				int result = importStaged(file, report, finalOut);
+				int result = importStaged(file, "-".equals(spec), report, finalOut);
 				if (result < 0) {
 					fatal = true;
 				} else if (result > status) {
@@ -214,12 +236,45 @@ public final class ImportCommand {
 	 * contributes no partial bytes. Returns 0/2 for success (clean/with
 	 * source syntax errors) or -1 when this file was given up on.
 	 */
-	private int importStaged(Path file, ImportReport report, OutputStream finalOut) throws IOException {
+	private int importStaged(Path file, boolean stdinSpec, ImportReport report, OutputStream finalOut) throws IOException {
 		SourceProvenance provenance = digest(file);
 		String effectiveSourceUri = resolveSourceUri(provenance);
-		SourceDocument source = SourceDocument.of(effectiveSourceUri, "tef", Version.TEF_PARSER_VERSION);
-		TEFDialect selectedDialect = Dialects.byName(dialect);
+		FileHeaders fileHeaders = scanHeaders(file);
+		String dialectName = resolveDialectName(fileHeaders, report);
+		TEFDialect selectedDialect = Dialects.byName(dialectName);
+		
+		// Source-file identity (S36CR-026): CLI flag > togetl:file-id header
+		// > explicit --source-uri > extension-stripped filename; the registry
+		// translates declared aliases and vetting is a warning, not a failure.
+		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(KEY_FILE_ID);
+		int declaredLine = sourceFileId != null ? 0 : fileHeaders.getLine(KEY_FILE_ID);
+		String sourceFileIri = null;
+		boolean identityUnknown = false;
+		if (declaredId != null && !declaredId.isEmpty()) {
+			sourceFileIri = registry.canonicalize(declaredId);
+			identityUnknown = sourceFileIri == null;
+			if (identityUnknown) {
+				sourceFileIri = declaredId;
+			}
+		} else if (sourceUri != null) {
+			sourceFileIri = sourceUri;
+		} else if (!stdinSpec) {
+			sourceFileIri = Identifiers.mint("source", stripExtension(file.getFileName().toString()));
+		}
+		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
+		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
+		SourceDocument source = SourceDocument.of(
+				effectiveSourceUri, "tef", Version.TEF_PARSER_VERSION,
+				sourceFileIri, sourceFilename, fileHost);
 		report.setActiveSource(source.getDocumentImportIri());
+		if (identityUnknown) {
+			report.record(
+					ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
+					declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
+			System.err.println("togetl import: warning: " + declaredId
+					+ " is not a registered source file (vocab/sources.tef)");
+		}
+		
 		int rowsBefore = report.getRowCount();
 		int occurrencesBefore = report.getOccurrenceCount();
 		int syntaxBefore = report.getSyntaxErrorCount();
@@ -248,6 +303,9 @@ public final class ImportCommand {
 			}
 			System.err.println("Imported " + effectiveSourceUri + " from " + file);
 			System.err.println("  document " + source.getDocumentIri());
+			if (sourceFileIri != null) {
+				System.err.println("  source-file " + sourceFileIri);
+			}
 			System.err.println("  document-import " + source.getDocumentImportIri());
 			System.err.println("  entries " + entryCount + ", statements " + counter.count);
 			System.err.println("  unmapped " + (report.getOccurrenceCount() - occurrencesBefore)
@@ -296,6 +354,42 @@ public final class ImportCommand {
 		document.finish(provenance);
 		tsv.flush();
 		return entries.entryCount;
+	}
+	
+	private static final String KEY_FILE_ID = "togetl:file-id";
+	private static final String KEY_SOURCE_DIALECT = "togetl:source-dialect";
+	
+	private static FileHeaders scanHeaders(Path file) throws IOException {
+		InputStream in = Files.newInputStream(file);
+		try {
+			return FileHeaders.scan(in);
+		} finally {
+			in.close();
+		}
+	}
+	
+	private String resolveDialectName(FileHeaders fileHeaders, ImportReport report) {
+		if (!dialectFromCli) {
+			String declared = fileHeaders.get(KEY_SOURCE_DIALECT);
+			if (declared != null && !declared.isEmpty()) {
+				try {
+					return Dialects.nameForUri(declared);
+				} catch (IllegalArgumentException e) {
+					int line = fileHeaders.getLine(KEY_SOURCE_DIALECT);
+					report.record(
+							ImportReport.UNKNOWN_DIALECT, "", declared,
+							line > 0 ? Location.at(line, 1) : Location.none());
+					System.err.println("togetl import: warning: unknown togetl:source-dialect (\""
+							+ declared + "\"); using \"" + dialect + "\"");
+				}
+			}
+		}
+		return dialect;
+	}
+	
+	private static String stripExtension(String filename) {
+		int dot = filename.lastIndexOf('.');
+		return dot > 0 ? filename.substring(0, dot) : filename;
 	}
 	
 	private String resolveSourceUri(SourceProvenance provenance) throws IOException {
@@ -366,7 +460,9 @@ public final class ImportCommand {
 		err.println("  --output=<file|->      TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint)");
-		err.println("  --dialect=<name>       " + Dialects.names() + " (default: generic)");
+		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
+		err.println("                       a file's togetl:source-dialect header decides if unset)");
+		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
 		err.println("  --report=<file>        Write the unmapped-construct report as TSV");
 		err.println();
 		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
@@ -391,6 +487,11 @@ public final class ImportCommand {
 		@Override
 		public void documentDirective(TEFDirective directive) throws IOException {
 			delegate.documentDirective(directive);
+		}
+		
+		@Override
+		public void documentHeader(TEFHeader header) throws IOException {
+			delegate.documentHeader(header);
 		}
 		
 		@Override

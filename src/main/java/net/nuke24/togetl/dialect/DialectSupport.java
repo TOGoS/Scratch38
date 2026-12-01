@@ -39,6 +39,7 @@ public final class DialectSupport {
 		private final String scope;
 		private int commentCount;
 		private int directiveCount;
+		private int headerCount;
 		private int entryCount;
 		
 		protected DocumentSession(SourceDocument source, StatementConsumer out, ImportReport report) {
@@ -50,7 +51,26 @@ public final class DialectSupport {
 		
 		@Override
 		public final void finish(SourceProvenance provenance) throws IOException {
-			emitDocumentMetadata(source, provenance, out);
+			emitDocumentMetadata(source, provenance, out, dialectName());
+		}
+		
+		@Override
+		public final void documentHeader(TEFHeader header) throws IOException {
+			onDocumentHeader(header, headerCount++);
+		}
+		
+		/**
+		 * Hook for file-level headers (S36CR-026): the generic dialect
+		 * emits them structurally; mapping dialects consume the recognized
+		 * {@code togetl:} configuration keys and report anything else.
+		 * The index counts file-level headers in document order.
+		 */
+		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
+		}
+		
+		/** Name of the dialect producing this session, or null; recorded on the import. */
+		protected String dialectName() {
+			return null;
 		}
 		
 		@Override
@@ -90,7 +110,8 @@ public final class DialectSupport {
 	public static void emitDocumentMetadata(
 			SourceDocument source,
 			SourceProvenance provenance,
-			StatementConsumer out
+			StatementConsumer out,
+			String dialectName
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
 		IRI documentImport = IRI.of(source.getDocumentImportIri());
@@ -100,13 +121,48 @@ public final class DialectSupport {
 		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(provenance.getSha256()));
 		emit(source, out, none, doc, Namespaces.GENERAL_BYTE_LENGTH,
 				Literal.of(Long.toString(provenance.getByteLength()), Namespaces.XSD_INTEGER));
+		// Stable file-entity identity beside the content-hash version identity
+		// (S36CR-026); the loader groups versions on the sourceFile edge.
+		if (source.getSourceFileIri() != null) {
+			IRI sourceFile = IRI.of(source.getSourceFileIri());
+			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILE, sourceFile);
+			emit(source, out, none, sourceFile, Namespaces.RDF_TYPE, Namespaces.TOGETL_SOURCE_FILE_TYPE);
+		}
+		if (source.getSourceFilename() != null) {
+			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILENAME,
+					Literal.of(source.getSourceFilename()));
+		}
 		emit(source, out, none, documentImport, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT_IMPORT);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_DOCUMENT, doc);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_FORMAT, Literal.of(source.getFormat()));
+		if (dialectName != null) {
+			emit(source, out, none, documentImport, Namespaces.TOGETL_DIALECT,
+					IRI.of(Identifiers.mint("dialect", dialectName)));
+		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_PARSER_VERSION,
 				Literal.of(source.getParserVersion()));
 		emit(source, out, none, documentImport, Namespaces.TOGETL_HAS_BOM,
 				Literal.of(provenance.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
+	}
+	
+	/**
+	 * Structured emission of a file-level header: attached to the document
+	 * node like entry headers attach to entries (S36CR-026).
+	 */
+	public static void emitDocumentHeader(
+			SourceDocument source,
+			StatementConsumer out,
+			String scope,
+			int index,
+			TEFHeader header
+	) throws IOException {
+		IRI doc = IRI.of(source.getDocumentIri());
+		Location location = locationOf(header.getSpan());
+		BlankNode node = BlankNode.of("tef-doc-header-" + scope + "-" + index);
+		emit(source, out, location, doc, Namespaces.TEF_HEADER_LINK, node);
+		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_HEADER);
+		emit(source, out, location, node, Namespaces.TEF_KEY, Literal.of(header.getKey()));
+		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(header.getValue()));
 	}
 	
 	public static void emitDocumentComment(
