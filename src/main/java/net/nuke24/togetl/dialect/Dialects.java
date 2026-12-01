@@ -15,6 +15,11 @@ public final class Dialects {
 	public static final String PARTS = "parts";
 	public static final String NAMESPACES = "namespaces";
 	
+	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
+	public static final String HEADER_FILE_ID = "togetl:file-id";
+	/** File-level header declaring the dialect the document is meant to be read with. */
+	public static final String HEADER_SOURCE_DIALECT = "togetl:source-dialect";
+	
 	private static final List<String> NAMES =
 			Arrays.asList(GenericTEFDialect.NAME, PARTS, NAMESPACES);
 			
@@ -22,9 +27,6 @@ public final class Dialects {
 	}
 	
 	public static TEFDialect byName(String name) {
-		if (name != null && name.indexOf(':') >= 0) {
-			return byName(nameForUri(name));
-		}
 		if (GenericTEFDialect.NAME.equals(name)) {
 			return new GenericTEFDialect();
 		}
@@ -36,6 +38,25 @@ public final class Dialects {
 		}
 		throw new IllegalArgumentException(
 				"Unknown dialect: " + name + " (expected one of " + NAMES + ")");
+	}
+	
+	/**
+	 * Normalizes any accepted dialect spelling — short name or URI — to the
+	 * short name. Single home for the name/URI question (S36CR-26 review).
+	 */
+	public static String resolve(String nameOrUri) {
+		if (nameOrUri == null) {
+			throw new IllegalArgumentException("dialect must not be null");
+		}
+		String value = nameOrUri.trim();
+		if (value.indexOf(':') < 0) {
+			if (NAMES.contains(value)) {
+				return value;
+			}
+			throw new IllegalArgumentException(
+					"Unknown dialect: " + value + " (expected one of " + NAMES + ")");
+		}
+		return nameForUri(value);
 	}
 	
 	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:parts}. */

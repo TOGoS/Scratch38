@@ -144,12 +144,14 @@ public final class ImportCommand {
 		if (sourceFileId != null && inputs.size() > 1) {
 			throw new UsageException("--source-file-id names one document; use it with a single input");
 		}
-		if (dialect != null && dialect.indexOf(':') >= 0) {
+		if (dialect != null && !dialect.isEmpty()) {
 			try {
-				dialect = Dialects.nameForUri(dialect);
+				dialect = Dialects.resolve(dialect);
 			} catch (IllegalArgumentException e) {
 				throw new UsageException(e.getMessage());
 			}
+		} else {
+			throw new UsageException("--dialect must not be empty");
 		}
 		if (sourceUri == null && sourceUriDm == null) {
 			throw new UsageException("--source-uri or --derive-source-uri is required");
@@ -246,8 +248,10 @@ public final class ImportCommand {
 		// Source-file identity (S36CR-026): CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
 		// translates declared aliases and vetting is a warning, not a failure.
-		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(KEY_FILE_ID);
-		int declaredLine = sourceFileId != null ? 0 : fileHeaders.getLine(KEY_FILE_ID);
+		// Fallback identities also pass through alias translation, so a
+		// header-less revision of a registered file still groups with it.
+		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
+		int declaredLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
 		String sourceFileIri = null;
 		boolean identityUnknown = false;
 		if (declaredId != null && !declaredId.isEmpty()) {
@@ -257,9 +261,12 @@ public final class ImportCommand {
 				sourceFileIri = declaredId;
 			}
 		} else if (sourceUri != null) {
-			sourceFileIri = sourceUri;
+			String canonical = registry.canonicalize(sourceUri);
+			sourceFileIri = canonical != null ? canonical : sourceUri;
 		} else if (!stdinSpec) {
-			sourceFileIri = Identifiers.mint("source", stripExtension(file.getFileName().toString()));
+			String minted = Identifiers.mint("source", stripExtension(file.getFileName().toString()));
+			String canonical = registry.canonicalize(minted);
+			sourceFileIri = canonical != null ? canonical : minted;
 		}
 		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
 		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
@@ -267,7 +274,7 @@ public final class ImportCommand {
 				effectiveSourceUri, "tef", Version.TEF_PARSER_VERSION,
 				sourceFileIri, sourceFilename, fileHost);
 		report.setActiveSource(source.getDocumentImportIri());
-		if (identityUnknown) {
+		if (identityUnknown && !registry.isEmpty()) {
 			report.record(
 					ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
 					declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
@@ -356,9 +363,6 @@ public final class ImportCommand {
 		return entries.entryCount;
 	}
 	
-	private static final String KEY_FILE_ID = "togetl:file-id";
-	private static final String KEY_SOURCE_DIALECT = "togetl:source-dialect";
-	
 	private static FileHeaders scanHeaders(Path file) throws IOException {
 		InputStream in = Files.newInputStream(file);
 		try {
@@ -370,12 +374,13 @@ public final class ImportCommand {
 	
 	private String resolveDialectName(FileHeaders fileHeaders, ImportReport report) {
 		if (!dialectFromCli) {
-			String declared = fileHeaders.get(KEY_SOURCE_DIALECT);
+			String declared = fileHeaders.get(Dialects.HEADER_SOURCE_DIALECT);
 			if (declared != null && !declared.isEmpty()) {
 				try {
-					return Dialects.nameForUri(declared);
+					// Names and URIs both work here, as on --dialect.
+					return Dialects.resolve(declared);
 				} catch (IllegalArgumentException e) {
-					int line = fileHeaders.getLine(KEY_SOURCE_DIALECT);
+					int line = fileHeaders.getLine(Dialects.HEADER_SOURCE_DIALECT);
 					report.record(
 							ImportReport.UNKNOWN_DIALECT, "", declared,
 							line > 0 ? Location.at(line, 1) : Location.none());

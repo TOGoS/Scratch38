@@ -92,10 +92,12 @@ public final class VocabularyReport {
 				note = "defined " + term.getDefinedIn().size() + " times";
 			} else if (used && !defined) {
 				status = iri.startsWith(Namespaces.TOGETL_NS) ? PROPOSED : UNDEFINED;
+			} else if (defined && "deprecated".equals(term.getStatus())) {
+				// Checked before UNUSED: otherwise a deprecated-but-unused
+				// term reports UNUSED and the DEPRECATED status is unreachable.
+				status = used ? DEPRECATED_IN_USE : DEPRECATED;
 			} else if (defined && !used) {
 				status = UNUSED;
-			} else if (defined && "deprecated".equals(term.getStatus())) {
-				status = used ? DEPRECATED_IN_USE : DEPRECATED;
 			} else {
 				status = OK;
 			}

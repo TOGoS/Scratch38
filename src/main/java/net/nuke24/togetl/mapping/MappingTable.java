@@ -195,6 +195,15 @@ public final class MappingTable {
 		if (!"1".equals(cardinality) && !"?".equals(cardinality) && !"*".equals(cardinality)) {
 			throw new IllegalArgumentException("invalid cardinality: " + cardinality);
 		}
+		if (MappingTEFDialect.CONTENT_TYPE_HEADER.equals(header)) {
+			throw new IllegalArgumentException(
+					"tef:content-type is consumed by mapped dialects as the body"
+					+ " literal's media type; this row would be silently dead");
+		}
+		if (!ValueParsers.isKnown(valueParser)) {
+			throw new IllegalArgumentException(
+					"unknown valueParser: " + valueParser + " (known: " + ValueParsers.names() + ")");
+		}
 		FieldRule rule = new FieldRule(
 				entryType,
 				header,

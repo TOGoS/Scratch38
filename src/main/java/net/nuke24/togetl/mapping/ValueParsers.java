@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
@@ -97,6 +98,11 @@ public final class ValueParsers {
 	
 	public static boolean isKnown(String name) {
 		return PARSERS.containsKey(name);
+	}
+	
+	/** The names mapping tables may reference in the valueParser column. */
+	public static Set<String> names() {
+		return PARSERS.keySet();
 	}
 	
 	/**
@@ -207,6 +213,12 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			FileRef ref = parseFileRef(referenceValue(context.getHeader().getValue()));
+			if (ref.uri == null && ref.name == null) {
+				// Nothing to describe: emit no dangling file node (S36CR-26
+				// review); the empty value itself is the reportable fact.
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
 			boolean hasHashUri = ref.uri != null
 					&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
 							|| ref.uri.startsWith("urn:sha1:"));

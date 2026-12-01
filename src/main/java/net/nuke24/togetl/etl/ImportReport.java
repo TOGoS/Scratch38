@@ -46,6 +46,10 @@ public final class ImportReport {
 	
 	public static final String TSV_HEADER =
 			"kind\tentryType\tfield\tcount\tfirstLocation";
+	/** Comment prefix introducing a source section in report TSV (S36CR-24). */
+	public static final String SECTION_PREFIX = "#source ";
+	/** SECTION_PREFIX value meaning "no source attribution". */
+	public static final String NO_SOURCE = "-";
 	
 	private final Map<String, Row> rows = new TreeMap<String, Row>();
 	private String activeSource = "";
@@ -134,8 +138,8 @@ public final class ImportReport {
 		String lastSource = null;
 		for (Row row : rows.values()) {
 			if (anySource && !row.source.equals(lastSource)) {
-				out.write("#source ");
-				out.write(clean(row.source.isEmpty() ? "-" : row.source));
+				out.write(SECTION_PREFIX);
+				out.write(clean(row.source.isEmpty() ? NO_SOURCE : row.source));
 				out.write('\n');
 				lastSource = row.source;
 			}
@@ -176,9 +180,9 @@ public final class ImportReport {
 				continue;
 			}
 			if (line.startsWith("#")) {
-				if (line.startsWith("#source ")) {
-					String marker = line.substring("#source ".length()).trim();
-					currentSource = "-".equals(marker) ? "" : marker;
+				if (line.startsWith(SECTION_PREFIX)) {
+					String marker = line.substring(SECTION_PREFIX.length()).trim();
+					currentSource = NO_SOURCE.equals(marker) ? "" : marker;
 				}
 				continue;
 			}

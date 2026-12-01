@@ -10,14 +10,19 @@ import java.util.Map;
 /**
  * A lightweight scan of the file-level header block (S36CR-026): the
  * {@code key: value} lines at the top of a TEF document, before the first
- * blank line. {@link TEFReader} streams these to sinks as document headers,
- * but the import command needs a couple of them (dialect, file identity)
- * before choosing a dialect, so this reads just the prefix.
+ * blank line or entry. {@link TEFReader} streams these to sinks as document
+ * headers, but the import command needs a couple of them (dialect, file
+ * identity) before choosing a dialect, so this reads just the prefix.
  *
- * <p>Only simple single-line headers are surfaced here; indented continuation
- * lines end a key's scannable form. First occurrence of a key wins. This is
- * configuration reading, not structure: the authoritative copy of these
- * headers still arrives through {@link TEFSink#documentHeader}.</p>
+ * <p>The block ends exactly where {@link TEFReader} says it does: a truly
+ * empty line (whitespace-only lines are header continuations there) or the
+ * first {@code =entry} line. Indented continuations are appended to the
+ * previous header's value, newline-joined, as the lexer does; a
+ * non-continuation line that cannot be a header ends the scan, since the
+ * authoritative parser rejects such input anyway. First occurrence of a key
+ * wins. This is configuration reading, not structure: the authoritative copy
+ * of these headers still arrives through {@link TEFSink#documentHeader}, and
+ * a test cross-checks the two against the same bytes.</p>
  */
 public final class FileHeaders {
 	private final Map<String, String> values = new LinkedHashMap<String, String>();
@@ -27,7 +32,7 @@ public final class FileHeaders {
 		ByteArrayOutputStream buf = new ByteArrayOutputStream();
 		byte[] block = new byte[4096];
 		int n;
-		while ((n = in.read(block)) > 0) {
+		while ((n = in.read(block)) >= 0) {
 			buf.write(block, 0, n);
 			if (endOfHeaderRegion(buf) >= 0) {
 				break;
@@ -63,6 +68,7 @@ public final class FileHeaders {
 	
 	private static FileHeaders parse(String text) {
 		FileHeaders headers = new FileHeaders();
+		String lastKey = null;
 		int line = 0;
 		for (String raw : text.split("\n", -1)) {
 			line++;
@@ -70,19 +76,29 @@ public final class FileHeaders {
 			if (line == 1 && trimmed.startsWith("\uFEFF")) {
 				trimmed = trimmed.substring(1);
 			}
-			if (trimmed.trim().isEmpty()) {
-				break; // the header block ends at the first blank line
+			if (trimmed.isEmpty()) {
+				break; // a truly empty line ends the block; whitespace-only continues it
 			}
-			if (trimmed.startsWith("#")) {
+			if (trimmed.startsWith("=")) {
+				break; // entries begin; headers from here on belong to the entry
+			}
+			char first = trimmed.charAt(0);
+			if (first == ' ' || first == '\t') {
+				if (lastKey != null) {
+					// continuation: the lexer newline-joins it into the value
+					headers.values.put(lastKey,
+							headers.values.get(lastKey) + "\n" + trimmed.trim());
+				}
+				continue;
+			}
+			if (first == '#') {
 				continue; // sharp lines and comments are directives, not headers
-			}
-			if (Character.isWhitespace(trimmed.charAt(0))) {
-				continue; // continuation of a previous header value
 			}
 			String key = headerKey(trimmed);
 			if (key == null) {
-				continue; // content-shaped line; the real parser will handle it
+				break; // the authoritative parser rejects this line outright
 			}
+			lastKey = key;
 			if (!headers.values.containsKey(key)) {
 				headers.values.put(key, trimmed.substring(key.length() + 1).trim());
 				headers.lineNumbers.put(key, line);

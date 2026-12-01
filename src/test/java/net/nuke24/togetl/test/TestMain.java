@@ -139,6 +139,9 @@ public final class TestMain {
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
 		run("file headers scan", TestMain::testFileHeadersScan);
 		run("source registry", TestMain::testSourceRegistry);
+		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
+		run("asWritten notes", TestMain::testAsWrittenNotes);
+		run("mapping table guards", TestMain::testMappingTableGuards);
 		run("dialect uris", TestMain::testDialectUris);
 		run("source provenance", TestMain::testSourceProvenance);
 		run("multi sink order", TestMain::testMultiSinkOrder);
@@ -769,17 +772,139 @@ public final class TestMain {
 		}
 	}
 	
+	private static void testFileHeadersMatchLexer() throws Exception {
+		// Both implementations must agree on which headers are file-level.
+		String afterEntry =
+				"=part p1\n"
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Hijack\n"
+				+ "\n"
+				+ "body\n";
+		TEFDocument doc = TEFReader.read(DOC, afterEntry.getBytes(StandardCharsets.UTF_8));
+		assertEquals(0, doc.getHeaders().size(), "lexer keeps entry headers out of the file block");
+		assertEquals(null, scanHeadersText(afterEntry).get("togetl:file-id"),
+				"pre-scan agrees: an entry line ends the file-level block");
+		
+		String whitespaceContinues =
+				"key: v\n"
+				+ "   \n"
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Kept\n";
+		TEFDocument wsDoc = TEFReader.read(DOC, whitespaceContinues.getBytes(StandardCharsets.UTF_8));
+		boolean lexerHasIt = false;
+		for (TEFHeader header : wsDoc.getHeaders()) {
+			if ("togetl:file-id".equals(header.getKey())) {
+				lexerHasIt = true;
+			}
+		}
+		check(lexerHasIt, "lexer: a whitespace-only line continues the block");
+		assertEquals("tag:nuke24.net,2026-11:togetl:source:Kept",
+				scanHeadersText(whitespaceContinues).get("togetl:file-id"),
+				"pre-scan sees the same header");
+		
+		String wrapped = "togetl:source-dialect:\n"
+				+ "  tag:nuke24.net,2026-11:togetl:dialect:parts\n"
+				+ "\n"
+				+ "=part p1\n";
+		String fromScan = scanHeadersText(wrapped).get("togetl:source-dialect");
+		check(fromScan != null && fromScan.contains("togetl:dialect:parts"),
+				"pre-scan joins continuation values like the lexer does");
+	}
+	
+	private static net.nuke24.togetl.tef.FileHeaders scanHeadersText(String text) throws Exception {
+		return net.nuke24.togetl.tef.FileHeaders.scan(
+				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+	}
+	
+	private static void testAsWrittenNotes() throws Exception {
+		// The `asWritten=` note is the contract behind AGENTS.md's
+		// "legacy spellings warn, never silently" rule; pin parse + emission.
+		List<String> lines = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"quirk\t${value}\tgeneral:Category\tasWritten=quirk",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\tquirk\told-key\tgeneral:name\tplain\t1\tasWritten=old-key");
+		net.nuke24.togetl.mapping.MappingTable table =
+				net.nuke24.togetl.mapping.MappingTable.parse("dsl-test", lines);
+		assertEquals("quirk", table.entryRule("quirk").getAsWritten(), "entry note parsed");
+		assertEquals("old-key", table.fieldRule("quirk", "old-key").getAsWritten(), "field note parsed");
+		
+		SourceDocument source = SourceDocument.of("https://example.com/dsl.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		MappingTEFDialect dialect = new MappingTEFDialect("dsl-test", table);
+		List<Statement> statements = collect(dialect,
+				"=quirk thing\nold-key: Name\n".getBytes(StandardCharsets.UTF_8), source, report);
+		check(has(statements, "thing", Namespaces.TOGETL_AS_WRITTEN, Literal.of("quirk").toString()),
+				"entry asWritten statement emitted");
+		check(has(statements, "thing", Namespaces.TOGETL_AS_WRITTEN, Literal.of("old-key").toString()),
+				"field asWritten statement emitted");
+		check(reportHas(report, "as-written-entry", "quirk", ""), "entry note reported");
+		check(reportHas(report, "as-written-field", "quirk", "old-key"), "field note reported");
+	}
+	
+	private static void testMappingTableGuards() {
+		// tef:content-type is dialect-handled: a table row for it would be
+		// silently dead, so table loading must refuse it outright.
+		List<String> dead = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"part\t${value}\tgeneral:Category\t",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\t*\ttef:content-type\ttogetl:contentType\tplain\t1\t");
+		try {
+			net.nuke24.togetl.mapping.MappingTable.parse("dead-test", dead);
+			check(false, "mapping tef:content-type should be refused");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("tef:content-type"), "refusal names the header");
+		}
+		// Unknown valueParser names must fail at table load, not at emission.
+		List<String> badParser = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"part\t${value}\tgeneral:Category\t",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\t*\tnum\tgeneral:name\tnumbr\t1\t");
+		try {
+			net.nuke24.togetl.mapping.MappingTable.parse("badparser", badParser);
+			check(false, "unknown valueParser should fail table load");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("numbr"), "unknown parser names the value");
+		}
+		// AGENTS.md: "-ref" representation suffixes must not reach predicates.
+		for (String tableName : Arrays.asList("parts", "namespaces")) {
+			net.nuke24.togetl.mapping.MappingTable table =
+					net.nuke24.togetl.mapping.MappingTable.load(tableName);
+			for (net.nuke24.togetl.mapping.FieldRule rule : table.getFieldRules()) {
+				String local = rule.getPredicate();
+				local = local.substring(local.lastIndexOf(':') + 1);
+				check(!local.endsWith("Ref") && !local.endsWith("-ref"),
+						table.getName() + ": predicate keeps no -ref suffix: " + rule.getPredicate());
+			}
+		}
+	}
+	
 	private static void testDialectUris() {
 		String uri = net.nuke24.togetl.dialect.Dialects.uri("parts");
 		assertEquals("tag:nuke24.net,2026-11:togetl:dialect:parts", uri, "dialect URI shape");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
+		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
+		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("parts"), "resolve accepts a name");
+		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("  " + uri + " "), "resolve trims");
 		try {
 			net.nuke24.togetl.dialect.Dialects.nameForUri("tag:nuke24.net,2026-11:togetl:dialect:nope");
 			check(false, "unknown dialect URI should throw");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("nope"), "unknown dialect URI names the value");
 		}
-		check(net.nuke24.togetl.dialect.Dialects.byName(uri) != null, "byName accepts a URI");
+		try {
+			net.nuke24.togetl.dialect.Dialects.resolve("nope");
+			check(false, "unknown dialect name should throw");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("nope"), "unknown dialect name is reported");
+		}
+		check(net.nuke24.togetl.dialect.Dialects.byName("parts") != null, "byName builds a dialect");
 	}
 	
 	private static void testMultiSinkOrder() throws Exception {
@@ -978,6 +1103,7 @@ public final class TestMain {
 				+ "tags: a, b\n"
 				+ "member-of: p2\n"
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
+				+ "stl-file:\n"
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
 				+ "openscad-rendering-ref: http://example.com/p2700.png\n"
 				+ "openscad-rendering-ref: p2700-render.png\turn:bitprint:DEF\n"
@@ -1010,6 +1136,14 @@ public final class TestMain {
 		String stlResource = "http://3dp-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl";
 		check(has(statements, part, Namespaces.PARTS3D_STL_FILE, stlResource),
 				"stl file resource URL");
+		check(reportHas(report, "empty-value", "part", "stl-file"), "empty fileRef is reported");
+		int stlStatements = 0;
+		for (Statement s : statements) {
+			if (s.getPredicate().equals(Namespaces.PARTS3D_STL_FILE)) {
+				stlStatements++;
+			}
+		}
+		assertEquals(1, stlStatements, "empty fileRef emits no dangling node");
 		check(has(statements, part, Namespaces.PARTS3D_CSG_FILE,
 				"http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.csg"),
 				"non-STL file resource URL stays on wherever-files");
@@ -1172,9 +1306,27 @@ public final class TestMain {
 		StringWriter out = new StringWriter();
 		report.writeTsv(out);
 		
+		// Sections: a sourced report must round-trip its source attribution.
+		ImportReport sourced = new ImportReport();
+		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-import:cafe0000");
+		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.at(4, 1));
+		StringWriter sourcedOut = new StringWriter();
+		sourced.writeTsv(sourcedOut);
+		check(sourcedOut.toString().contains(ImportReport.SECTION_PREFIX
+					+ "tag:nuke24.net,2026-11:togetl:document-import:cafe0000"),
+				"sourced report writes a section marker");
+		List<ImportReport.Row> sourcedBack = ImportReport.readTsv(
+				new StringReader(sourcedOut.toString()), "sourced.tsv");
+		assertEquals(1, sourcedBack.size(), "sourced row count");
+		assertEquals("tag:nuke24.net,2026-11:togetl:document-import:cafe0000",
+				sourcedBack.get(0).getSource(), "section marker round-trips onto the row");
 		List<ImportReport.Row> expected = report.getRows();
 		List<ImportReport.Row> actual = ImportReport.readTsv(
 				new StringReader(out.toString()), "report.tsv");
+		assertEquals("", report.getRows().get(0).getSource().equals(
+					actual.get(0).getSource()) ? "" : "mismatch",
+				"unsourced report keeps empty sources through the round trip");
+
 		assertEquals(expected.size(), actual.size(), "round-trip row count");
 		for (int i = 0; i < expected.size(); i++) {
 			ImportReport.Row expectedRow = expected.get(i);
@@ -1717,10 +1869,7 @@ public final class TestMain {
 		check(read.size() > 0, "import produced statements");
 		
 		List<String> reportLines = Files.readAllLines(report, StandardCharsets.UTF_8);
-		assertEquals(
-				"kind\tentryType\tfield\tcount\tfirstLocation",
-				reportLines.get(0),
-				"report header");
+		assertEquals(ImportReport.TSV_HEADER, reportLines.get(0), "report header");
 		check(reportLines.size() > 1, "report has rows");
 	}
 	
@@ -1782,6 +1931,30 @@ public final class TestMain {
 		check(new String(Files.readAllBytes(plainOut), StandardCharsets.UTF_8)
 						.contains("togetl:sourceFile togetl:source:xyzzy7\n"),
 				"identity derived from filename with extension stripped");
+		
+		// The --source-file-id flag outranks the file's own declaration...
+		Path flagFile = dir.resolve("flagged.tef");
+		Path flagOut = dir.resolve("flagged.togetltsv");
+		Files.write(flagFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:3DPrintingData\n"
+				+ "\n"
+				+ "=part p1\n"
+				+ "name: F\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:source:Namespaces",
+				"--output", flagOut.toString(), flagFile.toString()
+		}), "flag override import exit code");
+		check(new String(Files.readAllBytes(flagOut), StandardCharsets.UTF_8)
+						.contains("togetl:sourceFile togetl:source:Namespaces\n"),
+				"--source-file-id outranks the header declaration");
+		// ...and names one document, so multiple inputs are refused.
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--derive-source-uri=bitprint",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:source:Anything",
+				"--output", dir.resolve("never.togetltsv").toString(),
+				flagFile.toString(), aliasFile.toString()
+		}), "--source-file-id with multiple inputs is a usage error");
+		check(!Files.exists(dir.resolve("never.togetltsv")), "refused run writes nothing");
 		
 		// Registered file-host overrides the suffix heuristics outright.
 		Path music = dir.resolve("musicy.tef");
@@ -1911,7 +2084,7 @@ public final class TestMain {
 			check(!row.getSource().isEmpty(), "sourced row carries its document-import IRI");
 		}
 		assertEquals(2, mysteryRows, "the same unmapped field stays one row per source");
-		check(reportText.contains("#source "), "multi-source reports carry #source section markers");
+		check(reportText.contains(ImportReport.SECTION_PREFIX), "multi-source reports carry #source section markers");
 	}
 	
 	private static void testImportSourceUriSingleInputOnly() throws Exception {
