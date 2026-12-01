@@ -122,7 +122,7 @@ public final class DialectSupport {
 		emit(source, out, none, doc, Namespaces.GENERAL_BYTE_LENGTH,
 				Literal.of(Long.toString(provenance.getByteLength()), Namespaces.XSD_INTEGER));
 		// Stable file-entity identity beside the content-hash version identity
-		// (S36CR-026); the loader groups versions on the sourceFile edge.
+		// (S36CR-026); consumers group versions on the sourceFile edge.
 		if (source.getSourceFileIri() != null) {
 			IRI sourceFile = IRI.of(source.getSourceFileIri());
 			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILE, sourceFile);

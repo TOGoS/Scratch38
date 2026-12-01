@@ -18,11 +18,13 @@ import java.util.Optional;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.Version;
 import net.nuke24.togetl.dialect.Dialects;
+import net.nuke24.togetl.dialect.GenericTEFDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
+import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.etl.SourceProvenance;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.ident.SourceRegistry;
@@ -46,10 +48,11 @@ import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
  */
 public final class ImportCommand {
 	enum SourceURIDerivationMethod {
-		BITPRINT;
+		BITPRINT, SHA1;
 		
 		public static SourceURIDerivationMethod named(String name) {
 			if( "bitprint".equals(name) ) return BITPRINT;
+			if( "sha1".equals(name) ) return SHA1;
 			throw new IllegalArgumentException("No such source URI derivation method: '"+name+"'");
 		}
 	};
@@ -58,7 +61,7 @@ public final class ImportCommand {
 	private String sourceUri;
 	private String sourceFileId;
 	private SourceURIDerivationMethod sourceUriDm;
-	private String dialect = "generic";
+	private String dialect = GenericTEFDialect.NAME;
 	private boolean dialectFromCli;
 	private String reportPath;
 	private SourceRegistry registry = SourceRegistry.empty();
@@ -158,11 +161,6 @@ public final class ImportCommand {
 		}
 		if (sourceUri != null && sourceUriDm != null) {
 			throw new UsageException("--source-uri and --derive-source-uri are mutually exclusive");
-		}
-		// Note: If ever there is more than just 'bitprint', we might consider
-		// centralizing information about digests somewhere.
-		if (sourceUriDm != null && !SourceURIDerivationMethod.BITPRINT.equals(sourceUriDm)) {
-			throw new UsageException("Unknown --derive-source-uri method: " + sourceUriDm);
 		}
 	}
 	
@@ -399,16 +397,29 @@ public final class ImportCommand {
 	
 	private String resolveSourceUri(SourceProvenance provenance) throws IOException {
 		if (sourceUriDm != null) {
-			return provenance.getBitprintUri();
+			// Dispatch on the method: adding an enum member must land here
+			// and be implemented, not silently reuse the bitprint URI.
+			switch (sourceUriDm) {
+				case BITPRINT:
+					return provenance.getBitprintUri();
+				case SHA1:
+					return provenance.getSha1Uri();
+			}
+			throw new IOException("unimplemented --derive-source-uri method: " + sourceUriDm);
 		}
-		if (provenance.getBitprintUri() != null
-				&& sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
+		if (sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
 			if (!sourceUri.equals(provenance.getBitprintUri())) {
 				throw new IOException("source URI does not match the input's bitprint: expected "
 						+ provenance.getBitprintUri() + " but got " + sourceUri);
 			}
+		} else if (sourceUri.startsWith(SHA1Scheme.SHA1URNPREFIX)) {
+			if (!sourceUri.equals(provenance.getSha1Uri())) {
+				throw new IOException("source URI does not match the input's SHA-1: expected "
+						+ provenance.getSha1Uri() + " but got " + sourceUri);
+			}
 		} else {
-			System.err.println("togetl import: warning: source URI is not a bitprint URN ("
+			System.err.println("togetl import: warning: source URI is not a recognized "
+					+ "content-hash URN (urn:bitprint:/urn:sha1:) ("
 					+ sourceUri + "); this may cause problems downstream");
 		}
 		return sourceUri;
@@ -461,19 +472,20 @@ public final class ImportCommand {
 		err.println("Usage: togetl import [options] <file|->...");
 		err.println();
 		err.println("  <file|->...            Source documents (or use --input; - = stdin)");
-		err.println("  --input=<file|->       Source document (repeatable; legacy form)");
-		err.println("  --output=<file|->      TOGETLTSV output (default: -)");
+		err.println("  -i, --input=<file|->   Source document (repeatable; legacy form)");
+		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
-		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint)");
+		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
 		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
 		err.println("                       a file's togetl:source-dialect header decides if unset)");
 		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
 		err.println("  --report=<file>        Write the unmapped-construct report as TSV");
 		err.println();
 		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
-		err.println("or a source document whose syntax the reader gave up on; with");
-		err.println("multiple inputs, no output is written if any input fails), 2 =");
-		err.println("output written, but the source material had syntax errors.");
+		err.println("or a document the reader could not parse; for file outputs a");
+		err.println("failed input means no output at all; a - output keeps whatever");
+		err.println("was streamed before the failure), 2 = output written, but the");
+		err.println("source material had syntax errors worth fixing.");
 	}
 	
 	private static final class CountingSink implements TEFSink {

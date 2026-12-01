@@ -76,11 +76,14 @@ document's section is self-contained), but `--source-uri` is limited to a
 single input since it names one document. Every import needs a source URI,
 given as exactly one of:
 
-- `--derive-source-uri=bitprint`: the source URI is the bitprint of the content.
-  The input is digested before it is parsed.
-- `--source-uri=<uri>`: the source URI is given. If it is a `urn:bitprint:` URN,
-  the importer checks it against the content and fails on a mismatch. Any other
-  URI is accepted with a warning.
+- `--derive-source-uri=bitprint` or `=sha1`: the source URI is a content-hash
+  URN of the given scheme. The input is digested before it is parsed.
+- `--source-uri=<uri>`: the source URI is given. If it is a content-hash URN
+  (`urn:bitprint:` or `urn:sha1:`), the importer checks it against the content
+  and fails on a mismatch. Any other URI is accepted with a warning.
+  
+  A `urn:sha1:` URN is `urn:sha1:` plus the Base32-encoded SHA-1 digest, the
+  same shape `fileRef` values already use for gateway canonicalization.
 
 Source documents may carry a file-level header block: `key: value` lines at
 the top of the file, before the first blank line. Two configure the import:
@@ -103,5 +106,5 @@ has one row per term with `ok`, `undefined`, `proposed`, `unused`, `duplicate`,
 
 `import` exits 0 when clean (warnings do not change that), 2 when the TOGETLTSV
 output was written but the source had syntax errors worth fixing (invalid IRIs,
-unparseable or empty values), and 1 when it could not complete (usage, I/O, or
-a TEF syntax error the reader gave up on).
+unparseable or empty values), and 1 when it could not complete (usage, I/O, or a
+TEF structure the reader could not parse past).

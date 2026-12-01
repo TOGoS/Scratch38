@@ -36,6 +36,7 @@ import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.etl.SourceProvenance;
 import net.nuke24.togetl.hash.Base32;
 import net.nuke24.togetl.hash.BitprintDigest;
+import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.Tiger;
 import net.nuke24.togetl.hash.TigerTree;
@@ -181,6 +182,7 @@ public final class TestMain {
 		run("file-tests", "import writes provenance", TestMain::testImportWritesProvenance);
 		run("file-tests", "import from stdin", TestMain::testImportFromStdin);
 		run("file-tests", "import derives bitprint source", TestMain::testImportDerivesBitprint);
+		run("file-tests", "import derives sha1 source", TestMain::testImportDerivesSha1);
 		run("file-tests", "import rejects mismatched bitprint", TestMain::testImportRejectsMismatchedBitprint);
 		run("file-tests", "import rejects bad source options", TestMain::testImportRejectsBadSourceOptions);
 		
@@ -970,6 +972,14 @@ public final class TestMain {
 		// Tiger-192 test vectors from the Tiger specification.
 		assertEquals("3293ac630c13f0245f92bbb1766e16167a4e58492dde73f3",
 				hex(digest(new Tiger(), new byte[0])), "Tiger of empty input");
+		// SHA-1 reference digests, as urn:sha1 URNs (S36CR-26 batch).
+		assertEquals("urn:sha1:3I42H3S6NNFQ2MSVX7XZKYAYSCX5QBYJ",
+				SHA1Scheme.instance.hashToUri(digest(SHA1Scheme.instance.newDigest(), new byte[0])),
+				"urn:sha1 of empty input");
+		assertEquals("urn:sha1:VGMT4NSHA2AWVOR6EVYXQUGCNSONBWE5",
+				SHA1Scheme.instance.hashToUri(digest(SHA1Scheme.instance.newDigest(),
+						"abc".getBytes(StandardCharsets.UTF_8))),
+				"urn:sha1 of abc");
 		assertEquals("2aab1484e8c158f2bfb8c5ff41b57a525129131c957b5f93",
 				hex(digest(new Tiger(), "abc".getBytes(StandardCharsets.US_ASCII))), "Tiger of abc");
 				
@@ -1105,6 +1115,7 @@ public final class TestMain {
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
 				+ "stl-file:\n"
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
+				+ "csg-file: legacy.csg\turn:sha1:SHA1DIGEST\n"
 				+ "openscad-rendering-ref: http://example.com/p2700.png\n"
 				+ "openscad-rendering-ref: p2700-render.png\turn:bitprint:DEF\n"
 				+ "mystery: value\n"
@@ -1147,6 +1158,9 @@ public final class TestMain {
 		check(has(statements, part, Namespaces.PARTS3D_CSG_FILE,
 				"http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.csg"),
 				"non-STL file resource URL stays on wherever-files");
+		check(has(statements, part, Namespaces.PARTS3D_CSG_FILE,
+				"http://wherever-files.nuke24.net/uri-res/raw/urn:sha1:SHA1DIGEST/legacy.csg"),
+				"urn:sha1 refs canonicalize to the gateway URL too (AGENTS.md)");
 		check(!has(statements, stlResource, Namespaces.GENERAL_FILENAME,
 				Literal.of("p2700.stl").toString()), "canonical file URL does not duplicate filename");
 		check(!has(statements, stlResource, Namespaces.RDF_TYPE,
@@ -1989,6 +2003,39 @@ public final class TestMain {
 		return out.toString().getBytes(StandardCharsets.UTF_8);
 	}
 	
+	private static void testImportDerivesSha1() throws Exception {
+		Path dir = tempDir();
+		Path input = dir.resolve("s1.tef");
+		Path out = dir.resolve("s1.togetltsv");
+		byte[] bytes = "=part p1\nname: One\n".getBytes(StandardCharsets.UTF_8);
+		Files.write(input, bytes);
+		String expected = SHA1Scheme.instance.hashToUri(
+				digest(SHA1Scheme.instance.newDigest(), bytes));
+		
+		assertEquals(0, ImportCommand.run(new String[] {
+					"--dialect", "parts", "--derive-source-uri=sha1",
+					"--output", out.toString(), input.toString()
+		}), "sha1 derivation exit code");
+		String text = new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
+		check(text.contains("togetl:sourceUri data:," + expected),
+				"derived document URI is the urn:sha1 form");
+		check(text.contains("general:sha256"), "remaining provenance unaffected");
+		
+		// An explicit, correct urn:sha1 --source-uri passes validation...
+		Path out2 = dir.resolve("s2.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+					"--dialect", "parts", "--source-uri", expected,
+					"--output", out2.toString(), input.toString()
+		}), "matching explicit sha1 URI accepted");
+		// ...and a wrong one is refused like a wrong bitprint.
+		Path out3 = dir.resolve("s3.togetltsv");
+		assertEquals(1, ImportCommand.run(new String[] {
+					"--dialect", "parts", "--source-uri", "urn:sha1:AAAACAAAAAAA",
+					"--output", out3.toString(), input.toString()
+		}), "mismatched explicit sha1 URI refused");
+		check(!Files.exists(out3), "refused run leaves no output");
+	}
+	
 	private static Path tempDir() throws IOException {
 		Path dir = Files.createTempDirectory("togetl-test");
 		dir.toFile().deleteOnExit();
@@ -2214,8 +2261,13 @@ public final class TestMain {
 		
 		assertEquals(1, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", output.toString(),
-				"--derive-source-uri", "sha1"
+				"--derive-source-uri", "sha512"
 		}), "unknown derive kind exit code");
+		// sha1 is supported as of this batch: a valid method must not reject.
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--input", input.toString(), "--output", dir.resolve("sha1-ok.togetltsv").toString(),
+				"--derive-source-uri", "sha1"
+		}), "sha1 derive kind is accepted");
 		assertEquals(1, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", output.toString(),
 				"--source-uri", "file:///data.tef", "--derive-source-uri", "bitprint"

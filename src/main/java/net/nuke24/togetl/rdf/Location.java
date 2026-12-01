@@ -55,13 +55,6 @@ public final class Location {
 		return new Location(line, column, null, null, null, null);
 	}
 	
-	/** Zero-based line and column. */
-	public static Location atZeroBased(int line, int column) {
-		if (line < 0) throw new IllegalArgumentException("line must be >= 0");
-		if (column < 0) throw new IllegalArgumentException("column must be >= 0");
-		return at(line + 1, column + 1);
-	}
-	
 	/** One-based line and column span. */
 	public static Location span(int line, int column, int endLine, int endColumn) {
 		checkPositive(line, "line");
@@ -71,7 +64,7 @@ public final class Location {
 		return new Location(line, column, endLine, endColumn, null, null);
 	}
 	
-	public static Location byteOffset(long offset) {
+	private static Location byteOffset(long offset) {
 		if (offset < 0) throw new IllegalArgumentException("offset must be >= 0");
 		return new Location(null, null, null, null, Long.valueOf(offset), null);
 	}
@@ -121,54 +114,6 @@ public final class Location {
 	
 	public boolean isNone() {
 		return this == NONE;
-	}
-	
-	public boolean isLineColumn() {
-		return line != null;
-	}
-	
-	public boolean isByteOffset() {
-		return byteOffset != null;
-	}
-	
-	public int getLine() {
-		requireLineColumn();
-		return line.intValue();
-	}
-	
-	public int getColumn() {
-		requireLineColumn();
-		return column.intValue();
-	}
-	
-	public int getEndLine() {
-		requireLineColumn();
-		if (endLine == null) throw new IllegalStateException("Location has no end line");
-		return endLine.intValue();
-	}
-	
-	public int getEndColumn() {
-		requireLineColumn();
-		if (endColumn == null) throw new IllegalStateException("Location has no end column");
-		return endColumn.intValue();
-	}
-	
-	public long getByteOffset() {
-		if (byteOffset == null) throw new IllegalStateException("Location has no byte offset");
-		return byteOffset.longValue();
-	}
-	
-	public long getEndByteOffset() {
-		if (endByteOffset == null) throw new IllegalStateException("Location has no end byte offset");
-		return endByteOffset.longValue();
-	}
-	
-	public boolean hasSpan() {
-		return endLine != null || endByteOffset != null;
-	}
-	
-	private void requireLineColumn() {
-		if (line == null) throw new IllegalStateException("Location is not line/column based");
 	}
 	
 	@Override

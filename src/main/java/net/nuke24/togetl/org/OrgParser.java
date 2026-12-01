@@ -68,7 +68,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private OrgHeading currentHeading;
 	private int headingIndex = -1;
 	private OrgTable currentTable;
-	// Affiliated keywords (S36CR-016, proven in Scratchier46-C15005): NAME/
+	// Affiliated keywords (S36CR-016): NAME/
 	// TBLNAME/CAPTION/LABEL/ATTR_* describe the element starting on the
 	// immediately following line; a blank line or any other content breaks
 	// the adjacency. TBLNAME is a legacy synonym of NAME.
@@ -139,7 +139,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			if (inDrawer) {
 				// A heading opens its section regardless; report the unclosed
 				// drawer and keep parsing so one run lists every such problem
-				// (S36CR-016, harvest from Scratchier46-C15005).
+				// (S36CR-016).
 				diagnostics.add(new OrgDiagnostic(drawerLine, unclosedDrawerMessage(drawerName)));
 			}
 			currentHeading = parseHeading(headingMatch, lineNumber);

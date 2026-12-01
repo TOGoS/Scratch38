@@ -29,18 +29,13 @@ public final class LLChunkMerger implements Function<DucerChunk<Chunk[]>, DucerS
 	
 	public static final DucerState2<Chunk[], Chunk[]> FULL =
 			new DucerState2<Chunk[], Chunk[]>(
-					new LLChunkMerger(null, true), EMPTY_OPEN_INPUT, EMPTY_OPEN_OUTPUT);
+					new LLChunkMerger(null), EMPTY_OPEN_INPUT, EMPTY_OPEN_OUTPUT);
 					
-	public static final DucerState2<Chunk[], Chunk[]> HEADERS_ONLY =
-			new DucerState2<Chunk[], Chunk[]>(
-					new LLChunkMerger(null, false), EMPTY_OPEN_INPUT, EMPTY_OPEN_OUTPUT);
-					
-	private final Chunk previousChunk;
-	private final boolean mergeContentChunks;
 	
-	private LLChunkMerger(Chunk previousChunk, boolean mergeContentChunks) {
+	private final Chunk previousChunk;
+	
+	private LLChunkMerger(Chunk previousChunk) {
 		this.previousChunk = previousChunk;
-		this.mergeContentChunks = mergeContentChunks;
 	}
 	
 	private Chunk merge(Chunk a, Chunk b) {
@@ -55,7 +50,7 @@ public final class LLChunkMerger implements Function<DucerChunk<Chunk[]>, DucerS
 					((HeaderValuePiece) a).data + ((HeaderValuePiece) b).data,
 					TEFSpan.join(a.getSpan(), b.getSpan()));
 		}
-		if (mergeContentChunks && a instanceof ContentPiece && b instanceof ContentPiece) {
+		if (a instanceof ContentPiece && b instanceof ContentPiece) {
 			return new ContentPiece(
 					ArrayUtil.concat(((ContentPiece) a).data, 0, ((ContentPiece) b).data),
 					TEFSpan.join(a.getSpan(), b.getSpan()));
@@ -97,7 +92,7 @@ public final class LLChunkMerger implements Function<DucerChunk<Chunk[]>, DucerS
 			previous = null;
 		}
 		return new DucerState2<Chunk[], Chunk[]>(
-				new LLChunkMerger(previous, mergeContentChunks),
+				new LLChunkMerger(previous),
 				input.isEnd() ? EMPTY_CLOSED_INPUT : EMPTY_OPEN_INPUT,
 				new DucerChunk<Chunk[]>(merged.toArray(new Chunk[merged.size()]), input.isEnd()));
 	}

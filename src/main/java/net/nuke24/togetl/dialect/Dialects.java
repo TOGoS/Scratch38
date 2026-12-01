@@ -27,14 +27,12 @@ public final class Dialects {
 	}
 	
 	public static TEFDialect byName(String name) {
+		// Every registered name other than generic is a mappings/<name>.tsv table.
 		if (GenericTEFDialect.NAME.equals(name)) {
 			return new GenericTEFDialect();
 		}
-		if (PARTS.equals(name)) {
-			return new MappingTEFDialect(PARTS, MappingTable.load(PARTS));
-		}
-		if (NAMESPACES.equals(name)) {
-			return new MappingTEFDialect(NAMESPACES, MappingTable.load(NAMESPACES));
+		if (PARTS.equals(name) || NAMESPACES.equals(name)) {
+			return new MappingTEFDialect(name, MappingTable.load(name));
 		}
 		throw new IllegalArgumentException(
 				"Unknown dialect: " + name + " (expected one of " + NAMES + ")");

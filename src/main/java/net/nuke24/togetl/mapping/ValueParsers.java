@@ -11,6 +11,7 @@ import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
+import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
@@ -27,9 +28,9 @@ public final class ValueParsers {
 	// - `picture-files` for images in general
 	// - `3dp-files` for STLs, G-code (but not renderings; those go in `picture-files`)
 	// - `wherever-files` as a default for anything else
-	// Only hosts whose suffixes actually appear in sources are wired up so
-	// far (S36CR-20, S36CR-22); G-code can join `3dp-files` once G-code
-	// fileRefs appear, and music-files waits on a music source document.
+	// Wired up now: 3dp-files (stl) and picture-files (image suffixes).
+	// music-files is chosen per-source via the registry file-host, not by suffix;
+	// G-code can join `3dp-files` when such fileRefs appear.
 	private static final String WHEREVER_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
 	private static final String THREEDP_GATEWAY_PREFIX = "http://3dp-files.nuke24.net/uri-res/raw/";
 	private static final String PICTURE_GATEWAY_PREFIX = "http://picture-files.nuke24.net/uri-res/raw/";
@@ -37,8 +38,9 @@ public final class ValueParsers {
 	private static final String[] IMAGE_SUFFIXES = {
 			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
 	};
-	// Any *-files-style uri-res gateway host counts as canonical, including
-	// registry-declared hosts (S36CR-026) not known to this class.
+	// Any uri-res gateway on nuke24.net counts as canonical, including
+	// registry hosts (S36CR-026) not named below; hosts are validated at
+	// registry load (SourceRegistry), so this need not enumerate them.
 	private static final Pattern GATEWAY_URI_PATTERN = Pattern.compile(
 			"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
 	private static final Map<String, ValueParser> PARSERS = new LinkedHashMap<String, ValueParser>();
@@ -221,7 +223,7 @@ public final class ValueParsers {
 			}
 			boolean hasHashUri = ref.uri != null
 					&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
-							|| ref.uri.startsWith("urn:sha1:"));
+							|| ref.uri.startsWith(SHA1Scheme.SHA1URNPREFIX));
 			boolean hasName = ref.name != null && !ref.name.isEmpty();
 			Node object;
 			if (ref.uri != null && isAcceptableIri(ref.uri)) {

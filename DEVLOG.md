@@ -231,3 +231,83 @@ are used as-is without warnings.
 For the loader/browser (Scratchier46): group/dedupe revisions on the
 togetl:sourceFile edge, keep-latest by load order — no stream-side
 timestamps needed, preserving import byte-determinism.
+
+## 2026-12-01 - Two-agent review of todos-20261130; consensus fixes applied - Master Qwen
+
+Ran the cross-examination review (TSoft40/2026/ai-coding/review-prompts.md):
+a subtraction auditor and a change-simulation reviewer over b95b55e..HEAD.
+Both agreed the tree's shape is good; findings merged into:
+
+Applied (this + two preceding commits), receipt-backed:
+- FileHeaders pre-scan now matches the lexer's header-block boundaries
+  exactly (entry line ends the block; whitespace-only lines continue it;
+  continuations newline-join). The old mismatch let an entry-scoped
+  `togetl:file-id` hijack document identity and let a wrapped
+  `togetl:source-dialect` silently downgrade to generic. Cross-checked by
+  a shared-bytes test.
+- `--source-uri`- and filename-derived identities now pass through registry
+  alias canonicalization (a header-less revision of namespaces.tef now
+  groups with `source:Namespaces`); unknown-declaration warning only fires
+  when a registry exists.
+- Dialects: new `resolve()` is the single name-or-URI home; the file header
+  accepts names as well as URIs; byName URI branch removed; the two
+  file-level config keys are constants on Dialects; mapping dialects consume
+  only those exact keys (a typo'd `togetl:file-idd` now reports unmapped).
+- Media-type grammar moved into Literal (`normalizeMediaType`): RFC-style
+  "text/plain; charset=utf-8" normalizes instead of being rejected with a
+  false exit-2, and the factory throws rather than emitting an
+  unround-trippable token.
+- Empty fileRef values report EMPTY_VALUE and emit no dangling node.
+- MappingTable refuses rows with unknown valueParser names or a
+  tef:content-type rule (previously silently dead; `make` is the guard).
+- VocabularyReport: deprecated-status branch reordered so DEPRECATED is
+  reachable.
+- Deleted verified-dead surface (net ~165 lines, byte-identical demo
+  artifacts): DucerUtil, HashURIScheme + newDigest, HEADERS_ONLY,
+  TEFDocument.getDirective, Identifiers.documentKey, unused Location
+  getters, unused ValueParserContext getters, redundant derive-method check.
+- Docs: AGENTS general:sha256 fix + full identity precedence + urn:sha1 in
+  the canonicalization note (now tested); CONTRIBUTING known-typo sentence
+  aligned to warn-then-normalize; exit-1 vs exit-2 wording disambiguated
+  ("could not parse" vs "syntax errors worth fixing"); vocab accepts
+  positional streams; -i/-o documented; domain.tef gains the .265 part
+  namespace home.
+
+Deferred to owner (the disagreement/decision bucket):
+- Namespaces constant "catalog" stance (~20 constants unused by code but
+  mirroring vocab terms).
+- EntryRule's unused ${ordinal}/${document}/${documentHash}/${header:}
+  template expansions (DSL capability vs dead code).
+- Cardinality "?" — documented, unimplemented distinction from "1".
+- MultiSink — production-dead but test-covered; keep-with-test or delete.
+- togetl:asWritten's three meanings (entry-key note, field-key note,
+  invalid-value echo) incl. the literal+asWritten duplication.
+- Whether the VocabularyReport hand-list should be replaced by feeding a
+  generic-dialect stream into `togetl vocab` in the Makefile.
+
+## 2026-12-01 - Review-deletion rollback: HashURIScheme stays - TOGoS/Master Qwen
+
+The review sweep deleted HashURIScheme + BitprintScheme.newDigest as
+"single-implementation ceremony"; the owner overruled: the interface names
+a load-bearing conceptual slot ("the hash scheme is swappable") even with
+one implementation, so both are restored. Its javadoc now says so, which
+is the difference between dead abstraction and model documentation.
+
+Related audit: the removed redundant `!BITPRINT.equals(sourceUriDm)` parse
+check was genuinely unreachable (named() rejects everything else), but the
+downstream `resolveSourceUri` did assume bitprint
+(`if (dm != null) return getBitprintUri()`). It now switches on the enum,
+so a future second derivation method fails loudly there instead of
+silently minting bitprint URIs under a different name.
+
+## 2026-12-01 - sha1 source URI derivation; HashURIScheme earns its keep - TOGoS/Master Qwen
+
+Added `--derive-source-uri=sha1`, deriving `urn:sha1:` + Base32(SHA-1) —
+the URN shape fileRef canonicalization already accepts. This is the
+permanently-legitimate second implementation of HashURIScheme and the
+first real exercise of the SourceURIDerivationMethod switch: explicit
+`--source-uri=urn:sha1:...` values are now validated against the content
+like bitprint ones (mismatch = exit 1, no output; other URNs still just
+warn). SourceProvenance computes SHA-1 alongside bitprint/sha256 as it
+streams. ValueParsers' literal "urn:sha1:" moved onto the new
+SHA1Scheme.SHA1URNPREFIX constant so the prefix has one home.

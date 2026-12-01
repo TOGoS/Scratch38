@@ -44,7 +44,7 @@ public final class Identifiers {
 	/**
 	 * The document IRI is the source URI itself, so a document's identity is its
 	 * source URI: the bitprint of its content when that is derived, or the URI
-	 * given explicitly. The content hash is also recorded as {@code togetl:sha256}.
+	 * given explicitly. The content hash is also recorded as {@code general:sha256}.
 	 */
 	public static String documentIri(String source) {
 		if (source == null || source.isEmpty()) {
@@ -110,21 +110,15 @@ public final class Identifiers {
 		if( (m =   P_PARTNAME_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
 		}
-		throw new IllegalArgumentException("Don't know how tu URN-ify '"+shortName+"'");
+		throw new IllegalArgumentException("Don't know how to URN-ify '"+shortName+"'");
 	}
 	
-	/** The part of a minted IRI after the common prefix, used to scope blank nodes. */
-	public static String documentKey(String documentIri) {
+	/** A short hash of the document IRI, safe for use in blank node labels. */
+	public static String documentHash(String documentIri) {
 		if (documentIri == null || documentIri.isEmpty()) {
 			throw new IllegalArgumentException("documentIri must not be empty");
 		}
-		return documentIri;
-	}
-	
-	/** The hash segment of a document IRI, safe for use in blank node labels. */
-	public static String documentHash(String documentIri) {
-		String key = documentKey(documentIri);
-		return shortSha256(key.getBytes(StandardCharsets.UTF_8));
+		return shortSha256(documentIri.getBytes(StandardCharsets.UTF_8));
 	}
 	
 	public static String sha256(byte[] bytes) {
