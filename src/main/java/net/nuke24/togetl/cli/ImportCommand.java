@@ -18,6 +18,7 @@ import java.util.Optional;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.Version;
 import net.nuke24.togetl.dialect.Dialects;
+import net.nuke24.togetl.dialect.GenericTEFDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
@@ -58,7 +59,7 @@ public final class ImportCommand {
 	private String sourceUri;
 	private String sourceFileId;
 	private SourceURIDerivationMethod sourceUriDm;
-	private String dialect = "generic";
+	private String dialect = GenericTEFDialect.NAME;
 	private boolean dialectFromCli;
 	private String reportPath;
 	private SourceRegistry registry = SourceRegistry.empty();
@@ -456,8 +457,8 @@ public final class ImportCommand {
 		err.println("Usage: togetl import [options] <file|->...");
 		err.println();
 		err.println("  <file|->...            Source documents (or use --input; - = stdin)");
-		err.println("  --input=<file|->       Source document (repeatable; legacy form)");
-		err.println("  --output=<file|->      TOGETLTSV output (default: -)");
+		err.println("  -i, --input=<file|->   Source document (repeatable; legacy form)");
+		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint)");
 		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
@@ -466,9 +467,10 @@ public final class ImportCommand {
 		err.println("  --report=<file>        Write the unmapped-construct report as TSV");
 		err.println();
 		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
-		err.println("or a source document whose syntax the reader gave up on; with");
-		err.println("multiple inputs, no output is written if any input fails), 2 =");
-		err.println("output written, but the source material had syntax errors.");
+		err.println("or a document the reader could not parse; for file outputs a");
+		err.println("failed input means no output at all; a - output keeps whatever");
+		err.println("was streamed before the failure), 2 = output written, but the");
+		err.println("source material had syntax errors worth fixing.");
 	}
 	
 	private static final class CountingSink implements TEFSink {

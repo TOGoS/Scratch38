@@ -44,7 +44,7 @@ public final class Identifiers {
 	/**
 	 * The document IRI is the source URI itself, so a document's identity is its
 	 * source URI: the bitprint of its content when that is derived, or the URI
-	 * given explicitly. The content hash is also recorded as {@code togetl:sha256}.
+	 * given explicitly. The content hash is also recorded as {@code general:sha256}.
 	 */
 	public static String documentIri(String source) {
 		if (source == null || source.isEmpty()) {
@@ -110,7 +110,7 @@ public final class Identifiers {
 		if( (m =   P_PARTNAME_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
 		}
-		throw new IllegalArgumentException("Don't know how tu URN-ify '"+shortName+"'");
+		throw new IllegalArgumentException("Don't know how to URN-ify '"+shortName+"'");
 	}
 	
 	/** A short hash of the document IRI, safe for use in blank node labels. */

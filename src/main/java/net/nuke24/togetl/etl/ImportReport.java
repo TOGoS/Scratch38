@@ -37,11 +37,11 @@ public final class ImportReport {
 	public static final String UNKNOWN_SOURCE_FILE = "unknown-source-file";
 	public static final String UNKNOWN_DIALECT = "unknown-dialect";
 	
-	// Kinds that mean the source material is malformed, as opposed to soft
-	// warnings about unmapped or legacy fields. The import exit code
-	// distinguishes them: syntax errors yield 2, warnings stay 0.
-	// (S36CR-016 discussion: error vs. give-up are orthogonal.)
-	private static final Set<String> SYNTAX_ERROR_KINDS = new HashSet<String>(Arrays.asList(
+	// Kinds meaning a source *value* was malformed but parseable past, as
+	// opposed to a structural parse failure (which gives up on the document)
+	// or soft warnings (unmapped/legacy fields). Value defects yield exit 2;
+	// warnings stay 0 (error and give-up are orthogonal).
+	private static final Set<String> VALUE_DEFECT_KINDS = new HashSet<String>(Arrays.asList(
 			INVALID_IRI, UNPARSED_VALUE, EMPTY_VALUE));
 	
 	public static final String TSV_HEADER =
@@ -63,11 +63,11 @@ public final class ImportReport {
 		activeSource = source == null ? "" : source;
 	}
 	
-	/** Total occurrences of rows indicating syntax errors in the source. */
+	/** Total occurrences of rows indicating value defects in the source. */
 	public int getSyntaxErrorCount() {
 		int total = 0;
 		for (Row row : rows.values()) {
-			if (SYNTAX_ERROR_KINDS.contains(row.getKind())) {
+			if (VALUE_DEFECT_KINDS.contains(row.getKind())) {
 				total += row.getCount();
 			}
 		}

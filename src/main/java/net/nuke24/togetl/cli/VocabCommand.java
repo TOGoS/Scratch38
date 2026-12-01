@@ -86,8 +86,10 @@ public final class VocabCommand {
 				inputs.add(value != null ? value : next(args, ++i, key));
 			} else if ("--report".equals(key)) {
 				reportPath = value != null ? value : next(args, ++i, key);
-			} else {
+			} else if (arg.startsWith("-")) {
 				throw new UsageException("Unknown option: " + arg);
+			} else {
+				inputs.add(arg);
 			}
 		}
 	}
@@ -190,11 +192,11 @@ public final class VocabCommand {
 	}
 	
 	public static void usage(java.io.PrintStream err) {
-		err.println("Usage: togetl vocab [options]");
+		err.println("Usage: togetl vocab [options] [stream.togetltsv...]");
 		err.println();
 		err.println("  --mapping <name|file>  Mapping table (default: all mappings/*.tsv)");
 		err.println("  --vocab <file>         Vocabulary TEF file (default: all vocab/*.tef)");
-		err.println("  --input <file>         TOGETLTSV stream whose terms are also checked");
+		err.println("  --input <file>         (or as bare positional arguments) streams to check");
 		err.println("  --report <file|->      Write the report as TSV (default: -)");
 		err.println();
 		err.println("Exits non-zero when a mapping references an undefined term.");

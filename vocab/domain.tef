@@ -124,3 +124,9 @@ short-description: items (physical objects) in TOGoS's Workspool
 All WS*- shorthand references (WSITEM-, WSTASK-, WSBATCH-, WSPROJECT-,
 WSTYPE-) expand to identifiers in this namespace. In TOGETLTSV streams,
 the alias 'wsitem:' abbreviates it. See S36CR-012.
+
+=namespace urn:oid:1.3.6.1.4.1.44848.265.
+short-description: 3D-printable part designs
+ Identifiers.shortNameToUri expands p* to .265.<n>, gfm* to .265.<500+n>,
+ and bt* to .265.<600+n>; the alias '3dparts:parts' would collide with the
+ tag-URI vocabulary namespace, so no short alias is defined.

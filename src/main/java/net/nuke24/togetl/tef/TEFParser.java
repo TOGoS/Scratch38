@@ -98,10 +98,11 @@ public final class TEFParser
 	
 	/**
 	 * A compact header is one written as "key:value" with no space after the
-	 * colon. The TEF spec requires the space, but music.txt uses the compact
-	 * form for x-rdf-subject. Only accept it when the key has no whitespace and
-	 * the value looks URI-like (contains a colon); otherwise the line is more
-	 * likely content that lost its preceding blank line.
+	 * colon. The TEF spec requires the space, and this parser rejects compact
+	 * headers; the shape test only picks the error message. When the key has no
+	 * whitespace and the value looks URI-like (contains a colon), "missing
+	 * space after the header colon" is the likelier diagnosis; otherwise the
+	 * line reads as content that lost its preceding blank line.
 	 */
 	private static boolean looksLikeTightHeader(byte[] remaining, int start, int colon) {
 		if (colon <= start) {

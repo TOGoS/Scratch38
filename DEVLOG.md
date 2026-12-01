@@ -231,3 +231,56 @@ are used as-is without warnings.
 For the loader/browser (Scratchier46): group/dedupe revisions on the
 togetl:sourceFile edge, keep-latest by load order — no stream-side
 timestamps needed, preserving import byte-determinism.
+
+## 2026-12-01 - Two-agent review of todos-20261130; consensus fixes applied - Master Qwen
+
+Ran the cross-examination review (TSoft40/2026/ai-coding/review-prompts.md):
+a subtraction auditor and a change-simulation reviewer over b95b55e..HEAD.
+Both agreed the tree's shape is good; findings merged into:
+
+Applied (this + two preceding commits), receipt-backed:
+- FileHeaders pre-scan now matches the lexer's header-block boundaries
+  exactly (entry line ends the block; whitespace-only lines continue it;
+  continuations newline-join). The old mismatch let an entry-scoped
+  `togetl:file-id` hijack document identity and let a wrapped
+  `togetl:source-dialect` silently downgrade to generic. Cross-checked by
+  a shared-bytes test.
+- `--source-uri`- and filename-derived identities now pass through registry
+  alias canonicalization (a header-less revision of namespaces.tef now
+  groups with `source:Namespaces`); unknown-declaration warning only fires
+  when a registry exists.
+- Dialects: new `resolve()` is the single name-or-URI home; the file header
+  accepts names as well as URIs; byName URI branch removed; the two
+  file-level config keys are constants on Dialects; mapping dialects consume
+  only those exact keys (a typo'd `togetl:file-idd` now reports unmapped).
+- Media-type grammar moved into Literal (`normalizeMediaType`): RFC-style
+  "text/plain; charset=utf-8" normalizes instead of being rejected with a
+  false exit-2, and the factory throws rather than emitting an
+  unround-trippable token.
+- Empty fileRef values report EMPTY_VALUE and emit no dangling node.
+- MappingTable refuses rows with unknown valueParser names or a
+  tef:content-type rule (previously silently dead; `make` is the guard).
+- VocabularyReport: deprecated-status branch reordered so DEPRECATED is
+  reachable.
+- Deleted verified-dead surface (net ~165 lines, byte-identical demo
+  artifacts): DucerUtil, HashURIScheme + newDigest, HEADERS_ONLY,
+  TEFDocument.getDirective, Identifiers.documentKey, unused Location
+  getters, unused ValueParserContext getters, redundant derive-method check.
+- Docs: AGENTS general:sha256 fix + full identity precedence + urn:sha1 in
+  the canonicalization note (now tested); CONTRIBUTING known-typo sentence
+  aligned to warn-then-normalize; exit-1 vs exit-2 wording disambiguated
+  ("could not parse" vs "syntax errors worth fixing"); vocab accepts
+  positional streams; -i/-o documented; domain.tef gains the .265 part
+  namespace home.
+
+Deferred to owner (the disagreement/decision bucket):
+- Namespaces constant "catalog" stance (~20 constants unused by code but
+  mirroring vocab terms).
+- EntryRule's unused ${ordinal}/${document}/${documentHash}/${header:}
+  template expansions (DSL capability vs dead code).
+- Cardinality "?" — documented, unimplemented distinction from "1".
+- MultiSink — production-dead but test-covered; keep-with-test or delete.
+- togetl:asWritten's three meanings (entry-key note, field-key note,
+  invalid-value echo) incl. the literal+asWritten duplication.
+- Whether the VocabularyReport hand-list should be replaced by feeding a
+  generic-dialect stream into `togetl vocab` in the Makefile.

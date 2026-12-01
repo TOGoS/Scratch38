@@ -103,5 +103,5 @@ has one row per term with `ok`, `undefined`, `proposed`, `unused`, `duplicate`,
 
 `import` exits 0 when clean (warnings do not change that), 2 when the TOGETLTSV
 output was written but the source had syntax errors worth fixing (invalid IRIs,
-unparseable or empty values), and 1 when it could not complete (usage, I/O, or
-a TEF syntax error the reader gave up on).
+unparseable or empty values), and 1 when it could not complete (usage, I/O, or a
+TEF structure the reader could not parse past).

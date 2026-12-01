@@ -1105,6 +1105,7 @@ public final class TestMain {
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
 				+ "stl-file:\n"
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
+				+ "csg-file: legacy.csg\turn:sha1:SHA1DIGEST\n"
 				+ "openscad-rendering-ref: http://example.com/p2700.png\n"
 				+ "openscad-rendering-ref: p2700-render.png\turn:bitprint:DEF\n"
 				+ "mystery: value\n"
@@ -1147,6 +1148,9 @@ public final class TestMain {
 		check(has(statements, part, Namespaces.PARTS3D_CSG_FILE,
 				"http://wherever-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.csg"),
 				"non-STL file resource URL stays on wherever-files");
+		check(has(statements, part, Namespaces.PARTS3D_CSG_FILE,
+				"http://wherever-files.nuke24.net/uri-res/raw/urn:sha1:SHA1DIGEST/legacy.csg"),
+				"urn:sha1 refs canonicalize to the gateway URL too (AGENTS.md)");
 		check(!has(statements, stlResource, Namespaces.GENERAL_FILENAME,
 				Literal.of("p2700.stl").toString()), "canonical file URL does not duplicate filename");
 		check(!has(statements, stlResource, Namespaces.RDF_TYPE,

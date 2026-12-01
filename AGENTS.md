@@ -54,12 +54,12 @@ Some specific cases:
   that is part of the 'provenance metadata' that is represented at a lower level (first two columns) in the TOGETLTSV stream.
 - A document is identified by its source URI. That is either the bitprint of its content
   (`--derive-source-uri=bitprint`) or a URI given explicitly (`--source-uri=<uri>`); the document
-  IRI is the source URI itself. `togetl:sha256` is recorded as provenance.
+  IRI is the source URI itself. `general:sha256` is recorded as provenance.
 - Above that version identity sits the stable source-file entity (S36CR-026): imports
   link the document to `togetl:sourceFile` (a `tag:nuke24.net,2026-11:togetl:source:<Name>`
   IRI, registered with aliases and an optional `file-host` in `vocab/sources.tef`),
-  preferring an explicit declaration (`--source-file-id` flag or a file-level
-  `togetl:file-id:` header) over a filename-derived default, and record
+  resolved by precedence: `--source-file-id` flag > file-level `togetl:file-id:`
+  header > explicit `--source-uri` > extension-stripped filename, and record
   `togetl:sourceFilename` as identity evidence.
 - For `fileRef` values with `filename + urn:bitprint:*`, importer canonicalizes to:
   `http://<files-host>.nuke24.net/uri-res/raw/<urn>/<filename>`, where the host is
