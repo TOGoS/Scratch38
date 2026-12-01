@@ -854,6 +854,7 @@ public final class TestMain {
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
 				+ "openscad-rendering-ref: http://example.com/p2700.png\n"
+				+ "openscad-rendering-ref: p2700-render.png\turn:bitprint:DEF\n"
 				+ "mystery: value\n"
 				+ "tef:content-type: text/org\n"
 				+ "\n"
@@ -892,6 +893,9 @@ public final class TestMain {
 				Namespaces.TOGETL_FILE.toString()), "canonical file URL does not duplicate file type");
 		check(has(statements, part, Namespaces.PARTS3D_OPENSCAD_RENDERING,
 				"http://example.com/p2700.png"), "rendering reference");
+		check(has(statements, part, Namespaces.PARTS3D_OPENSCAD_RENDERING,
+				"http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:DEF/p2700-render.png"),
+				"image fileRef URL goes to picture-files");
 		check(has(statements, part, Namespaces.RDFS_COMMENT,
 				Literal.of("A part.\n", null, "text/org").toString()),
 				"content becomes a comment carrying the declared media type");

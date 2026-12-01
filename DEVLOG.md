@@ -163,3 +163,13 @@ verbatim re-emission, whole-drawer demotion/replay -- that machinery is
 for a round-trip editor, not a data extractor. The two corpus findings
 there (3DPrintingLog.org L12541 doubled :PROPERTIES:, L17661 Z_OFFSET
 missing a colon) still want fixing in the source doc.
+
+## 2026-11-30 - S36CR-22: image fileRefs on picture-files - Master Qwen
+
+Extended the S36CR-20 gateway-host heuristic: fileRef values whose
+filename ends in an obvious image suffix (.png .jpg .jpeg .gif .webp
+.svg .bmp .tif .tiff) now canonicalize to `picture-files.nuke24.net`.
+Motivating case: `openscad-rendering-ref: p1489.png <bitprint>` landing
+on wherever-files; renderings were already earmarked for picture-files
+in the ValueParsers comment. wherever-files now only holds `.csg` and
+`.scad` in the demo import (gcode could join 3dp-files when it appears).
