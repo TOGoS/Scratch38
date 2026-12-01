@@ -39,3 +39,9 @@ or give it explicitly with ~?type=...~ (see ~PHPN2R/lib/TOGoS/PHPN2R/Server.php~
 
 Requested in conversation 2026-11-30 (p1489.png rendering was landing on
 wherever-files). Follow-up to S36CR-20's extension-based host split.
+
+** DONE S36CR-24 - Positional source files for `togetl import`
+
+Requested in conversation 2026-12-01: bare file arguments (and `-` for
+stdin) so multi-file runs don't need flag/value pairing; prerequisite
+for per-file config living in the files themselves (S36CR-26).

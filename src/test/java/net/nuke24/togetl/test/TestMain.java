@@ -166,6 +166,9 @@ public final class TestMain {
 		run("file-tests", "import leaves no output on syntax error", TestMain::testImportNoOutputOnError);
 		run("file-tests", "import syntax error exits 2", TestMain::testImportSyntaxErrorExitCode2);
 		run("file-tests", "import warning keeps exit 0", TestMain::testImportWarningDoesNotChangeExitCode);
+		run("file-tests", "import positional inputs", TestMain::testImportPositionalInputs);
+		run("file-tests", "import --source-uri single input only", TestMain::testImportSourceUriSingleInputOnly);
+		run("file-tests", "import continues past fatal file", TestMain::testImportContinuesPastFatalFile);
 		run("file-tests", "import rejects --tolerance", TestMain::testImportRejectsTolerance);
 		run("file-tests", "import writes provenance", TestMain::testImportWritesProvenance);
 		run("file-tests", "import from stdin", TestMain::testImportFromStdin);
@@ -1656,6 +1659,75 @@ public final class TestMain {
 				"--output", output.toString(),
 				"--source-uri", "file:///unmapped.tef"
 		}), "unmapped-field warning must not change the exit code");
+	}
+	
+	private static void testImportPositionalInputs() throws Exception {
+		Path dir = tempDir();
+		Path first = dir.resolve("first.tef");
+		Path second = dir.resolve("second.tef");
+		Path out = dir.resolve("two.togetltsv");
+		Path report = dir.resolve("two.report.tsv");
+		Files.write(first, "=part p1\nname: First\nmystery: a\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(second, "=part p2\nname: Second\nmystery: b\n".getBytes(StandardCharsets.UTF_8));
+		
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--dialect", "parts",
+				"--derive-source-uri=bitprint",
+				"--output", out.toString(),
+				"--report", report.toString(),
+				first.toString(),
+				second.toString()
+		}), "bare positional inputs accepted");
+		
+		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(
+				new String(Files.readAllBytes(out), StandardCharsets.UTF_8)));
+		check(has(read, Namespaces.PARTS3D_PARTS_NS + "1", Namespaces.GENERAL_NAME, "data:,First"),
+				"first document imported");
+		check(has(read, Namespaces.PARTS3D_PARTS_NS + "2", Namespaces.GENERAL_NAME, "data:,Second"),
+				"second document imported");
+		
+		String reportText = new String(Files.readAllBytes(report), StandardCharsets.UTF_8);
+		List<ImportReport.Row> rows = ImportReport.readTsv(new StringReader(reportText), "two.report.tsv");
+		int mysteryRows = 0;
+		for (ImportReport.Row row : rows) {
+			if ("mystery".equals(row.getField())) {
+				mysteryRows++;
+			}
+			check(!row.getSource().isEmpty(), "sourced row carries its document-import IRI");
+		}
+		assertEquals(2, mysteryRows, "the same unmapped field stays one row per source");
+		check(reportText.contains("#source "), "multi-source reports carry #source section markers");
+	}
+	
+	private static void testImportSourceUriSingleInputOnly() throws Exception {
+		Path dir = tempDir();
+		Path a = dir.resolve("a.tef");
+		Path b = dir.resolve("b.tef");
+		Path out = dir.resolve("pair.togetltsv");
+		Files.write(a, "=part p1\nname: A\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(b, "=part p2\nname: B\n".getBytes(StandardCharsets.UTF_8));
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--source-uri", "https://example.com/x.tef",
+				"--output", out.toString(),
+				a.toString(), b.toString()
+		}), "--source-uri with multiple inputs is a usage error");
+		check(!Files.exists(out), "usage error writes no output");
+	}
+	
+	private static void testImportContinuesPastFatalFile() throws Exception {
+		Path dir = tempDir();
+		Path broken = dir.resolve("broken.tef");
+		Path good = dir.resolve("good.tef");
+		Path out = dir.resolve("mix.togetltsv");
+		Files.write(broken, "=part p1\nname: Bob\nno colon here\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(good, "=part p2\nname: Fine\n".getBytes(StandardCharsets.UTF_8));
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--dialect", "parts",
+				"--derive-source-uri=bitprint",
+				"--output", out.toString(),
+				broken.toString(), good.toString()
+		}), "run exits 1 when one input is given up on");
+		check(!Files.exists(out), "output is all-or-nothing across inputs");
 	}
 	
 	private static void testImportRejectsTolerance() throws Exception {

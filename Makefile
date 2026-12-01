@@ -52,14 +52,14 @@ run-tests: out/.test-classes-built
 # Grouped targets (&:) need GNU Make 4.3 or later.
 out/3DPrintingData.togetltsv out/3DPrintingData.report.tsv &: $(DEMO_FIXTURES)/3DPrintingData.tef $(MAPPINGS) out/.main-classes-built
 	./togetl import --dialect=parts \
-		--input="$<" \
+		"$<" \
 		--derive-source-uri=bitprint \
 		--output="out/3DPrintingData.togetltsv" \
 		--report="out/3DPrintingData.report.tsv"
 
 out/namespaces.togetltsv: $(DEMO_FIXTURES)/namespaces.tef $(MAPPINGS) out/.main-classes-built
 	./togetl import --dialect=namespaces \
-		--input="$<" \
+		"$<" \
 		--derive-source-uri=bitprint \
 		--output="$@"
 

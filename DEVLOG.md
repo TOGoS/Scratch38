@@ -173,3 +173,21 @@ Motivating case: `openscad-rendering-ref: p1489.png <bitprint>` landing
 on wherever-files; renderings were already earmarked for picture-files
 in the ValueParsers comment. wherever-files now only holds `.csg` and
 `.scad` in the demo import (gcode could join 3dp-files when it appears).
+
+## 2026-12-01 - S36CR-24: positional inputs, per-file failure isolation - Master Qwen
+
+`togetl import` now takes source documents as bare arguments (repeated
+`--input` still works; `-` is stdin, spooled to a temp file once). Each
+file is staged to a temp stream and appended to the run's `--output` only
+on success, so a document the reader gives up on contributes no partial
+bytes while the rest of the run continues; the run exits 1 if any file
+failed to parse (output deleted, all-or-nothing), else 2 if any file had
+source syntax errors, else 0. `--source-uri` with 2+ inputs is a usage
+error; `--derive-source-uri=bitprint` is per-file as usual.
+
+The import report gained source attribution: rows are keyed by
+document-import IRI (so identical unmapped fields in two documents stay
+two rows), and writeTsv introduces sections with `#source <iri>` comment
+lines. Reports where no row has a source (single-report unit tests) write
+byte-identical output to before; readTsv skips comment lines and picks up
+markers. The Makefile demo rules now pass fixtures positionally.

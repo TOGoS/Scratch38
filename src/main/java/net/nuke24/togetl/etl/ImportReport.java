@@ -46,6 +46,16 @@ public final class ImportReport {
 			"kind\tentryType\tfield\tcount\tfirstLocation";
 	
 	private final Map<String, Row> rows = new TreeMap<String, Row>();
+	private String activeSource = "";
+	
+	/**
+	 * Attributes subsequently recorded rows to this source document (used by
+	 * multi-file import runs; the report then groups rows into sections
+	 * introduced by '#source' comment lines).
+	 */
+	public void setActiveSource(String source) {
+		activeSource = source == null ? "" : source;
+	}
 	
 	/** Total occurrences of rows indicating syntax errors in the source. */
 	public int getSyntaxErrorCount() {
@@ -75,7 +85,10 @@ public final class ImportReport {
 	}
 	
 	public void record(String kind, String entryType, String field, Location location) {
-		String key = kind + '\u0000' + entryType + '\u0000' + field;
+		// The source prefix keeps multi-file runs from merging counts across
+		// documents (and keeps each document's rows contiguous in the sections
+		// written by writeTsv).
+		String key = activeSource + '\u0001' + kind + '\u0000' + entryType + '\u0000' + field;
 		Row row = rows.get(key);
 		if (row == null) {
 			rows.put(key, new Row(
@@ -83,7 +96,8 @@ public final class ImportReport {
 					entryType,
 					field,
 					1,
-					location == null ? Location.none() : location));
+					location == null ? Location.none() : location,
+					activeSource));
 		} else {
 			row.count++;
 		}
@@ -108,7 +122,21 @@ public final class ImportReport {
 	public void writeTsv(Writer out) throws IOException {
 		out.write(TSV_HEADER);
 		out.write('\n');
+		boolean anySource = false;
 		for (Row row : rows.values()) {
+			if (!row.source.isEmpty()) {
+				anySource = true;
+				break;
+			}
+		}
+		String lastSource = null;
+		for (Row row : rows.values()) {
+			if (anySource && !row.source.equals(lastSource)) {
+				out.write("#source ");
+				out.write(clean(row.source.isEmpty() ? "-" : row.source));
+				out.write('\n');
+				lastSource = row.source;
+			}
 			out.write(clean(row.kind));
 			out.write('\t');
 			out.write(clean(row.entryType));
@@ -138,10 +166,18 @@ public final class ImportReport {
 				: new BufferedReader(in);
 		List<Row> rows = new ArrayList<Row>();
 		int lineNumber = 0;
+		String currentSource = "";
 		String line;
 		while ((line = reader.readLine()) != null) {
 			lineNumber++;
 			if (line.trim().isEmpty() || TSV_HEADER.equals(line)) {
+				continue;
+			}
+			if (line.startsWith("#")) {
+				if (line.startsWith("#source ")) {
+					String marker = line.substring("#source ".length()).trim();
+					currentSource = "-".equals(marker) ? "" : marker;
+				}
 				continue;
 			}
 			String[] columns = line.split("\t", -1);
@@ -170,7 +206,7 @@ public final class ImportReport {
 						"invalid report location: " + columns[4]);
 			}
 			try {
-				rows.add(new Row(columns[0], columns[1], columns[2], count, location));
+				rows.add(new Row(columns[0], columns[1], columns[2], count, location, currentSource));
 			} catch (IllegalArgumentException e) {
 				throw new ReportParseException(sourceName, lineNumber, e.getMessage());
 			}
@@ -191,6 +227,7 @@ public final class ImportReport {
 		private final String entryType;
 		private final String field;
 		private final Location firstLocation;
+		private final String source;
 		private int count;
 		
 		public Row(
@@ -199,6 +236,17 @@ public final class ImportReport {
 				String field,
 				int count,
 				Location firstLocation
+		) {
+			this(kind, entryType, field, count, firstLocation, "");
+		}
+		
+		public Row(
+				String kind,
+				String entryType,
+				String field,
+				int count,
+				Location firstLocation,
+				String source
 		) {
 			if (kind == null || kind.isEmpty()) {
 				throw new IllegalArgumentException("Report row kind must not be empty");
@@ -211,6 +259,7 @@ public final class ImportReport {
 			this.field = field == null ? "" : field;
 			this.count = count;
 			this.firstLocation = firstLocation == null ? Location.none() : firstLocation;
+			this.source = source == null ? "" : source;
 		}
 		
 		public String getKind() {
@@ -219,6 +268,11 @@ public final class ImportReport {
 		
 		public String getEntryType() {
 			return entryType;
+		}
+		
+		/** Source document import this row was recorded against ("" if none). */
+		public String getSource() {
+			return source;
 		}
 		
 		public String getField() {
