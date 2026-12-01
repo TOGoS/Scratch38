@@ -7,7 +7,7 @@ import java.security.MessageDigest;
  * our conceptual model's load-bearing ideas: documents and files are named
  * by their content under a particular scheme). Keeping this as an interface
  * states that "the hash scheme" is a swappable concept: BitprintScheme and
- * Sha1Scheme implement it (the latter backs --derive-source-uri=sha1).
+ * SHA1Scheme implement it (the latter backs --derive-source-uri=sha1).
  */
 public interface HashURIScheme {
 	/** A fresh, initialized digest instance for this scheme. */

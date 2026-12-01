@@ -36,7 +36,7 @@ import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.etl.SourceProvenance;
 import net.nuke24.togetl.hash.Base32;
 import net.nuke24.togetl.hash.BitprintDigest;
-import net.nuke24.togetl.hash.Sha1Scheme;
+import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.Tiger;
 import net.nuke24.togetl.hash.TigerTree;
@@ -974,10 +974,10 @@ public final class TestMain {
 				hex(digest(new Tiger(), new byte[0])), "Tiger of empty input");
 		// SHA-1 reference digests, as urn:sha1 URNs (S36CR-26 batch).
 		assertEquals("urn:sha1:3I42H3S6NNFQ2MSVX7XZKYAYSCX5QBYJ",
-				Sha1Scheme.instance.hashToUri(digest(Sha1Scheme.instance.newDigest(), new byte[0])),
+				SHA1Scheme.instance.hashToUri(digest(SHA1Scheme.instance.newDigest(), new byte[0])),
 				"urn:sha1 of empty input");
 		assertEquals("urn:sha1:VGMT4NSHA2AWVOR6EVYXQUGCNSONBWE5",
-				Sha1Scheme.instance.hashToUri(digest(Sha1Scheme.instance.newDigest(),
+				SHA1Scheme.instance.hashToUri(digest(SHA1Scheme.instance.newDigest(),
 						"abc".getBytes(StandardCharsets.UTF_8))),
 				"urn:sha1 of abc");
 		assertEquals("2aab1484e8c158f2bfb8c5ff41b57a525129131c957b5f93",
@@ -2009,8 +2009,8 @@ public final class TestMain {
 		Path out = dir.resolve("s1.togetltsv");
 		byte[] bytes = "=part p1\nname: One\n".getBytes(StandardCharsets.UTF_8);
 		Files.write(input, bytes);
-		String expected = Sha1Scheme.instance.hashToUri(
-				digest(Sha1Scheme.instance.newDigest(), bytes));
+		String expected = SHA1Scheme.instance.hashToUri(
+				digest(SHA1Scheme.instance.newDigest(), bytes));
 		
 		assertEquals(0, ImportCommand.run(new String[] {
 					"--dialect", "parts", "--derive-source-uri=sha1",

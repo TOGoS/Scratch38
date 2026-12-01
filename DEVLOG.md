@@ -310,4 +310,4 @@ first real exercise of the SourceURIDerivationMethod switch: explicit
 like bitprint ones (mismatch = exit 1, no output; other URNs still just
 warn). SourceProvenance computes SHA-1 alongside bitprint/sha256 as it
 streams. ValueParsers' literal "urn:sha1:" moved onto the new
-Sha1Scheme.SHA1URNPREFIX constant so the prefix has one home.
+SHA1Scheme.SHA1URNPREFIX constant so the prefix has one home.

@@ -24,7 +24,7 @@ import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
-import net.nuke24.togetl.hash.Sha1Scheme;
+import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.etl.SourceProvenance;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.ident.SourceRegistry;
@@ -412,7 +412,7 @@ public final class ImportCommand {
 				throw new IOException("source URI does not match the input's bitprint: expected "
 						+ provenance.getBitprintUri() + " but got " + sourceUri);
 			}
-		} else if (sourceUri.startsWith(Sha1Scheme.SHA1URNPREFIX)) {
+		} else if (sourceUri.startsWith(SHA1Scheme.SHA1URNPREFIX)) {
 			if (!sourceUri.equals(provenance.getSha1Uri())) {
 				throw new IOException("source URI does not match the input's SHA-1: expected "
 						+ provenance.getSha1Uri() + " but got " + sourceUri);

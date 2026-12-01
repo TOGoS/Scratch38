@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import net.nuke24.togetl.hash.BitprintDigest;
 import net.nuke24.togetl.hash.BitprintScheme;
-import net.nuke24.togetl.hash.Sha1Scheme;
+import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.util.Sink;
 
@@ -49,7 +49,7 @@ public final class SourceProvenance {
 	public static final class Digester implements Sink<byte[]> {
 		private final MessageDigest sha256Digest;
 		private final MessageDigest bitprintDigest = new BitprintDigest();
-		private final MessageDigest sha1Digest = Sha1Scheme.instance.newDigest();
+		private final MessageDigest sha1Digest = SHA1Scheme.instance.newDigest();
 		private final byte[] head = new byte[3];
 		private int headLength;
 		private long byteLength;
@@ -71,7 +71,7 @@ public final class SourceProvenance {
 				result = new SourceProvenance(
 					Identifiers.hex(sha256Digest.digest()),
 					BitprintScheme.instance.hashToUri(bitprintDigest.digest()),
-					Sha1Scheme.instance.hashToUri(sha1Digest.digest()),
+					SHA1Scheme.instance.hashToUri(sha1Digest.digest()),
 					byteLength, bom
 				);
 				return;

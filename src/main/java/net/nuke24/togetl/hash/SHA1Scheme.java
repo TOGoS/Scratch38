@@ -10,12 +10,12 @@ import java.security.NoSuchAlgorithmException;
  * URN form for gateway canonicalization; this scheme also backs
  * {@code --derive-source-uri=sha1} for documents.
  */
-public final class Sha1Scheme implements HashURIScheme {
+public final class SHA1Scheme implements HashURIScheme {
 	public static final String SHA1URNPREFIX = "urn:sha1:";
 	
-	public static final Sha1Scheme instance = new Sha1Scheme();
+	public static final SHA1Scheme instance = new SHA1Scheme();
 	
-	private Sha1Scheme() {}
+	private SHA1Scheme() {}
 	
 	public @Override MessageDigest newDigest() {
 		try {
