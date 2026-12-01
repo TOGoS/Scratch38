@@ -52,3 +52,29 @@ Design settled in conversation 2025-11-30..2026-12-01 with TOGoS. Registry
 header for corpus hosting is `file-host:` (the `togetl:default-file-host`
 name idea was retracted; it was conflating file-level headers with registry
 entries). `--file-host` intentionally not exposed as a CLI option (YAGNI).
+
+** TODO S36CR-28 - Replace vendored Ducer with its Maven package; let Maven build Java
+
+The net.nuke24.togetl.ducer classes (DucerChunk, DucerState2, Function) are
+a vendored copy derived from TScript34-P0014 (MIT, see the license header
+on TEFParser.java and NOTICE). Consume them from their published Maven
+artifact instead (confirm coordinates; publish from upstream first if none
+exists). Deleting the vendored package, tef/util/DucerUtil was already
+done in the review cleanup.
+
+Owner-stated constraints:
+- Using Maven for dependency installation and building the Java code is
+  acceptable IF:
+  - `make` still drives everything (build, test, processing targets; the
+    Makefile shells out to mvn or wraps it as appropriate), and
+  - we stay on JDK 1.8 (source/target bytecode 8; toolchain Java must
+    remain 1.8-compatible).
+- Maven 3.9.9 is installed system-wide (/usr/bin/mvn, runs on Debian's
+  Java 21 by default); `JAVA_HOME=.toolchain/jdk8u512-b09/ mvn --version`
+  was verified working.
+- Since the JDK lives in .toolchain/, Maven should probably be made
+  available there too for reproducibility: a .toolchain/maven distribution
+  plus a scripts/get-maven.sh fetcher, with scripts/java-env.sh-style
+  discovery (JAVA_HOME/toolchain/PATH fallback order).
+
+Do this after the current branch cleanup pass settles.
