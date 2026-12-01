@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.dialect.DialectSupport;
@@ -29,6 +30,17 @@ import net.nuke24.togetl.tef.TEFHeader;
  * dialect when structural TEF capture is desired.</p>
  */
 public final class MappingTEFDialect implements TEFDialect {
+	// S36CR-18: a TEF entry's `tef:content-type` header declares the MIME type of
+	// the entry's lexical content (the body after the headers). Mapped dialects
+	// translate it into the media type of the content literal's data: URI (which
+	// natively carries one), instead of stating anything about the domain subject.
+	// The header is consumed here; mapping tables should not map it.
+	private static final String CONTENT_TYPE_HEADER = "tef:content-type";
+	// type/subtype with optional parameters; whitespace and commas are excluded
+	// because TOGETLTSV separates fields by spaces and data: URIs by comma.
+	private static final Pattern MEDIA_TYPE_PATTERN = Pattern.compile(
+			"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+(?:;[A-Za-z0-9!#$&^_.+-]+=[^\\s,]*)*");
+	
 	private final String name;
 	private final MappingTable table;
 	
@@ -108,12 +120,16 @@ public final class MappingTEFDialect implements TEFDialect {
 			
 			if (!entry.getContent().isEmpty()) {
 				conflicts.emit(source, out, report, subject, Namespaces.RDFS_COMMENT,
-						Literal.of(entry.getContent()), "1",
+						Literal.of(entry.getContent(), null, bodyContentType(entry, report)), "1",
 						entry.getType(), "content", entryLocation);
 			}
 			
 			for (int headerIndex = 0; headerIndex < entry.getHeaders().size(); headerIndex++) {
 				TEFHeader header = entry.getHeaders().get(headerIndex);
+				if (CONTENT_TYPE_HEADER.equals(header.getKey())) {
+					// Consumed as the body's data: URI media type (see S36CR-18).
+					continue;
+				}
 				FieldRule fieldRule = table.fieldRule(entry.getType(), header.getKey());
 				Location location = DialectSupport.locationOf(header.getSpan());
 				if (fieldRule == null) {
@@ -139,6 +155,34 @@ public final class MappingTEFDialect implements TEFDialect {
 						emitter);
 				parser.parse(context);
 			}
+		}
+		
+		/**
+		 * The declared MIME type of this entry's body content (S36CR-18), or
+		 * null when the entry has no valid {@code tef:content-type} header.
+		 * Invalid values are reported; differing values are a conflict, with the
+		 * first valid value winning rather than the last.
+		 */
+		private String bodyContentType(TEFEntry entry, ImportReport report) {
+			String found = null;
+			for (TEFHeader header : entry.getHeaders()) {
+				if (!CONTENT_TYPE_HEADER.equals(header.getKey())) {
+					continue;
+				}
+				Location location = DialectSupport.locationOf(header.getSpan());
+				String candidate = header.getValue().trim();
+				if (!MEDIA_TYPE_PATTERN.matcher(candidate).matches()) {
+					report.record(
+							ImportReport.UNPARSED_VALUE, entry.getType(), CONTENT_TYPE_HEADER, location);
+					continue;
+				}
+				if (found == null) {
+					found = candidate;
+				} else if (!found.equals(candidate)) {
+					report.conflict(entry.getType(), CONTENT_TYPE_HEADER, location);
+				}
+			}
+			return found;
 		}
 	}
 	

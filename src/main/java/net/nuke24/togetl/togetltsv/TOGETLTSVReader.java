@@ -117,9 +117,10 @@ public final class TOGETLTSVReader {
 			if (comma < 0) {
 				throw new IllegalArgumentException("data: URI has no comma: " + token);
 			}
+			String mediaType = dataPart.substring("data:".length(), comma);
 			String value = PercentCoder.decode(dataPart.substring(comma + 1));
 			IRI datatype = datatypePart == null ? null : IRI.of(aliases.expand(datatypePart));
-			return Literal.of(value, datatype);
+			return Literal.of(value, datatype, mediaType.isEmpty() ? null : mediaType);
 		}
 		return IRI.of(aliases.expand(token));
 	}

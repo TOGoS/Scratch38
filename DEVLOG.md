@@ -81,3 +81,46 @@ Answers from TOGoS on the open questions:
 If we settle on `#` fragments for sub-item/page URIs, we may want to allow
 `#...` fragments on all shorthand references and write `WSITEM-3424#p180` in
 source documents so reference resolution is a direct prefix/base expansion.
+
+## 2026-11-30 - S36CR-012 doc sync: wsitem is an OID instance namespace - Master Qwen
+
+The importer side of S36CR-012 landed earlier (`Namespaces.WSITEM_NS` is
+`urn:oid:1.3.6.1.4.1.44848.260.`). `vocab/domain.tef` still declared the
+stale `tag:nuke24.net,2026-11:wsitem:` namespace, which no term uses;
+it now declares the OID base instead, describing it as the expansion
+target of all `WS*-` shorthand references. AGENTS.md's phrase
+"`wsitem:*` terms" was updated to match: `wsitem:` is a TOGETLTSV alias
+for an instance namespace, not a vocabulary-term namespace.
+
+## 2026-11-30 - S36CR-20: STL links on 3dp-files - Master Qwen
+
+`fileRef` canonicalization now picks the uri-res gateway host by file
+extension: `.stl` -> `3dp-files.nuke24.net`, everything else still
+`wherever-files.nuke24.net`. The comment in `ValueParsers` still lists
+`gcode` as intended for `3dp-files` and images/renderings for
+`picture-files`; those hosts are not wired up until such refs appear in
+sources. The demo import moves 960 STL links; the 5 remaining
+wherever-files links are `.csg`, `.scad`, and two `.png`.
+
+## 2026-11-30 - S36CR-18: content-type rides in the literal's data: URI - Master Qwen
+
+A TEF entry's `tef:content-type` header describes the entry's lexical
+*body* (the payload after the headers), not the domain subject. The mapped
+dialects (parts, namespaces) now consume that header and attach the value
+as the MIME type of the body literal, so `rdfs:comment` is emitted as
+`data:text/org,...` rather than `data:,...`. The old `togetl:contentType`
+statement-on-the-subject mappings were removed from both mapping tables.
+
+`Literal` gained an optional content type, serialized in the data URI's
+native media-type slot; `TOGETLTSVReader` reads it back. The writer already
+used `getDataUri()` and the reader already split on the first comma, so the
+on-the-wire TOGETLTSV 202601 shape is unchanged (no format IRI bump): we
+started *populating* a field the reader already parsed. PercentCoder
+encodes literal commas to `%2C`, so the first comma is always the
+media/value separator and round-trips cleanly.
+
+The `togetl:contentType` vocab term is kept (still useful when talking
+about a source resource's own content type) and is now simply "unused" in
+the vocab report. Invalid media types are reported as `unparsed-value`;
+differing values on one entry are a `conflict` (first valid value wins, no
+silent last-write-win).
