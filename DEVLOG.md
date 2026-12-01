@@ -284,3 +284,18 @@ Deferred to owner (the disagreement/decision bucket):
   invalid-value echo) incl. the literal+asWritten duplication.
 - Whether the VocabularyReport hand-list should be replaced by feeding a
   generic-dialect stream into `togetl vocab` in the Makefile.
+
+## 2026-12-01 - Review-deletion rollback: HashURIScheme stays - TOGoS/Master Qwen
+
+The review sweep deleted HashURIScheme + BitprintScheme.newDigest as
+"single-implementation ceremony"; the owner overruled: the interface names
+a load-bearing conceptual slot ("the hash scheme is swappable") even with
+one implementation, so both are restored. Its javadoc now says so, which
+is the difference between dead abstraction and model documentation.
+
+Related audit: the removed redundant `!BITPRINT.equals(sourceUriDm)` parse
+check was genuinely unreachable (named() rejects everything else), but the
+downstream `resolveSourceUri` did assume bitprint
+(`if (dm != null) return getBitprintUri()`). It now switches on the enum,
+so a future second derivation method fails loudly there instead of
+silently minting bitprint URIs under a different name.

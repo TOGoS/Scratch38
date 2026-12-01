@@ -395,7 +395,14 @@ public final class ImportCommand {
 	
 	private String resolveSourceUri(SourceProvenance provenance) throws IOException {
 		if (sourceUriDm != null) {
-			return provenance.getBitprintUri();
+			// Dispatch on the method rather than assuming bitprint: adding an
+			// enum member must land here and fail loudly until it can derive
+			// its own URIs (owner review, S36CR-26 batch).
+			switch (sourceUriDm) {
+				case BITPRINT:
+					return provenance.getBitprintUri();
+			}
+			throw new IOException("unimplemented --derive-source-uri method: " + sourceUriDm);
 		}
 		if (provenance.getBitprintUri() != null
 				&& sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
