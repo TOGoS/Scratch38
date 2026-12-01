@@ -2,8 +2,11 @@
 set -eu
 
 TOGETL_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export TOGETL_ROOT
-. "$TOGETL_ROOT/scripts/java-env.sh"
 
-exec "$JAVA" -cp "$TOGETL_ROOT/out/classes" \
-    net.nuke24.togetl.cli.Main "$@"
+if [ ! -f "$TOGETL_ROOT/target/classpath.txt" ]; then
+	echo "togetl: build output missing; run 'make' (or 'mvn compile') first" >&2
+	exit 1
+fi
+
+exec java -cp "$TOGETL_ROOT/target/classes:$(cat "$TOGETL_ROOT/target/classpath.txt")" \
+	net.nuke24.togetl.cli.Main "$@"

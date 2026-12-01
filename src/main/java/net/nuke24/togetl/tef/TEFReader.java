@@ -13,8 +13,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-import net.nuke24.togetl.ducer.DucerChunk;
-import net.nuke24.togetl.ducer.DucerState2;
+import net.nuke24.tscript34.p0010.ducer.DucerChunk;
+import net.nuke24.tscript34.p0010.ducer.DucerState2;
 import net.nuke24.togetl.tef.LLChunks.Chunk;
 import net.nuke24.togetl.tef.LLChunks.Comment;
 import net.nuke24.togetl.tef.LLChunks.ContentPiece;

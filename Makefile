@@ -1,6 +1,15 @@
 SHELL := bash
 export TOGETL_ROOT := .
 
+# Maven compiles the Java code; make drives it and runs the data-processing
+# pipeline. The environment must already provide mvn + a JVM/JDK (1.8, or 9+
+# which can target Java 8 via --release). We verify that shape and never
+# fetch toolchains: provisioning belongs to the devcontainer, Nix, host
+# package manager, etc. (S36CR-28)
+MVN ?= mvn
+JAVA ?= java
+BUILD_SENTINEL := target/.maven-built
+
 .DELETE_ON_ERROR:
 
 .PHONY: all
@@ -9,7 +18,14 @@ all: out/.tests-ran out/vocab-report.tsv
 
 .PHONY: clean
 clean:
-	rm -rf out
+	rm -rf out target
+
+.PHONY: env-check
+env-check:
+	@command -v "$(MVN)" >/dev/null 2>&1 \
+		|| { echo "togetl: '$(MVN)' not found on PATH; install Maven (see SETUP.md)" >&2; exit 1; }
+	@command -v "$(JAVA)" >/dev/null 2>&1 \
+		|| { echo "togetl: '$(JAVA)' not found on PATH; install a JDK (1.8, or 9+; see SETUP.md)" >&2; exit 1; }
 
 # Demo fixtures are committed so builds are reproducible.
 # They are syntax-fixed copies of upstream documents; the upstream
@@ -18,53 +34,45 @@ DEMO_FIXTURES := fixtures/demo
 
 MAPPINGS := $(wildcard mappings/*.tsv)
 VOCAB_FILES := $(wildcard vocab/*.tef)
+JAVA_SOURCES := $(shell find src/main/java src/test/java -name '*.java' 2>/dev/null | sort)
 
-out/.main-classes-built: $(shell find src/main/java -name '*.java')
-	mkdir -p out/classes
-	find src/main/java -name '*.java' | sort > out/main-sources.txt
-	. scripts/java-env.sh && \
-	"$$JAVAC" $$JAVAC_FLAGS -encoding UTF-8 -Xlint:all \
-	    -d out/classes @out/main-sources.txt
+# Maven keeps its own change tracking inside target/; the sentinel just gives
+# the data-processing rules a file-level dependency to order against.
+$(BUILD_SENTINEL): $(JAVA_SOURCES) pom.xml
+	@$(MAKE) --no-print-directory env-check
+	$(MVN) -q -B compile test-compile
 	touch "$@"
 
-out/.test-classes-built: $(shell find src/test/java -name '*.java') out/.main-classes-built
-	mkdir -p out/test-classes
-	find src/test/java -name '*.java' | sort > out/test-sources.txt
-	. scripts/java-env.sh && \
-	"$$JAVAC" $$JAVAC_FLAGS -encoding UTF-8 -Xlint:all -cp "out/classes" \
-	    -d out/test-classes @out/test-sources.txt
-	touch "$@"
+TEST_CP := target/classes:target/test-classes:$$(cat target/classpath.txt)
+RUN_TESTS := $(JAVA) -cp "$(TEST_CP)" net.nuke24.togetl.test.TestMain
 
-RUN_TESTS := \
-	. scripts/java-env.sh ; \
-	exec "$$JAVA" -cp "out/classes:out/test-classes" net.nuke24.togetl.test.TestMain
-
-out/.tests-ran: out/.test-classes-built
-	${RUN_TESTS}
+out/.tests-ran: $(BUILD_SENTINEL)
+	$(RUN_TESTS)
+	mkdir -p "$(@D)"
 	touch "$@"
 
 # scripts/run-tests is the way to pass arguments to the test runner.
 .PHONY: run-tests
-run-tests: out/.test-classes-built
-	${RUN_TESTS}
+run-tests: $(BUILD_SENTINEL)
+	$(RUN_TESTS)
 
 # Import reports are written alongside their TOGETLTSV output.
 # Grouped targets (&:) need GNU Make 4.3 or later.
-out/3DPrintingData.togetltsv out/3DPrintingData.report.tsv &: $(DEMO_FIXTURES)/3DPrintingData.tef $(MAPPINGS) out/.main-classes-built
+out/3DPrintingData.togetltsv out/3DPrintingData.report.tsv &: $(DEMO_FIXTURES)/3DPrintingData.tef $(MAPPINGS) $(BUILD_SENTINEL)
 	./togetl import --dialect=parts \
-		"$<" \
 		--derive-source-uri=bitprint \
+		"$<" \
 		--output="out/3DPrintingData.togetltsv" \
 		--report="out/3DPrintingData.report.tsv"
 
-out/namespaces.togetltsv: $(DEMO_FIXTURES)/namespaces.tef $(MAPPINGS) out/.main-classes-built
+out/namespaces.togetltsv: $(DEMO_FIXTURES)/namespaces.tef $(MAPPINGS) $(BUILD_SENTINEL)
 	./togetl import --dialect=namespaces \
-		"$<" \
 		--derive-source-uri=bitprint \
+		"$<" \
 		--output="$@"
 
 TOGETLTSV_INPUTS := out/3DPrintingData.togetltsv out/namespaces.togetltsv
 
-out/vocab-report.tsv: $(TOGETLTSV_INPUTS) $(MAPPINGS) $(VOCAB_FILES) out/.main-classes-built
+out/vocab-report.tsv: $(TOGETLTSV_INPUTS) $(MAPPINGS) $(VOCAB_FILES) $(BUILD_SENTINEL)
 	./togetl vocab --report="$@" \
 		$(foreach f,$(TOGETLTSV_INPUTS),--input="$(f)")

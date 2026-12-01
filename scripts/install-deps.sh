@@ -11,7 +11,7 @@ Options:
   --dry-run      Print the commands instead of running them.
   -h, --help     Show this message.
 
-Does not install JDK 8 or uv; see SETUP.md.
+Installs Maven and a JDK. Does not install uv; see SETUP.md.
 EOF
 }
 
@@ -60,10 +60,10 @@ run() {
 case "$distro" in
 	debian)
 		run $SUDO apt-get update
-		run $SUDO apt-get install -y curl ca-certificates
+		run $SUDO apt-get install -y curl ca-certificates maven default-jdk-headless
 		;;
 	alpine)
-		run $SUDO apk add --no-cache curl ca-certificates openjdk8-jdk
+		run $SUDO apk add --no-cache curl ca-certificates maven openjdk17
 		;;
 	"")
 		usage >&2

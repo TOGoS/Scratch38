@@ -90,10 +90,11 @@ make
 This runs project build + tests + data processing (see [Makefile](./Makefile));
 use it unless the change is documentation-only.
 
-The Visual Studio Code 'devcontainer' runs on alpine and should have
-`JAVA_HOME` set to `/usr/lib/jvm/java-1.8-openjdk`, as specified by `devcontainer.json`.
-Sometimes VS Code agents find that it is not set correctly,
-in which case it can be worked-around with an `export JAVA_HOME=/usr/lib/jvm/java-1.8-openjdk` before the command.
+The build expects Maven and a JDK already on the machine; `make` verifies
+their presence and does not provision or download toolchains (S36CR-28).
+Provisioning is the environment's job (`devcontainer.json`, Nix, host
+package manager). The Maven build emits Java 8 bytecode whether Maven runs
+on JDK 8 (`-source/-target`) or any newer JDK (`--release 8`).
 
 ## Documentation and design principles
 

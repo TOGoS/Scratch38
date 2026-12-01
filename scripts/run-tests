@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-export TOGETL_ROOT="$(dirname "$0")/.."
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$ROOT"
 
-make out/.test-classes-built
-. "$TOGETL_ROOT/scripts/java-env.sh"
-exec "$JAVA" -cp "out/classes:out/test-classes" net.nuke24.togetl.test.TestMain "$@"
+make "$ROOT/target/.maven-built"
+
+exec java -cp "target/classes:target/test-classes:$(cat target/classpath.txt)" \
+	net.nuke24.togetl.test.TestMain "$@"

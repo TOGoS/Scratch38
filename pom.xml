@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project
+	xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+>
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>net.nuke24</groupId>
+	<artifactId>togetl</artifactId>
+	<version>0.0.0</version>
+	<packaging>jar</packaging>
+	<name>TOGETL</name>
+	<description>TOGoS's Extract, Transform, Load system: converts TEF/Org/music source documents into TOGETLTSV statement streams</description>
+	<url>http://github.com/TOGoS/Scratch38</url>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+	</properties>
+
+	<dependencies>
+		<!-- Ducer streaming-parser interfaces, formerly vendored in-tree (S36CR-28). -->
+		<dependency>
+			<groupId>net.nuke24.tscript34</groupId>
+			<artifactId>tscript34-p0010</artifactId>
+			<version>0.0.8</version>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.13.0</version>
+				<configuration>
+					<!-- matches the previous -Xlint:all; -options silences the
+					     "Java 8 is obsolete" advisories on recent JDKs -->
+					<compilerArg>-Xlint:all,-options</compilerArg>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.6.1</version>
+				<executions>
+					<!-- the ./togetl wrapper and `make run-tests` read this
+					     instead of asking Maven to launch the JVM -->
+					<execution>
+						<id>write-classpath</id>
+						<phase>process-classes</phase>
+						<goals>
+							<goal>build-classpath</goal>
+						</goals>
+						<configuration>
+							<outputFile>target/classpath.txt</outputFile>
+							<includeScope>runtime</includeScope>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+
+	<profiles>
+		<!-- Stay on JDK-1.8-compatible APIs and bytecode whether Maven runs on
+		     an old JDK 8 (the devcontainer) or a modern one (release=8). -->
+		<profile>
+			<id>release8-modern-jdk</id>
+			<activation>
+				<jdk>[9,)</jdk>
+			</activation>
+			<properties>
+				<maven.compiler.release>8</maven.compiler.release>
+			</properties>
+		</profile>
+		<profile>
+			<id>source8-legacy-jdk</id>
+			<activation>
+				<jdk>1.8</jdk>
+			</activation>
+			<properties>
+				<maven.compiler.source>1.8</maven.compiler.source>
+				<maven.compiler.target>1.8</maven.compiler.target>
+			</properties>
+		</profile>
+	</profiles>
+</project>

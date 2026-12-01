@@ -311,3 +311,26 @@ like bitprint ones (mismatch = exit 1, no output; other URNs still just
 warn). SourceProvenance computes SHA-1 alongside bitprint/sha256 as it
 streams. ValueParsers' literal "urn:sha1:" moved onto the new
 SHA1Scheme.SHA1URNPREFIX constant so the prefix has one home.
+
+## 2026-12-01 - S36CR-28: Maven build, Ducer dependency, no more .toolchain - Master Qwen
+
+Build system swap, with data-processing output proven unchanged (all four
+Makefile artifacts byte-identical to the old java-env/JDK-8 build):
+
+- pom.xml: net.nuke24.tscript34:tscript34-p0010:0.0.8 (verified
+  API-identical to our vendored DucerChunk/DucerState2/Function, modulo
+  formatting) replaces src/main/java/net/nuke24/togetl/ducer/. Upstream
+  Function lives in the p0010 root package, not the ducer subpackage.
+- Makefile keeps ownership: env-check verifies mvn+java exist (no
+  provisioning, no fetching toolchains — that's devcontainer/Nix/hosts),
+  a target/.maven-built sentinel preserves file-level incremental deps,
+  run-tests and ./togetl read target/classpath.txt (written by
+  maven-dependency-plugin at process-classes) and exec plain `java`.
+- Java-8 targeting survives both worlds via pom profiles: release=8 on
+  JDK 9+, source/target 1.8 on JDK 8. Compiler keeps -Xlint:all,
+  minus -options (the expected "8 is obsolete" advisories on modern JDKs).
+- Deleted: scripts/java-env.sh, scripts/get-jdk.sh, the .toolchain/
+  convention (and its .gitignore entry), devcontainer JAVA_HOME pin.
+  install-deps.sh now installs maven + a JDK on both distros.
+- ~/.m2 is the dependency cache; NOTICE still carries the MIT text for
+  the (now external) Ducer code.

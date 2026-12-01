@@ -53,7 +53,7 @@ header for corpus hosting is `file-host:` (the `togetl:default-file-host`
 name idea was retracted; it was conflating file-level headers with registry
 entries). `--file-host` intentionally not exposed as a CLI option (YAGNI).
 
-** TODO S36CR-28 - Replace vendored Ducer with its Maven package; let Maven build Java
+** DONE S36CR-28 - Replace vendored Ducer with its Maven package; let Maven build Java
 
 The net.nuke24.togetl.ducer classes (DucerChunk, DucerState2, Function) are
 a vendored copy derived from TScript34-P0014 (MIT, see the license header
@@ -78,3 +78,10 @@ Owner-stated constraints:
   discovery (JAVA_HOME/toolchain/PATH fallback order).
 
 Do this after the current branch cleanup pass settles.
+
+Implemented 2026-12-01: `net.nuke24.tscript34:tscript34-p0010:0.0.8` is on
+Maven Central with API-identical DucerChunk/DucerState2/Function; the
+vendored `net.nuke24.togetl.ducer` package is gone. Maven now compiles
+(pom.xml), `make` drives and verifies-but-does-not-provision the toolchain
+(SETUP.md), and `.toolchain`/`java-env.sh`/`get-jdk.sh` are retired. Demo
+artifacts byte-identical across both build systems.

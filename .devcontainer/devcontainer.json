@@ -5,7 +5,6 @@
 	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
 	"image": "mcr.microsoft.com/devcontainers/base:alpine3.23",
 	"containerEnv": {
-		"JAVA_HOME": "/usr/lib/jvm/java-1.8-openjdk",
 		"PHP_BIN": "/usr/bin/php"
 	},
 	"postCreateCommand": "./scripts/install-deps.sh --distro alpine"

@@ -25,7 +25,6 @@ Not yet implemented:
 
 ```sh
 ./scripts/install-deps.sh --distro debian   # or --distro alpine; see SETUP.md
-./scripts/get-jdk.sh          # only if no JDK 8 on PATH or in JAVA_HOME
 make
 ```
 
@@ -33,10 +32,10 @@ make
 TOGETLTSV streams, and generates `out/vocab-report.tsv`.
 See the [Makefile](Makefile) for the individual targets.
 
-See [SETUP.md](SETUP.md) for required packages, the Java selection order, and
-distro-specific notes.
+See [SETUP.md](SETUP.md) for required packages and distro-specific notes.
 
-The build targets Java 8 and does not require Maven.
+The build uses Maven (invoked through `make`, which verifies the toolchain
+but never installs it) and targets Java 8 bytecode.
 
 ## Usage
 

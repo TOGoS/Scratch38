@@ -7,9 +7,9 @@ package net.nuke24.togetl.tef;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.nuke24.togetl.ducer.DucerChunk;
-import net.nuke24.togetl.ducer.DucerState2;
-import net.nuke24.togetl.ducer.Function;
+import net.nuke24.tscript34.p0010.ducer.DucerChunk;
+import net.nuke24.tscript34.p0010.ducer.DucerState2;
+import net.nuke24.tscript34.p0010.Function;
 import net.nuke24.togetl.tef.LLChunks.Chunk;
 import net.nuke24.togetl.tef.LLChunks.ContentPiece;
 import net.nuke24.togetl.tef.LLChunks.Header;
