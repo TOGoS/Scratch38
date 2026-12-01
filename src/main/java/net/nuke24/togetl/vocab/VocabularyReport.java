@@ -63,6 +63,10 @@ public final class VocabularyReport {
 		addUse(usedBy, Namespaces.TOGETL_DOCUMENT_IMPORT.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_SOURCE_DOCUMENT.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_DOCUMENT_LINK.toString(), "dialect");
+		addUse(usedBy, Namespaces.TOGETL_SOURCE_FILE.toString(), "dialect");
+		addUse(usedBy, Namespaces.TOGETL_SOURCE_FILE_TYPE.toString(), "dialect");
+		addUse(usedBy, Namespaces.TOGETL_SOURCE_FILENAME.toString(), "dialect");
+		addUse(usedBy, Namespaces.TOGETL_DIALECT.toString(), "dialect");
 		addUse(usedBy, Namespaces.TEF_ENTRY_INDEX.toString(), "dialect");
 		addUse(usedBy, Namespaces.TEF_ENTRY_TYPE.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_AS_WRITTEN.toString(), "dialect");
@@ -88,10 +92,12 @@ public final class VocabularyReport {
 				note = "defined " + term.getDefinedIn().size() + " times";
 			} else if (used && !defined) {
 				status = iri.startsWith(Namespaces.TOGETL_NS) ? PROPOSED : UNDEFINED;
+			} else if (defined && "deprecated".equals(term.getStatus())) {
+				// Checked before UNUSED: otherwise a deprecated-but-unused
+				// term reports UNUSED and the DEPRECATED status is unreachable.
+				status = used ? DEPRECATED_IN_USE : DEPRECATED;
 			} else if (defined && !used) {
 				status = UNUSED;
-			} else if (defined && "deprecated".equals(term.getStatus())) {
-				status = used ? DEPRECATED_IN_USE : DEPRECATED;
 			} else {
 				status = OK;
 			}

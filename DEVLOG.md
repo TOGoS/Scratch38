@@ -173,3 +173,61 @@ Motivating case: `openscad-rendering-ref: p1489.png <bitprint>` landing
 on wherever-files; renderings were already earmarked for picture-files
 in the ValueParsers comment. wherever-files now only holds `.csg` and
 `.scad` in the demo import (gcode could join 3dp-files when it appears).
+
+## 2026-12-01 - S36CR-24: positional inputs, per-file failure isolation - Master Qwen
+
+`togetl import` now takes source documents as bare arguments (repeated
+`--input` still works; `-` is stdin, spooled to a temp file once). Each
+file is staged to a temp stream and appended to the run's `--output` only
+on success, so a document the reader gives up on contributes no partial
+bytes while the rest of the run continues; the run exits 1 if any file
+failed to parse (output deleted, all-or-nothing), else 2 if any file had
+source syntax errors, else 0. `--source-uri` with 2+ inputs is a usage
+error; `--derive-source-uri=bitprint` is per-file as usual.
+
+The import report gained source attribution: rows are keyed by
+document-import IRI (so identical unmapped fields in two documents stay
+two rows), and writeTsv introduces sections with `#source <iri>` comment
+lines. Reports where no row has a source (single-report unit tests) write
+byte-identical output to before; readTsv skips comment lines and picks up
+markers. The Makefile demo rules now pass fixtures positionally.
+
+## 2026-12-01 - S36CR-26: file entities, file-level headers, dialect URIs - Master Qwen
+
+Two identity layers now exist: the version IRI (source URI: bitprint or
+explicit, as before) and the stable file-entity IRI, minted
+`tag:nuke24.net,2026-11:togetl:source:<Name>`. Imports emit
+`doc togetl:sourceFile <entity>`, `togetl:SourceFile` typing, and
+`togetl:sourceFilename` evidence. Resolution precedence:
+`--source-file-id` flag > file-level `togetl:file-id:` header >
+explicit `--source-uri` > extension-stripped filename. Declared URIs are
+canonicalized through `vocab/sources.tef` (`=source` entries with
+`alias:` for renames — the importer translates old names to new, as TOGoS
+wanted, rather than the corpus needing edits); unknown declarations add an
+`unknown-source-file` warning row (never a failure: the file still parses
+fine). The TEFDocument "document entity ID" TODO is hereby resolved.
+
+TEF file-level headers are first-class: the reader's Assembler now routes
+pre-first-blank-line headers to `TEFSink.documentHeader` instead of folding
+them into an implicit entry; generic dialect emits them structurally
+(`tef:Header` nodes off the document node), mapped dialects consume
+`togetl:*` keys silently and report others as unmapped fields. ImportCommand
+additionally *pre-scans* the header block (FileHeaders) because dialect
+selection (`togetl:source-dialect:` + `Dialects.uri/nameForUri`, and
+`--dialect` now accepts URIs) must happen before parsing; the parse itself
+remains single-pass streaming.
+
+Registry `file-host:` overrides the S36CR-20/22 suffix policy outright for
+a corpus (the `music.txt` → music-files case; images included), so its name
+says "default" for bare refs — explicit URLs in the source still pass
+through. `isFileGatewayUri` became pattern-based (`*​.nuke24.net/uri-res/raw/`)
+so registry hosts count as canonical without enumerating them.
+
+Dialect IRIs: `tag:nuke24.net,2026-11:togetl:dialect:{generic,parts,namespaces}`;
+emitted as `documentImport togetl:dialect <uri>`.
+Note the empty-registry case: with no vocab/sources.tef found, declarations
+are used as-is without warnings.
+
+For the loader/browser (Scratchier46): group/dedupe revisions on the
+togetl:sourceFile edge, keep-latest by load order — no stream-side
+timestamps needed, preserving import byte-determinism.

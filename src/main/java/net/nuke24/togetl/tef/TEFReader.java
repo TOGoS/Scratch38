@@ -58,6 +58,7 @@ public final class TEFReader {
 				hasUtf8Bom(input),
 				collector.comments,
 				collector.directives,
+				collector.headers,
 				collector.entries);
 	}
 	
@@ -255,11 +256,14 @@ public final class TEFReader {
 				NewEntryLine line = (NewEntryLine) chunk;
 				current = new EntryBuilder(line.typeString, line.idString, line.getSpan());
 			} else if (chunk instanceof Header) {
-				if (current == null) {
-					current = startImplicitEntry(chunk.getSpan());
-				}
 				Header header = (Header) chunk;
-				current.addHeader(new TEFHeader(header.key, header.value, header.getSpan()));
+				if (current == null) {
+					// File-level header block (S36CR-026): headers before the
+					// first blank line belong to the document, not to an entry.
+					sink.documentHeader(new TEFHeader(header.key, header.value, header.getSpan()));
+				} else {
+					current.addHeader(new TEFHeader(header.key, header.value, header.getSpan()));
+				}
 			} else if (chunk instanceof ContentPiece) {
 				if (current == null) {
 					current = startImplicitEntry(chunk.getSpan());
@@ -309,6 +313,7 @@ public final class TEFReader {
 	private static final class Collector implements TEFSink {
 		final List<TEFComment> comments = new ArrayList<TEFComment>();
 		final List<TEFDirective> directives = new ArrayList<TEFDirective>();
+		final List<TEFHeader> headers = new ArrayList<TEFHeader>();
 		final List<TEFEntry> entries = new ArrayList<TEFEntry>();
 		
 		@Override
@@ -319,6 +324,11 @@ public final class TEFReader {
 		@Override
 		public void documentDirective(TEFDirective directive) {
 			directives.add(directive);
+		}
+		
+		@Override
+		public void documentHeader(TEFHeader header) {
+			headers.add(header);
 		}
 		
 		@Override

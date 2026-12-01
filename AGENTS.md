@@ -55,10 +55,18 @@ Some specific cases:
 - A document is identified by its source URI. That is either the bitprint of its content
   (`--derive-source-uri=bitprint`) or a URI given explicitly (`--source-uri=<uri>`); the document
   IRI is the source URI itself. `togetl:sha256` is recorded as provenance.
+- Above that version identity sits the stable source-file entity (S36CR-026): imports
+  link the document to `togetl:sourceFile` (a `tag:nuke24.net,2026-11:togetl:source:<Name>`
+  IRI, registered with aliases and an optional `file-host` in `vocab/sources.tef`),
+  preferring an explicit declaration (`--source-file-id` flag or a file-level
+  `togetl:file-id:` header) over a filename-derived default, and record
+  `togetl:sourceFilename` as identity evidence.
 - For `fileRef` values with `filename + urn:bitprint:*`, importer canonicalizes to:
   `http://<files-host>.nuke24.net/uri-res/raw/<urn>/<filename>`, where the host is
   `3dp-files` for STLs, `picture-files` for obvious image suffixes (png, jpg, gif,
-  webp, svg, ...), and `wherever-files` otherwise (S36CR-20, S36CR-22),
+  webp, svg, ...), and `wherever-files` otherwise (S36CR-20, S36CR-22);
+  a source registered with `file-host` in `vocab/sources.tef` sends all of its
+  bare refs to that one host instead (S36CR-026),
   avoiding having to emit a blank node with separate `general:filename` / `rdf:type togetl:File` properties.
 
 ## Mapping system constraints

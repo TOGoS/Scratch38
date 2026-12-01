@@ -21,11 +21,28 @@ short-description: a narrative note attached to project data
 =type tag:nuke24.net,2026-11:togetl:Namespace
 short-description: an RDF namespace or ontology
 
+=type tag:nuke24.net,2026-11:togetl:SourceFile
+short-description: a source file entity, identified across content revisions
+ The database groups version documents (identified by content hash or
+ explicit source URI) under a stable file identity so that repeated loads
+ of the same file can be recognized (S36CR-026). Canonical URIs and their
+ aliases are declared in vocab/sources.tef; documents may self-declare
+ `togetl:file-id:` as a file-level header.
+
 =attribute tag:nuke24.net,2026-11:togetl:sourceDocument
 short-description: links a document import to its source document
 
 =attribute tag:nuke24.net,2026-11:togetl:sourceUri
 short-description: the source URI of a document: its bitprint, or the URI given at import
+
+=attribute tag:nuke24.net,2026-11:togetl:sourceFile
+short-description: the stable source-file entity a version document is a revision of
+
+=attribute tag:nuke24.net,2026-11:togetl:sourceFilename
+short-description: the filename a source document was read from, as import-time evidence
+
+=attribute tag:nuke24.net,2026-11:togetl:dialect
+short-description: the dialect a document import used
 
 =attribute tag:nuke24.net,2026-11:togetl:format
 short-description: the detected or declared source format

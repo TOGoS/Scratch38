@@ -11,7 +11,7 @@ streams (a line-oriented RDF-like format: `source location subject predicate obj
 ## Current status
 
 Implemented:
-- TEF reader (streams its input; syntax errors are fatal) and generic TEF dialect (source metadata, entries, headers, comments, directives)
+- TEF reader (streams its input; a syntax error the reader can't continue past gives up on that document but not the run) and generic TEF dialect (source metadata, entries, headers, comments, directives)
 - Declarative mapping dialects (`parts`, `namespaces`) driven by TSV tables under `mappings/`
 - TOGETLTSV 202601 writer and reader, with alias handling and round-trip tests
 - Vocabulary reporting (`togetl vocab`)
@@ -53,14 +53,14 @@ The commands behind the Makefile rules are:
 # Parts data with the domain mapping.
 ./togetl import --dialect=parts \
     --derive-source-uri=bitprint \
-    --input=fixtures/demo/3DPrintingData.tef \
+    fixtures/demo/3DPrintingData.tef \
     --output=out/3DPrintingData.togetltsv \
     --report=out/3DPrintingData.report.tsv
 
 # Shared namespace vocabulary.
 ./togetl import --dialect=namespaces \
     --derive-source-uri=bitprint \
-    --input=fixtures/demo/namespaces.tef \
+    fixtures/demo/namespaces.tef \
     --output=out/namespaces.togetltsv
 
 # Check mapping terms against vocabulary definitions.
@@ -69,7 +69,11 @@ The commands behind the Makefile rules are:
     --report=out/vocab-report.tsv
 ```
 
-`import` defaults to the `generic` dialect. Every import needs a source URI,
+`import` defaults to the `generic` dialect. Source documents are given as
+bare arguments (or `--input`); `-` means standard input, spooled to a temp
+file. A run may process several documents into one concatenated stream (each
+document's section is self-contained), but `--source-uri` is limited to a
+single input since it names one document. Every import needs a source URI,
 given as exactly one of:
 
 - `--derive-source-uri=bitprint`: the source URI is the bitprint of the content.
@@ -77,6 +81,16 @@ given as exactly one of:
 - `--source-uri=<uri>`: the source URI is given. If it is a `urn:bitprint:` URN,
   the importer checks it against the content and fails on a mismatch. Any other
   URI is accepted with a warning.
+
+Source documents may carry a file-level header block: `key: value` lines at
+the top of the file, before the first blank line. Two configure the import:
+`togetl:file-id:` names the file's registered entity and
+`togetl:source-dialect:` selects the dialect; command-line flags override
+both. Registered file entities live in `vocab/sources.tef` (`=source` entries
+with `alias:` and `file-host:` headers); `file-host` sends that file's bare
+filename references to one gateway host instead of the per-suffix defaults.
+Imports record the resolution as `togetl:sourceFile`, `togetl:sourceFilename`,
+and `togetl:dialect`, so a loader can group revisions of the same file.
 
 Mapping tables live in `mappings/*.tsv` and are selected by name. Each table has
 an `#entry` section mapping entry types to subject templates and RDF types, and a

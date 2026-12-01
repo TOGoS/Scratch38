@@ -5,10 +5,10 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.dialect.DialectSupport;
+import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.etl.ImportReport;
@@ -35,11 +35,7 @@ public final class MappingTEFDialect implements TEFDialect {
 	// translate it into the media type of the content literal's data: URI (which
 	// natively carries one), instead of stating anything about the domain subject.
 	// The header is consumed here; mapping tables should not map it.
-	private static final String CONTENT_TYPE_HEADER = "tef:content-type";
-	// type/subtype with optional parameters; whitespace and commas are excluded
-	// because TOGETLTSV separates fields by spaces and data: URIs by comma.
-	private static final Pattern MEDIA_TYPE_PATTERN = Pattern.compile(
-			"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+(?:;[A-Za-z0-9!#$&^_.+-]+=[^\\s,]*)*");
+	static final String CONTENT_TYPE_HEADER = "tef:content-type";
 	
 	private final String name;
 	private final MappingTable table;
@@ -83,6 +79,28 @@ public final class MappingTEFDialect implements TEFDialect {
 			super(source, out, report);
 			this.documentIri = source.getDocumentIri();
 			this.documentHash = Identifiers.documentHash(documentIri);
+		}
+		
+		@Override
+		protected String dialectName() {
+			return name;
+		}
+		
+		@Override
+		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
+			// The two config keys are consumed by the import command's
+			// pre-scan (keys homed in Dialects, S36CR-026). Anything else
+			// starting with "togetl:" is likely a typo of one of them and
+			// must not vanish silently.
+			String key = header.getKey();
+			if (Dialects.HEADER_FILE_ID.equals(key) || Dialects.HEADER_SOURCE_DIALECT.equals(key)) {
+				return;
+			}
+			report.record(
+					ImportReport.UNMAPPED_FIELD,
+					"",
+					key,
+					DialectSupport.locationOf(header.getSpan()));
 		}
 		
 		@Override
@@ -170,8 +188,8 @@ public final class MappingTEFDialect implements TEFDialect {
 					continue;
 				}
 				Location location = DialectSupport.locationOf(header.getSpan());
-				String candidate = header.getValue().trim();
-				if (!MEDIA_TYPE_PATTERN.matcher(candidate).matches()) {
+				String candidate = Literal.normalizeMediaType(header.getValue());
+				if (candidate == null) {
 					report.record(
 							ImportReport.UNPARSED_VALUE, entry.getType(), CONTENT_TYPE_HEADER, location);
 					continue;

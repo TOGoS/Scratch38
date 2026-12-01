@@ -10,7 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import net.nuke24.togetl.Namespaces;
@@ -22,18 +24,25 @@ import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.ident.Identifiers;
+import net.nuke24.togetl.ident.SourceRegistry;
+import net.nuke24.togetl.rdf.Location;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
+import net.nuke24.togetl.tef.FileHeaders;
 import net.nuke24.togetl.tef.TEFComment;
 import net.nuke24.togetl.tef.TEFDirective;
 import net.nuke24.togetl.tef.TEFEntry;
+import net.nuke24.togetl.tef.TEFHeader;
 import net.nuke24.togetl.tef.TEFReadException;
 import net.nuke24.togetl.tef.TEFReader;
 import net.nuke24.togetl.tef.TEFSink;
 import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
 
 /**
- * {@code togetl import}: read one source document and write a TOGETLTSV stream.
+ * {@code togetl import}: read one or more source documents and write a
+ * TOGETLTSV stream. Inputs may be given as bare arguments (or {@code --input});
+ * {@code -} means standard input, spooled once to a temp file when needed.
  */
 public final class ImportCommand {
 	enum SourceURIDerivationMethod {
@@ -44,12 +53,15 @@ public final class ImportCommand {
 			throw new IllegalArgumentException("No such source URI derivation method: '"+name+"'");
 		}
 	};
-	private String input;
+	private final List<String> inputs = new ArrayList<String>();
 	private String output = "-";
 	private String sourceUri;
+	private String sourceFileId;
 	private SourceURIDerivationMethod sourceUriDm;
 	private String dialect = "generic";
+	private boolean dialectFromCli;
 	private String reportPath;
+	private SourceRegistry registry = SourceRegistry.empty();
 	
 	private ImportCommand() {
 	}
@@ -92,7 +104,7 @@ public final class ImportCommand {
 				value = arg.substring(eq + 1);
 			}
 			if ("--input".equals(key) || "-i".equals(key)) {
-				input = value != null ? value : next(args, ++i, key);
+				inputs.add(value != null ? value : next(args, ++i, key));
 			} else if ("--output".equals(key) || "-o".equals(key)) {
 				output = value != null ? value : next(args, ++i, key);
 			} else if ("--source-uri".equals(key)) {
@@ -102,17 +114,44 @@ public final class ImportCommand {
 				sourceUriDm = SourceURIDerivationMethod.named(sourceUriDmName);
 			} else if ("--dialect".equals(key)) {
 				dialect = value != null ? value : next(args, ++i, key);
+				dialectFromCli = true;
+			} else if ("--source-file-id".equals(key)) {
+				sourceFileId = value != null ? value : next(args, ++i, key);
 			} else if ("--report".equals(key)) {
 				reportPath = value != null ? value : next(args, ++i, key);
-			} else {
+			} else if ("-".equals(arg)) {
+				inputs.add(arg);
+			} else if (arg.startsWith("-")) {
 				throw new UsageException("Unknown option: " + arg);
+			} else {
+				inputs.add(arg);
 			}
 		}
-		if (input == null || input.isEmpty()) {
-			throw new UsageException("--input is required");
+		if (inputs.isEmpty()) {
+			throw new UsageException("no input; give source files as arguments or use --input");
+		}
+		for (String spec : inputs) {
+			if (spec.isEmpty()) {
+				throw new UsageException("empty input argument");
+			}
 		}
 		if (output == null || output.isEmpty()) {
 			throw new UsageException("--output must not be empty");
+		}
+		if (sourceUri != null && inputs.size() > 1) {
+			throw new UsageException("--source-uri names one document; use it with a single input");
+		}
+		if (sourceFileId != null && inputs.size() > 1) {
+			throw new UsageException("--source-file-id names one document; use it with a single input");
+		}
+		if (dialect != null && !dialect.isEmpty()) {
+			try {
+				dialect = Dialects.resolve(dialect);
+			} catch (IllegalArgumentException e) {
+				throw new UsageException(e.getMessage());
+			}
+		} else {
+			throw new UsageException("--dialect must not be empty");
 		}
 		if (sourceUri == null && sourceUriDm == null) {
 			throw new UsageException("--source-uri or --derive-source-uri is required");
@@ -134,89 +173,245 @@ public final class ImportCommand {
 		return args[index];
 	}
 	
-	private int execute() throws IOException, TEFReadException {
-		TEFDialect selectedDialect = Dialects.byName(dialect);
-		boolean stdin = "-".equals(input);
-		Path file = stdin ? spoolStdin() : Paths.get(input);
-		try {
-			return importFile(selectedDialect, file);
-		} finally {
-			if (stdin) {
-				Files.deleteIfExists(file);
-			}
-		}
-	}
-	
-	private int importFile(TEFDialect selectedDialect, Path file) throws IOException, TEFReadException {
-		SourceProvenance provenance = digest(file);
-		String effectiveSourceUri;
-		if (sourceUriDm != null) {
-			effectiveSourceUri = provenance.getBitprintUri();
-		} else {
-			effectiveSourceUri = sourceUri;
-			if (effectiveSourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
-				if (!effectiveSourceUri.equals(provenance.getBitprintUri())) {
-					throw new IOException("source URI does not match the input's bitprint: expected "
-							+ provenance.getBitprintUri() + " but got " + effectiveSourceUri);
-				}
-			} else {
-				System.err.println("togetl import: warning: source URI is not a bitprint URN ("
-						+ effectiveSourceUri + "); this may cause problems downstream");
-			}
-		}
-		
-		SourceDocument source = SourceDocument.of(effectiveSourceUri, "tef", Version.TEF_PARSER_VERSION);
+	private int execute() throws IOException {
+		registry = SourceRegistry.loadDefault();
+		boolean stdout = "-".equals(output);
+		OutputStream finalOut = stdout ? System.out : openOutputBytes(Paths.get(output));
+		Path stdinSpool = null;
 		ImportReport report = new ImportReport();
-		CountingConsumer counter = new CountingConsumer();
-		boolean fileOutput = !"-".equals(output);
-		boolean complete = false;
-		Writer outputWriter = openOutput(output);
+		int status = 0;
+		boolean fatal = false;
+		boolean ok = false;
 		try {
-			TOGETLTSVWriter tsv = new TOGETLTSVWriter(outputWriter, Namespaces.newAliasTable());
-			StatementConsumer consumer = new StatementConsumer() {
-				@Override
-				public void accept(Statement statement) throws IOException {
-					tsv.write(statement);
-					counter.accept(statement);
+			for (String spec : inputs) {
+				Path file;
+				if ("-".equals(spec)) {
+					if (stdinSpool == null) {
+						// Spool stdin once; a repeated "-" reads the same content.
+						stdinSpool = spoolStdin();
+					}
+					file = stdinSpool;
+				} else {
+					file = Paths.get(spec);
 				}
-			};
-			TEFDocumentSink document = selectedDialect.begin(source, consumer, report);
-			CountingSink entries = new CountingSink(document);
-			InputStream in = Files.newInputStream(file);
-			try {
-				TEFReader.read(effectiveSourceUri, in, entries);
-			} finally {
-				in.close();
+				int result = importStaged(file, "-".equals(spec), report, finalOut);
+				if (result < 0) {
+					fatal = true;
+				} else if (result > status) {
+					status = result;
+				}
 			}
-			document.finish(provenance);
-			tsv.flush();
-			complete = true;
-			
 			if (reportPath != null) {
 				writeReport(reportPath, report);
 			}
-			System.err.println("Imported " + effectiveSourceUri);
-			System.err.println("  document " + source.getDocumentIri());
-			System.err.println("  document-import " + source.getDocumentImportIri());
-			System.err.println("  entries " + entries.entryCount + ", statements " + counter.count);
-			System.err.println("  unmapped " + report.getOccurrenceCount()
-					+ " occurrence(s) in " + report.getRowCount() + " row(s)");
-			int syntaxErrors = report.getSyntaxErrorCount();
-			if (syntaxErrors > 0) {
-				System.err.println("  source syntax errors: " + syntaxErrors
-						+ " (exit code 2; the output was still written)");
-			}
+			ok = true;
 		} finally {
-			if (fileOutput) {
-				outputWriter.close();
-				if (!complete) {
-					Files.deleteIfExists(Paths.get(output));
-				}
+			if (stdout) {
+				finalOut.flush();
 			} else {
-				outputWriter.flush();
+				finalOut.close();
+			}
+			if (stdinSpool != null) {
+				Files.deleteIfExists(stdinSpool);
+			}
+			// The output is all-or-nothing with respect to give-up failures:
+			// streams from files that parsed fine stay out if any file failed
+			// (the pre-positional-args single-file behavior, generalized).
+			if (!stdout && (fatal || !ok)) {
+				Files.deleteIfExists(Paths.get(output));
 			}
 		}
-		return report.getSyntaxErrorCount() > 0 ? 2 : 0;
+		return fatal ? 1 : status;
+	}
+	
+	private static OutputStream openOutputBytes(Path target) throws IOException {
+		Path parent = target.toAbsolutePath().getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+		return Files.newOutputStream(target);
+	}
+	
+	/**
+	 * Parses one file into a staged temp stream and appends it to the run's
+	 * output only on success, so a document the reader gives up on
+	 * contributes no partial bytes. Returns 0/2 for success (clean/with
+	 * source syntax errors) or -1 when this file was given up on.
+	 */
+	private int importStaged(Path file, boolean stdinSpec, ImportReport report, OutputStream finalOut) throws IOException {
+		SourceProvenance provenance = digest(file);
+		String effectiveSourceUri = resolveSourceUri(provenance);
+		FileHeaders fileHeaders = scanHeaders(file);
+		String dialectName = resolveDialectName(fileHeaders, report);
+		TEFDialect selectedDialect = Dialects.byName(dialectName);
+		
+		// Source-file identity (S36CR-026): CLI flag > togetl:file-id header
+		// > explicit --source-uri > extension-stripped filename; the registry
+		// translates declared aliases and vetting is a warning, not a failure.
+		// Fallback identities also pass through alias translation, so a
+		// header-less revision of a registered file still groups with it.
+		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
+		int declaredLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
+		String sourceFileIri = null;
+		boolean identityUnknown = false;
+		if (declaredId != null && !declaredId.isEmpty()) {
+			sourceFileIri = registry.canonicalize(declaredId);
+			identityUnknown = sourceFileIri == null;
+			if (identityUnknown) {
+				sourceFileIri = declaredId;
+			}
+		} else if (sourceUri != null) {
+			String canonical = registry.canonicalize(sourceUri);
+			sourceFileIri = canonical != null ? canonical : sourceUri;
+		} else if (!stdinSpec) {
+			String minted = Identifiers.mint("source", stripExtension(file.getFileName().toString()));
+			String canonical = registry.canonicalize(minted);
+			sourceFileIri = canonical != null ? canonical : minted;
+		}
+		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
+		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
+		SourceDocument source = SourceDocument.of(
+				effectiveSourceUri, "tef", Version.TEF_PARSER_VERSION,
+				sourceFileIri, sourceFilename, fileHost);
+		report.setActiveSource(source.getDocumentImportIri());
+		if (identityUnknown && !registry.isEmpty()) {
+			report.record(
+					ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
+					declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
+			System.err.println("togetl import: warning: " + declaredId
+					+ " is not a registered source file (vocab/sources.tef)");
+		}
+		
+		int rowsBefore = report.getRowCount();
+		int occurrencesBefore = report.getOccurrenceCount();
+		int syntaxBefore = report.getSyntaxErrorCount();
+		Path stage = Files.createTempFile("togetl-stage-", ".togetltsv");
+		try {
+			CountingConsumer counter = new CountingConsumer();
+			Writer stageWriter = new OutputStreamWriter(
+					Files.newOutputStream(stage), StandardCharsets.UTF_8);
+			long entryCount;
+			try {
+				entryCount = importInto(selectedDialect, source, provenance, stageWriter, file, report, counter);
+			} finally {
+				stageWriter.close();
+			}
+			InputStream staged = Files.newInputStream(stage);
+			try {
+				byte[] block = new byte[65536];
+				int n;
+				while ((n = staged.read(block)) >= 0) {
+					if (n > 0) {
+						finalOut.write(block, 0, n);
+					}
+				}
+			} finally {
+				staged.close();
+			}
+			System.err.println("Imported " + effectiveSourceUri + " from " + file);
+			System.err.println("  document " + source.getDocumentIri());
+			if (sourceFileIri != null) {
+				System.err.println("  source-file " + sourceFileIri);
+			}
+			System.err.println("  document-import " + source.getDocumentImportIri());
+			System.err.println("  entries " + entryCount + ", statements " + counter.count);
+			System.err.println("  unmapped " + (report.getOccurrenceCount() - occurrencesBefore)
+					+ " occurrence(s) in " + (report.getRowCount() - rowsBefore) + " row(s)");
+			int fileSyntaxErrors = report.getSyntaxErrorCount() - syntaxBefore;
+			if (fileSyntaxErrors > 0) {
+				System.err.println("  source syntax errors: " + fileSyntaxErrors
+						+ " (exit code 2; the output was still written)");
+				return 2;
+			}
+			return 0;
+		} catch (TEFReadException e) {
+			System.err.println("togetl import: " + e.getMessage());
+			System.err.println("togetl import: giving up on " + file + "; continuing with remaining inputs");
+			return -1;
+		} finally {
+			Files.deleteIfExists(stage);
+		}
+	}
+	
+	private long importInto(
+			TEFDialect selectedDialect,
+			SourceDocument source,
+			SourceProvenance provenance,
+			Writer outputWriter,
+			Path file,
+			ImportReport report,
+			CountingConsumer counter
+	) throws IOException, TEFReadException {
+		TOGETLTSVWriter tsv = new TOGETLTSVWriter(outputWriter, Namespaces.newAliasTable());
+		StatementConsumer consumer = new StatementConsumer() {
+			@Override
+			public void accept(Statement statement) throws IOException {
+				tsv.write(statement);
+				counter.accept(statement);
+			}
+		};
+		TEFDocumentSink document = selectedDialect.begin(source, consumer, report);
+		CountingSink entries = new CountingSink(document);
+		InputStream in = Files.newInputStream(file);
+		try {
+			TEFReader.read(source.getSourceIri(), in, entries);
+		} finally {
+			in.close();
+		}
+		document.finish(provenance);
+		tsv.flush();
+		return entries.entryCount;
+	}
+	
+	private static FileHeaders scanHeaders(Path file) throws IOException {
+		InputStream in = Files.newInputStream(file);
+		try {
+			return FileHeaders.scan(in);
+		} finally {
+			in.close();
+		}
+	}
+	
+	private String resolveDialectName(FileHeaders fileHeaders, ImportReport report) {
+		if (!dialectFromCli) {
+			String declared = fileHeaders.get(Dialects.HEADER_SOURCE_DIALECT);
+			if (declared != null && !declared.isEmpty()) {
+				try {
+					// Names and URIs both work here, as on --dialect.
+					return Dialects.resolve(declared);
+				} catch (IllegalArgumentException e) {
+					int line = fileHeaders.getLine(Dialects.HEADER_SOURCE_DIALECT);
+					report.record(
+							ImportReport.UNKNOWN_DIALECT, "", declared,
+							line > 0 ? Location.at(line, 1) : Location.none());
+					System.err.println("togetl import: warning: unknown togetl:source-dialect (\""
+							+ declared + "\"); using \"" + dialect + "\"");
+				}
+			}
+		}
+		return dialect;
+	}
+	
+	private static String stripExtension(String filename) {
+		int dot = filename.lastIndexOf('.');
+		return dot > 0 ? filename.substring(0, dot) : filename;
+	}
+	
+	private String resolveSourceUri(SourceProvenance provenance) throws IOException {
+		if (sourceUriDm != null) {
+			return provenance.getBitprintUri();
+		}
+		if (provenance.getBitprintUri() != null
+				&& sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
+			if (!sourceUri.equals(provenance.getBitprintUri())) {
+				throw new IOException("source URI does not match the input's bitprint: expected "
+						+ provenance.getBitprintUri() + " but got " + sourceUri);
+			}
+		} else {
+			System.err.println("togetl import: warning: source URI is not a bitprint URN ("
+					+ sourceUri + "); this may cause problems downstream");
+		}
+		return sourceUri;
 	}
 	
 	private static Path spoolStdin() throws IOException {
@@ -248,19 +443,6 @@ public final class ImportCommand {
 		return digester.result();
 	}
 	
-	private static Writer openOutput(String path) throws IOException {
-		if ("-".equals(path)) {
-			return new OutputStreamWriter(System.out, StandardCharsets.UTF_8);
-		}
-		Path target = Paths.get(path);
-		Path parent = target.toAbsolutePath().getParent();
-		if (parent != null) {
-			Files.createDirectories(parent);
-		}
-		OutputStream out = Files.newOutputStream(target);
-		return new OutputStreamWriter(out, StandardCharsets.UTF_8);
-	}
-	
 	private static void writeReport(String path, ImportReport report) throws IOException {
 		Path target = Paths.get(path);
 		Path parent = target.toAbsolutePath().getParent();
@@ -276,18 +458,22 @@ public final class ImportCommand {
 	}
 	
 	public static void usage(java.io.PrintStream err) {
-		err.println("Usage: togetl import --input <file|-> [options]");
+		err.println("Usage: togetl import [options] <file|->...");
 		err.println();
-		err.println("  --input=<file|->       Source document (required)");
+		err.println("  <file|->...            Source documents (or use --input; - = stdin)");
+		err.println("  --input=<file|->       Source document (repeatable; legacy form)");
 		err.println("  --output=<file|->      TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint)");
-		err.println("  --dialect=<name>       " + Dialects.names() + " (default: generic)");
+		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
+		err.println("                       a file's togetl:source-dialect header decides if unset)");
+		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
 		err.println("  --report=<file>        Write the unmapped-construct report as TSV");
 		err.println();
 		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
-		err.println("or a syntax error the reader could not continue past), 2 = output");
-		err.println("written, but the source material had syntax errors.");
+		err.println("or a source document whose syntax the reader gave up on; with");
+		err.println("multiple inputs, no output is written if any input fails), 2 =");
+		err.println("output written, but the source material had syntax errors.");
 	}
 	
 	private static final class CountingSink implements TEFSink {
@@ -306,6 +492,11 @@ public final class ImportCommand {
 		@Override
 		public void documentDirective(TEFDirective directive) throws IOException {
 			delegate.documentDirective(directive);
+		}
+		
+		@Override
+		public void documentHeader(TEFHeader header) throws IOException {
+			delegate.documentHeader(header);
 		}
 		
 		@Override
