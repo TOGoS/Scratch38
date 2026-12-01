@@ -299,3 +299,15 @@ downstream `resolveSourceUri` did assume bitprint
 (`if (dm != null) return getBitprintUri()`). It now switches on the enum,
 so a future second derivation method fails loudly there instead of
 silently minting bitprint URIs under a different name.
+
+## 2026-12-01 - sha1 source URI derivation; HashURIScheme earns its keep - TOGoS/Master Qwen
+
+Added `--derive-source-uri=sha1`, deriving `urn:sha1:` + Base32(SHA-1) —
+the URN shape fileRef canonicalization already accepts. This is the
+permanently-legitimate second implementation of HashURIScheme and the
+first real exercise of the SourceURIDerivationMethod switch: explicit
+`--source-uri=urn:sha1:...` values are now validated against the content
+like bitprint ones (mismatch = exit 1, no output; other URNs still just
+warn). SourceProvenance computes SHA-1 alongside bitprint/sha256 as it
+streams. ValueParsers' literal "urn:sha1:" moved onto the new
+Sha1Scheme.SHA1URNPREFIX constant so the prefix has one home.

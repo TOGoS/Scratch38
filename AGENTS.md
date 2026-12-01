@@ -52,9 +52,11 @@ Some specific cases:
 - `doc-ref` maps to `general:isDocumentedBy`.
 - Mapped domain subjects should **not** get automatic `togetl:document` links just because they came from a TEF file;
   that is part of the 'provenance metadata' that is represented at a lower level (first two columns) in the TOGETLTSV stream.
-- A document is identified by its source URI. That is either the bitprint of its content
-  (`--derive-source-uri=bitprint`) or a URI given explicitly (`--source-uri=<uri>`); the document
-  IRI is the source URI itself. `general:sha256` is recorded as provenance.
+- A document is identified by its source URI. That is either a content-hash URN
+  (`--derive-source-uri=bitprint|sha1`) or a URI given explicitly (`--source-uri=<uri>`); the
+  document IRI is the source URI itself. `general:sha256` is recorded as provenance.
+  Content-hash schemes implement `HashURIScheme` (conceptual slot: the scheme is swappable;
+  bitprint and sha1 both exist today).
 - Above that version identity sits the stable source-file entity (S36CR-026): imports
   link the document to `togetl:sourceFile` (a `tag:nuke24.net,2026-11:togetl:source:<Name>`
   IRI, registered with aliases and an optional `file-host` in `vocab/sources.tef`),

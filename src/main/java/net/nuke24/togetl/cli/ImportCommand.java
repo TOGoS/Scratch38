@@ -24,6 +24,7 @@ import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
+import net.nuke24.togetl.hash.Sha1Scheme;
 import net.nuke24.togetl.etl.SourceProvenance;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.ident.SourceRegistry;
@@ -47,10 +48,11 @@ import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
  */
 public final class ImportCommand {
 	enum SourceURIDerivationMethod {
-		BITPRINT;
+		BITPRINT, SHA1;
 		
 		public static SourceURIDerivationMethod named(String name) {
 			if( "bitprint".equals(name) ) return BITPRINT;
+			if( "sha1".equals(name) ) return SHA1;
 			throw new IllegalArgumentException("No such source URI derivation method: '"+name+"'");
 		}
 	};
@@ -395,23 +397,29 @@ public final class ImportCommand {
 	
 	private String resolveSourceUri(SourceProvenance provenance) throws IOException {
 		if (sourceUriDm != null) {
-			// Dispatch on the method rather than assuming bitprint: adding an
-			// enum member must land here and fail loudly until it can derive
-			// its own URIs (owner review, S36CR-26 batch).
+			// Dispatch on the method: adding an enum member must land here
+			// and be implemented, not silently reuse the bitprint URI.
 			switch (sourceUriDm) {
 				case BITPRINT:
 					return provenance.getBitprintUri();
+				case SHA1:
+					return provenance.getSha1Uri();
 			}
 			throw new IOException("unimplemented --derive-source-uri method: " + sourceUriDm);
 		}
-		if (provenance.getBitprintUri() != null
-				&& sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
+		if (sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
 			if (!sourceUri.equals(provenance.getBitprintUri())) {
 				throw new IOException("source URI does not match the input's bitprint: expected "
 						+ provenance.getBitprintUri() + " but got " + sourceUri);
 			}
+		} else if (sourceUri.startsWith(Sha1Scheme.SHA1URNPREFIX)) {
+			if (!sourceUri.equals(provenance.getSha1Uri())) {
+				throw new IOException("source URI does not match the input's SHA-1: expected "
+						+ provenance.getSha1Uri() + " but got " + sourceUri);
+			}
 		} else {
-			System.err.println("togetl import: warning: source URI is not a bitprint URN ("
+			System.err.println("togetl import: warning: source URI is not a recognized "
+					+ "content-hash URN (urn:bitprint:/urn:sha1:) ("
 					+ sourceUri + "); this may cause problems downstream");
 		}
 		return sourceUri;
@@ -467,7 +475,7 @@ public final class ImportCommand {
 		err.println("  -i, --input=<file|->   Source document (repeatable; legacy form)");
 		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
-		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint)");
+		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
 		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
 		err.println("                       a file's togetl:source-dialect header decides if unset)");
 		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");

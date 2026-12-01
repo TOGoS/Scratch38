@@ -11,6 +11,7 @@ import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
+import net.nuke24.togetl.hash.Sha1Scheme;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
@@ -222,7 +223,7 @@ public final class ValueParsers {
 			}
 			boolean hasHashUri = ref.uri != null
 					&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
-							|| ref.uri.startsWith("urn:sha1:"));
+							|| ref.uri.startsWith(Sha1Scheme.SHA1URNPREFIX));
 			boolean hasName = ref.name != null && !ref.name.isEmpty();
 			Node object;
 			if (ref.uri != null && isAcceptableIri(ref.uri)) {

@@ -6,22 +6,28 @@ import java.util.Optional;
 
 import net.nuke24.togetl.hash.BitprintDigest;
 import net.nuke24.togetl.hash.BitprintScheme;
+import net.nuke24.togetl.hash.Sha1Scheme;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.util.Sink;
 
 /**
  * What is known about the bytes of a source document once they have all been
- * read: their SHA-256, length, and whether they start with a UTF-8 BOM.
+ * read: their SHA-256, bitprint, SHA-1, length, and whether they start with a
+ * UTF-8 BOM.
  */
 public final class SourceProvenance {
 	private final String sha256;
 	private final String bitprintUrn;
+	private final String sha1Urn;
 	private final long byteLength;
 	private final boolean bom;
 	
-	private SourceProvenance(String sha256, String bitprintUrn, long byteLength, boolean bom) {
+	private SourceProvenance(
+			String sha256, String bitprintUrn, String sha1Urn, long byteLength, boolean bom
+	) {
 		this.sha256 = sha256;
 		this.bitprintUrn = bitprintUrn;
+		this.sha1Urn = sha1Urn;
 		this.byteLength = byteLength;
 		this.bom = bom;
 	}
@@ -35,6 +41,7 @@ public final class SourceProvenance {
 	
 	public String getSha256() { return sha256; }
 	public String getBitprintUri() { return bitprintUrn; }
+	public String getSha1Uri() { return sha1Urn; }
 	public long getByteLength() { return byteLength; }
 	public boolean hasBom() { return bom; }
 	
@@ -42,6 +49,7 @@ public final class SourceProvenance {
 	public static final class Digester implements Sink<byte[]> {
 		private final MessageDigest sha256Digest;
 		private final MessageDigest bitprintDigest = new BitprintDigest();
+		private final MessageDigest sha1Digest = Sha1Scheme.instance.newDigest();
 		private final byte[] head = new byte[3];
 		private int headLength;
 		private long byteLength;
@@ -63,6 +71,7 @@ public final class SourceProvenance {
 				result = new SourceProvenance(
 					Identifiers.hex(sha256Digest.digest()),
 					BitprintScheme.instance.hashToUri(bitprintDigest.digest()),
+					Sha1Scheme.instance.hashToUri(sha1Digest.digest()),
 					byteLength, bom
 				);
 				return;
@@ -70,6 +79,7 @@ public final class SourceProvenance {
 			byte[] block = item.get();
 			sha256Digest.update(block);
 			bitprintDigest.update(block);
+			sha1Digest.update(block);
 			for (int i = 0; i < block.length && headLength < head.length; i++) {
 				head[headLength++] = block[i];
 			}
