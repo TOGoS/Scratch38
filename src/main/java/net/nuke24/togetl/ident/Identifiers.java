@@ -113,18 +113,12 @@ public final class Identifiers {
 		throw new IllegalArgumentException("Don't know how tu URN-ify '"+shortName+"'");
 	}
 	
-	/** The part of a minted IRI after the common prefix, used to scope blank nodes. */
-	public static String documentKey(String documentIri) {
+	/** A short hash of the document IRI, safe for use in blank node labels. */
+	public static String documentHash(String documentIri) {
 		if (documentIri == null || documentIri.isEmpty()) {
 			throw new IllegalArgumentException("documentIri must not be empty");
 		}
-		return documentIri;
-	}
-	
-	/** The hash segment of a document IRI, safe for use in blank node labels. */
-	public static String documentHash(String documentIri) {
-		String key = documentKey(documentIri);
-		return shortSha256(key.getBytes(StandardCharsets.UTF_8));
+		return shortSha256(documentIri.getBytes(StandardCharsets.UTF_8));
 	}
 	
 	public static String sha256(byte[] bytes) {

@@ -65,13 +65,4 @@ public final class TEFDocument {
 	public List<TEFEntry> getEntries() {
 		return entries;
 	}
-	
-	public TEFDirective getDirective(String name) {
-		for (TEFDirective directive : directives) {
-			if (directive.getName().equals(name)) {
-				return directive;
-			}
-		}
-		return null;
-	}
 }

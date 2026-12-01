@@ -58,16 +58,8 @@ public final class ValueParserContext {
 		return source;
 	}
 	
-	public String getDocumentHash() {
-		return documentHash;
-	}
-	
 	public String getEntryType() {
 		return entryType;
-	}
-	
-	public int getEntryOrdinal() {
-		return entryOrdinal;
 	}
 	
 	public IRI getSubject() {
@@ -80,10 +72,6 @@ public final class ValueParserContext {
 	
 	public TEFHeader getHeader() {
 		return header;
-	}
-	
-	public int getFieldOrdinal() {
-		return fieldOrdinal;
 	}
 	
 	public Location getLocation() {

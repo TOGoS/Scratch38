@@ -159,11 +159,6 @@ public final class ImportCommand {
 		if (sourceUri != null && sourceUriDm != null) {
 			throw new UsageException("--source-uri and --derive-source-uri are mutually exclusive");
 		}
-		// Note: If ever there is more than just 'bitprint', we might consider
-		// centralizing information about digests somewhere.
-		if (sourceUriDm != null && !SourceURIDerivationMethod.BITPRINT.equals(sourceUriDm)) {
-			throw new UsageException("Unknown --derive-source-uri method: " + sourceUriDm);
-		}
 	}
 	
 	private static String next(String[] args, int index, String option) throws UsageException {
