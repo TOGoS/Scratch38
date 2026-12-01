@@ -24,10 +24,16 @@ public final class ValueParsers {
 	// - `picture-files` for images in general
 	// - `3dp-files` for STLs, G-code (but not renderings; those go in `picture-files`)
 	// - `wherever-files` as a default for anything else
-	// Only the STL part of that split is wired up so far (S36CR-20); G-code can join
-	// `3dp-files` once G-code fileRefs appear in sources.
+	// Only hosts whose suffixes actually appear in sources are wired up so
+	// far (S36CR-20, S36CR-22); G-code can join `3dp-files` once G-code
+	// fileRefs appear, and music-files waits on a music source document.
 	private static final String WHEREVER_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
 	private static final String THREEDP_GATEWAY_PREFIX = "http://3dp-files.nuke24.net/uri-res/raw/";
+	private static final String PICTURE_GATEWAY_PREFIX = "http://picture-files.nuke24.net/uri-res/raw/";
+	// File name suffixes that unambiguously denote an image (S36CR-22).
+	private static final String[] IMAGE_SUFFIXES = {
+			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
+	};
 	private static final Map<String, ValueParser> PARSERS = new LinkedHashMap<String, ValueParser>();
 	
 	static {
@@ -47,17 +53,27 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * The uri-res gateway prefix appropriate for a filename (S36CR-20:
-	 * STLs are 3D-printing files and belong on `3dp-files`).
+	 * The uri-res gateway prefix appropriate for a filename: STLs belong on
+	 * `3dp-files` (S36CR-20) and image files on `picture-files` (S36CR-22);
+	 * anything else defaults to `wherever-files`.
 	 */
 	private static String fileGatewayPrefix(String filename) {
-		return filename.toLowerCase(Locale.ROOT).endsWith(".stl")
-				? THREEDP_GATEWAY_PREFIX
-				: WHEREVER_GATEWAY_PREFIX;
+		String lower = filename.toLowerCase(Locale.ROOT);
+		if (lower.endsWith(".stl")) {
+			return THREEDP_GATEWAY_PREFIX;
+		}
+		for (String suffix : IMAGE_SUFFIXES) {
+			if (lower.endsWith(suffix)) {
+				return PICTURE_GATEWAY_PREFIX;
+			}
+		}
+		return WHEREVER_GATEWAY_PREFIX;
 	}
 	
 	private static boolean isFileGatewayUri(String uri) {
-		return uri.startsWith(WHEREVER_GATEWAY_PREFIX) || uri.startsWith(THREEDP_GATEWAY_PREFIX);
+		return uri.startsWith(WHEREVER_GATEWAY_PREFIX)
+				|| uri.startsWith(THREEDP_GATEWAY_PREFIX)
+				|| uri.startsWith(PICTURE_GATEWAY_PREFIX);
 	}
 	
 	public static ValueParser byName(String name) {

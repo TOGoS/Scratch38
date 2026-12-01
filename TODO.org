@@ -2,7 +2,7 @@
 
 We can update that in the importers.
 
-** TODO S36CR-016 - Harvest org-parsing rules proven in Scratchier46-C15005
+** DONE S36CR-016 - Harvest org-parsing rules proven in Scratchier46-C15005
 
 C15005 (/home/tog/proj/Scratchier46, branch subtrees/c15005/master,
 worktree .worktrees/c15005-master) now parses org bodies with a
@@ -34,3 +34,8 @@ In the case of literal data, it can go right there in the ~data:~ URL.
 or give it explicitly with ~?type=...~ (see ~PHPN2R/lib/TOGoS/PHPN2R/Server.php~).
 
 ** DONE S36CR-20 - Use 3dp-files.nuke24.net instead of wherever-files.nuke24.net for STL links
+
+** DONE S36CR-22 - Image fileRefs canonicalize to picture-files
+
+Requested in conversation 2026-11-30 (p1489.png rendering was landing on
+wherever-files). Follow-up to S36CR-20's extension-based host split.

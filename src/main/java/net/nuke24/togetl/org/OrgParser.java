@@ -30,7 +30,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private static final Pattern DRAWER =
 			Pattern.compile("^\\s*:([A-Za-z0-9_@#%+-]+):[ \t]*$", Pattern.UNIX_LINES);
 	private static final Pattern DRAWER_END =
-			Pattern.compile("^\\s*:END:[ \t]*$", Pattern.UNIX_LINES);
+			Pattern.compile("^\\s*:END:[ \t]*$", Pattern.CASE_INSENSITIVE | Pattern.UNIX_LINES);
 	private static final Pattern PLANNING_START =
 			Pattern.compile("^\\s*(SCHEDULED|DEADLINE|CLOSED):[ \t]*(.*)$", Pattern.UNIX_LINES);
 	private static final Pattern PLANNING =
@@ -68,8 +68,14 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private OrgHeading currentHeading;
 	private int headingIndex = -1;
 	private OrgTable currentTable;
-	private String pendingTableName;
-	private String pendingTableCaption;
+	// Affiliated keywords (S36CR-016, proven in Scratchier46-C15005): NAME/
+	// TBLNAME/CAPTION/LABEL/ATTR_* describe the element starting on the
+	// immediately following line; a blank line or any other content breaks
+	// the adjacency. TBLNAME is a legacy synonym of NAME.
+	private String pendingName;
+	private String pendingCaption;
+	private String pendingLabel;
+	private final List<String> pendingAttributes = new ArrayList<String>();
 	private boolean inBlock;
 	private String blockName;
 	private int blockLine;
@@ -124,15 +130,17 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			blockName = blockBegin.group(1);
 			blockLine = lineNumber;
 			currentTable = null;
-			pendingTableName = null;
-			pendingTableCaption = null;
+			clearPendingAffiliation();
 			return;
 		}
 		
 		Matcher headingMatch = HEADING.matcher(line);
 		if (headingMatch.matches()) {
 			if (inDrawer) {
-				throw unclosedDrawer(drawerName, drawerLine);
+				// A heading opens its section regardless; report the unclosed
+				// drawer and keep parsing so one run lists every such problem
+				// (S36CR-016, harvest from Scratchier46-C15005).
+				diagnostics.add(new OrgDiagnostic(drawerLine, unclosedDrawerMessage(drawerName)));
 			}
 			currentHeading = parseHeading(headingMatch, lineNumber);
 			headings.add(currentHeading);
@@ -140,8 +148,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			inDrawer = false;
 			drawerName = null;
 			currentTable = null;
-			pendingTableName = null;
-			pendingTableCaption = null;
+			clearPendingAffiliation();
 			return;
 		}
 		
@@ -151,22 +158,30 @@ public final class OrgParser implements Consumer<Optional<String>> {
 				drawerName = null;
 				return;
 			}
-			if ("PROPERTIES".equalsIgnoreCase(drawerName)) {
-				Matcher propertyMatch = PROPERTY.matcher(line);
-				if (propertyMatch.matches()) {
-					String key = propertyMatch.group(1).trim();
-					String value = propertyMatch.group(2).trim();
-					currentHeading.addProperty(new OrgProperty(
-							key, value, lineNumber, propertyMatch.start(1) + 1));
-					if ("CUSTOM_ID".equalsIgnoreCase(key) && !value.isEmpty()) {
-						if (!customIds.add(value)) {
-							diagnostics.add(new OrgDiagnostic(lineNumber, "duplicate CUSTOM_ID " + value));
-						}
-						currentHeading.setCustomId(value);
-					}
-				}
+			if (!"PROPERTIES".equalsIgnoreCase(drawerName)) {
+				return; // other drawers (e.g. :LOGBOOK:) hold arbitrary content
 			}
-			return;
+			Matcher propertyMatch = PROPERTY.matcher(line);
+			if (propertyMatch.matches()) {
+				String key = propertyMatch.group(1).trim();
+				String value = propertyMatch.group(2).trim();
+				currentHeading.addProperty(new OrgProperty(
+						key, value, lineNumber, propertyMatch.start(1) + 1));
+				if ("CUSTOM_ID".equalsIgnoreCase(key) && !value.isEmpty()) {
+					if (!customIds.add(value)) {
+						diagnostics.add(new OrgDiagnostic(lineNumber,
+								"duplicate CUSTOM_ID " + value, OrgDiagnostic.Severity.WARNING));
+					}
+					currentHeading.setCustomId(value);
+				}
+				return;
+			}
+			// A bogus entry ends the drawer; real org re-parses the line in
+			// context rather than guessing the run was a drawer (S36CR-016).
+			diagnostics.add(new OrgDiagnostic(
+					lineNumber, "line inside :PROPERTIES: is not ':key: value': " + line.trim()));
+			inDrawer = false;
+			drawerName = null;
 		}
 		
 		Matcher directiveMatch = DIRECTIVE.matcher(line);
@@ -178,13 +193,26 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			if (updateTodoKeywords(name, value, todoKeywords)) {
 				todoDirectiveSeen = true;
 			}
-			if ("NAME".equalsIgnoreCase(name)) {
-				pendingTableName = value;
-			} else if ("CAPTION".equalsIgnoreCase(name)) {
-				pendingTableCaption = value;
+			String upper = name.toUpperCase(Locale.ROOT);
+			if ("NAME".equals(upper) || "TBLNAME".equals(upper)) {
+				// TBLNAME is a legacy synonym of NAME; the spelling survives
+				// in the directives list.
+				pendingName = value;
+			} else if ("CAPTION".equals(upper)) {
+				pendingCaption = value;
+			} else if ("LABEL".equals(upper)) {
+				pendingLabel = value;
+			} else if (upper.startsWith("ATTR_")) {
+				pendingAttributes.add(name + ": " + value);
+			} else if ("TBLFM".equals(upper)
+					&& currentTable != null
+					&& currentTable.getLastAttachedLine() + 1 == lineNumber) {
+				// TBLFM attaches backward to the adjacent table; consecutive
+				// lines chain (org concatenates multi-line formulas).
+				currentTable.addFormula(value, lineNumber);
+				return;
 			} else {
-				pendingTableName = null;
-				pendingTableCaption = null;
+				clearPendingAffiliation();
 			}
 			currentTable = null;
 			return;
@@ -192,12 +220,15 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		
 		Matcher tableRow = TABLE_ROW.matcher(line);
 		if (tableRow.matches()) {
+			if (currentTable != null && currentTable.getLastRowLine() + 1 != lineNumber) {
+				currentTable = null; // a TBLFM line broke the run of rows
+			}
 			if (currentTable == null) {
 				currentTable = new OrgTable(
-						pendingTableName, pendingTableCaption, lineNumber, headingIndex);
+						pendingName, pendingCaption, pendingLabel,
+						pendingAttributes, lineNumber, headingIndex);
 				tables.add(currentTable);
-				pendingTableName = null;
-				pendingTableCaption = null;
+				clearPendingAffiliation();
 			}
 			String rowText = tableRow.group(1);
 			boolean separator = TABLE_SEPARATOR.matcher(line).matches();
@@ -211,10 +242,10 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		currentTable = null;
 		
 		if (line.trim().isEmpty()) {
+			clearPendingAffiliation(); // a blank line breaks adjacency (S36CR-016)
 			return;
 		}
-		pendingTableName = null;
-		pendingTableCaption = null;
+		clearPendingAffiliation();
 		
 		if (currentHeading == null) {
 			return;
@@ -240,9 +271,13 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		
 		Matcher drawerMatch = DRAWER.matcher(line);
 		if (drawerMatch.matches()) {
-			inDrawer = true;
-			drawerName = drawerMatch.group(1);
-			drawerLine = lineNumber;
+			// A stray `:END:` with no open drawer does not open one either;
+			// real org treats it as plain content (S36CR-016).
+			if (!"END".equalsIgnoreCase(drawerMatch.group(1))) {
+				inDrawer = true;
+				drawerName = drawerMatch.group(1);
+				drawerLine = lineNumber;
+			}
 			return;
 		}
 		
@@ -250,12 +285,17 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	}
 	
 	private void finish() {
+		// Unclosed constructs are errors, but EOF leaves nothing further to
+		// parse, so record and deliver the document; a caller-facing exit
+		// code distinguishes this from clean input (S36CR-016).
 		if (inBlock) {
-			throw new OrgSyntaxException(blockLine,
-					"unclosed block #+begin_" + blockName + " has no #+end_" + blockName);
+			diagnostics.add(new OrgDiagnostic(blockLine,
+					"unclosed block #+begin_" + blockName + " has no #+end_" + blockName,
+					OrgDiagnostic.Severity.ERROR));
 		}
 		if (inDrawer) {
-			throw unclosedDrawer(drawerName, drawerLine);
+			diagnostics.add(new OrgDiagnostic(drawerLine,
+					unclosedDrawerMessage(drawerName), OrgDiagnostic.Severity.ERROR));
 		}
 		Set<String> keywords = todoDirectiveSeen
 				? todoKeywords
@@ -266,8 +306,15 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		document = new OrgDocument(bom, headings, directives, tables, diagnostics);
 	}
 	
-	private static OrgSyntaxException unclosedDrawer(String drawerName, int line) {
-		return new OrgSyntaxException(line, "unclosed drawer :" + drawerName + ": has no :END:");
+	private void clearPendingAffiliation() {
+		pendingName = null;
+		pendingCaption = null;
+		pendingLabel = null;
+		pendingAttributes.clear();
+	}
+	
+	private static String unclosedDrawerMessage(String drawerName) {
+		return "unclosed drawer :" + drawerName + ": has no :END:";
 	}
 	
 	private static OrgHeading parseHeading(Matcher headingMatch, int lineNumber) {
