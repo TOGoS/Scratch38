@@ -1,0 +1,540 @@
+# ProjectNotes2 ontology exploration (S36CR-030 — DRAFT / brainstorm)
+
+Branch: `subtrees/s0036/s36cr-30`. Exploratory; nothing here is committed to
+`vocab/` or `mappings/` until the owner signs off.
+
+## Goal
+
+Extend the TOGETL RDF model beyond the two files we already map
+(`3DPrintingData.tef`, `namespaces.tef`) to the rest of the ProjectNotes2
+corpus, reusing existing `general:`/`3dparts:`/`togetl:`/`wsitem:` terms where
+the concepts overlap and proposing new families where they don't. For each
+file: inventory the entry types and headers (script-counted), decide what
+entity each `=` entry denotes, and sketch header→predicate mappings with the
+"parse best-effort, warn on the unrecognized" policy.
+
+## Files under consideration
+
+| File | Lines | Primary entity | Notes |
+| --- | --- | --- | --- |
+| `2023/3DPrinting/3DPrintingData.tef` | — | part / category / standard | **already mapped** (reference) |
+| `2023/3DPrinting/3DPrintingLog.org` | 21260 | print *events* (org log) | Org, not TEF; day-by-day |
+| `2019/Parts.tef` | 4317 | parts/objects | pre-3DPrintingData parts file |
+| `2022/Projects.tef` | 9075 | projects (WSPROJECT-*) | has `status/DATE:` headers |
+| `2018/StainTest/StainedItems.tef` | 18187 | stained items + coat events | fuzzy `coat:` free text |
+| `2021/Plants.tef` | 2389 | living things | `species:`, dated observations |
+| `2018/BinTypes.tef` | 608 | storage-bin *types* (WSTYPE-*) | dimensions, `stacks-on:` |
+
+Also spotted (candidates for later): `2023/Things.tef`, `2021/Tools.tef`,
+`2022/GeoConsoleParts.tef`, `2022/Orders.tef`, `2023/GridbeamLampTypes.tef`,
+`2019/WallMountStandards.tef`, `2016/Mishrooms/MushroomJournal.tef`.
+
+---
+
+## The observation / reification problem  (owner raised this)
+
+The recurring shape is a **dated, attributed claim about a thing** that is a
+property of the (thing, time) pair, not of the thing alone, and not of the
+observation as an isolated node. Canonical example from the notes:
+
+```
+=type WSTYPE-4007
+status/2026-01-03: it looks alright
+height/without-lid: 4+9/16 in
+```
+
+The owner's framing — "the height varies over time; attach the measurement to
+the specific observation event; the height also isn't a property of the
+observation" — is **exactly** the motivating use case for the W3C standard
+**SOSA / SSN (Semantic Sensor Network) ontology**, and it's worth anchoring the
+whole exploration on because it is a solved, published problem, not something
+to reinvent.
+
+### Idiomatic solutions (survey)
+
+1. **Classic RDF reification** (`rdf:Statement` + `rdf:subject/predicate/object`
+   + `rdf:value`) — the 1999 answer. Works, but the reified node isn't a first
+   class thing, metadata attaches awkwardly, and it's verbose. Generally
+   discouraged now in favor of (2)–(4).
+
+2. **N-ary relations** (W3C best-practice, 2006) — introduce a class for the
+   relation instance with role properties:
+   ```
+   :obs_2026_01_03 a sosa:Observation ;
+       sosa:hasFeatureOfInterest :WSITEM-4007 ;
+       sosa:observedProperty     :height ;        # the property observed
+       sosa:hasSimpleResult      "4+9/16 in" ;
+       sosa:resultTime           "2026-01-03" .
+   ```
+   This is precisely the reified subject–predicate–object tuple the owner
+   intuited. SOSA gives us the *names* so we don't invent them.
+
+3. **SOSA/SSN** (W3C Recommendation, 2017; namespace
+   `http://www.w3.org/ns/sosa/`). The Observation class links
+   `hasFeatureOfInterest` (the thing), `observedProperty` (the quality),
+   `hasResult`/`hasSimpleResult` (the value), `resultTime` and
+   `phenomenonTime` (when the result was recorded vs. when it was true),
+   `madeBySensor` (who/how — incl. a human with a tape measure), and
+   `usedProcedure`. SSN adds `ssn:Measurement`, units, and property
+   definitions. The spec's own "B.4 Tree height measurement" worked example is
+   structurally identical to a dated dimension/status note. **Recommendation:
+   model all dated observations and measurements as `sosa:Observation` (or a
+   thin `togetl:Observation`/`togetl:Measurement` subclass) rather than
+   inventing bespoke predicates.** Reuse beats invention, and it means our
+   data interoperates.
+
+   Key mapping to TOGETL: the "observation event" is a *node we mint* (like
+   `3dparts:standard:<encoded>` subjects today) so it can carry `about`,
+   `observedProperty`, `result`, `resultTime`, and free-text comment.
+
+4. **RDF-star (`<<s p o>>`)** (RDF 1.2, 2024) — lets you say
+   `<< :bin :height "4in" >> :observedOn "2026-01-03"` directly, asserting a
+   property of a triple without a separate node. Elegant, but: (a) tooling for
+   RDF-star in triple stores is still uneven; (b) our TOGETLTSV line format has
+   no quoted-triple syntax; (c) SOSA already covers the same ground with a
+   concrete node we *can* attach many properties to. **Note RDF-star as the
+   "future, cleaner if/when the wire format supports it" option; don't build on
+   it now.**
+
+5. **Time-indexed properties / property versions** — a lighter pattern: keep
+   `:height` on the subject but make each value carry its own
+   validity/provenance node. This is basically (2) wearing a disguise; the
+   cleanest version *is* SOSA.
+
+### Proposed core pattern (draft vocabulary, to be placed in a new `observation:`/reuse `sosa:`)
+
+Rather than minting one predicate per observable thing, mint an Observation
+node per dated claim and point at a reusable **ObservableProperty**. This maps
+the fuzziness directly:
+
+- `=type WSTYPE-4007` → the *feature of interest* (a BinType entity).
+- `status/2026-01-03: it looks alright` → an Observation whose
+  observedProperty = `general:status` (or a new `togetl:condition`), result =
+  the free text, resultTime = 2026-01-03, madeBy = the note author.
+- `height/without-lid: 4+9/16 in` → an Observation of `dimensions:height`
+  with condition/context "without-lid" and a measurement value that needs its
+  own parse (see "measurement grammar" below).
+
+The slash-qualified header form (`foo/DATE:` and `foo/qualifier:`) is a
+recurring syntactic device across the corpus — I found `status/`,
+`location/`, `environmental-changes/`, `replantings/`, `feedings/` using it.
+That's the single most important parse pattern to get right.
+
+### Measurement grammar (separate sub-problem)
+
+Dimension values are their own mini-language, full of ambiguity we should warn
+about rather than silently misparse. Observed shapes in BinTypes.tef:
+
+- `14+9/16 in`, `20+5/16"`, `16+1/16" near corner` — mixed-number + unit +
+  trailing free text.
+- `23" x 16 1/4" x 12 3/8"` — three dimensions on one line, order
+  (L×W×H) not declared.
+- `36.3mm x 11.1mm`, `290mm between centers along edge` — metric, labeled.
+- `volume: 27 gallon`, `listed-volume: 18 gallon` — a `listed-`/`measured-`/
+  `advertised-` prefix that says provenance-of-the-value.
+- `stacked-unit-height: 4+17/32 inch` — derived measure.
+
+Proposal: a `measurement` valueParser emitting a reified value node
+(quantity, unit, precision-as-written, provenance ∈ {measured, listed,
+advertised}) rather than a flat string, and a warning whenever the unit is
+missing or the shape is unrecognized.
+
+_(file-by-file sections filled in below as each analyst report lands)_
+
+---
+
+## Field receipts: the slash-qualified header convention (script-counted)
+
+Across Parts/Projects/Plants/StainedItems (excluding subagent deep-dives):
+
+```
+200  status/<date>          e.g. status/2026-09-14: done ; basically; scraps...
+111  location/<date>         # the Workspool "where is it now" pattern
+ 41  notes/<date>
+ 35  alterations/<date>
+ 20  statuses/<date>         ← plural doublet of status/
+ 19  environmental-changes/<date>
+ 14  locations/<date>        ← plural doublet
+  5  note/<date>             ← singular doublet
+  3  changes/<date>, modifications/<date>, replantings/<date>, feedings/<date>...
+```
+
+Plus two parameterized-header families unrelated to dates, which are *config
+namespaces in disguise*:
+
+```
+8  scad-vars/wall_thickness:            # OpenSCAD module params
+2  slicer-vars/xy-compensation:
+2  slic3r-vars/xy_compensation:         ← slic3r-vars vs slicer-vars doublet!
+2  stat/tasmota_17F207/RESULT           ← raw Tasmota/MQTT topic keys in logs
+3  cmnd/tasmota_17F207/POWER            ← and a command topic, too
+```
+
+Synonym-collision shortlist for the mapping layer (one predicate each, warn on
+the legacy spelling): {status/, statuses/}, {location/, locations/},
+{note/, notes/}, {slicer-vars/, slic3r-vars/}, {title/, short-description/}
+(BinTypes switches from title: to short-description: at WSTYPE-4022 — the
+convention change dated ~2025 in-corpus).
+
+`=log <slug>` appears as an entry type in BOTH BinTypes.tef and Projects.tef —
+a shared `togetl?/workshop:LogEntry` (or reuse of existing
+`togetl:Narration` — note `=narration` is in 3DPrintingData and Plants; likely
+log/narration are the same concept spelled differently — a candidate
+`log/, narration/` doublet to resolve).
+
+## ID-namespace finding (from `available-ids.org`, root of ProjectNotes2)
+
+One OID base — `urn:oid:1.3.6.1.4.1.44848.260.` (confirmed: this is what
+`Namespaces.WSITEM_NS` already is) — is shared by **all** `WS*` prefixes, with
+numeric *ranges* allocated per category:
+
+```
+2083-2089   "types of wood"            ← allocated to WSTYPE-####
+3539        6qt electronics bins       ← WSTYPE range
+4001+       bin types                  ← WSTYPE-####   (matches BinTypes.tef)
+4114        French-cleat standard      ← WSTYPE (but 4115-4116 flagged "?")
+100046-9    4' gridbeams               ← WSITEM range
+100448-9    WSTYPE-4114 French cleats  ← mixed: a WSTYPE referenced in an item range
+202444-5    CostCo bin (physical)      ← WSITEM range
+300519      an order                   ← WSORDER-####
+```
+
+Ontological consequence — the prefix is a **class hint embedded in the ID**, not
+a separate namespace, and it's *not* perfectly consistent (a WSTYPE value shows
+up in an item-allocated range). This means:
+
+- `WSTYPE-nnnn` and `WSITEM-nnnn` are the same *kind* of name (both mint into
+  `…44848.260.`) but denote different *classes*: a **type/spec** vs a
+  **physical instance**. We should give these real classes, e.g.
+  `workshop:ItemType`/`workshop:ItemInstance` (or reuse `general:Category`?
+  no — a WSTYPE is more specific: a product-model/spec entity). The bin files
+  are a *taxonomy of container types*, not inventory.
+- A physical bin (`WSITEM-202444`) is an *instance of* a `WSTYPE` →
+  candidate predicate `workshop:typeOf` / inverse `workshop:hasInstance`.
+  Note BinTypes.tef itself says "WSTYPE-4007… See #2025-11-13T20-woodmans-bins"
+  and mixes "WSITEM-4007"/"WSTYPE-4007" in prose (line 250, 287) — the author
+  isn't disciplined about the distinction, so parsing it will be fuzzy.
+- `WSORDER-####` (orders) and `WSBATCH-####` (purchases/batches) are event-ish
+  entities that likely deserve their own class + `Orders.tef` cross-ref.
+- The allocation *protocol* ("commit and push before IDs are official") means
+  these are co-design inputs, not derivable — TOGETL must treat a WSTYPE/WSITEM
+  URI as authoritative once minted.
+
+`available-ids.org` also uses bracketed org dates `[2025-06-01]` — same date
+convention as the `status/DATE:` headers, confirming a shared
+`xsd:date`-as-annotation idiom across the whole corpus.
+
+---
+
+# Corpus-wide synthesis (from the 17-file sweep)
+
+Method note: sweep used the same structural rules as `TEFParser.java`; counts
+are script-produced. 238 distinct header base names excluding StainedItems;
+`WS{ITEM,TYPE,BATCH,PROJECT,TASK,ORDER}-` shorthand appears ~7,000 times.
+
+## Prefix census (the WSWHATEVER problem, concretized)
+
+`Identifiers.WSWHATEVER_PATTERN` currently accepts WSBATCH|WSITEM|WSPROJECT|
+WSTASK|WSTYPE and maps them **all** to the single OID base. The corpus uses at
+least: WSITEM, WSTYPE, WSPROJECT, WSTASK, WSBATCH, **WSORDER** (Orders.tef,
+whole file), **WSTYLE** (2 entries in BinTypes — maybe a typo of WSTYPE, maybe
+a 7th class), and non-Workspool `JARSB-` (MushroomJournal jars). Plus in-corpus
+typos: `SBATCH-200026`, `WITEM-200470`, `WEITEM-40016`.
+→ Need an owner answer: is `WSTYPE-nnnn` a *class* (spec/model) whose instances
+are `WSITEM-nnnn`s (→ propose `workshop:typeOf`), and do WSORDER/WSTYLE get
+registered prefixes with warn-on-unknown handling in the resolver?
+
+## The highest-leverage single feature: qualified-header mechanism
+
+`key/qualifier: value` serves FOUR distinct jobs; a parser must classify the
+qualifier, not assume dates:
+
+| use | example | target model |
+| --- | --- | --- |
+| timestamp | `status/2026-09-14: done` | Observation node with `resultTime` (SOSA pattern) |
+| state/axis | `length/without-lid: 30 inch` | Measurement + qualifier (context of measurement) |
+| sub-entity | `variant/black/upc: 8 40254 20121 7`, `suborders/discs/received` | reified child entity (`workshop:Variant`, `ord:SubOrder`) |
+| parameter | `scad-vars/wall_thickness: 0.95`, `slic3r-vars/xy_compensation` | `togetl:designParameter(name, value, system)` — per-design-system namespaces, NOT per-system vocab terms |
+
+Date qualifier grammar observed: `yyyy`, `yyyy-mm`, `yyyy-Qn`, `yyyy-mm-dd`,
+`yyyy-mm-ddThh`, `yyyy-mm-ddThhmm` — one regex family, normalize to
+`xsd:date`/`xsd:dateTime`, **warn** when unparseable.
+
+## Proposed families (working names)
+
+- `workshop:*` — item identity/finishing: `coat`, `partialCoat`, `sanded`,
+  `glued`, `labeled`, `label`, `owner`, `brand`, `color`, `material`,
+  `distinguishingCharacteristic`, `typeOf` (instance→WSTYPE), `Kit`.
+- Acquisition: unify `purchased/acquired/ordered/received/opened/placed/
+  delivered(+by)` → one event pattern: `workshop:acquired {at, from, how,
+  cost}` (prov-flavored; revisit vs SOSA/PROV alignment).
+- `proj:*` — `status` (timeline via Observation), `subtaskOf`, `dependsOn`,
+  `succeeds`, `result` (→ links into WSITEM/p-parts!), `ideated`.
+- `hort:*` — `species`, `cutting/cutFrom`, `planted`, `replanting`, `feeding`,
+  `environmentalChange`, `endOfLife` (absorbs discarded/depleted/died/
+  discontinued as lifecycle verbs with dates). Note Plants.tef also covers
+  people/animals → maybe name the family `living:*` or put under workshop?
+- `dim:*` — `volume`, `height/width/length/depth` + measured/listed/
+  advertised provenance; single-value reification (quantity, unit, provenance,
+  context).
+- `id:*` — scheme-tagged identifiers (`upc`, `modelNumber`,
+  `vendorOrderIdentifier(vendor)`, `microchipNumber`, `zigbeeId`, …): prefer
+  one `id:identifier` relation + scheme sub-properties over 30 predicates.
+- `ord:*` — orders/suborders/payment evidence (Orders.tef; biggest new family
+  in the sweep).
+- `mfg:*` — recipe `process/consumes/produces/requiresTool/yieldCount`
+  (9x9x13½ box; also serves "how was this item made" from Parts).
+- `elec:*` — pinout/pinCount/pinSpacing (tiny, could defer).
+- `obs:*` — observable properties (temperature/humidity/vpd/appearance/
+  firmness…) mostly from JoeLog — these are `sosa:ObservableProperty`
+  instances, arguably data not vocabulary (property URIs minted per
+  observable, like standards).
+- `general:isAbout` — needed for log `subject:`/`object:` (5 files use it).
+
+## Synonym clusters (map → canonical, warn on variant) — top ones
+
+- `description` (Notebooks) → `general:shortDescription`; typos `short-desciption`
+  / `short-descripion` / `short-desription` join existing `short-descripiton`
+  asWritten family.
+- `stl-file|stl-ref|sytl-file` → `3dparts:stlFile`; `gcode-ref|gcode-file|
+  gcode-id` → new; `design-ref|design-file|openscad-design-ref` →
+  `3dparts:openscadDesign`; `photo-ref|image-ref|pohoto-ref|photo-picgrid-ref`
+  → photo/image split by intent (photos of my item vs product images?) — needs
+  owner ruling.
+- `see-also|related-to|similar-to|sibling` → `general:seeAlso` (+ maybe
+  `similarTo` as sub-property); `obsoleted-by|replaces` → `general:obsoletedBy`;
+  `subject|object` (of logs) → `general:isAbout`.
+- `member-of|member|members|memberOf(deprecated)` → existing core; containment-
+  flavored `contains|component|has-component|contents/<date>` → sub-property
+  family under isMemberOf.
+- `satus/`, `statux`, `pucheased-by`, `produict-ref`, `protuct-ref`,
+  `confiration-number`, `humdiity`, `=itwm`, `=voat-application` → asWritten-
+  style typo registry (this corpus is FULL of them; the warn-then-normalize
+  machinery we already built is the right tool).
+
+## Weird-but-real parsing hazards (for the valueParser backlog)
+
+- `source: Home Depot/2025-11-13 (1.98 USD each)` — vendor/date/price triple in
+  one value; `cut: 2021-11-01, from WSITEM-400010` — event + provenance.
+- Empty-value headers that still carry meaning: `log/2022-05-13T13:` (date IS
+  the datum); `short-description:` empty (MushroomJournal).
+- The lone `stl-ref: http://picture-files.nuke24.net/urn:bitprint:…` missing
+  `/uri-res/raw/` (1 of 1489) — canonicalizer should *warn* and repair?
+- `==item` escaped entry lines (StainedItems ×3) — TEF content-escaping; test
+  our reader handles/ignores correctly in the eventual dialects.
+- Filenames carry structure: `9x9x13½-inch-box.recipe.tef` — non-ASCII in
+  filenames, `.recipe.tef` double extension convention.
+
+---
+
+# Owner rulings (2026-12-02 conversation)
+
+1. **Generalized WS namespace rule:** anything matching `WS`+letters+`-`+number
+   found in ProjectNotes2 resolves into the shared OID base
+   `urn:oid:1.3.6.1.4.1.44848.260.`. The prefix (`WSITEM`, `WSTYPE`,
+   `WSEVENT`, `WSORDER`, …) *hints* at the entity kind; the `=type` line is
+   more specific (e.g. `=coat-application` is an event).
+   → `Identifiers.WSWHATEVER_PATTERN` should widen from the current fixed
+   alternation to `^WS[A-Z]*-\d+` (keep the optional ` p<page>` suffix), with
+   unknown-letter prefixes accepted-but-noted rather than "Don't know how to
+   URN-ify".
+2. **Reverse mapping (OID → shorthand):** a strict type→prefix table is OK
+   *provided* the type info is stored — i.e., the import must emit an
+   `rdf:type` for every entity it minted a shorthand for, so re-shortening
+   consults stored type, not memory. Prefix vocabulary so far:
+   ITEM=item, TYPE=type/spec, BATCH=batch, PROJECT=project, TASK=task,
+   ORDER=order, EVENT=event.
+3. **WSBATCH semantics:** a *collection*, not an event; hints common origin.
+4. **WSTYLE** (BinTypes ×2): treated as typo of WSTYPE → asWritten-style
+   warning + normalize.
+5. **Cross-prefix disagreement is author error:** one number called WSITEM in
+   one place and WSTYPE in another → tool may *guess* from context but MUST
+   warn. This makes prefix-vs-registered-type mismatch a first-class lint:
+   when entity N has been typed `:ItemInstance` and later appears as
+   `WSTYPE-N`, emit a warning row (and the reverse). Evidence this fires in
+   reality: BinTypes prose mixes "WSITEM-4007"/"WSTYPE-4007" (L250, L287);
+   `=item WSBATCH-201195` (StainedItems L14125); WSTYPE-4114 IDs inside an
+   item-allocated range (available-ids.org).
+6. **Corollary of the shared space (mine, to confirm):** numeric ranges are NOT
+   class-disjoint (300xxx holds WSITEM spools, WSEVENT coat jobs, WSORDER
+   orders, WSTYPE substances), so the class of a bare number is unrecoverable
+   without the prefix or stored type — reinforcing ruling 2.
+
+# Parser reality check (real TEFReader, generic dialect, 2026-12-02)
+
+| file | result |
+| --- | --- |
+| BinTypes, Plants, Parts, Projects, Orders, Notebooks, MushroomJournal | import clean (bitprint source URI) |
+| StainedItems.tef | **hard abort at L5248** (`=log 2021-08-13T11:15` has body lines with no separating blank → "Header line has no 'key: value' colon") |
+
+StainedItems needs a one-line source fix (insert blank line after L5248) to be
+ingestible at all — filed under "fix the source docs too" precedent (cf. the
+3DPrintingLog.org drawer notes). Everything else parses today; the *mapping*
+layer is what's missing.
+
+---
+
+# Per-file ontologies (condensed from deep-dive analyses; receipts in agent reports)
+
+## StainedItems.tef — the finishing ontology (`finish:*`)
+
+**This file contains its own schema migration.** `=log 2023-06-08` (L10627)
+proposes, in escaped TEF (`==item / coat-ref / ==substance /
+==coat-application`), a target model the author then implements from L10714:
+
+```
+=coat-application WSEVENT-300429      ; 188 entries, ids in WSEVENT 3000xx-30044x
+  applied-to: WSITEM-200551, WSITEM-200552   ; targets (871 headers, some bare numbers!)
+  substance-ref: WSTYPE-7001 (BLO)           ; → =substance entries (17, WSTYPE ids)
+  applied: 2018-08-28T12:09                  ; start
+  wiped-off: 2018-08-28T12:17                ; END of a durative event
+  applied-using: WSITEM-100964               ; instrument (SOSA's madeBySensor analog)
+```
+
+…while 1,558 legacy `coat:` string headers predate the migration and **266
+still appear after it** — both forms live to EOF. The ontology should adopt
+the author's own target as canonical (`finish:CoatApplication` ⊂ event;
+`substance`, `appliedTo`, `appliedUsing`, `appliedAt`, `wipedOffAt`) and make
+legacy `coat:` a *fuzzy valueParser producing the same shape* with warnings.
+
+**Legacy coat: grammar (script-classified, 1,891 values):** substance = text
+before first `(`/` @ `/date token (74 begin with a WSID + gloss paren); paren
+groups ≈ {timestamp 1,562 · method 647 ("applied with a pipe cleaner",
+"Q-tipped on") · location-on-item 330 ("side A", "ends only") · count/wipe
+style · ranges `(2018-11-16..18)` · freeform ~113}. Grammar covers ~96%;
+remainder → keep raw + warn. Date position: never leading. 88.3% of values
+contain a date. `applied-to: 100838` bare-number form (39×) = implicit WSITEM.
+
+**Substances:** 17-entry `=substance` vocabulary (WSTYPE ids) vs 259 free
+strings on items. Normalization families (fuzzy table, warn, never silently
+mint): BLO/boiled linseed oil (~372), Danish/Dannish oil (~480 incl. typos),
+Minwax/Minway, Varathane/Verathane, Rustoleum/Rustoleam; "Poly"/"Polyurethane"
+vs "Polycrylic" are *different products* — do not merge.
+
+**Other entity classes here:** `=batch` (WSBATCH, carries its own coat:×28),
+`=wood-type`/`=paint-color` (both WSTYPE ids → `substance`-adjacent classes),
+`=part` ×3 with **WSITEM ids — NOT 3dparts:Part; mapping that type to the
+parts vocabulary would be a category error** (flag in mapping notes).
+Lifecycle verbs-as-dated-headers: sanded/drilled/demolded/burned/burnished/
+rasped/planed/tapped/crated/cleaned/reincarnated… → see "operation events"
+below. Outcomes (nice/peel/crack/blotchy) are prose-only — vocabulary gap.
+`tef:content-type: text/org`×26 — content is Org; dogfoods S36CR-18.
+
+## 3DPrintingLog.org — the print-event ontology (`print:*`, log dialect)
+
+Machine-readable spine: **event id = timestamp slug** `YYYY-MM-DDThh:mm-XX`
+(XX ∈ {KM,E3,DB,3E-typo}), appearing in heading ∪ `:CUSTOM_ID:` ∪ table
+Print-ID columns (372 headings). 493 `:PROPERTIES:` drawers with keys:
+`CUSTOM_ID`×577 (**84 drawers carry two CUSTOM_IDs** — event-id + item-id
+under one key, disambiguated by value shape), `GCODE_ID`×157 (`p####` +
+suffix grammar for gcode variants), `Z_OFFSET`×66, `NOZZLE_TEMP`/`BED_TEMP`
+(`230C` no space), `PHOTO_REF`×46 (**already in our gateway-canonical
+URL form**), `USING_GLUE` (bool+prose), `RESULT`×11 (success/fail prose),
+plus ~20 rare keys. Key-case variants (`:PROPERTIEs:`, `:ENd:`, `:GCODE_Id:`,
+`:Z_OFFSET?`) — **our S36CR-016 org harvest already handles exactly these**.
+Line numbers in S36CR-016's corpus-warning note belong to an earlier revision.
+
+Entities: **PrintEvent** (slug id; printer ONLY from slug suffix or table col;
+spool/settings/outcome mostly prose — extraction targets), **gcode-variant id**
+`p2186a8e` = design p2186 + variant letters (joins 3DPrintingData `p####`),
+**registry tables** (`printer_1` → KM/E3/DB codes→WSITEM-60xx;
+`filament_1/2` spools WSITEM-300xxx; `slicer_config_1` **S####** profiles with
+prose-encoded inheritance "S0608 + S0607"; `part_*` maps), maintenance
+tagged headings (2025-11+), 90 tables incl. two-tier header rows and 0–5
+quality scales (PQ/PHQ/RSQ) whose column semantics live in prose legends.
+**`x-git-object:<sha>#<path>` ×1,116+ links** — SCAD design provenance; scheme
+already whitelisted in `isAcceptableIri` ✓.
+
+Open: **S#### slicer-profile ids have no WS prefix** — a log-local namespace.
+Candidate: mint `tag:nuke24.net,2026-11:...:slicer-profile:S0622`-style ids,
+or claim a WS prefix going forward (`WSPROF-`?), or register as profiles
+under the project entity. Owner question.
+
+## Parts/Projects/Plants/BinTypes (+secondary files)
+
+See the corpus-synthesis section above (families `workshop:/proj:/hort:/dim:/
+id:/ord:/mfg:/obs:`, synonym table, qualifier classification rule). Additional
+per-file notes worth keeping:
+
+- Projects.tef has an in-file **ID-registry dialect** (`=available-ids`
+  entries with `oid-prefix:`/`reserved-for:`) — that IS the available-ids.org
+  mechanism inside a TEF; deserves mapping as `togetl:IdAllocation` or
+  deliberately ignored with a note.
+- JoeLog.tef (mint terrarium): **entry type IS the event class**
+  (`=misting/=watering/=draining/=status` + timestamp value + measured
+  headers `temperature: 61.47F`, `humidity: 99.95%`, `vpd`, leaf counts) —
+  the cleanest SOSA-shaped data in the corpus; `object:` = about-thing.
+- WallMountStandards.tef: bare `content-type:` (no `tef:`) + `notes-type:` —
+  alias family for our content-type handling.
+- recipe.tef: slug ids (no OIDs) for products/processes/tools → new-id
+  question again (`mfg:*` + minting policy).
+
+---
+
+# Consolidated vocabulary proposal (draft — nothing in vocab/ yet)
+
+**Adopt SOSA/SSN wholesale for the observation/qualifier/measurement core.**
+Rationale: it is the W3C answer to exactly the owner's reification question;
+we already link dcterms/rdf/rdfs/xsd via `vocab/external.tef`; the
+`yyyy`-family date qualifiers, the JoeLog measurements, the Z_OFFSET-style
+tuning, and StainedItems' events ALL fit `sosa:Observation` +
+`sosa:ObservableProperty` + `sosa:hasSimpleResult`/`sosa:resultTime`
+(+`phenomenonTime`) shapes. Additions in our namespaces only where SOSA has
+no concept:
+
+| family | kind | sample terms | source files |
+| --- | --- | --- | --- |
+| `sosa:`/`ssn:` (external) | classes+props | Observation, ObservableProperty, FeatureOfInterest, Sensor, Procedure, Result, hasResult, resultTime | Projects, Plants, BinTypes, JoeLog, plog |
+| `finish:` (new, or workshop subfamily) | classes+props | CoatApplication(event), appliedTo, appliedUsing, appliedAt, wipedOffAt, substance(ref→WSTYPE), PartialCoat, Sanding | StainedItems, Parts |
+| `substance:`→ probably *skip*: substances ARE `WSTYPE` typed `workshop:MaterialType` | classes | MaterialType, WoodType, PaintColor | StainedItems, BinTypes |
+| `workshop:` | classes+props | ItemInstance?, TypeSpec, Batch(collection), Kit, similarTo, owner, brand, color, material, distinguishingCharacteristic, labeled/label, acquired{At,From,Cost} | Parts, Tools, Notebooks |
+| `dim:` (or fold into SOSA measurements) | props | height/width/length/depth/volume + listed/advertised/measured/stacked qualifier + context (with-lid) | BinTypes, Parts, Connectors |
+| `proj:` | classes+props | Project, Task, subtaskOf, dependsOn, succeeds, result→item, ideated, statusTimeline(→via Observation) | Projects, 3DPData |
+| `hort:`/`living:` | classes+props | Species, cutting/cutFrom, planted, replanting, feeding, environmentalChange, endOfLife, microchipNumber | Plants, MushroomJournal, JoeLog |
+| `ord:` | classes+props | Order, placedAt, shippedTo, vendorOrderIdentifier(scheme), subOrderOf, productListing, paymentHash | Orders |
+| `mfg:` | classes+props | Process, consumes(+qty), produces(+qty), requiresTool | recipe, plog batch tables |
+| `print:` (3dparts subfamily?) | classes+props | PrintEvent(id=ts-slug), ofGcodeVariant, onPrinter, usingSpool, withProfile(S####), zOffset/nozzleTemp/bedTemp(→SOSA meas.), result/verdict | plog |
+| `general:isAbout` (new general term) | prop | log `subject:`/`object:` → subject of a log | BinTypes, Plants, JoeLog, WallMountStandards |
+
+**Qualified-header rule (the keystone parser feature):** parse `key/qual`
+once, classify qual ∈ {date-ish, state-ish, entity-ish, param-ish} by
+pattern+context, then route: date → Observation{resultTime}; state →
+measurement/context property; entity → reified child (Variant/SubOrder);
+param → `togetl:designParameter{name,system,value}`. Unclassifiable →
+warning + `togetl:asWritten`-style raw retention.
+
+**Warn-first typo registry** (per existing asWritten machinery): WSTYLE,
+itwm, voat-application, SBATCH/WITEM/WEITEM id typos, COAT/cloat/uncoat,
+satus/statux/statux, satter…, short-descrip* variants, pucheased, protuct,
+produict, humdiity, gtidbeam — this corpus needs the asWritten DSL to scale
+beyond current 6 rows; consider a per-file "known typo" section or
+fuzzy-suggester in MappingTable.
+
+---
+
+# Questions for the owner (batch 1)
+
+1. **SOSA adoption:** import `http://www.w3.org/ns/sosa/` terms into
+   `vocab/external.tef` and shape all dated observations/measurements as
+   `sosa:Observation` — or mint parallel `togetl:`/`obs:` lookalikes? (Strong
+   recommendation: adopt SOSA; it answers the "idiomatic RDF way" question.)
+2. **Family naming/width:** `finish:`/`proj:`/`hort:`/`ord:`/`mfg:` as separate
+   prefixes, or one `work:` umbrella + classes? (I lean: few prefixes, classes
+   carry the distinction; prefixes follow *ontology ownership* not files.)
+3. **Non-WSID entities:** slicer profiles `S####`, recipe slugs, `JARSB-`
+   jars — mint `tag:nuke24.net,2026-11:` ids, reserve WS prefixes, or
+   project-scoped urns? Need one policy.
+4. **Legacy `coat:` parse target:** fully convert to coat-application event
+   nodes (synthesizing WSEVENT-less ids — mint deterministic slugs?) or emit
+   "as-stated" observations with asWritten provenance?
+5. **Lifecycle verbs** (sanded/drilled/labeled/cut/burned, bare or dated):
+   distinct predicates per verb, or `workshop:operation` + typed operation
+   node? (Verb-as-predicate is simpler to query; reification is uniform with
+   the event classes.)
+6. **Outcome/verdict gap** (print RESULT, stain verdicts, fit quality,
+   0–5 scales): define `general:verdict`-style observation shape now, or leave
+   prose-only until a structured need appears?
+7. **=log and =narration and =event**: unify under one `togetl:Narration` /
+   event class? (=log entries have timestamp ids in 3 files; narration exists
+   in 3DPData+Plants.)
+8. `=available-ids` blocks: model as vocabulary-relevant data or ignore?
