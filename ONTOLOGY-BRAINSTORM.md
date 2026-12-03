@@ -554,10 +554,16 @@ fuzzy-suggester in MappingTable.
    `tag:nuke24.net,2026-11:togetl:observation:<shortSha256(feature, property,
    time, rawSpan)>` so re-imports are idempotent with zero bookkeeping.
    Author-named events (`=coat-application WSEVENT-300429`) keep their OIDs.
-4. **Keywords ≠ `dcterms:subject`.** Owner's keywords are retrieval strings
-   ("strings you might search for"), while subject is aboutness. Mapping:
-   `tags:`/`keywords:`/`tag:` (synonym trio in Parts/Projects/StainedItems)
-   → **`skos:keyword`** (alt: `schema:keywords`); aboutness
+4. **Keywords → `schema:keywords` (final, 2026-12-02).** Round 2's
+   `skos:keyword` proposal is void - that term was never in the SKOS
+   Recommendation (the 2004 WG rejected the word as ambiguous). Candidate
+   `dcterms:subject` is usable (its scope note lists keywords) but its
+   center of gravity is aboutness; `schema:keywords` ("used to describe the
+   content, such that it can be used in full-text search") matches the
+   owner's intent verbatim. Owner ratified the pick. `dcterms:subject`
+   stays available for genuine weak-aboutness topics. Log `subject:`/
+   `object:` headers (primary aboutness) remain `foaf:isPrimaryTopicOf`.
+   (`tags:`/`keywords:`/`tag:` synonym trio canonicalizes + warns on route.)
    (log `subject:`/`object:`) stays `foaf:isPrimaryTopicOf` (or weak
    `dcterms:subject` where "a topic among others" fits better than "primary").
 

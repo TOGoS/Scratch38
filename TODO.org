@@ -98,8 +98,10 @@ branch), pending owner read-through of the SOSA section:
                                           -> upc/model-number/*-order-id/
                                              microchip-number/zigbee-id family
   - dcterms:replaces/isReplacedBy         -> obsoleted-by (retire general: term?)
-  - skos:keyword                          -> tags:/keywords:/tag: (NOT
-                                            dcterms:subject: that's aboutness)
+  - schema:keywords                       -> tags:/keywords:/tag: (NOT
+                                            dcterms:subject: that's aboutness;
+                                            skos:keyword was never in the SKOS
+                                            Recommendation - corrected 2026-12-02)
   - skos:broader/narrower vs dcterms:hasPart/isPartOf
                                           -> split current general:isMemberOf
                                              into classification vs composition
@@ -118,7 +120,7 @@ branch), pending owner read-through of the SOSA section:
 - Observation node identity: deterministic togetl:observation:<hash> minting
   (author-named events keep WSEVENT OIDs).
 Decisions 2026-12-02 with owner: work: umbrella yes; canonical URIs yes;
-hash-minted observations yes; skos:keyword for tags.
+hash-minted observations yes; schema:keywords for tags (skos:keyword void).
 
 Blocked on: owner finishing the read-through and approving the term list
 before anything lands in vocab/ or mappings/. PARTIAL CLEAR 2026-12-02:

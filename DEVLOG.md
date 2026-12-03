@@ -424,3 +424,31 @@ WebVOWL for vocab-shape review (static page, drag-drop ttl), Oxigraph
 in-process or oxigraph CLI + any SPARQL UI for data browsing; the in-house
 option remains a TS1010 grouped-observation view once S36CR-34's SOSA
 terms actually produce observation nodes worth grouping.
+
+## 2026-12-02 - Round 8 + S36CR-34 groundwork: vocab external.tef, instance namespaces, StainedItems parses - Master Qwen
+
+Round 8 rulings logged: StainedItems blank-line fix confirmed in
+/home/tog/docs/ProjectNotes2 (commit 1dc175af) - real importer now gets
+1738 entries / 45335 statements / exit 0 (last corpus parse blocker gone);
+urn:oid:1.3.6.1.4.1.44868.262. confirmed as Earthling Interactive's IANA arc
+(JARSB- nnnn -> jarsb: alias); thingies: final enough; substances with no
+OID are literal work:substanceName, no guessing; D8 frontend approved.
+
+Keyword-term self-correction: round 2's skos:keyword is NOT in the SKOS
+Recommendation (2004 draft discussion explicitly rejected the word). Fixed
+everywhere to schema:keywords; owner ratified after asking about
+dcterms:subject (usable but aboutness-weighted). dcterms:subject stays
+declared for genuine topic uses; log subject:/object: aboutness remains
+foaf:isPrimaryTopicOf.
+
+S36CR-34 groundwork committed: Namespaces.java + newAliasTable gain sosa:
+prov: skos: foaf: schema: work: notes: prints: thingies: jarsb: aliases and
+NS constants; vocab/domain.tef declares the four instance spaces (notes:/
+prints:/thingies:/jarsb) + work: staging terms namespace, all with the
+ruling rationale inline; vocab/external.tef declares the ~50 borrowed terms
+(sosa Observation family, prov Activity family, dcterms 14 attributes, skos
+5, foaf 5, schema:keywords) - term-by-term from drafts/term-census.md.
+make green (58 tests, vocab report undefined 0 / duplicate 0).
+
+Next: Identifiers.java WSWHATEVER widening + notes/prints slug normalization,
+then qualified-header -> sosa:Observation emission.

@@ -13,7 +13,7 @@ Goal: minimum self-minted vocabulary. Canonical URIs; entries go to
 | `obsoleted-by`, `replaces` | `dcterms:replaces` / `dcterms:isReplacedBy` | retire/alias `general:obsoletedBy` |
 | `member-of` (classification: →category, →type) | `skos:broader` / `skos:narrower` | split from current conflated isMemberOf |
 | containment/composition (kit→tool, order→suborder, set→members) | `dcterms:hasPart` / `dcterms:isPartOf` | same split |
-| `tags:` / `keywords:` / `tag:` | `skos:keyword` | retrieval strings, per owner ruling round 2 |
+| `tags:` / `keywords:` / `tag:` | `schema:keywords` | retrieval strings, per owner ruling round 2; skos:keyword proposal VOID (term not in SKOS Recommendation - caught 2026-12-02 while writing vocab) |
 | `image-ref`/`photo-ref`/depictions | `foaf:depiction` (+ `dcterms:format` if needed) | vs general:image/photo — decide during mapping |
 | dated claims, measurements, observations | `sosa:Observation`, `sosa:observedProperty`, `sosa:hasFeatureOfInterest`, `sosa:hasSimpleResult`, `sosa:resultTime`, `sosa:phenomenonTime`, `sosa:usedProcedure`, `sosa:Procedure`, `sosa:Sensor`, `sosa:ObservableProperty` | THE core; §3 pending read |
 | deliberate doings (coat-application, print, misting, plant ops) | `prov:Activity`, `prov:used`, `prov:wasGeneratedBy`, `prov:atTime`, `prov:wasAssociatedWith` | inputs/outputs of doings |
