@@ -518,3 +518,30 @@ where the corpus has distinct concepts. Fixed + generalized:
   the known bin+lid shared-ID flaw noted for the future pair-formula).
 Real import: dual emissions verified; report shows exactly 2 as-written
 fields (protuct-ref, stacks-on). 59 tests.
+
+## 2026-12-02 - listed/advertised converge, =log -> notes:, similar-to is pointer-only, schema-level subPropertyOf - Master Qwen
+
+Owner batch:
+- listed-* ARE advertised-* synonyms (prefer "advertised": names the claim's
+  origin; "listed...by whom?"). Table now maps listed-volume and
+  listed-dimensions onto work:advertisedVolume / work:advertisedDimensions
+  with asWritten source-fix nudges; principle extends to future measured-/
+  advertised-prefixed properties. Dimensions family given a
+  work:dimensions parent (advertised+measured dual-emit).
+- =log: same treatment everywhere -> ${notesIri} subjectTemplate token
+  normalizes slugs into the shared notes: space (type work:LogEntry);
+  date:/subject: -> dcterms:date/foaf:primaryTopic. Verified on real data:
+  notes:20251113T20-woodmans-bins + notes:20261026-zook-park-bin-research.
+- similar-to semantics clarified: author shorthand for "pretend this entry
+  has ~the target's headers". Decision: record the POINTER only, never
+  inherit/merge (ambiguous guess). Guarded by new test
+  bintypes similar-to (referrer must NOT gain target's title/volume).
+- Dual-emission question from owner prompted the schema half: namespaces
+  dialect now supports subproperty-of:/subclass-of: headers emitting real
+  rdfs:subPropertyOf/rdfs:subClassOf triples (aliases expand in iri VALUES
+  too, like the predicate column); domain.tef declares all 7 work:* parent
+  edges. So the parent relationship is now machine-readable schema, and the
+  parent= dual-emission in data is an explicit denormalization for the
+  reasoner-free loader. Recommendation: keep schema edges authoritative;
+  drop or toggle data dual-emission once TS1010 computes property closure.
+60 tests; vocab 179 terms undefined 0.

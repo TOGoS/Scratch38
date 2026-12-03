@@ -71,6 +71,19 @@ public final class EntryRule {
 				return null;
 			}
 		}
+		// Dated log slugs (`=log 2025-11-13T20-woodmans-bins`) normalize to
+		// the shared notes: entity space (S36CR-30 round 4/8), same in every
+		// file that has =log entries.
+		if (result.contains("${notesIri}")) {
+			if (value.isEmpty()) {
+				return null;
+			}
+			try {
+				result = result.replace("${notesIri}", Identifiers.notesIri(value));
+			} catch (IllegalArgumentException e) {
+				return null;
+			}
+		}
 		if (result.contains("${value}")) {
 			if (value.isEmpty()) {
 				return null;

@@ -153,6 +153,7 @@ public final class TestMain {
 		run("generic dialect round trip", TestMain::testGenericDialectRoundTrip);
 		run("parts mapping", TestMain::testPartsMapping);
 		run("bintypes mapping", TestMain::testBintypesMapping);
+		run("bintypes similar-to", TestMain::testBintypesSimilarToNoInherit);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -1257,13 +1258,15 @@ public final class TestMain {
 		// parent= dual emission: listed-volume is BOTH work:listedVolume and
 		// (broader) work:volume, so "all volumes" matches without a reasoner.
 		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "listedVolume"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "advertisedVolume"),
 				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
-				"listed-volume keeps its own predicate");
+				"listed-volume canonicalized to work:advertisedVolume");
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
 				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
-				"listed-volume dual-emits as parent work:volume");
+				"advertised-volume dual-emits as parent work:volume");
+		check(reportHas(report, "as-written-field", "type", "listed-volume"),
+				"listed-volume nudged (advertised-volume is canonical)");
 		check(!has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "alternative"),
 				Literal.of("Large Menards Bin / Tough Box").toString()),
@@ -1299,6 +1302,39 @@ public final class TestMain {
 		// photo-ref is now a parent= synonym, not an asWritten merge.
 		check(!reportHas(report, "as-written-field", "type", "photo-ref"),
 				"photo-ref no longer flagged as a spelling variant");
+	}
+	
+	private static void testBintypesSimilarToNoInherit() throws Exception {
+		// similar-to means "pretend this entry has ~the same headers as that
+		// one" (author shorthand). We record the POINTER but must NOT copy the
+		// target's headers onto the referrer (owner decision 2026-12-02).
+		String text =
+				"=type WSTYPE-4016\n"
+				+ "title: Target Bin\n"
+				+ "volume: 27 gallon\n"
+				+ "\n"
+				+ "=type WSTYPE-4017\n"
+				+ "similar-to: WSTYPE-4016\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"bintypes", MappingTable.load("bintypes"));
+		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, new ImportReport());
+		String referrer = Namespaces.WSITEM_NS + "4017";
+		String target = Namespaces.WSITEM_NS + "4016";
+		
+		check(has(statements, referrer,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"), target),
+				"similar-to recorded as a pointer");
+		check(!has(statements, referrer,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
+				Literal.of("Target Bin").toString()),
+				"referrer does NOT inherit target title");
+		check(!has(statements, referrer,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"referrer does NOT inherit target volume");
 	}
 	
 	private static void testPartsMapping() throws Exception {

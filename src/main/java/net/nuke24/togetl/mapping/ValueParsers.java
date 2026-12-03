@@ -176,16 +176,20 @@ public final class ValueParsers {
 	}
 	
 	private static void emitIriOrAsWritten(ValueParserContext context, String value) throws IOException {
+		// Alias (CURIE) expansion mirrors the predicate column: vocab files
+		// may write `subproperty-of: dcterms:identifier` instead of spelling
+		// out http://purl.org/dc/terms/ .
 		String fixed = Identifiers.fixOidEnterpriseTypo(value);
 		if (!fixed.equals(value)) {
 			context.report(ImportReport.OID_ENTERPRISE_TYPO);
 		}
-		if (isAcceptableIri(fixed)) {
-			context.emit(IRI.of(fixed));
+		String expanded = Namespaces.newAliasTable().expand(fixed);
+		if (isAcceptableIri(expanded)) {
+			context.emit(IRI.of(expanded));
 		} else {
 			context.report(ImportReport.INVALID_IRI);
-			context.emit(Literal.of(fixed));
-			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
+			context.emit(Literal.of(expanded));
+			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(value));
 		}
 	}
 	

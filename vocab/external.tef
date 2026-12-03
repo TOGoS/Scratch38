@@ -35,6 +35,12 @@ short-description: A human-readable description of a resource.
 =attribute http://www.w3.org/2000/01/rdf-schema#label
 short-description: A human-readable name for a resource.
 
+=attribute http://www.w3.org/2000/01/rdf-schema#subPropertyOf
+short-description: every subject of the sub-property is also a subject of the super, with the same object
+
+=attribute http://www.w3.org/2000/01/rdf-schema#subClassOf
+short-description: every instance of the subclass is also an instance of the superclass
+
 =datatype http://www.w3.org/2001/XMLSchema#integer
 short-description: An integer literal.
 

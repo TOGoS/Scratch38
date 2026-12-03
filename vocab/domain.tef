@@ -211,39 +211,64 @@ short-description: whether the item keeps water out
 short-description: year the product was discontinued (prose until dcterms:date slots settle)
 
 =attribute tag:nuke24.net,2026-11:work:upc
+subproperty-of: dcterms:identifier
 short-description: Universal Product Code; also emitted as dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:photo
+subproperty-of: foaf:depiction
 short-description: a photographic depiction; also emitted as the broader foaf:depiction (parent=)
 
-=attribute tag:nuke24.net,2026-11:work:listedVolume
-short-description: the vendor-listed volume of a container; also emitted as work:volume (parent=)
+=attribute tag:nuke24.net,2026-11:work:advertisedVolume
+subproperty-of: work:volume
+short-description: vendor-advertised volume of a container; also emitted as work:volume (parent=)
+ Sources have written this `listed-volume` too; the importer canonicalizes
+ listed-volume to advertisedVolume (with an asWritten note to fix the source),
+ since "advertised" names the claim's origin ("what the company says") where
+ "listed" does not.
 
 =attribute tag:nuke24.net,2026-11:work:similarTo
-short-description: a comparable item; also emitted as general:seeAlso (parent=)
+subproperty-of: general:seeAlso
+short-description: "pretend this entry shares the referenced entry's headers" - a fuzzy prototype/inheritance hint the author uses to avoid repeating headers
+ Deliberately a POINTER only: the importer does NOT merge or inherit the
+ target's headers (that guess is ambiguous; owner decision 2026-12-02). Also
+ emitted as general:seeAlso (parent=) for "related items" queries.
+
+=attribute tag:nuke24.net,2026-11:work:dimensions
+short-description: the set of dimensions of an item (abstract parent for the advertised/measured prose variants)
+
+=attribute tag:nuke24.net,2026-11:work:advertisedDimensions
+subproperty-of: work:dimensions
+short-description: vendor-advertised dimensions as a prose triple ("23 x 16 x 12 inches"); also emitted as work:dimensions (parent=)
+ Sources also write `listed-dimensions` for this; the importer canonicalizes
+ listed-dimensions to advertisedDimensions (with an asWritten source-fix note).
+
+=attribute tag:nuke24.net,2026-11:work:measuredDimensions
+subproperty-of: work:dimensions
+short-description: author-measured dimensions as prose; also emitted as work:dimensions (parent=), pending the dimension grammar
 
 =attribute tag:nuke24.net,2026-11:work:stacksOnLidOf
 short-description: this bin nests/stable-stacks on top of the LID of the referenced bin
  A WSTYPE denotes a bin+lid pair (known data flaw); the split into bin/lid
- pair IDs + "lid snaps onto bin" is a future model (S36CR-34 note).
+ pair IDs + "lid snaps onto bin" is a future model (S36CR-34 note). The
+ legacy `stacks-on` header maps here with an asWritten source-fix nudge;
+ the author's intended split headers are `stacks-on-lid-of` / `nests-inside`.
 
 =attribute tag:nuke24.net,2026-11:work:nestsInside
 short-description: this bin fits inside the referenced bin when the latter has no lid
 
 =attribute tag:nuke24.net,2026-11:work:steriliteProductId
+subproperty-of: dcterms:identifier
 short-description: Sterilite's own product number; also emitted as dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:productPage
 short-description: URL of the vendor's page describing the product
 
-=attribute tag:nuke24.net,2026-11:work:listedDimensions
-short-description: vendor-listed dimensions as a prose triple ("w x l x h (width x length x height)")
-
-=attribute tag:nuke24.net,2026-11:work:measuredDimensions
-short-description: author-measured dimensions as prose, pending the dimension grammar
-
-=attribute tag:nuke24.net,2026-11:work:advertisedDimensions
-short-description: advertised dimensions as prose (marketing source), pending the dimension grammar
+=type tag:nuke24.net,2026-11:work:LogEntry
+short-description: a dated log/narration entry (e.g. `=log 2025-11-13T20-woodmans-bins`), normalized into the notes: entity space
+ Distinct from togetl:Narration (which is a project-data aside); a LogEntry
+ is a dated journal line whose slug identifies it in the shared notes:
+ namespace. Its `date:` and `subject:` headers map to dcterms:date and
+ foaf:primaryTopic respectively.
 
 =attribute tag:nuke24.net,2026-11:work:stackedUnitHeight
 short-description: vertical pitch of one unit when stacked (togetl:quantity literal)
