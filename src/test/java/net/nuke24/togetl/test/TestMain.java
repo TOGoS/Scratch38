@@ -139,6 +139,7 @@ public final class TestMain {
 		run("tef entries arrive before end of input", TestMain::testTefEntriesArriveBeforeEnd);
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
 		run("file headers scan", TestMain::testFileHeadersScan);
+		run("rdf exporter", TestMain::testRdfExporter);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
 		run("asWritten notes", TestMain::testAsWrittenNotes);
@@ -772,6 +773,63 @@ public final class TestMain {
 		} finally {
 			temp.delete();
 		}
+	}
+	
+	private static void testRdfExporter() throws Exception {
+		java.io.StringWriter nt = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e1 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(nt, "nt", Namespaces.newAliasTable());
+		e1.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e1.write(new Statement(DOC, Location.at(4, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+				Literal.of("Note\nhere", null, "text/org")));
+		e1.finish();
+		String expected =
+				"<" + PART + "> <" + TOGETL + "count> \"42\"^^<" + XSD + "integer> .\n"
+				+ "<" + PART + "> <" + TOGETL + "body> <data:text/org,Note%0Ahere> .\n";
+		assertEquals(expected, nt.toString(), "n-triples output");
+		
+		java.io.StringWriter nq = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e2 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(nq, "nq", Namespaces.newAliasTable());
+		e2.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(RDF + "type"),
+				BlankNode.of("b7")));
+		e2.finish();
+		assertEquals("<" + PART + "> <" + RDF + "type> _:b7 <" + DOC + "> .\n",
+			nq.toString(), "n-quads: source becomes the graph");
+		
+		java.io.StringWriter ttl = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e3 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(ttl, "ttl", Namespaces.newAliasTable());
+		e3.write(new Statement("-", Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e3.finish();
+		check(ttl.toString().contains("togetl:count \"42\"^^xsd:integer ."),
+				"turtle compresses via alias table: " + ttl);
+		check(!ttl.toString().contains("\nGRAPH"), "default graph has no GRAPH block");
+		
+		java.io.StringWriter ttl2 = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e4 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(ttl2, "ttl", Namespaces.newAliasTable());
+		e4.write(new Statement(DOC, Location.at(1, 1),
+				IRI.of("tag:nuke24.net,2026-11:3dparts:Thing"), IRI.of(TOGETL + "x"),
+				IRI.of("tag:nuke24.net,2026-11:3dparts:Y")));
+		e4.finish();
+		check(ttl2.toString().contains("@prefix p-3dparts: <tag:nuke24.net,2026-11:3dparts:> ."),
+				"digit-start alias prefix is sanitized for Turtle: " + ttl2);
+		check(!ttl2.toString().contains("@prefix 3dparts:"),
+				"invalid bare-digit prefix never declared: " + ttl2);
+		
+		java.io.StringWriter ttl3 = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e5 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(ttl3, "ttl", Namespaces.newAliasTable());
+		e5.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "x"),
+				IRI.of("x-git-object:039bb#CableBoltDown0.scad#mode=cap")));
+		e5.finish();
+		check(ttl3.toString().contains("<x-git-object:039bb#CableBoltDown0.scad%23mode=cap>"),
+				"IRIs with PN_LOCAL-illegal chars stay absolute, extra '#' escaped: " + ttl3);
+		check(!ttl3.toString().contains("@prefix ns-039bb"),
+				"prefix declared only when a usable qname exists: " + ttl3);
 	}
 	
 	private static void testFileHeadersMatchLexer() throws Exception {

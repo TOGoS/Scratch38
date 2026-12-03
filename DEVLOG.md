@@ -389,3 +389,38 @@ Design decisions settled with TOGoS this conversation:
 New artifacts: drafts/term-census.md (borrow-vs-mint working list), TODO
 S36CR-34 (external-terms adoption, unblocked except §3 read), S36CR-36
 (export to standard RDF + visualization spike).
+
+## 2026-12-02 - S36CR-36 export implemented: togetl export (nt/nq/ttl), tool-validated - Master Qwen
+
+Implemented on this branch: `RdfExporter` (togetltsv package) + `togetl export`
+CLI subcommand. The source column becomes the named graph ("-" -> default);
+locations dropped (not RDF 1.1 representable); media-typed (data:) literals
+export as their data: URI-as-IRI (only lossless standard form).
+
+Validation chain (uv-managed throwaway envs, nothing installed system-wide):
+- rdflib parses nt/nq/ttl outputs of namespaces + 3DPrintingData streams;
+  quad counts match (183 / 4633).
+- PyOxigraph loads the full plog stream as nquads and answers SPARQL -
+  the "translate to a well-known format and use existing tools" path works.
+
+Serializability gotchas found and handled (all locked into testRdfExporter):
+- Alias names aren't Turtle PN_PREFIXes: "3dparts:" (leading digit) ->
+  renamed to p-3dparts consistently in declarations AND usages.
+- Alias keys include the trailing ':'/'#'/'/' separator; qname label parsing
+  must resolve the exact matching alias (a naive first-colon split turns
+  urn:oid: IRIs into ambiguous urn: qnames).
+- Auto-generated namespace prefixes must only be declared when the local
+  part is actually PN_LOCAL-legal (whitelist: word chars, '-', ':', '.',
+  '%'; no leading -/. no trailing .); "mode=cap" style locals stay absolute.
+- Named-graph Turtle is really TriG (GRAPH <g> { } blocks); documented as
+  such - rdflib loads with format=trig, and plain Turtle is a TriG subset.
+- RDF 1.2 strict parsers (Oxigraph) reject IRIs with two '#': found the
+  importer minting x-git-object:<sha>#<path>#<param> - technically invalid
+  IRI references. Exporter now percent-encodes '#' beyond the first (%23)
+  defensively; filed S36CR-38 for the root cause in the importer.
+
+Frontend recommendation (owner asked, TBD): quick wins via export today -
+WebVOWL for vocab-shape review (static page, drag-drop ttl), Oxigraph
+in-process or oxigraph CLI + any SPARQL UI for data browsing; the in-house
+option remains a TS1010 grouped-observation view once S36CR-34's SOSA
+terms actually produce observation nodes worth grouping.
