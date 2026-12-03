@@ -855,3 +855,20 @@ Rows: sanded + wet-sanded -> operation=work:SandingOperation (wet distinction
 stays on the work:wetSanded predicate + asWritten). 311 activities minted on
 the real file; 65 tests. Marked via git notes as the semantic merge point
 before the org-native importer (S36CR-42) starts.
+
+## 2026-12-03 - S36CR-42 phase 1 done: org-native generic importer - Master Qwen
+
+--format=org (auto by .org extension) -> OrgReader -> GenericOrgDialect ->
+togetl:org: structural statements, fully lossless: headings (level, title,
+TODO keyword, priority, tags, CUSTOM_ID + drawer properties), persistent-
+stack nesting (654 subHeading edges on the real log - a per-iteration
+cursor bug that flattened everything is now test-pinned), body sections as
+verbatim text/org literals, tables (affiliation by parser heading index,
+rows/cells incl. separator lines kept raw), planning/links/timestamps/
+checkboxes, #+ directives, org-diagnostic report kind (5 on the real log:
+3 duplicate CUSTOM_IDs - genuine source bugs: 2026-08-19T17:00-DB,
+2026-08-24T17:01-DB, WSITEM-200844). FileHeaders.scanOrg reads
+#+TOGETL-FILE-ID/#+TOGETL-SOURCE-DIALECT (case-insensitive). Registered
+3DPrintingLog in sources.tef. Real harvest: 759 entries, 260335 statements.
+Tests 66 (new generic org dialect + smoke). Next: the 3DPrintingLog MAPPING
+dialect (phase 2) on top of this; duplicate CUSTOM_IDs want doc fixes first.

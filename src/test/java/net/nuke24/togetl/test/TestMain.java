@@ -140,6 +140,7 @@ public final class TestMain {
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
 		run("file headers scan", TestMain::testFileHeadersScan);
 		run("rdf exporter", TestMain::testRDFExporter);
+		run("generic org dialect", TestMain::testGenericOrgDialect);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
@@ -792,6 +793,77 @@ public final class TestMain {
 		} finally {
 			temp.delete();
 		}
+	}
+	
+	private static void testGenericOrgDialect() throws Exception {
+		String text =
+				"#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:Smoke\n"
+				+ "* Top :tag:\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: cid-1\n"
+				+ ":k: v\n"
+				+ ":END:\n"
+				+ "body line\n"
+				+ "** Sub\n"
+				+ "| a | b |\n"
+				+ "|---+---|\n"
+				+ "| 1 | 2 |\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.etl.SourceProvenance provenance =
+				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
+		String docIri = provenance.getSha1Uri();
+		SourceDocument source = SourceDocument.of(
+				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				"tag:nuke24.net,2026-11:togetl:sources:Smoke", "smoke.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.GenericOrgDialect dialect =
+				new net.nuke24.togetl.dialect.GenericOrgDialect();
+		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+			@Override
+			public void accept(Statement statement) {
+				statements.add(statement);
+			}
+		}, report);
+		String h0 = docIri + "#org-heading-0";
+		String h1 = docIri + "#org-heading-1";
+		
+		check(has(statements, h0, Namespaces.RDF_TYPE, Namespaces.org("Heading").toString()),
+				"heading typed org:Heading");
+		check(has(statements, h0, Namespaces.org("level"),
+				Literal.of("1", Namespaces.XSD_INTEGER).toString()), "heading level");
+		check(has(statements, h0, Namespaces.org("customId"), Literal.of("cid-1").toString()),
+				"CUSTOM_ID from drawer property");
+		check(has(statements, h0, Namespaces.org("tag"), Literal.of("tag").toString()),
+				"heading tag");
+		check(has(statements, h0, Namespaces.org("body"),
+				Literal.of("body line\n", null, "text/org").toString()),
+				"body captured verbatim as text/org");
+		check(has(statements, h0, Namespaces.org("subHeading"), h1), "nesting edge");
+		boolean hasProp = false;
+		boolean hasTable = false;
+		long cells = 0;
+		for (Statement statement : statements) {
+			if (statement.getPredicate().equals(Namespaces.org("hasProperty"))
+					&& statement.getSubject().toString().equals(h0)) {
+				hasProp = true;
+			}
+			if (statement.getPredicate().equals(Namespaces.org("hasTable"))
+					&& statement.getSubject().toString().equals(h1)) {
+				hasTable = true;
+			}
+			if (statement.getPredicate().equals(Namespaces.org("cell"))) {
+				cells++;
+			}
+		}
+		check(hasProp, "drawer property attached");
+		check(hasTable, "table affiliated with inner heading");
+		// data rows contribute 2 cells each; the |---+---| separator line
+		// survives as one raw cell - structural fidelity over tidiness
+		check(cells == 5, "2+1+2 raw cells (separator kept verbatim): " + cells);
+		check(has(statements, docIri + "#org-table-0", Namespaces.RDF_TYPE,
+				Namespaces.org("Table").toString()), "table typed");
 	}
 	
 	private static void testRDFExporter() throws Exception {

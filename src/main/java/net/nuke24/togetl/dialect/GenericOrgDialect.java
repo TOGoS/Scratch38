@@ -69,6 +69,7 @@ public final class GenericOrgDialect implements OrgDialect {
 		
 		int[] parentStackLevel = new int[headings.size()];
 		IRI[] parentStack = new IRI[headings.size()];
+		int stackTop = -1;
 		for (int i = 0; i < headings.size(); i++) {
 			OrgHeading heading = headings.get(i);
 			IRI h = headingIris.get(i);
@@ -99,22 +100,20 @@ public final class GenericOrgDialect implements OrgDialect {
 						Literal.of(heading.getContentText(), null, "text/org"));
 			}
 			
-			// Nesting: nearest preceding heading with a smaller level.
-			int depth = -1;
-			while (depth >= 0 && parentStackLevel[depth] >= heading.getLevel()) {
-				depth--;
+			// Nesting: persistent stack of open heading levels; pop to the
+			// nearest ancestor whose level is strictly smaller.
+			while (stackTop >= 0 && parentStackLevel[stackTop] >= heading.getLevel()) {
+				stackTop--;
 			}
-			if (depth >= 0) {
-				DialectSupport.emit(source, out, at, parentStack[depth],
+			if (stackTop >= 0) {
+				DialectSupport.emit(source, out, at, parentStack[stackTop],
 						Namespaces.org("subHeading"), h);
 			} else {
 				DialectSupport.emit(source, out, at, documentImport, Namespaces.org("topHeading"), h);
 			}
-			if (depth + 1 < parentStack.length) {
-				depth++;
-				parentStack[depth] = h;
-				parentStackLevel[depth] = heading.getLevel();
-			}
+			stackTop++;
+			parentStack[stackTop] = h;
+			parentStackLevel[stackTop] = heading.getLevel();
 			
 			// Drawer properties.
 			int propertyIndex = 0;
