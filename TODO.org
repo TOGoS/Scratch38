@@ -157,28 +157,34 @@ See DEVLOG 2026-12-02 for the serializability gotcha list. Remaining half
 of S36CR-36: pick the visualization front-end once owner tries WebVOWL /
 an Oxigraph-backed browser against the exported files.
 
-** TODO S36CR-40 - Rethink x-git-object URI scheme separators
+** TODO S36CR-40 - Rework x-git-object scheme: matrix options, path, one fragment
 
-Owner direction (2026-12-02): instead of query/fragment punctuation, mint
-x-git-object IRIs with:
-  '?' -> ';'
-  '#' -> '/'
-so compound references (commit + path + qualifier) all live in the path
-component of the IRI, which RFC 3987 permits arbitrarily deep.
+Owner direction (2026-12-02, revised after first sketch). Canonical grammar:
 
-Current shape (from 3DPrintingData):
-  x-git-object:039bb...e5#2023/experimental/CableBoltDown0.scad#mode=cap
-becomes something like:
-  x-git-object:039bb...e5/2023/experimental/CableBoltDown0.scad;mode=cap
-(or path/param both joined with '/' - decide during rework; note ';' is a
-legal pchar, so matrix-parameter-ish qualifiers parse as plain path.)
+  x-git-object:<hash>[;<resolution-options>][/<path>][#<domain-params>]
 
-Supersedes the sanitize-on-export workaround direction of S36CR-38 for this
-scheme: with no '#' beyond at most one intentional fragment (or none), the
-minted IRIs are valid for strict RDF 1.2 parsers at the source. Existing
-issued IRIs are project-local (AGENTS note), so a rename is acceptable;
-consider registering old forms as skos:relatedMatch/alias if any appear in
-SourceRegistry-registered docs.
+- ';' segment-matrix parameters carry *physical resolution* info, e.g.
+  repository=http://host/repo.git (and future: ref=<tag|branch>).
+- '/' then the blob's path in the tree (context for humans; content
+  address already identifies it).
+- '#' (exactly one, at end) is the general-purpose domain-parameter slot,
+  e.g. #mode=cap, #p1403.
+Replaces today's <hash>#<path>[#<param>] (two '#' = invalid IRI ref;
+S36CR-38 stays as defense-in-depth sanitizer).
+Examples (both verified loadable in strict Oxigraph):
+  x-git-object:039bb...e5/2023/experimental/CableBoltDown0.scad#mode=cap
+  x-git-object:039bb...e5;repository=http%3A%2F%2Fgit...%2Frepo.git/...#mode=cap
 
-Related: ValueParsers.java x-git-object branch; RdfExporter.sanitizeIriChars
-(stays as defense-in-depth regardless).
+Open design points for implementation:
+- Option values must percent-encode '/' (segment grammar forbids raw '/',
+  so repository= URLs need %2F; ';' and '=' likewise) - canonicalization:
+  uppercase %XX.
+- Register named git remotes (like file-host in vocab/sources.tef) so
+  common repos get short clean repository=<name> values?
+- Canonical ordering/dedup of matrix params (they set-equal as RDF IRIs;
+  two orders = two IRIs unless importer normalizes).
+- Migration: importer rewrites old <hash>#<path> -> <hash>/<path> with a
+  warning; old IRIs already issued in streams are project-local (rename OK).
+- Domain params in fragment: pick a convention for multi-param? (e.g.
+  #mode=cap&variant=x - '&' is pchar-legal).
+
