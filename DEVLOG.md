@@ -545,3 +545,17 @@ Owner batch:
   reasoner-free loader. Recommendation: keep schema edges authoritative;
   drop or toggle data dual-emission once TS1010 computes property closure.
 60 tests; vocab 179 terms undefined 0.
+
+## 2026-12-02 - Round 10: plural individual directories, capitalized individuals - Master Qwen
+
+Convention settled with owner (rooted in their TS habits: plural module for
+instances, singular for the type): singular segment = term space, plural =
+individual directory, individuals capitalized. Renamed the three
+togetl: individual dirs: source:->sources:, dialect:->dialects:,
+document-import:->document-imports:. Dialects keeps lowercase machine
+tokens (filenames/CLI/short headers) with an INDIVIDUALS display map
+(parts->Parts, bintypes->BinTypes); legacy singular dialect URIs still
+resolve; old source: URIs kept as aliases in sources.tef so pre-rename
+headers canonicalize (verified). Fixtures + tests + AGENTS.md updated;
+regenerated streams show togetl:sources:/document-imports: throughout.
+60 tests green.

@@ -1,7 +1,9 @@
 package net.nuke24.togetl.dialect;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
@@ -58,15 +60,32 @@ public final class Dialects {
 		return nameForUri(value);
 	}
 	
-	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:parts}. */
-	public static String uri(String name) {
-		return Identifiers.mint("dialect", name);
+	// Dialect individuals follow the owner's instance conventions (S36CR-34
+	// round 10): plural individual directory (dialects:, like sources:/notes:),
+	// capitalized individual names (like TS files exporting instances vs.
+	// singular type modules). The lowercase machine token stays the filename/
+	// CLI/header spelling; this map holds the display names for minting URIs.
+	private static final Map<String, String> INDIVIDUALS = new LinkedHashMap<String, String>();
+	static {
+		INDIVIDUALS.put(PARTS, "Parts");
+		INDIVIDUALS.put(NAMESPACES, "Namespaces");
+		INDIVIDUALS.put(BINTYPES, "BinTypes");
 	}
 	
-	/** The short name a dialect IRI resolves to. */
+	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialects:BinTypes}. */
+	public static String uri(String name) {
+		String individual = INDIVIDUALS.get(name);
+		return Identifiers.mint("dialects", individual != null ? individual : name);
+	}
+	
+	/** The short name a dialect IRI resolves to (legacy singular URIs too). */
 	public static String nameForUri(String uri) {
 		for (String name : NAMES) {
 			if (uri(name).equals(uri)) {
+				return name;
+			}
+			// Pre-round-10 mint: tag:...:togetl:dialect:<lowercase-name>
+			if (("tag:nuke24.net,2026-11:togetl:dialect:" + name).equals(uri)) {
 				return name;
 			}
 		}

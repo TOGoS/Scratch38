@@ -786,3 +786,25 @@ D8. Frontend first move: (a) WebVOWL eyeball of exports, (b) Oxigraph +
    regenerated streams contain zero 44848.
 2. **"plog" is the owner's project log on the website, not 3DPrintingLog.**
    My shorthand renamed in all branch docs (3DPrintingLog.org spelled out).
+
+---
+
+# Owner rulings 2026-12-02 (round 10): naming invariant for individual spaces
+
+Carried over from TypeScript habits (`from './thingies.ts'` for instance
+modules vs `import Thingy from './thingy.ts'` for the type):
+
+- **Singular namespace segment = vocabulary term space** (`general:`,
+  `work:`, `3dparts:`, `togetl:` terms).
+- **Plural segment = individual directory** (`notes:`, `prints:`,
+  `thingies:`, and renamed: `togetl:sources:`, `togetl:dialects:`,
+  `togetl:document-imports:`).
+- **Individuals are capitalized**: `togetl:sources:BinTypes`,
+  `togetl:dialects:BinTypes` — even though the machine tokens (mapping
+  filename, CLI, short header form) stay lowercase `bintypes`.
+- Slug-keyed individuals (notes:/prints:/thingies:) keep author case:
+  they are source text, not our naming choice.
+- Compatibility: old singular `source:` URIs registered as aliases in
+  sources.tef; `Dialects.nameForUri` accepts pre-rename dialect URIs.
+  Verified: legacy `togetl:file-id: tag:...:togetl:source:BinTypes`
+  header canonicalizes to `togetl:sources:BinTypes` on import.

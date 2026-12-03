@@ -262,7 +262,7 @@ public final class ImportCommand {
 			String canonical = registry.canonicalize(sourceUri);
 			sourceFileIri = canonical != null ? canonical : sourceUri;
 		} else if (!stdinSpec) {
-			String minted = Identifiers.mint("source", stripExtension(file.getFileName().toString()));
+			String minted = Identifiers.mint("sources", stripExtension(file.getFileName().toString()));
 			String canonical = registry.canonicalize(minted);
 			sourceFileIri = canonical != null ? canonical : minted;
 		}
