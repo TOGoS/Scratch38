@@ -354,6 +354,11 @@ public final class ValueParsers {
 			value = value.substring(0, paren).trim();
 			cut = true;
 		}
+		String unhedged = value.replaceAll("(?:ish|[?~])$", "");
+		if (!unhedged.equals(value)) {
+			value = unhedged;
+			cut = true;
+		}
 		if (cut) {
 			context.report(ImportReport.AS_WRITTEN_FIELD);
 			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
@@ -505,16 +510,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			String raw = context.getHeader().getValue().trim();
-			String value = referenceValue(raw).trim();   // " ; aside" -> same convention as other parsers
-			String aside = null;
-			int paren = value.indexOf(" (");
-			if (paren > 0 && value.endsWith(")")) {
-				aside = value.substring(paren + 1);       // "(but I'd meant to for a year)"
-				value = value.substring(0, paren).trim();
-			}
-			if (aside == null && !raw.equals(value)) {
-				aside = raw;                              // the " ; because..." form
-			}
+			String value = stripAsides(context, raw);
 			if (value.matches("\\d{4}-\\d{2}-\\d{2}")) {
 				context.emit(Literal.of(value, Namespaces.XSD_DATE));
 			} else if (value.matches("\\d{4}-\\d{2}")) {
@@ -526,11 +522,6 @@ public final class ValueParsers {
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));
-				return;
-			}
-			if (aside != null) {
-				context.report(ImportReport.AS_WRITTEN_FIELD);
-				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
 			}
 		}
 	}

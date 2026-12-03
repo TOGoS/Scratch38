@@ -95,6 +95,7 @@ public final class Identifiers {
 	static {
 		Map<String, String> wsAliases = new HashMap<String, String>();
 		wsAliases.put("WSTYLE", "WSTYPE");
+		wsAliases.put("WSIRDER", "WSORDER");
 		WS_PREFIX_ALIASES = Collections.unmodifiableMap(wsAliases);
 	}
 	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");

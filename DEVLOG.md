@@ -671,3 +671,25 @@ conflict, 2 bad doc-ref IRIs, 3 unparsed refs. 62 tests.
 Real Projects import: 51 unmapped occurrences are ALL as-written nudges
 (tags 31/36, created asides...); 330+ entries fully covered otherwise.
 62 tests.
+
+## 2026-12-03 - Orders dialect + WSIRDER alias + shared stripAsides - Master Qwen
+
+mappings/orders.tsv (dialect `orders`, INDIVIDUALS Orders): 155 =order
+entries -> 1391 quads. Vendor order-id zoo policy: frequent vendors get
+dedicated predicates (work:amazonOrderId etc.), 25 single-use spellings
+(pi-hut-oder-id, wesdpi-order-ref, wisdpi-confirmation-number...) fold onto
+class predicates (work:orderId/confirmationNumber/trackingNumber) with
+asWritten preserving the vendor spelling; ALL dual-emit dcterms:identifier
+(parent=, 141 triples) so "every identifier of this order" is one pattern.
+Cardinalities: ids/shipTo/product-ref * (multi-value is legit: split
+checkouts, multi-package orders - conflicts vanished).
+Identifiers.WS_PREFIX_ALIASES += WSIRDER->WSORDER (source has that typo once;
+subject still resolves, same shared OID base).
+TimestampParser refactored onto shared stripAsides: now also trims trailing
+hedges (received: 2023-07-05T18ish -> T18 typed + asWritten).
+Remaining honest flags (7, exit 2): date ranges (2026-07-08..14), `received:
+yes`, comma-asides (", from Movin Shoes") - doc-hygiene, parser must not
+guess them. suborders/* + items/* compound families (24 rows) left unmapped
+as migration nudge per owner's "hold out for flat =type" call. ANOMALY:
+one =order entry carries `coat:` - StainedItems grammar leaking into
+Orders.tef; owner to look. 63 tests; vocab 223/undefined 0 across 5 tables.

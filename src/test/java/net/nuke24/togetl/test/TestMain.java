@@ -156,6 +156,7 @@ public final class TestMain {
 		run("bintypes mapping", TestMain::testBintypesMapping);
 		run("bintypes similar-to", TestMain::testBintypesSimilarToNoInherit);
 		run("projects mapping", TestMain::testProjectsMapping);
+		run("orders mapping", TestMain::testOrdersMapping);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -1256,6 +1257,67 @@ public final class TestMain {
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
 		assertEquals(statements, read, "generic statements round trip");
+	}
+	
+	private static void testOrdersMapping() throws Exception {
+		String text =
+				"=order WSORDER-200908\n"
+				+ "short-description: demel cutting wheels\n"
+				+ "placed: 2023-06-27T15:33\n"
+				+ "cost: 102.00 USD\n"
+				+ "amazon-order-id: 111-1111111-1111111\n"
+				+ "amazon-order-id: 112-2222222-2222222\n"
+				+ "ebay-order-numbre: 21-0000-1111\n"
+				+ "pi-hut-oder-id: PH-9\n"
+				+ "ship-to: farmhouse\n"
+				+ "shipped-to: Farmhouse\n"
+				+ "received: 2023-07-05T18ish\n"
+				+ "suborder-of: WSORDER-200909\n"
+				+ "note/2025-11-26T13: arrived wet\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"orders", MappingTable.load("orders"));
+		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String order = Namespaces.WSITEM_NS + "200908";
+		
+		check(has(statements, order, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Order").toString()),
+				"order typed");
+		// multiple amazon ids coexist without conflict, each dual-emits
+		check(countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
+				Literal.of("111-1111111-1111111").toString()) == 1
+				&& countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
+						Literal.of("112-2222222-2222222").toString()) == 1,
+				"both amazon ids reach dcterms:identifier, no conflict");
+		check(reportHas(report, "as-written-field", "order", "ebay-order-numbre"),
+				"id typo nudged");
+		check(reportHas(report, "as-written-field", "order", "pi-hut-oder-id"),
+				"single-use vendor id keeps its spelling via asWritten");
+		check(has(statements, order,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "cost"),
+				Literal.of("102.00 USD", Namespaces.TOGETL_QUANTITY).toString()),
+				"cost is a quantity literal with currency as written");
+		check(has(statements, order,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "shipTo"),
+				Literal.of("Farmhouse").toString()),
+				"shipped-to synonym folds into work:shipTo");
+		check(has(statements, order,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "received"),
+				Literal.of("2023-07-05T18", Namespaces.XSD_DATE_TIME).toString()),
+				"hedge trimmed: 18ish -> T18 typed + asWritten");
+		check(has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
+				Namespaces.WSITEM_NS + "200909"),
+				"suborder-of dual-emits isPartOf");
+		String noteObs = Identifiers.observationIri(order, Namespaces.WORK_NS + "note",
+				"2025-11-26T13", "arrived wet");
+		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2025-11-26T13", Namespaces.XSD_DATE_TIME).toString()),
+				"note/DATE reifies with hour-precision resultTime");
+		check(!reportHas(report, "conflict", "order", "amazon-order-id"),
+				"multi ids are legit, not conflicts");
 	}
 	
 	private static void testProjectsMapping() throws Exception {

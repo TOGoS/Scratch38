@@ -308,3 +308,87 @@ short-description: the design file (drawing/model) backing a project, kept as a 
 
 =attribute tag:nuke24.net,2026-11:work:context
 short-description: free-form setting/association of a project ("Marvin House"); literal by owner decision
+
+=type tag:nuke24.net,2026-11:work:Order
+short-description: a purchase order (ProjectNotes2 Orders.tef family), identified by WSORDER-*
+
+=attribute tag:nuke24.net,2026-11:work:received
+short-description: date/time the order was received (hedges like "18ish" kept via asWritten)
+
+=attribute tag:nuke24.net,2026-11:work:delivered
+short-description: date/time the carrier delivered the order
+
+=attribute tag:nuke24.net,2026-11:work:cost
+short-description: price paid, as written with currency ("102.00 USD", "0.00812305 BTC (874.56 USD)")
+
+=attribute tag:nuke24.net,2026-11:work:shipTo
+short-description: free-form delivery destination label ("farmhouse", "4909 tool warehouse")
+
+=attribute tag:nuke24.net,2026-11:work:suborderOf
+short-description: this order is a component of the referenced order; also dcterms:isPartOf (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:orderPage
+short-description: archived or live page showing the order (fileRef)
+
+=attribute tag:nuke24.net,2026-11:work:amazonOrderId
+short-description: Amazon's order number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:ebayOrderNumber
+short-description: eBay's order number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:aliexpressOrderId
+short-description: AliExpress order id; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:neweggOrderId
+short-description: Newegg order number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:orderId
+short-description: a vendor order identifier whose vendor is single-use so far; the asWritten note carries the vendor-specific header spelling; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:confirmationNumber
+short-description: a confirmation number/code from a vendor; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:trackingNumber
+short-description: a carrier tracking number (USPS/FedEx/...); the asWritten note carries the carrier; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:caseNumber
+short-description: a support/dispute case number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:applicationNumber
+short-description: an application reference number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:estimatedDelivery
+short-description: the estimated/expected delivery date as recorded at ordering time
+
+=attribute tag:nuke24.net,2026-11:work:orderConfirmation
+short-description: archived confirmation document (URL, screenshot ref) for the order
+
+=attribute tag:nuke24.net,2026-11:work:location
+short-description: where a thing is, observed over time (location/DATE reifies)
+
+=attribute tag:nuke24.net,2026-11:work:cancelled
+short-description: date/time the order was cancelled
+
+=attribute tag:nuke24.net,2026-11:work:deliveredBy
+short-description: carrier or person who delivered
+
+=attribute tag:nuke24.net,2026-11:work:estimatedCost
+short-description: quoted/estimated price before purchase (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:btcTransactionHash
+short-description: Bitcoin transaction hash; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:networkFee
+short-description: blockchain network fee paid (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:trackingPage
+short-description: shipping tracking page or receipt (file ref)
+
+=attribute tag:nuke24.net,2026-11:work:forAccount
+short-description: the account/purpose an expense was charged to
+
+=attribute tag:nuke24.net,2026-11:work:packageDescription
+short-description: description of package contents/appearance
+
+=attribute tag:nuke24.net,2026-11:work:packageReturnAddress
+short-description: return address on the package
