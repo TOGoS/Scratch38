@@ -11,9 +11,11 @@
 # Distinct concepts (short-description vs title, photo vs image, listed vs
 # actual volume) get their OWN predicates, never asWritten merges.
 #
-# Qualified headers (height/without-lid, notes/DATE, variant/*) stay unmapped
-# for now: slice 2 (sosa:Observation + sub-entity spaces) owns them; the
-# import report lists them meanwhile. =log entries ARE mapped (see below).
+# Qualified headers: `base/*` pattern rows reify `key/qualifier` headers as
+# sosa:Observation nodes (valueParser=observation; date qualifier -> resultTime,
+# kebab qualifier -> sosa:usedProcedure individual). variant/* is the
+# sub-entity family and is deliberately NOT observation-shaped: it stays
+# unmapped (slice 2b / later). =log entries ARE mapped (see below).
 #
 # similar-to is author shorthand for "assume the same headers as <target>".
 # We emit ONLY the pointer (work:similarTo + general:seeAlso parent); we do
@@ -35,6 +37,13 @@ field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
 field	*	source	work:acquiredFrom	plain	*
 field	*	volume	work:volume	quantity	1
 field	*	listed-volume	work:advertisedVolume	quantity	1	parent=work:volume asWritten=listed-volume
+field	*	height/*	work:height	observation	*	result=quantity
+field	*	width/*	work:width	observation	*	result=quantity
+field	*	length/*	work:length	observation	*	result=quantity
+field	*	volume/*	work:volume	observation	*	result=quantity
+field	*	note/*	work:note	observation	*
+field	*	notes/*	work:note	observation	*
+field	*	status/*	work:status	observation	*
 field	*	height	work:height	quantity	*
 field	*	width	work:width	quantity	*
 field	*	length	work:length	quantity	*

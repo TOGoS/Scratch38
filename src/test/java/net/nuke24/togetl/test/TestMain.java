@@ -1268,6 +1268,7 @@ public final class TestMain {
 				+ "upc: 0 73140 64268 4\n"
 				+ "similar-to: WSTYPE-4016\n"
 				+ "stacks-on: WSTYPE-4007 lid\n"
+				+ "note/2025-11-13: cement lid seen at Depot\n"
 				+ "height/without-lid: 13 in\n"
 				+ "\nInset is 15+1/2 wide.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -1333,11 +1334,38 @@ public final class TestMain {
 				"trailing annotation preserved as asWritten");
 		check(reportHas(report, "unparsed-value", "type", "stacks-on"),
 				"trailing annotation reported");
-		check(reportHas(report, "unmapped-field", "type", "height/without-lid"),
-				"qualified header left to the sosa slice");
+
 		// photo-ref is now a parent= synonym, not an asWritten merge.
 		check(!reportHas(report, "as-written-field", "type", "photo-ref"),
 				"photo-ref no longer flagged as a spelling variant");
+		
+		// slice 2: qualified measurement header -> reified sosa:Observation
+		String obs = Identifiers.observationIri(bin, Namespaces.WORK_NS + "height",
+				"without-lid", "13 in");
+		check(has(statements, obs, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION.toString()),
+				"qualified header mints an observation node");
+		check(has(statements, obs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, bin),
+				"observation links to the bin");
+		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
+				Namespaces.WORK_NS + "height"),
+				"observedProperty is the (pun) property IRI");
+		check(has(statements, obs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Literal.of("13 in", Namespaces.TOGETL_QUANTITY).toString()),
+				"result keeps the quantity datatype");
+		check(has(statements, obs, Namespaces.SOSA_USED_PROCEDURE,
+				Namespaces.THINGIES_NS + "procedure:without-lid"),
+				"state qualifier -> reusable procedure individual");
+		check(has(statements, Namespaces.THINGIES_NS + "procedure:without-lid",
+				Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE.toString()),
+				"procedure individual is typed");
+		// dated note header -> observation with resultTime
+		String noteObs = Identifiers.observationIri(bin, Namespaces.WORK_NS + "note",
+				"2025-11-13", "cement lid seen at Depot");
+		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2025-11-13", Namespaces.XSD_DATE).toString()),
+				"date qualifier -> sosa:resultTime");
+		check(!reportHas(report, "unmapped-field", "type", "height/without-lid"),
+				"qualified dimension header no longer unmapped");
 	}
 	
 	private static void testBintypesSimilarToNoInherit() throws Exception {

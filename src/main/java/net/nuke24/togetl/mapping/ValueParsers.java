@@ -54,6 +54,7 @@ public final class ValueParsers {
 		PARSERS.put("partRef", new PartRefParser());
 		PARSERS.put("number", new NumberParser());
 		PARSERS.put("quantity", new QuantityParser());
+		PARSERS.put("observation", new ObservationParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -351,6 +352,71 @@ public final class ValueParsers {
 				return;
 			}
 			context.emit(Literal.of(value, Namespaces.TOGETL_QUANTITY));
+		}
+	}
+	
+	/**
+	 * Reifies a qualified header as a {@code sosa:Observation} node
+	 * (S36CR-34 slice 2): `width/without-lid: 20 inch` becomes a deterministically
+	 * minted {@code togetl:observations:<hash>} standing between the entry
+	 * (hasFeatureOfInterest), the property (observedProperty = the row predicate,
+	 * the two-roles pun in action) and the value (hasSimpleResult, parsed via
+	 * the row's `result=` parser). Qualifier classification is the hardcoded
+	 * list agreed in place of any mini-language:
+	 *   ISO date(/time) prefix -> sosa:resultTime (trailing suffix reported and
+	 *     preserved as togetl:asWritten);
+	 *   plain kebab slug (without-lid) -> sosa:usedProcedure -> a reusable
+	 *     thingies:procedure:<slug> individual typed sosa:Procedure;
+	 *   anything else -> observation kept, qualifier warned.
+	 * Rows declare a `base/*` header pattern with this parser; unqualified
+	 * headers still go to the direct two-role predicate rows.
+	 */
+	private static final class ObservationParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String key = context.getHeader().getKey();
+			String value = context.getHeader().getValue().trim();
+			int slash = key.indexOf('/');
+			String qualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
+			String property = context.getRule().getPredicate();
+			String subject = context.getSubject().toString();
+			String obs = Identifiers.observationIri(subject, property, qualifier, value);
+			IRI obsIri = IRI.of(obs);
+			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
+			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
+			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+			} else {
+				Node result = "quantity".equals(context.getRule().getResultParser())
+						? Literal.of(value, Namespaces.TOGETL_QUANTITY)
+						: Literal.of(value);
+				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+			}
+			if (qualifier.isEmpty()) {
+				return;
+			}
+			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
+			if (iso != null) {
+				IRI datatype = iso.indexOf('T') >= 0
+						? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE;
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, datatype));
+				// A date + trailing token (notes/2025-11-13-<variantId>) is a
+				// meaningful sub-scope, NOT a defect: resultTime records the
+				// date, the full qualifier stays in the deterministic IRI, and
+				// asWritten keeps it visible. Only a qualifier that is neither
+				// date nor clean slug is reported below.
+				if (!iso.equals(qualifier)) {
+					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
+				}
+			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$")) {
+				String proc = Identifiers.procedureIri(qualifier);
+				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));
+				context.emitRaw(IRI.of(proc), Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE);
+			} else {
+				context.report(ImportReport.UNPARSED_VALUE);
+				context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
+			}
 		}
 	}
 	

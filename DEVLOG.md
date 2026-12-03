@@ -585,3 +585,27 @@ migration). Mass-noun escape hatch documented (choose+register, don't
 derive). Header forms for owner to paste into docs finalized:
 togetl:file-id: <Name> (short, via sources.tef alias) or full plural URI;
 source-dialect lines wait per-dialect go-ahead. 61 tests.
+
+## 2026-12-02 - S36CR-34 slice 2: qualified headers -> sosa:Observation - Master Qwen
+
+Mechanism (table-declarative, no DSL):
+- MappingTable.fieldRule gains `base/*` pattern fallback: `height/without-lid`
+  resolves to the row declaring header `height/*`.
+- New `observation` valueParser (hardcoded qualifier classification, per the
+  owner's "regex list in Java, not Lisp" directive):
+  * ISO date(/time) prefix -> sosa:resultTime (date + trailing id suffix,
+    e.g. notes/2025-11-13-16428012, is MEANINGFUL, not a defect: asWritten
+    keeps it, no exit-2 flag);
+  * plain kebab slug (without-lid) -> sosa:usedProcedure -> reusable
+    thingies:procedure:<slug> typed sosa:Procedure;
+  * else -> observation kept + unparsed-value warn.
+- Deterministic node: togetl:observations:<shortSha256(feature, property,
+  qualifier, value)> - idempotent re-import, no blank-node re-anonymization.
+- result= note token picks the value parser for hasSimpleResult (quantity
+  for dims, plain default).
+- bintypes.tsv rows: height|width|length|volume|note|notes|status + /*.
+Real BinTypes: bin 4025 now carries width=20+1/4 with-lid vs width=20
+without-lid as distinct observations; 3 dated notes; only variant/* remains
+unmapped (sub-entity family, slice 2b). Exit-2 down to the 1 stacks-on
+annotation (intended rename nudge). Oxigraph demo: "all observations about
+bin X" + procedure joins work in SPARQL. 61 tests.

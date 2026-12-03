@@ -53,7 +53,25 @@ public final class MappingTable {
 		if (rule != null) {
 			return rule;
 		}
-		return wildcardFieldRules.get(header);
+		rule = wildcardFieldRules.get(header);
+		if (rule != null) {
+			return rule;
+		}
+		// Qualified-header fallback: a `base/*` rule matches any `base/<qual>`,
+		// so `height/without-lid` resolves to the `height/*` observation rule
+		// (S36CR-34 slice 2). Only the first segment is keyed; deeper slashes
+		// (variant/black/upc) still resolve via their base (`variant/*`) and
+		// the parser sees the full remainder as the qualifier.
+		int slash = header.indexOf('/');
+		if (slash > 0) {
+			String pattern = header.substring(0, slash) + "/*";
+			rule = fieldRules.get(entryType + '\u0000' + pattern);
+			if (rule != null) {
+				return rule;
+			}
+			return wildcardFieldRules.get(pattern);
+		}
+		return null;
 	}
 	
 	public Set<String> getUsedIris() {
@@ -204,6 +222,11 @@ public final class MappingTable {
 			throw new IllegalArgumentException(
 					"unknown valueParser: " + valueParser + " (known: " + ValueParsers.names() + ")");
 		}
+		String resultParser = parseNoteValue(note, "result=");
+		if (resultParser != null && !ValueParsers.isKnown(resultParser)) {
+			throw new IllegalArgumentException(
+					"unknown result= parser: " + resultParser + " (known: " + ValueParsers.names() + ")");
+		}
 		String parent = parseParent(note, aliases);
 		if (parent != null && parent.equals(aliases.expand(predicate))) {
 			throw new IllegalArgumentException(
@@ -216,7 +239,8 @@ public final class MappingTable {
 				valueParser,
 				cardinality,
 				parseNoteValue(note, "asWritten="),
-				parent);
+				parent,
+				parseNoteValue(note, "result="));
 		if ("*".equals(entryType)) {
 			table.wildcardFieldRules.put(header, rule);
 		} else {

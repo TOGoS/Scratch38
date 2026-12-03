@@ -272,3 +272,9 @@ short-description: a dated log/narration entry (e.g. `=log 2025-11-13T20-woodman
 
 =attribute tag:nuke24.net,2026-11:work:stackedUnitHeight
 short-description: vertical pitch of one unit when stacked (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:note
+short-description: a dated free-text note about an item (qualifier = the date or id; reified as sosa:Observation)
+
+=attribute tag:nuke24.net,2026-11:work:status
+short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)

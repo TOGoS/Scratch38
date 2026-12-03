@@ -849,3 +849,13 @@ Final naming rules:
    `togetl:file-id: BinTypes`) unaffected - short forms resolve via the
    sources.tef alias registry.
 Lint test individual naming pins (1)-(2).
+
+## Slice 2 landed (2026-12-02): qualified-header -> SOSA producer
+
+Per round-3 scope: `key/<date>` mints togetl:observations:<hash> nodes
+(feature/property/result/time/procedure as planned); `key/<state-slug>`
+routes to thingies:procedure:<slug> usedProcedure individuals; `variant/*`
+(sub-entity) deferred to a 2b pass (still reported); notes/DATE-<id> suffixes
+recognized as meaningful (kept as asWritten, NOT a defect flag). Owner's
+plural-directories rationale confirmed independently (types vs individuals;
+RDB tables are not namespaces).
