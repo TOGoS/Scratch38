@@ -156,3 +156,29 @@ command; source column -> named graph; 58 tests incl. exporter cases.
 See DEVLOG 2026-12-02 for the serializability gotcha list. Remaining half
 of S36CR-36: pick the visualization front-end once owner tries WebVOWL /
 an Oxigraph-backed browser against the exported files.
+
+** TODO S36CR-40 - Rethink x-git-object URI scheme separators
+
+Owner direction (2026-12-02): instead of query/fragment punctuation, mint
+x-git-object IRIs with:
+  '?' -> ';'
+  '#' -> '/'
+so compound references (commit + path + qualifier) all live in the path
+component of the IRI, which RFC 3987 permits arbitrarily deep.
+
+Current shape (from 3DPrintingData):
+  x-git-object:039bb...e5#2023/experimental/CableBoltDown0.scad#mode=cap
+becomes something like:
+  x-git-object:039bb...e5/2023/experimental/CableBoltDown0.scad;mode=cap
+(or path/param both joined with '/' - decide during rework; note ';' is a
+legal pchar, so matrix-parameter-ish qualifiers parse as plain path.)
+
+Supersedes the sanitize-on-export workaround direction of S36CR-38 for this
+scheme: with no '#' beyond at most one intentional fragment (or none), the
+minted IRIs are valid for strict RDF 1.2 parsers at the source. Existing
+issued IRIs are project-local (AGENTS note), so a rename is acceptable;
+consider registering old forms as skos:relatedMatch/alias if any appear in
+SourceRegistry-registered docs.
+
+Related: ValueParsers.java x-git-object branch; RdfExporter.sanitizeIriChars
+(stays as defense-in-depth regardless).
