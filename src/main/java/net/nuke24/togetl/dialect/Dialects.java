@@ -60,11 +60,13 @@ public final class Dialects {
 		return nameForUri(value);
 	}
 	
-	// Dialect individuals follow the owner's instance conventions (S36CR-34
-	// round 10): plural individual directory (dialects:, like sources:/notes:),
-	// capitalized individual names (like TS files exporting instances vs.
-	// singular type modules). The lowercase machine token stays the filename/
-	// CLI/header spelling; this map holds the display names for minting URIs.
+	// Naming (S36CR-34 rounds 10->11): individual NAMES are capitalized
+	// (owner habit; "Parts", "BinTypes"), while directory segments take no
+	// enforced plural/singular rule - the togetl: infrastructure directories
+	// are singular (source:, dialect:, document-import:) and owner-named
+	// spaces keep their chosen spelling (notes:, prints:, thingies:).
+	// The lowercase machine token stays the filename/CLI/short-header
+	// spelling; this map holds display names for URI minting.
 	private static final Map<String, String> INDIVIDUALS = new LinkedHashMap<String, String>();
 	static {
 		INDIVIDUALS.put(PARTS, "Parts");
@@ -72,19 +74,18 @@ public final class Dialects {
 		INDIVIDUALS.put(BINTYPES, "BinTypes");
 	}
 	
-	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialects:BinTypes}. */
+	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:BinTypes}. */
 	public static String uri(String name) {
 		String individual = INDIVIDUALS.get(name);
-		return Identifiers.mint("dialects", individual != null ? individual : name);
+		return Identifiers.mint("dialect", individual != null ? individual : name);
 	}
 	
-	/** The short name a dialect IRI resolves to (legacy singular URIs too). */
+	/** The short name a dialect IRI resolves to (legacy lowercase URIs too). */
 	public static String nameForUri(String uri) {
 		for (String name : NAMES) {
 			if (uri(name).equals(uri)) {
 				return name;
 			}
-			// Pre-round-10 mint: tag:...:togetl:dialect:<lowercase-name>
 			if (("tag:nuke24.net,2026-11:togetl:dialect:" + name).equals(uri)) {
 				return name;
 			}

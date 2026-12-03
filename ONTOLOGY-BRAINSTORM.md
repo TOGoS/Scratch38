@@ -808,3 +808,17 @@ modules vs `import Thingy from './thingy.ts'` for the type):
   sources.tef; `Dialects.nameForUri` accepts pre-rename dialect URIs.
   Verified: legacy `togetl:file-id: tag:...:togetl:source:BinTypes`
   header canonicalizes to `togetl:sources:BinTypes` on import.
+
+---
+
+# Amendment (round 11): no enforced plural directories
+
+Owner weighed round 10 and rejected the invariant (English pluralization
+does not generalize; personal habit is singular table names — "it's the
+person table"). Effect:
+- togetl: infrastructure dirs reverted to original singular: source:,
+  dialect:, document-import:. Zero churn (plural forms existed minutes).
+- KEPT: capitalized individual names (dialect:Parts). Lowercase machine
+  tokens unchanged. notes:/prints:/thingies: stand as owner-named.
+- The invariant is now just: "a directory name is a name, chosen when the
+  first member is minted; do not pluralize reflexively."

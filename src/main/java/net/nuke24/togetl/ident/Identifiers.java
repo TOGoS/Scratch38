@@ -56,8 +56,7 @@ public final class Identifiers {
 		return source;
 	}
 	
-	/** A deterministic identifier for one document import (individual dir
-	 * document-imports: - plural, per the S36CR-34 round-10 convention). against one document. */
+	/** A deterministic identifier for one document import. against one document. */
 	public static String documentImportIri(String documentIri, String parserVersion) {
 		if (documentIri == null || documentIri.isEmpty()) {
 			throw new IllegalArgumentException("documentIri must not be empty");
@@ -66,7 +65,7 @@ public final class Identifiers {
 			throw new IllegalArgumentException("parserVersion must not be empty");
 		}
 		return mint(
-				"document-imports",
+				"document-import",
 				shortSha256((documentIri + "\n" + parserVersion).getBytes(StandardCharsets.UTF_8)));
 	}
 	

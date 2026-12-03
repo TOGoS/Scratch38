@@ -559,3 +559,16 @@ resolve; old source: URIs kept as aliases in sources.tef so pre-rename
 headers canonicalize (verified). Fixtures + tests + AGENTS.md updated;
 regenerated streams show togetl:sources:/document-imports: throughout.
 60 tests green.
+
+## 2026-12-02 - Round 11: plural-directory rule reverted (owner veto via point 4) - Master Qwen
+
+Owner judged enforced plurality not worth it (mass-noun/generalization
+problem; they are a singular-table-name person anyway). Reverted the three
+round-10 renames: source:, dialect:, document-import: restored (zero-churn:
+plural URIs only ever existed minutes of local time in regenerable streams;
+fixtures/vocab/AGENTS/tests reverted, no alias cruft needed). RETAINED from
+round 10: capitalized individual names (dialect:Parts, dialect:BinTypes via
+Dialects.INDIVIDUALS display map; lowercase machine tokens unchanged) and
+the owner-named plural spaces notes:/prints:/thingies: as named. Rule is
+now "directories keep the name their naming act gave them"; lint test
+renamed individual naming pins the current surface. 61 tests.

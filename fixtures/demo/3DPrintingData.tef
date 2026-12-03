@@ -1,5 +1,5 @@
-togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData
-togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts
+togetl:file-id: tag:nuke24.net,2026-11:togetl:source:3DPrintingData
+togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialect:Parts
 
 
 2024-04-02: An initial stab at 'more structured'
