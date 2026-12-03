@@ -226,3 +226,34 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-42 - Org-native importer: input format -> RDF without the TEF detour
+
+Owner priority after TEF stopping points. 3DPrintingLog.org is 'porcelain'
+itself; parse org natively to TOGETLTSV.
+
+- File-level metadata ALREADY EXISTS in the notes, as org keywords (owner
+  added to 3DPrintingLog.org 2026-12-03, this is the spec):
+    #+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog
+    #+TOGETL-SOURCE-DIALECT: tag:nuke24.net,2026-11:togetl:dialects:3DPrintingLog
+  (mirror of TEF's togetl:file-id:/togetl:source-dialect: line headers;
+  canonical full URIs, capitalized dialect individuals; the existing org
+  reader's keyword scan (S36CR-016 lineage) is the hook.)
+- Existing org parsing (headings, drawers, tables, custom ids) already
+  feeds 3DPrintingData.tef generation; reuse for a direct org dialect.
+- Dialect content per earlier rulings: drawers -> prints: events
+  (slug 2024-09-28T19:52-KM normalized via printsIri), drawer keys ->
+  config-input predicates (Z_OFFSET etc., NOT observations) vs measurements
+  (measured -> sosa:Observation), S#### -> thingies:slicer:<kind>:<id>,
+  spool/part refs -> wsitem:, x-git-object per S36CR-40 v2 grammar.
+- Register 3DPrintingLog in sources.tef; mint dialect individual
+  dialects:3DPrintingLog (add to Dialects.INDIVIDUALS + mapping table).
+
+OPEN QUESTIONS for owner (asked, still unanswered - do not guess):
+1. JoeLog: OK to build entry-timestamp observation mechanism
+   (headers of a dated =misting/=status entry become sosa:Observations
+   linked togetl:observedDuring to a work:WorkshopActivity)? Predicate
+   name + table syntax need approval.
+2. WebVOWL connected view: derive (non-axiomatic) rdfs:domain/range from
+   mapping tables for visualization only? Offered 2026-12-03.
+3. Orders.tef `coat:` stray - rename it (=coat-application entry?) or
+   genuine data? Owner saw the flag, no verdict yet.

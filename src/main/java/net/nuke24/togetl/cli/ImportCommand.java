@@ -375,8 +375,9 @@ public final class ImportCommand {
 			String declared = fileHeaders.get(Dialects.HEADER_SOURCE_DIALECT);
 			if (declared != null && !declared.isEmpty()) {
 				try {
-					// Names and URIs both work here, as on --dialect.
-					return Dialects.resolve(declared);
+					// File-level headers use canonical full URIs (S36CR-34);
+					// only the --dialect CLI flag accepts short names.
+					return Dialects.nameForUri(declared);
 				} catch (IllegalArgumentException e) {
 					int line = fileHeaders.getLine(Dialects.HEADER_SOURCE_DIALECT);
 					report.record(

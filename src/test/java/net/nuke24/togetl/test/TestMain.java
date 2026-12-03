@@ -1042,8 +1042,14 @@ public final class TestMain {
 	private static void testDialectUris() {
 		String uri = net.nuke24.togetl.dialect.Dialects.uri("parts");
 		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(
-				"tag:nuke24.net,2026-11:togetl:dialect:parts"), "legacy singular URI still resolves");
+		boolean rejected = false;
+		try {
+			net.nuke24.togetl.dialect.Dialects.nameForUri(
+					"tag:nuke24.net,2026-11:togetl:dialect:parts");
+		} catch (IllegalArgumentException gone) {
+			rejected = true;
+		}
+		check(rejected, "legacy lowercase singular dialect URI no longer resolves");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("parts"), "resolve accepts a name");
@@ -2547,7 +2553,7 @@ public final class TestMain {
 		Path aliasFile = dir.resolve("anything.tef");
 		Path aliasOut = dir.resolve("alias.togetltsv");
 		Files.write(aliasFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData.tef\n"
-				+ "togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialect:parts\n"
+				+ "togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts\n"
 				+ "\n"
 				+ "=part p1\n"
 				+ "name: Alias\n").getBytes(StandardCharsets.UTF_8));

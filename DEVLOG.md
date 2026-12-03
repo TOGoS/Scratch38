@@ -808,3 +808,17 @@ Note the honest baseline: with no domain/range asserted, WebVOWL can only
 show sparse nodes + the few hierarchy edges. Derived domain/range from
 mapping tables (marked non-axiomatic) would be the connected-picture work.
 Probe lives at /tmp/owltest (throwaway). 65 tests.
+
+## 2026-12-03 - Header canonicality: full URIs required, short names dropped; S36CR-42 org importer - Master Qwen
+
+Owner ruling: file headers (TEF line headers, org #+TOGETL-FILE-ID /
+#+TOGETL-SOURCE-DIALECT keywords - spec now live in 3DPrintingLog.org)
+carry CANONICAL FULL URIs with capitalized dialect individuals
+(tag:...:togetl:dialects:BinTypes). Removed: bare-name aliases from
+sources.tef, legacy lowercase/singular dialect URI acceptance, and
+short-name resolution on the header path (source-dialect header now
+nameForUri: URI-only; --dialect CLI keeps short names - Makefile).
+AGENTS.md documents it. Tests: legacy URI asserted rejected; fixtures
+already canonical. Next priority per owner: S36CR-42 org-native importer
+(org -> TOGETLTSV directly, no TEF porcelain); 3DPrintingLog dialect
+(prints: events, config-vs-measurement keys, thingies:slicer:*).

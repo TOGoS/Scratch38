@@ -97,9 +97,6 @@ public final class Dialects {
 			if (uri(name).equals(uri)) {
 				return name;
 			}
-			if (("tag:nuke24.net,2026-11:togetl:dialect:" + name).equals(uri)) {
-				return name;
-			}
 		}
 		throw new IllegalArgumentException("Unknown dialect URI: " + uri);
 	}
