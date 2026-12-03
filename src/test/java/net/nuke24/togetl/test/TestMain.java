@@ -891,6 +891,22 @@ public final class TestMain {
 		e8.finish();
 		check(owl2.toString().contains("rdfs:comment"),
 				"vocab short-description promoted to rdfs:comment: " + owl2);
+		
+		java.io.StringWriter proxied = new java.io.StringWriter();
+		java.util.List<String[]> pairs = new java.util.ArrayList<String[]>();
+		pairs.add(new String[] {"tag:nuke24.net,2026-11:", "http://ns.nuke24.net/prox/"});
+		net.nuke24.togetl.togetltsv.RDFExporter e9 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(proxied, "ttl",
+						Namespaces.newAliasTable(), false, pairs);
+		e9.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e9.finish();
+		String px = proxied.toString();
+		check(px.contains("@prefix togetl: <http://ns.nuke24.net/prox/togetl:>"),
+				"alias namespace proxied in declaration: " + px);
+		check(!px.contains("tag:nuke24.net,2026-11"), "no tag: survives the proxy: " + px);
+		check(px.contains("togetl:count \"42\"^^xsd:integer"),
+				"qnames still used through the proxy: " + px);
 	}
 	
 	private static void testFileHeadersMatchLexer() throws Exception {

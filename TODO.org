@@ -255,5 +255,5 @@ OPEN QUESTIONS for owner (asked, still unanswered - do not guess):
    name + table syntax need approval.
 2. WebVOWL connected view: derive (non-axiomatic) rdfs:domain/range from
    mapping tables for visualization only? Offered 2026-12-03.
-3. Orders.tef `coat:` stray - rename it (=coat-application entry?) or
-   genuine data? Owner saw the flag, no verdict yet.
+3. (RESOLVED 2026-12-03: the Orders.tef `coat:` stray was a typo for
+   `cost:` - owner fixed the doc; imports confirm no coat lines remain.)

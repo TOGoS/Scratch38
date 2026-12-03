@@ -49,6 +49,11 @@ public final class RDFExporter {
 	private final Writer out;
 	private String format;
 	private final AliasTable aliases;
+	// Optional IRI rewrites applied to IRIs and @prefix namespaces (never to
+	// literal text) - e.g. mapping tag: onto an http proxy so tools that
+	// reject non-http schemes (WebVOWL's graph step) can still browse a
+	// visualization-only copy; real streams keep their true IRIs.
+	private final java.util.List<String[]> iriProxies;
 	// true: dump every statement into the default graph (deduplicated) -
 	// strict Turtle/OWL-API consumers (e.g. WebVOWL) reject TriG GRAPH
 	// blocks; provenance stays in the source stream, the flattened export
@@ -66,10 +71,15 @@ public final class RDFExporter {
 	private final Set<String> usedLabels = new LinkedHashSet<String>();
 	
 	public RDFExporter(Writer out, String format, AliasTable aliases) {
-		this(out, format, aliases, false);
+		this(out, format, aliases, false, java.util.Collections.<String[]>emptyList());
 	}
 	
 	public RDFExporter(Writer out, String format, AliasTable aliases, boolean flattenGraphs) {
+		this(out, format, aliases, flattenGraphs, java.util.Collections.<String[]>emptyList());
+	}
+	
+	public RDFExporter(Writer out, String format, AliasTable aliases, boolean flattenGraphs,
+			java.util.List<String[]> iriProxies) {
 		if (out == null) throw new IllegalArgumentException("out must not be null");
 		if (!NT.equals(format) && !NQ.equals(format) && !TTL.equals(format)
 				&& !OWL.equals(format)) {
@@ -79,6 +89,7 @@ public final class RDFExporter {
 		this.format = format;
 		this.aliases = aliases;
 		this.flattenGraphs = flattenGraphs;
+		this.iriProxies = iriProxies;
 		for (String name : aliases.getAliases().keySet()) {
 			String base = stripTrailingSeparator(name);
 			String unique = sanitizePrefix(base);
@@ -205,14 +216,14 @@ public final class RDFExporter {
 				out.write("@prefix ");
 				out.write(aliasLabels.get(entry.getKey()));
 				out.write(": <");
-				out.write(entry.getValue());
+				out.write(proxyIri(entry.getValue()));
 				out.write("> .\n");
 			}
 			for (Map.Entry<String, String> entry : prefixes.entrySet()) {
 				out.write("@prefix ");
 				out.write(entry.getKey());
 				out.write(": <");
-				out.write(entry.getValue());
+				out.write(proxyIri(entry.getValue()));
 				out.write("> .\n");
 			}
 			out.write("\n");
@@ -357,8 +368,17 @@ public final class RDFExporter {
 		graphs.put("", kept);
 	}
 	
-	private static String absoluteIri(String value) {
-		return "<" + sanitizeIriChars(value) + ">";
+	private String absoluteIri(String value) {
+		return "<" + sanitizeIriChars(proxyIri(value)) + ">";
+	}
+	
+	private String proxyIri(String value) {
+		for (String[] pair : iriProxies) {
+			if (value.startsWith(pair[0])) {
+				return pair[1] + value.substring(pair[0].length());
+			}
+		}
+		return value;
 	}
 	
 	/**

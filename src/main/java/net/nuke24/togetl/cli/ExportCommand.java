@@ -25,6 +25,7 @@ import net.nuke24.togetl.togetltsv.TOGETLTSVReader;
 public final class ExportCommand {
 	private final List<String> inputs = new ArrayList<String>();
 	private String output = "-";
+	private final java.util.List<String[]> iriProxies = new java.util.ArrayList<String[]>();
 	private String format = RDFExporter.NQ;
 	private boolean flatten;
 	
@@ -88,6 +89,13 @@ public final class ExportCommand {
 				output = value != null ? value : next(args, ++i, key);
 			} else if ("--flatten".equals(key)) {
 				flatten = true;
+			} else if ("--proxy-iri".equals(key)) {
+				if (value == null) value = next(args, ++i, key);
+				int sep = value.indexOf('=');
+				if (sep <= 0) {
+					throw new UsageException("--proxy-iri wants from=to, got: " + value);
+				}
+				iriProxies.add(new String[] { value.substring(0, sep), value.substring(sep + 1) });
 			} else if ("--format".equals(key)) {
 				format = value != null ? value : next(args, ++i, key);
 			} else if ("-".equals(arg)) {
@@ -117,7 +125,7 @@ public final class ExportCommand {
 	private int execute() throws IOException, TOGETLTSVParseFailure {
 		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 		Writer writer = new OutputStreamWriter(buffer, StandardCharsets.UTF_8);
-		RDFExporter exporter = new RDFExporter(writer, format, Namespaces.newAliasTable(), flatten);
+		RDFExporter exporter = new RDFExporter(writer, format, Namespaces.newAliasTable(), flatten, iriProxies);
 		for (String spec : inputs) {
 			String text = "-".equals(spec)
 					? readAll(System.in)
@@ -169,6 +177,9 @@ public final class ExportCommand {
 		err.println("                         TriG named-graph syntax when needed");
 		err.println();
 		err.println("  --flatten            merge all named graphs into the default graph");
+		err.println("  --proxy-iri=<from>=<to>  rewrite IRI prefixes (repeatable); e.g.");
+		err.println("                       tag:nuke24.net,2026-11:=http://example/prox/");
+		err.println("                       for tools that reject non-http schemes");
 		err.println("                       (deduplicated) - for strict Turtle/OWL-API");
 		err.println("                       consumers like WebVOWL");
 		err.println("The source column becomes the named graph (unless --flatten);");

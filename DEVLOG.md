@@ -822,3 +822,22 @@ AGENTS.md documents it. Tests: legacy URI asserted rejected; fixtures
 already canonical. Next priority per owner: S36CR-42 org-native importer
 (org -> TOGETLTSV directly, no TEF porcelain); 3DPrintingLog dialect
 (prints: events, config-vs-measurement keys, thingies:slicer:*).
+
+## 2026-12-03 - WebVOWL isolation confirmed: tag: IRIs; --proxy-iri flag; owner headers live - Master Qwen
+
+vocab.taghttp.ttl RENDERED in WebVOWL (confetti + Activity cluster, as
+predicted) while identical-content tag: file stays empty -> tag:-scheme
+IRIs are the poison, confirmed by differential. Made it a supported feature:
+RDFExporter/`togetl export --proxy-iri from=to` (repeatable) rewrites IRI
+prefixes in @prefix declarations + absolute IRIs, never literal text; qnames
+survive through proxied namespaces. /tmp/vocab.web.ttl: 455 axioms, 0 tag:
+remnants, OWLAPI-probe identical counts.
+Owner also: fixed Orders coat:->cost: (TODO Q3 closed), added canonical
+headers to all 5 mapped ProjectNotes2 files - flagless `togetl import` now
+auto-detects dialect + source identity for every one (verified: togetl:
+dialect togetl:dialects:Orders etc. in output). Orders defects after fixes:
+7 unparsed (genuine date shapes: ranges, multi), 37 unmapped (suborders/*
+compound + rare), 55 asWritten nudges (by design).
+WorkshopActivity note: SandingOperation subclass already asserted; if the
+`sanded:` verb headers should ALSO become operations, that is the deferred
+lifecycle-reification decision. 65 tests.
