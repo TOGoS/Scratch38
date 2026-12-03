@@ -278,3 +278,9 @@ short-description: a dated free-text note about an item (qualifier = the date or
 
 =attribute tag:nuke24.net,2026-11:work:status
 short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)
+
+=attribute tag:nuke24.net,2026-11:work:variantOf
+short-description: this bin/lid type is a variant belonging to the referenced family type (S36CR-34 round 13)
+
+=attribute tag:nuke24.net,2026-11:work:hasLid
+short-description: the referenced type is the lid of this bin type (the allocated WSTYPE id pair, box even / lid odd or sequential)

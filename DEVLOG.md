@@ -609,3 +609,21 @@ without-lid as distinct observations; 3 dated notes; only variant/* remains
 unmapped (sub-entity family, slice 2b). Exit-2 down to the 1 stacks-on
 annotation (intended rename nudge). Oxigraph demo: "all observations about
 bin X" + procedure joins work in SPARQL. 61 tests.
+
+## 2026-12-03 - Round 13: bin/lid/variant model - flat entries recommended - Master Qwen
+
+Owner weighing two spellings for BinTypes variants:
+(A) inline compound headers under one =type: variant/black/box-id: WSTYPE-40221,
+    variant/black/upc: ...  (needs a grouping parser; variant entity keyed on
+    box-id, color+upc+refs hang off it)
+(B) flat: each box/lid is its own =type WSTYPE-40221 with `family:` backlink
+    and `lid:` forward-link to WSTYPE-40222.
+(B) is now implemented (rows + work:variantOf/work:hasLid vocab + test), and
+is recommended: (A)'s own example allocates separate WSTYPE ids for box/lid,
+which is exactly (B)'s entries; flat reuses ALL existing machinery (color:,
+upc:, observations, stacks-on-lid-of, photo-ref all work unchanged per entry),
+one subject per entry, and finally gives lids their own identity for the
+pair-fix. Current compound variant/* in BinTypes.tef stays report-unmapped
+= migration nudge (same pattern as stacks-on); if owner still wants (A)
+working before migrating docs, a VariantParser is ~1 focused commit.
+61 tests.

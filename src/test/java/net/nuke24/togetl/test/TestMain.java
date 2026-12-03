@@ -1268,8 +1268,12 @@ public final class TestMain {
 				+ "upc: 0 73140 64268 4\n"
 				+ "similar-to: WSTYPE-4016\n"
 				+ "stacks-on: WSTYPE-4007 lid\n"
-				+ "note/2025-11-13: cement lid seen at Depot\n"
 				+ "height/without-lid: 13 in\n"
+				+ "note/2025-11-13: cement lid seen at Depot\n"
+				+ "\n"
+				+ "=type WSTYPE-40221\n"
+				+ "family: WSTYPE-4022\n"
+				+ "lid: WSTYPE-40222\n"
 				+ "\nInset is 15+1/2 wide.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
@@ -1364,6 +1368,15 @@ public final class TestMain {
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2025-11-13", Namespaces.XSD_DATE).toString()),
 				"date qualifier -> sosa:resultTime");
+		String box = Namespaces.WSITEM_NS + "40221";
+		check(has(statements, box,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "variantOf"),
+				Namespaces.WSITEM_NS + "4022"),
+				"child box links back to family (round 13 flat-entry model)");
+		check(has(statements, box,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "hasLid"),
+				Namespaces.WSITEM_NS + "40222"),
+				"box links forward to its lid id");
 		check(!reportHas(report, "unmapped-field", "type", "height/without-lid"),
 				"qualified dimension header no longer unmapped");
 	}

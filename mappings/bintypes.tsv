@@ -52,6 +52,8 @@ field	*	similar-to	work:similarTo	csvPartRef	*	parent=general:seeAlso
 field	*	stacks-on	work:stacksOnLidOf	partRef	*	asWritten=stacks-on
 field	*	stacks-on-lid-of	work:stacksOnLidOf	partRef	*
 field	*	nests-inside	work:nestsInside	partRef	*
+field	*	family	work:variantOf	csvPartRef	?
+field	*	lid	work:hasLid	csvPartRef	?
 field	*	color	work:color	plain	*
 field	*	waterproof	work:waterproof	bool	*
 field	*	discontinued	work:discontinued	plain	1
