@@ -727,3 +727,37 @@ Consequences:
 3. **Owner status on ONTOLOGY-BRAINSTORM.md: "sold on SOSA."** Mid-read of
    the rest; S36CR-34 unblocked for the SOSA portion, remainder of the term
    list pending read-through.
+
+---
+
+# Owner rulings 2026-12-02 (round 6) + distilled decision list
+
+**Round 6:** WS*-id references in prose are hints only; the entry's
+DECLARATION (its `=type` + id) is authoritative for class. `WSITEM-4007`
+appearing where the declaration says `WSTYPE-4007` is a typo: loader resolves
+to the declared class and WARNS on the prefix mismatch.
+
+## Short decision list (the only things still needing owner calls)
+
+D1. ID policy for undated local-slug entities (recipes, JARSB- jars, tools) -
+    one pattern `tag:nuke24.net,2026-11:<space>:<kind>:<slug>` with spaces per
+    domain (slic3r's 4 spaces already follow it). Recommend: yes; pick the
+    space name(s) (`shop:`? `kitchen:`? per-area?).
+D2. Legacy coat: strings -> full conversion to CoatApplication event nodes
+    (hash-minted ids + raw asWritten retained). Recommend: yes (consistent
+    with round-3 activity rule of thumb).
+D3. Lifecycle verbs: pun - bare verbs as direct predicates, verbs with
+    date/detail as typed operation nodes (same IRI family). Recommend: yes.
+D4. Verdicts/outcomes: model as Observations now (observable=work:printVerdict
+    etc., result = string enum), defer the controlled vocabularies.
+    Recommend: yes.
+D5. =log/=narration/=event: one base class (work:JournalEntry) + rdf:type
+    refinement per context; dated-slug entries additionally minted into
+    notes:/prints:. Recommend: yes.
+D6. =available-ids blocks: leave to generic dialect (ignore in mapping),
+    note in docs. Recommend: ignore.
+D7. Approve the census term list (drafts/term-census.md) so S36CR-34 can
+    actually write vocab/external.tef - or amend terms first.
+D8. Frontend first move: (a) WebVOWL eyeball of exports, (b) Oxigraph +
+    SPARQL page, (c) skip ahead to TS1010 grouped view. Recommend: (b),
+    cheap and answers real queries; (a) is zero-work alongside.
