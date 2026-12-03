@@ -461,12 +461,12 @@ short-description: hole spacing on a GridBeam member (quantity)
 short-description: the print event that produced this item (resolves date-print-slugs into the prints: space)
 
 =type tag:nuke24.net,2026-11:work:SandingOperation
-subclass-of: work:ShopEvent
+subclass-of: work:WorkshopActivity
 short-description: a sanding event on items (author-minted WSEVENT, PROV activity lineage)
 
-=type tag:nuke24.net,2026-11:work:ShopEvent
+=type tag:nuke24.net,2026-11:work:WorkshopActivity
 subclass-of: prov:Activity
-short-description: a generic shop event with WSEVENT id
+short-description: a generic workshop doing with a WSEVENT id - the base class for operations (misting, sanding, coating) that may carry measurements as observations
 
 =attribute tag:nuke24.net,2026-11:work:demolded
 short-description: demolding event/annotation as written

@@ -773,3 +773,14 @@ Result: 41 classes + 178 properties + 12 hierarchy axioms, strict-Turtle
 valid; /tmp/vocab.owl.ttl ready for WebVOWL retest (expect: property nodes
 float unless domain/range exist - honest rendering of what we've asserted).
 65 tests.
+
+## 2026-12-03 - work:ShopEvent -> work:WorkshopActivity - Master Qwen
+
+Owner rename. Chose Activity over Event: it's what we assert
+(subclass-of prov:Activity), matches round-3's doings-vs-knowings split
+(misting/sanding/coating are activities that HOST observations), and
+"Event" would collide in prose with dated log entries while WSEVENT-*
+is only the id family's name. Updated domain.tef type entry (description
+now states the base-class role for operations carrying measurements)
+and staineditems.tsv `=event` row; SandingOperation subclass-of follows.
+No issued data churn (streams regenerable; one `=event` entry in file).

@@ -29,7 +29,7 @@ part	${fullUri}	work:Component
 
 log	${notesIri}	work:LogEntry
 sanding	${fullUri}	work:SandingOperation
-event	${fullUri}	work:ShopEvent
+event	${fullUri}	work:WorkshopActivity
 note	${notesIri}	work:LogEntry
 todo			skip=true
 voat-application	${fullUri}	work:CoatApplication	asWritten=coat-application
