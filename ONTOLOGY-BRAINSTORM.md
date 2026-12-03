@@ -566,3 +566,65 @@ fuzzy-suggester in MappingTable.
 Findings implemented/tracked as **S36CR-34** (see TODO.org): external-terms
 census + `work:` delta + qualified-header→SOSA emission design, awaiting owner
 read-through of the SOSA section (§3 of this doc).
+
+---
+
+# Owner rulings 2026-12-02 (round 3)
+
+1. **One URI, two roles (punning) approved.** A measurable property like
+   `dim:height` is a single IRI used both as a direct predicate (stable facts)
+   and as the object of `sosa:observedProperty` (dated/contextual claims). No
+   parallel predicate+individual vocabularies. Precedents: SSN itself calls
+   `ssn:Property` "a pun"; Wikidata properties are both predicates in
+   statements and entities with their own datatype/constraints. No DL reasoner
+   in the pipeline, so RDF's position-free URIs are simply legal.
+
+2. **Input ≠ observation: zOffset case.** Drawer settings like `Z_OFFSET`,
+   `NOZZLE_TEMP`, extrusion multiplier are things the author *told the
+   printer*, not measured outputs — feature-of-interest gymnastics would be
+   forced. Classify as **configuration inputs asserted directly on the print
+   event**: `printEvent print:zOffset "-2.42mm"^^togetl:quantity`. This is
+   the two-roles rule paying rent immediately: `print:zOffset` as a plain
+   predicate on the activity node, no Observation node at all. Rule of thumb
+   for the importer: *did I read it off the world?* → Observation;
+   *did I tell the machine?* → direct input predicate;
+   *did I do it by hand with steps?* → Activity (PROV-flavored).
+
+3. **Mixed entries split into two nodes.** `=misting 2021-07-07T14:55` +
+   `humidity: 99.95%` is one entry expressing an **Activity** (misting the
+   terrarium) and **Observations** taken around it. Pattern: emit
+   `work:MistingActivity` node (time, subject via `foaf:primaryTopicOf`/
+   wasAssociatedWith) *plus* `sosa:Observation` nodes for the measurement
+   headers, linked by a `togetl:observedDuring` edge. The exporter warns when
+   an entry's headers can't be cleanly partitioned activity-input vs
+   observation vs prose.
+
+4. **Quantities are compact datatype literals, not reified nodes** (stream
+   size is load-bearing). `dim:volume "27 gallon"^^togetl:quantity` is ONE
+   line; a value/unit/precision/provenance node chain is 4-6 lines × thousands
+   of measurements. The analogy the owner drew: Peano numbers vs writing "15".
+   The datatype's literal keeps the as-written string (mixed fractions
+   `4+9/16`, hedges `29m?`, `~`); normalization (decimal + UCUM-ish unit code +
+   hedge flag) happens in the *loader*, not the stream.
+   - Provenance-of-value (listed/measured/advertised) via **sub-properties**:
+     `dim:listedHeight rdfs:subPropertyOf dim:height` — keeps "any height"
+     queries working and costs no extra triples.
+   - Where an Observation node exists anyway (dated qualifiers), unit/procedure
+     detail rides on it, not in the literal.
+   - External alignment (QUDT/UCUM codes) deferred to loader time.
+
+5. **Identity: explicit IDs win.** Hash-mint `togetl:observation:<hash>` only
+   for entities the source doesn't name. Anything with an OID (WS*-), a
+   `CUSTOM_ID` slug (`2024-09-28T19:52-KM` → print event identity), or an
+   author-given slug uses that: slug ids normalize through the existing
+   `tag:nuke24.net,2026-11:togetl:<type>:<encoded-key>` mint (same scheme as
+   `document-import:`), so a print event parsed from a headline gets
+   `...:togetl:print-event:2024-09-28T19%3A52-KM`-style deterministic IRIs.
+
+6. **Qualified-header parser scope confirmed**: parse best-effort, split by
+   qualifier class, defer/route-to-warning what doesn't map cleanly (the
+   `suborders/x/y` nested-entity and `result/h-barb` semantic-qualifier cases
+   initially warn-and-retain-raw rather than force a model).
+
+## Still pending owner read: SOSA §3 full explanation (activity/observation
+## partition above is the practical core of it; PROV-O alignment for doings)

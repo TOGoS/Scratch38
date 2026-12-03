@@ -122,3 +122,18 @@ hash-minted observations yes; skos:keyword for tags.
 
 Blocked on: owner reviewing SOSA fit (§3) and approving the term list before
 anything lands in vocab/ or mappings/.
+
+** TODO S36CR-36 - Export TOGETLTSV to standard RDF; pick/prototype a visual frontend
+
+Owner wants to see ontology results visually. Options sketched:
+- `togetl export --format=nt|ttl|jsonld` (TOGETLTSV -> N-Triples/Turtle/
+  JSON-LD; the 5-column model maps ~mechanically; aliases expand) so ANY
+  existing RDF tool can load the streams: Oxigraph or Jena Fuseki as SPARQL
+  store, TopBraid/Protege for browsing, WebVOWL to visualize the vocab
+  itself (useful right now for reviewing the SOSA shape).
+- or extend TS1010's browser (existing SQLite loader + PHP viewer already
+  render streams; adding an "observations for this entity" grouped view is
+  in-house).
+Recommendation: export first (unblocks browsing in real tools immediately,
+doubles as interop proof), TS1010 grouped-observation view second.
+Decisions needed from owner after trying both.

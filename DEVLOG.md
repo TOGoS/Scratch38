@@ -345,3 +345,47 @@ issued skip + stale purge, sequential consumption, exhaustion error, and
 missing-file error all behave as documented. The `@opencode/plugin` stub
 in that harness is the only part not exercised against the real runtime;
 inside OpenCode the server provides it.
+
+## 2026-12-02 - Ontology exploration: SOSA alignment, one-URI-two-roles, quantity literals - Master Qwen
+
+S36CR-30 continued (brainstorm branch). Three-agent corpus analysis landed
+(reports merged into ONTOLOGY-BRAINSTORM.md): StainedItems.tef contains its own
+schema migration (author's coat-application reification, L10627); 3DPrintingLog
+validates the S36CR-016 org harvest against its real case-variant drawers;
+7/8 probed ProjectNotes2 files parse with the *actual* TEFReader today
+(StainedItems L5248 needs a source blank-line fix).
+
+Design decisions settled with TOGoS this conversation:
+
+- `work:` = umbrella prefix for self-minted terms; classes PascalCase,
+  properties lowerCamelCase; fine organization lives in classes, not prefixes.
+- Borrowed standards (canonical URIs, into vocab/external.tef once §3 is read):
+  SOSA for dated claims/measurements; PROV for doings (misting, coating,
+  printing); dcterms:created/identifier/replaces/hasPart; skos:keyword (NOT
+  dcterms:subject — owner's tags are retrieval strings, aboutness is
+  foaf:isPrimaryTopicOf); skos:broader vs dcterms:hasPart splits today's
+  overloaded general:isMemberOf.
+- One URI, two roles (SSN's own "pun"): dim:height is simultaneously a
+  DatatypeProperty-style predicate (stable facts) and a sosa:ObservableProperty
+  individual (observed claims). No parallel vocabularies; no DL reasoner in the
+  pipeline so the pun is free. Wikidata does the same thing.
+- Input ≠ observation: Z_OFFSET/NOZZLE_TEMP are configuration told to the
+  printer, not read off the world → direct predicates on the print-event
+  activity node, not Observations. Misted-entry with humidity header → split
+  into Activity + Observations linked by togetl:observedDuring.
+- Quantities: compact `data:,4+9/16 in|togetl:quantity` literals (one TSV
+  token — the |datatype pipe machinery from S36CR-18 already round-trips
+  this), NOT reified value/unit/precision node chains (stream-size concern;
+  owner's "write 15, not Peano" analogy). Provenance (listed/measured/
+  advertised) via rdfs:subPropertyOf families. Loader normalizes.
+- Identity: use the source's ID when it names one (OID, CUSTOM_ID slug →
+  deterministic tag-URI mint like document-import:); hash-mint
+  togetl:observation:<hash> only for unnamed parser artifacts.
+- WSWHATEVER generalization (round 1, still current): any WS+-digits shares
+  urn:oid:…44848.260.; prefix hints class; store rdf:type on mint, warn on
+  prefix↔type disagreement across references; WSTYLE=typo(WSTYPE);
+  WSBATCH=collection.
+
+New artifacts: drafts/term-census.md (borrow-vs-mint working list), TODO
+S36CR-34 (external-terms adoption, unblocked except §3 read), S36CR-36
+(export to standard RDF + visualization spike).
