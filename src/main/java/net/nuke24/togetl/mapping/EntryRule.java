@@ -1,5 +1,6 @@
 package net.nuke24.togetl.mapping;
 
+import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.tef.TEFEntry;
 import net.nuke24.togetl.tef.TEFHeader;
@@ -121,6 +122,25 @@ public final class EntryRule {
 			}
 			try {
 				result = result.replace("${notesIri}", Identifiers.notesIri(value));
+			} catch (IllegalArgumentException e) {
+				return null;
+			}
+		}
+		if (result.contains("${anchorIri}")) {
+			// Arbitrary org CUSTOM_ID anchors: staged in thingies:, pending
+			// placement decisions (S36CR-34 round 7 instance-staging rule).
+			if (value.isEmpty()) {
+				return null;
+			}
+			result = result.replace("${anchorIri}",
+					Namespaces.THINGIES_NS + "anchor:" + Identifiers.encodeKey(value));
+		}
+		if (result.contains("${printsIri}")) {
+			if (value.isEmpty()) {
+				return null;
+			}
+			try {
+				result = result.replace("${printsIri}", Identifiers.printsIri(value));
 			} catch (IllegalArgumentException e) {
 				return null;
 			}

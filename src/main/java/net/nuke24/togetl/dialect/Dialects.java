@@ -1,5 +1,6 @@
 package net.nuke24.togetl.dialect;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +23,7 @@ public final class Dialects {
 	public static final String STAINEDITEMS = "staineditems";
 	public static final String PLANTS = "plants";
 	public static final String GENERIC_ORG = "generic-org";
+	public static final String DPRINTINGLOG = "3dprintinglog";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
@@ -56,11 +58,23 @@ public final class Dialects {
 		if (GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name)) {
 			return new GenericOrgDialect();
 		}
+		if (DPRINTINGLOG.equals(name)) {
+			return new MappingOrgDialect(name, MappingTable.load(name));
+		}
 		throw new IllegalArgumentException("Unknown org dialect: " + name);
 	}
 	
 	public static boolean isKnownOrg(String name) {
-		return GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name);
+		return GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name)
+				|| DPRINTINGLOG.equals(name);
+	}
+	
+	/** All dialect names across both formats, for URI round-tripping. */
+	public static List<String> allNames() {
+		List<String> all = new ArrayList<String>(NAMES);
+		all.add(GENERIC_ORG);
+		all.add(DPRINTINGLOG);
+		return all;
 	}
 	
 	/**
@@ -100,6 +114,7 @@ public final class Dialects {
 		INDIVIDUALS.put(STAINEDITEMS, "StainedItems");
 		INDIVIDUALS.put(PLANTS, "Plants");
 		INDIVIDUALS.put(GENERIC_ORG, "GenericOrg");
+		INDIVIDUALS.put(DPRINTINGLOG, "3DPrintingLog");
 	}
 	
 	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:BinTypes}. */
@@ -110,7 +125,7 @@ public final class Dialects {
 	
 	/** The short name a dialect IRI resolves to (legacy lowercase URIs too). */
 	public static String nameForUri(String uri) {
-		for (String name : NAMES) {
+		for (String name : allNames()) {
 			if (uri(name).equals(uri)) {
 				return name;
 			}

@@ -872,3 +872,34 @@ checkboxes, #+ directives, org-diagnostic report kind (5 on the real log:
 3DPrintingLog in sources.tef. Real harvest: 759 entries, 260335 statements.
 Tests 66 (new generic org dialect + smoke). Next: the 3DPrintingLog MAPPING
 dialect (phase 2) on top of this; duplicate CUSTOM_IDs want doc fixes first.
+
+## 2026-12-03 - S36CR-42 phase 2: the first org MAPPING dialect (3DPrintingLog) - Master Qwen
+
+Owner cleaned the log (dupes 5->2) and documented drawer conventions in-file
+(#2026-12-03-3pl-drawer-usage): single CUSTOM_ID, PRINT_ID/ITEM_ID/GCODE_ID
+association slots, repeated settings = changed mid-print. Built on that:
+
+- MappingOrgDialect: classifies headings (print-slug CUSTOM_ID -> print /
+  ${printsIri} work:PrintEvent; dated CUSTOM_ID -> note / notes:; arbitrary
+  anchor -> thingies:anchor:<id> work:Anchor; none -> aggregated soft report)
+  and feeds synthetic TEFEntry objects to the existing MappingTEFDialect -
+  patterns, note-tokens, value parsers, conflicts all reused with zero
+  duplication; no TEF file ever exists.
+- mappings/3dprintinglog.tsv: config inputs (Z_OFFSET etc. quantity,
+  cardinality * BY DESIGN - repeats are mid-print changes, not conflicts),
+  ITEM_ID/ITEM_IDS/FILAMENT_ID/BATCH_ID/PROJECT_ID/SUBJECT_ID refs,
+  PHOTO_REF, RESULT refOrPlain; source case-typos (PHOTO_REf, Z_OFFSEt,
+  PRINt_SPEED, GCODE_ID?, CUSTOM_UD...) map with asWritten nudges.
+- ${anchorIri} template token; vocab: work:PrintEvent (subclass-of
+  WorkshopActivity), Anchor, zOffset/nozzleTemp/bedTemp/xyOffset/printSpeed/
+  extrusionMultiplier/gcodeRef/gcodeNumber/forProject/printTime/relatedItem/
+  filamentRef/batchRef/usedGlue/fedFromDryer/preparation.
+- Two bugs caught by minimal repro: double document metadata (dialect vs
+  CLI both emitting - dialect now owns it), and the note-anchor identity
+  failures whose "unmapped tef:content-type x89" was downstream noise from
+  aborted subjects - fixed by staging anchors instead.
+Real file flagless (header-selected dialect): 492 entities (295 PrintEvents,
+107 LogEntries, 90 Anchors), 1576 statements; 9 honest defects incl. the 2
+remaining duplicate CUSTOM_IDs (2023-11-09T12:17-KM, 2026-02-28T17:07-KM).
+67 tests. Open: printer-code -> machine registry link; mid-print setting
+ORDER; p1404a gcode-id minting; org link checker for broken #fragments.

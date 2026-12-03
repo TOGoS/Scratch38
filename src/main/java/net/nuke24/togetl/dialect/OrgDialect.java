@@ -16,7 +16,7 @@ import net.nuke24.togetl.rdf.StatementConsumer;
 public interface OrgDialect {
 	String getName();
 	
-	void map(
+	long map(
 			OrgDocument document,
 			SourceDocument source,
 			SourceProvenance provenance,

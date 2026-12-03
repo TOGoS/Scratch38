@@ -518,3 +518,58 @@ short-description: a dated alteration record (pruning, wiring, modification)
 
 =attribute tag:nuke24.net,2026-11:work:procedureRef
 short-description: procedure reference noted at a date
+
+=type tag:nuke24.net,2026-11:work:PrintEvent
+subclass-of: work:WorkshopActivity
+short-description: a printer session logged in 3DPrintingLog (prints: entity; includes calibration/maintenance entries - whether it was literally a print is open vocabulary refinement)
+
+=attribute tag:nuke24.net,2026-11:work:zOffset
+short-description: Z offset TOLD to the printer (config input, not a measurement); repeats = changed mid-print
+
+=attribute tag:nuke24.net,2026-11:work:nozzleTemp
+short-description: nozzle temperature setting (config input; not independently verified)
+
+=attribute tag:nuke24.net,2026-11:work:bedTemp
+short-description: bed temperature setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:xyOffset
+short-description: XY offset setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:printSpeed
+short-description: print speed setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:extrusionMultiplier
+short-description: extrusion multiplier setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:gcodeRef
+short-description: the gcode file a print ran from (p1404a-style base+variant ids stay literal until the minting scheme is ruled)
+
+=attribute tag:nuke24.net,2026-11:work:relatedItem
+short-description: an item associated with this print/log entry that is not its main topic
+
+=attribute tag:nuke24.net,2026-11:work:filamentRef
+short-description: spool/filament item used
+
+=attribute tag:nuke24.net,2026-11:work:batchRef
+short-description: material batch the print consumed
+
+=attribute tag:nuke24.net,2026-11:work:usedGlue
+short-description: whether adhesive was used (bool as written)
+
+=attribute tag:nuke24.net,2026-11:work:fedFromDryer
+short-description: whether filament fed directly from the dryer (bool as written)
+
+=attribute tag:nuke24.net,2026-11:work:preparation
+short-description: preparation steps as written (e.g. "ran Z-leveling")
+
+=type tag:nuke24.net,2026-11:work:Anchor
+short-description: an arbitrary org CUSTOM_ID anchor that is neither a print slug nor a dated slug - staged in thingies:anchor: until placed (S36CR-34 round 7)
+
+=attribute tag:nuke24.net,2026-11:work:forProject
+short-description: the project this print was made for
+
+=attribute tag:nuke24.net,2026-11:work:printTime
+short-description: expected/planned print duration as written (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:gcodeNumber
+short-description: numeric portion of a gcode file id, as written

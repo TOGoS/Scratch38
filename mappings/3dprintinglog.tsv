@@ -1,0 +1,56 @@
+# 3DPrintingLog dialect for ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
+# (S36CR-42 phase 2) - the first ORG mapping dialect.
+#
+# Drawer settings are shared by print and note headings (owner convention:
+# entries named for whatever the main topic is), so setting rows are
+# entryType * wildcards. PHOTO_REf / Z_OFFSEt are real case-typos in the
+# source; they map canonically with asWritten nudges.
+#
+# Classification comes from MappingOrgDialect: print-slug CUSTOM_IDs become
+# `print` entries minted into the prints: space; other CUSTOM_IDs become
+# `note` entries in notes:. Drawer :KEY: properties are headers; multiple
+# occurrences of a setting (Z_OFFSET etc.) are INTENTIONAL (owner
+# #2026-12-03-3pl-drawer-usage: "they were changed during the course of the
+# print") - cardinality * everywhere, and the ORDER of settings changes is
+# not yet captured (open question: sequence nodes?).
+#
+# Config-vs-measurement (round 3): Z_OFFSET/temps/speeds are inputs the
+# author TOLD the printer - direct predicates on the print event, NOT
+# sosa:Observations. GCODE_ID values like p1404a are base+variant ids whose
+# minting scheme is unruled - kept as literals by refOrPlain (see TODO).
+
+#entry
+entryType	subjectTemplate	type	note
+print	${printsIri}	work:PrintEvent
+note	${notesIri}	work:LogEntry
+anchor	${anchorIri}	work:Anchor
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	?
+field	*	Z_OFFSET	work:zOffset	quantity	*
+field	*	NOZZLE_TEMP	work:nozzleTemp	quantity	*
+field	*	BED_TEMP	work:bedTemp	quantity	*
+field	*	XY_OFFSET	work:xyOffset	quantity	*
+field	*	PRINT_SPEED	work:printSpeed	quantity	*
+field	*	EXTRUSION_MULTIPLIER	work:extrusionMultiplier	quantity	*
+field	*	GCODE_ID	work:gcodeRef	refOrPlain	*
+field	*	ITEM_ID	work:relatedItem	csvPartRef	*
+field	*	ITEM_IDS	work:relatedItem	csvPartRef	*	asWritten=ITEM_IDS
+field	*	FILAMENT_ID	work:filamentRef	csvPartRef	*
+field	*	BATCH_ID	work:batchRef	csvPartRef	*
+field	*	SUBJECT_ID	foaf:primaryTopic	csvPartRef	*
+field	*	PHOTO_REF	foaf:depiction	iri	*
+field	*	USING_GLUE	work:usedGlue	bool	*
+field	*	FEEDING_FROM_DRYER	work:fedFromDryer	bool	*
+field	*	RESULT	work:result	refOrPlain	*
+field	*	PREPARATION	work:preparation	plain	*
+field	note	subject	foaf:primaryTopic	csvPartRef	*
+field	*	PHOTO_REf	foaf:depiction	iri	*	asWritten=PHOTO_REf
+field	*	Z_OFFSEt	work:zOffset	quantity	*	asWritten=Z_OFFSEt
+field	*	PROJECT_ID	work:forProject	csvPartRef	*
+field	*	PRINT_TIME	work:printTime	quantity	*
+field	*	TIME_TO_PRINT	work:printTime	quantity	*	asWritten=TIME_TO_PRINT
+field	*	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
+field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
+field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?

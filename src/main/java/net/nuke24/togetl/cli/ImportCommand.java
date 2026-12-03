@@ -310,7 +310,7 @@ public final class ImportCommand {
 			long entryCount;
 			try {
 				entryCount = orgInput
-						? importOrgInto(source, provenance, stageWriter, file, report, counter)
+						? importOrgInto(dialectName, source, provenance, stageWriter, file, report, counter)
 						: importInto(selectedDialect, source, provenance, stageWriter, file, report, counter);
 			} finally {
 				stageWriter.close();
@@ -383,6 +383,7 @@ public final class ImportCommand {
 	}
 	
 	private long importOrgInto(
+			String dialectName,
 			SourceDocument source,
 			SourceProvenance provenance,
 			Writer outputWriter,
@@ -400,15 +401,16 @@ public final class ImportCommand {
 		};
 		byte[] bytes = Files.readAllBytes(file);
 		net.nuke24.togetl.org.OrgDocument document = net.nuke24.togetl.org.OrgReader.read(bytes);
-		net.nuke24.togetl.dialect.OrgDialect dialect = Dialects.orgByName(Dialects.GENERIC_ORG);
-		DialectSupport.emitDocumentMetadata(source, provenance, consumer, Dialects.GENERIC_ORG);
-		dialect.map(document, source, provenance, consumer, report);
+		net.nuke24.togetl.dialect.OrgDialect dialect = Dialects.orgByName(dialectName);
+		// Dialect owns metadata emission: GenericOrgDialect explicitly,
+		// MappingOrgDialect via its inner TEFDialect.begin().
+		long mapped = dialect.map(document, source, provenance, consumer, report);
 		for (net.nuke24.togetl.org.OrgDiagnostic diagnostic : document.getDiagnostics()) {
 			report.record(ImportReport.ORG_DIAGNOSTIC, "", diagnostic.getMessage(),
 					Location.at(diagnostic.getLine(), 1));
 		}
 		tsv.flush();
-		return document.getHeadings().size() + document.getTables().size();
+		return mapped;
 	}
 	
 	private static FileHeaders scanHeadersOrg(Path file) throws IOException {

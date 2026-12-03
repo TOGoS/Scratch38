@@ -141,6 +141,7 @@ public final class TestMain {
 		run("file headers scan", TestMain::testFileHeadersScan);
 		run("rdf exporter", TestMain::testRDFExporter);
 		run("generic org dialect", TestMain::testGenericOrgDialect);
+		run("mapping org dialect", TestMain::testMappingOrgDialect);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
@@ -793,6 +794,85 @@ public final class TestMain {
 		} finally {
 			temp.delete();
 		}
+	}
+	
+	private static void testMappingOrgDialect() throws Exception {
+		String text =
+				"#+TOGETL-SOURCE-DIALECT: tag:nuke24.net,2026-11:togetl:dialects:3DPrintingLog\n"
+				+ "* Print one\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 2025-01-01T10:00-KM\n"
+				+ ":Z_OFFSET: 0.1mm\n"
+				+ ":Z_OFFSET: 0.05mm\n"
+				+ ":GCODE_ID: p1404a\n"
+				+ ":END:\n"
+				+ "print body\n"
+				+ "* Note\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 2025-02-03-anchor\n"
+				+ ":END:\n"
+				+ "note body\n"
+				+ "* Anchor\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: whatever-anchor\n"
+				+ ":END:\n"
+				+ "anchor body\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.etl.SourceProvenance provenance =
+				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
+		String docIri = provenance.getSha1Uri();
+		SourceDocument source = SourceDocument.of(
+				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				"tag:nuke24.net,2026-11:togetl:sources:TestLog", "log.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.MappingOrgDialect dialect =
+				new net.nuke24.togetl.dialect.MappingOrgDialect(
+						"3dprintinglog",
+						net.nuke24.togetl.mapping.MappingTable.load("3dprintinglog"));
+		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+			@Override
+			public void accept(Statement statement) {
+				statements.add(statement);
+			}
+		}, report);
+		String print = Namespaces.PRINTS_NS + "20250101T1000-KM";
+		String note = Namespaces.NOTES_NS + "20250203-anchor";
+		String anchor = Namespaces.THINGIES_NS + "anchor:whatever-anchor";
+		
+		long metadata = 0;
+		for (Statement statement : statements) {
+			if (statement.getPredicate().equals(Namespaces.TOGETL_PARSER_VERSION)) {
+				metadata++;
+			}
+		}
+		check(metadata == 1, "document metadata emitted exactly once: " + metadata);
+		check(has(statements, print, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintEvent").toString()),
+				"print-slug heading becomes work:PrintEvent in prints:");
+		check(has(statements, print,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+				Literal.of("0.1mm", Namespaces.TOGETL_QUANTITY).toString())
+				&& has(statements, print,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+						Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString()),
+				"mid-print Z_OFFSET changes both kept, no conflict");
+		check(has(statements, print,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
+				Literal.of("p1404a").toString()),
+				"p####a gcode ids stay literal until minting is ruled");
+		check(has(statements, print, Namespaces.RDFS_COMMENT,
+				Literal.of("print body\n", null, "text/org").toString()),
+				"body -> text/org comment");
+		check(has(statements, note, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "LogEntry").toString()),
+				"dated anchor becomes notes: LogEntry");
+		check(has(statements, anchor, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
+				"undated anchor staged in thingies:");
+		check(!reportHas(report, "unmapped-field", "anchor", "tef:content-type"),
+				"synthetic content-type header is consumed, not reported");
 	}
 	
 	private static void testGenericOrgDialect() throws Exception {

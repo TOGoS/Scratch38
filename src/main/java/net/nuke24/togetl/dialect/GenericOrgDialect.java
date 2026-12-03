@@ -49,13 +49,14 @@ public final class GenericOrgDialect implements OrgDialect {
 	}
 	
 	@Override
-	public void map(
+	public long map(
 			OrgDocument document,
 			SourceDocument source,
 			SourceProvenance provenance,
 			StatementConsumer out,
 			ImportReport report
 	) throws IOException {
+		DialectSupport.emitDocumentMetadata(source, provenance, out, getName());
 		String docHash = net.nuke24.togetl.ident.Identifiers.documentHash(source.getDocumentIri());
 		List<OrgHeading> headings = document.getHeadings();
 		IRI documentIri = IRI.of(source.getDocumentIri());
@@ -227,5 +228,6 @@ public final class GenericOrgDialect implements OrgDialect {
 			DialectSupport.emit(source, out, at, node, Namespaces.org("name"), Literal.of(directive.getName()));
 			DialectSupport.emit(source, out, at, node, Namespaces.org("value"), Literal.of(directive.getValue()));
 		}
+		return headings.size() + document.getTables().size();
 	}
 }
