@@ -12,6 +12,7 @@ import java.util.Set;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
+import net.nuke24.togetl.rdf.Location;
 import net.nuke24.togetl.rdf.Literal;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.Statement;
@@ -335,8 +336,24 @@ public final class RDFExporter {
 					|| RANGE.equals(pred) || LABEL.equals(pred) || COMMENT.equals(pred)) {
 				kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
 						statement.getPredicate(), object));
+				continue;
+			}
+			// Vocab-internal metadata becomes OWL-visible annotation:
+			// WebVOWL generators prune unlabeled, unconnected declarations.
+			if (Namespaces.GENERAL_NS.equals(pred.substring(0, Math.min(pred.length(),
+					Namespaces.GENERAL_NS.length())))) {
+				String local = pred.substring(Namespaces.GENERAL_NS.length());
+				if ("shortDescription".equals(local) && object instanceof Literal) {
+					kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+							IRI.of(Namespaces.RDFS_NS + "comment"), object));
+				} else if ("name".equals(local) && object instanceof Literal) {
+					kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+							IRI.of(Namespaces.RDFS_NS + "label"), object));
+				}
 			}
 		}
+		kept.add(new Statement("-", Location.at(1, 1), BlankNode.of("owl-view"),
+				Namespaces.RDF_TYPE, IRI.of("http://www.w3.org/2002/07/owl#Ontology")));
 		graphs.put("", kept);
 	}
 	

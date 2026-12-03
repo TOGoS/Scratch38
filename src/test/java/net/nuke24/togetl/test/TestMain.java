@@ -879,6 +879,18 @@ public final class TestMain {
 				"subclass target kept");
 		check(!owlText.contains("togetl:count"), "instance statements dropped");
 		check(!owlText.contains("GRAPH"), "owl output is default-graph");
+		check(owlText.contains("owl:Ontology"), "ontology declaration header present");
+		
+		java.io.StringWriter owl2 = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e8 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(owl2, "owl", Namespaces.newAliasTable());
+		e8.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+				IRI.of(Namespaces.RDFS_NS + "Class")));
+		e8.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART),
+				IRI.of(Namespaces.GENERAL_NS + "shortDescription"), Literal.of("a part")));
+		e8.finish();
+		check(owl2.toString().contains("rdfs:comment"),
+				"vocab short-description promoted to rdfs:comment: " + owl2);
 	}
 	
 	private static void testFileHeadersMatchLexer() throws Exception {

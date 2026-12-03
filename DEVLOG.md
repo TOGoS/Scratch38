@@ -784,3 +784,27 @@ is only the id family's name. Updated domain.tef type entry (description
 now states the base-class role for operations carrying measurements)
 and staineditems.tsv `=event` row; SandingOperation subclass-of follows.
 No issued data churn (streams regenerable; one `=event` entry in file).
+
+## 2026-12-03 - WebVOWL "empty graph" diagnosis: OWLAPI parses us fine - Master Qwen
+
+Ran the actual net.sourceforge.owlapi 5.1.20 against the artifacts:
+vocab.owl.ttl -> axioms=236 classes=41 objProps=178 (parses perfectly;
+the emptiness is WebVOWL's own graph step, likely pruning unlabeled,
+unconnected Declarations). plants.nq -> 10 inferred classes from type
+assertions - hence the lone "Observation" node.
+
+Improvements to the owl export:
+- general:shortDescription -> rdfs:comment, general:name -> rdfs:label
+  (WebVOWL labels nodes; unlabeled singletons are prune-bait);
+- blank-node owl:Ontology declaration header added.
+Result: 455 axioms, 41 classes, 178 properties.
+
+Experiment kit handed to owner (isolates remaining unknowns):
+/tmp/vocab.owl.ttl   - labeled + header (pruning hypothesis)
+/tmp/vocab.taghttp.ttl - tag: rewritten to http://ns.nuke24.net/... proxy
+                          (IRI-scheme hypothesis; visualization-only copy)
+/tmp/vocab.owl.rdf   - RDF/XML serialization (format-quirk hypothesis)
+Note the honest baseline: with no domain/range asserted, WebVOWL can only
+show sparse nodes + the few hierarchy edges. Derived domain/range from
+mapping tables (marked non-axiomatic) would be the connected-picture work.
+Probe lives at /tmp/owltest (throwaway). 65 tests.
