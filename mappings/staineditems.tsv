@@ -51,7 +51,7 @@ field	*	substance	work:substance	refOrPlain	*
 field	*	wood-type	work:woodType	refOrPlain	*
 field	*	material	work:material	plain	*
 field	*	labeled	work:labeled	plain	*
-field	*	sanded	work:sanded	plain	*
+field	*	sanded	work:sanded	operation	*	operation=work:SandingOperation
 field	*	drilled	work:drilled	plain	*
 field	*	cut	work:cut	plain	*
 field	*	drilled-using	work:usedTool	csvPartRef	*
@@ -70,7 +70,7 @@ field	log	subject	foaf:primaryTopic	partRef	?
 field	*	demolded	work:demolded	plain	*
 field	*	glued	work:glued	plain	*
 field	*	burned	work:burned	plain	*
-field	*	wet-sanded	work:wetSanded	plain	*
+field	*	wet-sanded	work:wetSanded	operation	*	operation=work:SandingOperation
 field	*	identifying-characteristic	work:identifyingCharacteristic	plain	*
 field	*	created-by	dcterms:creator	plain	*
 field	*	stl-ref	3dparts:stlFile	fileRef	*

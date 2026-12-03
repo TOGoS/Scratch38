@@ -1426,11 +1426,23 @@ public final class TestMain {
 		check(has(statements, synthetic, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("Minwax Cherrywood gel stain (2 coats, wiped)").toString()),
 				"raw coat string preserved");
-		// lifecycle verb = direct predicate, text as written
+		// lifecycle verb reified like coat (round 14): item ->operation-> activity
+		String sandedAct = Identifiers.mint("activities", Identifiers.shortSha256(
+				(item + "\n" + Namespaces.WORK_NS + "SandingOperation\n"
+						+ "220 grit with palm sander (2018-11-28)")
+						.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		check(has(statements, item,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "sanded"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "sanded"), sandedAct),
+				"sanded links item to reified operation");
+		check(has(statements, sandedAct, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "SandingOperation").toString()),
+				"sanding activity typed");
+		check(has(statements, sandedAct, Namespaces.PROV_AT_TIME,
+				Literal.of("2018-11-28", Namespaces.XSD_DATE).toString()),
+				"sanding date extracted to prov:atTime");
+		check(has(statements, sandedAct, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("220 grit with palm sander (2018-11-28)").toString()),
-				"sanded verb preserved literally");
+				"sanding raw preserved on the activity");
 		// entry-type typo
 		check(has(statements, Namespaces.WSITEM_NS + "900002", Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("itwm").toString()),

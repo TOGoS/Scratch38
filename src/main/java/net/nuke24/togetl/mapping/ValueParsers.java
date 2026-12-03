@@ -58,6 +58,7 @@ public final class ValueParsers {
 		PARSERS.put("refOrPlain", new RefOrPlainParser());
 		PARSERS.put("ignore", new IgnoreParser());
 		PARSERS.put("coat", new CoatParser());
+		PARSERS.put("operation", new OperationParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -442,6 +443,47 @@ public final class ValueParsers {
 	private static final class IgnoreParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
+		}
+	}
+	
+	/**
+	 * Lifecycle-verb headers reified like `coat:` (S36CR-34 round 14):
+	 * `sanded: 220 grit with palm sander (2018-11-28)` becomes
+	 * `item work:sanded <activity>` with <activity> typed by the row's
+	 * `operation=` note (work:SandingOperation), a prov:atTime when the
+	 * value contains an unambiguous date, and the full as-written text
+	 * preserved. Tool/grit prose is NOT split (no guessing).
+	 */
+	private static final class OperationParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String raw = context.getHeader().getValue().trim();
+			String item = context.getSubject().toString();
+			String opClass = context.getRule().getOperationClass();
+			if (opClass == null) {
+				throw new IllegalArgumentException("operation parser row lacks operation= note");
+			}
+			if (raw.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			String activity = Identifiers.mint("activities", Identifiers.shortSha256(
+					(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			IRI actIri = IRI.of(activity);
+			context.emit(actIri); // subject-predicate -> activity, e.g. item work:sanded act
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, IRI.of(opClass));
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
+			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+			java.util.regex.Matcher m = java.util.regex.Pattern
+					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+					.matcher(raw);
+			if (m.find()) {
+				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
+				if (iso != null) {
+					context.emitRaw(actIri, Namespaces.PROV_AT_TIME, Literal.of(iso, isoDatatype(iso)));
+				}
+			}
+			context.report(ImportReport.AS_WRITTEN_FIELD);
 		}
 	}
 	

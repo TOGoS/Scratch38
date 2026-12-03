@@ -841,3 +841,17 @@ compound + rare), 55 asWritten nudges (by design).
 WorkshopActivity note: SandingOperation subclass already asserted; if the
 `sanded:` verb headers should ALSO become operations, that is the deferred
 lifecycle-reification decision. 65 tests.
+
+## 2026-12-03 - Round 14: sanded/wet-sanded reified as SandingOperation (operation= token) - Master Qwen
+
+Owner call: `sanded:` should turn into a Sanding just like `coat:` turns
+into a CoatApplication. New general `operation` valueParser + `operation=<iri>`
+field-note token (parsed/expanded/validated in MappingTable):
+  item work:sanded <togetl:activities:hash(item,class,raw)>;
+  activity typed by the operation= class AND prov:Activity;
+  prov:atTime from any unambiguous date in the value; raw kept as togetl:asWritten;
+  no tool/grit splitting (no guessing).
+Rows: sanded + wet-sanded -> operation=work:SandingOperation (wet distinction
+stays on the work:wetSanded predicate + asWritten). 311 activities minted on
+the real file; 65 tests. Marked via git notes as the semantic merge point
+before the org-native importer (S36CR-42) starts.

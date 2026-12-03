@@ -13,6 +13,9 @@ public final class FieldRule {
 	// note "value=<literal>": fixed statement value, used by observation rows
 	// whose header text encodes the claim (ideated -> status "conceived").
 	private final String fixedResult;
+	// note "operation=<alias:iri>": activity class minted by the operation
+	// parser for this header's values (sanded -> work:SandingOperation).
+	private final String operationClass;
 	// Absolute IRI of a broader predicate (rdfs:subPropertyOf-style parent)
 	// whose statements are ALSO emitted for each value, so generic queries
 	// ("all identifiers", "all depictions", "all volumes") work without a
@@ -32,7 +35,8 @@ public final class FieldRule {
 			String asWritten,
 			String parent,
 			String resultParser,
-			String fixedResult
+			String fixedResult,
+			String operationClass
 	) {
 		this.entryType = entryType;
 		this.header = header;
@@ -43,6 +47,11 @@ public final class FieldRule {
 		this.parent = parent;
 		this.resultParser = resultParser;
 		this.fixedResult = fixedResult;
+		this.operationClass = operationClass;
+	}
+	
+	public String getOperationClass() {
+		return operationClass;
 	}
 	
 	public String getFixedResult() {

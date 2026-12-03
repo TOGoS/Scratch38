@@ -237,6 +237,10 @@ public final class MappingTable {
 			throw new IllegalArgumentException(
 					"parent= must differ from the row predicate: " + predicate);
 		}
+		String operation = parseNoteValue(note, "operation=");
+		if (operation != null && !isAbsoluteIri(aliases.expand(operation))) {
+			throw new IllegalArgumentException("operation= must resolve to an absolute IRI: " + operation);
+		}
 		FieldRule rule = new FieldRule(
 				entryType,
 				header,
@@ -246,7 +250,8 @@ public final class MappingTable {
 				parseNoteValue(note, "asWritten="),
 				parent,
 				parseNoteValue(note, "result="),
-				parseNoteValue(note, "value="));
+				parseNoteValue(note, "value="),
+				operation == null ? null : aliases.expand(operation));
 		if ("*".equals(entryType)) {
 			table.wildcardFieldRules.put(header, rule);
 		} else {
