@@ -751,3 +751,25 @@ work:Task (29 minted); =narration/=info skip=. microchip/spayme numbers
 2024Q2/2026-Q1 precision (xsd lacks gYearQuarter; corpus uses it):
 normalized yyyyQn, typed into sosa:resultTime. Defects 7 -> 1 (genuine
 prose value). pohoto-ref typo row added. 65 tests, vocab 265 undefined 0.
+
+## 2026-12-03 - export --format=owl: schema-only OWL-shaped view (WebVOWL)
+
+WebVOWL reported "Received empty graph" for vocab.flat.ttl: its OWL-API
+generator only draws schema entities (owl:Class / owl:ObjectProperty /
+subClassOf / domain / range axioms); our vocab declares rdfs:Class /
+rdf:Property with per-term metadata and instance-free content, so the
+generated graph had nothing it recognized.
+
+- RdfExporter gains OWL format: retainSchemaOnly() keeps statements about
+  vocabulary terms (seeded by rdf:type rdfs:Class|rdf:Property, grown via
+  subClassOf/subPropertyOf/domain/range), recasts rdfs:Class -> owl:Class
+  and rdf:Property -> owl:ObjectProperty (stream carries no
+  datatype-vs-object property distinction), drops bookkeeping + instances,
+  default graph. CLI: togetl export --format=owl.
+- vocab/domain.tef: the decided class edges finally declared:
+  work:CoatApplication & work:ShopEvent subclass-of prov:Activity;
+  work:SandingOperation subclass-of work:ShopEvent.
+Result: 41 classes + 178 properties + 12 hierarchy axioms, strict-Turtle
+valid; /tmp/vocab.owl.ttl ready for WebVOWL retest (expect: property nodes
+float unless domain/range exist - honest rendering of what we've asserted).
+65 tests.

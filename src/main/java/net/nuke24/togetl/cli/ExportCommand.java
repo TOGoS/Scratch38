@@ -102,8 +102,8 @@ public final class ExportCommand {
 			throw new UsageException("no input; give TOGETLTSV files as arguments or use --input");
 		}
 		if (!RdfExporter.NT.equals(format) && !RdfExporter.NQ.equals(format)
-				&& !RdfExporter.TTL.equals(format)) {
-			throw new UsageException("unknown --format: " + format + " (expected nt, nq, ttl)");
+				&& !RdfExporter.TTL.equals(format) && !RdfExporter.OWL.equals(format)) {
+			throw new UsageException("unknown --format: " + format + " (expected nt, nq, ttl, owl)");
 		}
 	}
 	

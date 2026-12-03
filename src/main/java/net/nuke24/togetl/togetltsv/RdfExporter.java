@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
@@ -36,15 +37,22 @@ public final class RdfExporter {
 	public static final String NT = "nt";
 	public static final String NQ = "nq";
 	public static final String TTL = "ttl";
+	/**
+	 * OWL-shaped Turtle for schema visualizers (WebVOWL): keeps only statements
+	 * about vocabulary terms (subjects typed rdfs:Class/rdf:Property, transitively
+	 * through subClassOf/subPropertyOf), rewrites rdfs:Class -> owl:Class and
+	 * rdf:Property -> owl:ObjectProperty, keeps hierarchy/annotation axioms.
+	 */
+	public static final String OWL = "owl";
 	
 	private final Writer out;
-	private final String format;
+	private String format;
 	private final AliasTable aliases;
 	// true: dump every statement into the default graph (deduplicated) -
 	// strict Turtle/OWL-API consumers (e.g. WebVOWL) reject TriG GRAPH
 	// blocks; provenance stays in the source stream, the flattened export
 	// is for browsing/visualization (S36CR-36).
-	private final boolean flattenGraphs;
+	private boolean flattenGraphs;
 	private final Map<String, List<Statement>> graphs = new LinkedHashMap<String, List<Statement>>();
 	private final List<String> graphOrder = new ArrayList<String>();
 	// TTL only: qname prefix -> namespace, collected as IRIs are used.
@@ -62,7 +70,8 @@ public final class RdfExporter {
 	
 	public RdfExporter(Writer out, String format, AliasTable aliases, boolean flattenGraphs) {
 		if (out == null) throw new IllegalArgumentException("out must not be null");
-		if (!NT.equals(format) && !NQ.equals(format) && !TTL.equals(format)) {
+		if (!NT.equals(format) && !NQ.equals(format) && !TTL.equals(format)
+				&& !OWL.equals(format)) {
 			throw new IllegalArgumentException("Unsupported export format: " + format);
 		}
 		this.out = out;
@@ -158,6 +167,11 @@ public final class RdfExporter {
 	}
 	
 	public void finish() throws IOException {
+		if (OWL.equals(format)) {
+			retainSchemaOnly();
+			flattenGraphs = true;
+			format = TTL;
+		}
 		if (flattenGraphs) {
 			List<Statement> merged = new ArrayList<Statement>();
 			Set<String> seen = new LinkedHashSet<String>();
@@ -236,6 +250,94 @@ public final class RdfExporter {
 			}
 		}
 		out.flush();
+	}
+	
+	/**
+	 * Keep only vocabulary-schema statements and recast them in OWL so
+	 * schema visualizers (WebVOWL) find something to draw: rdfs:Class ->
+	 * owl:Class, rdf:Property -> owl:ObjectProperty (no datatype info is
+	 * carried in the stream, so properties render as object properties).
+	 */
+	private void retainSchemaOnly() {
+		String RDF_TYPE = Namespaces.RDF_NS + "type";
+		String RDFS_CLASS = Namespaces.RDFS_NS + "Class";
+		String RDF_PROPERTY = Namespaces.RDF_NS + "Property";
+		String OWL_CLASS = "http://www.w3.org/2002/07/owl#Class";
+		String OWL_OBJECT_PROPERTY = "http://www.w3.org/2002/07/owl#ObjectProperty";
+		String SUBCLASS = Namespaces.RDFS_NS + "subClassOf";
+		String SUBPROP = Namespaces.RDFS_NS + "subPropertyOf";
+		String DOMAIN = Namespaces.RDFS_NS + "domain";
+		String RANGE = Namespaces.RDFS_NS + "range";
+		String LABEL = Namespaces.RDFS_NS + "label";
+		String COMMENT = Namespaces.RDFS_NS + "comment";
+		java.util.Set<String> schema = new java.util.HashSet<String>();
+		java.util.List<Statement> all = new java.util.ArrayList<Statement>();
+		for (String graph : graphOrder) {
+			all.addAll(graphs.get(graph));
+		}
+		for (Statement statement : all) {
+			if (!RDF_TYPE.equals(statement.getPredicate().getValue())) {
+				continue;
+			}
+			Node object = statement.getObject();
+			if (object instanceof IRI) {
+				String type = ((IRI) object).getValue();
+				if (RDFS_CLASS.equals(type) || RDF_PROPERTY.equals(type)) {
+					schema.add(statement.getSubject().toString());
+				}
+			}
+		}
+		// Grow through hierarchy/annotation axioms so declared-but-untyped
+		// terms still appear when connected to schema nodes.
+		boolean grew = true;
+		while (grew) {
+			grew = false;
+			for (Statement statement : all) {
+				String pred = statement.getPredicate().getValue();
+				if (!SUBCLASS.equals(pred) && !SUBPROP.equals(pred)
+						&& !DOMAIN.equals(pred) && !RANGE.equals(pred)) {
+					continue;
+				}
+				String subj = statement.getSubject().toString();
+				String obj = statement.getObject() instanceof IRI
+						? ((IRI) statement.getObject()).getValue() : null;
+				if ((schema.contains(subj) && obj != null) || (obj != null && schema.contains(obj))) {
+					if (schema.add(subj)) grew = true;
+					if (obj != null && schema.add(obj)) grew = true;
+				}
+			}
+		}
+		graphs.clear();
+		graphOrder.clear();
+		graphOrder.add("");
+		java.util.List<Statement> kept = new java.util.ArrayList<Statement>();
+		for (Statement statement : all) {
+			String subj = statement.getSubject().toString();
+			if (!schema.contains(subj)) {
+				continue;
+			}
+			String pred = statement.getPredicate().getValue();
+			Node object = statement.getObject();
+			if (RDF_TYPE.equals(pred) && object instanceof IRI) {
+				String type = ((IRI) object).getValue();
+				if (RDFS_CLASS.equals(type)) {
+					object = IRI.of(OWL_CLASS);
+				} else if (RDF_PROPERTY.equals(type)) {
+					object = IRI.of(OWL_OBJECT_PROPERTY);
+				} else if (!OWL_CLASS.equals(type) && !OWL_OBJECT_PROPERTY.equals(type)) {
+					continue; // togetl:Namespace / SourceFile bookkeeping etc.
+				}
+				kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+						statement.getPredicate(), object));
+				continue;
+			}
+			if (SUBCLASS.equals(pred) || SUBPROP.equals(pred) || DOMAIN.equals(pred)
+					|| RANGE.equals(pred) || LABEL.equals(pred) || COMMENT.equals(pred)) {
+				kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+						statement.getPredicate(), object));
+			}
+		}
+		graphs.put("", kept);
 	}
 	
 	private static String absoluteIri(String value) {

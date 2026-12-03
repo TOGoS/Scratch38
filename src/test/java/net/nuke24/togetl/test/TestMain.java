@@ -862,6 +862,23 @@ public final class TestMain {
 		check(!flatText.contains("GRAPH"), "flatten emits no GRAPH blocks");
 		int qnameCount = flatText.split("togetl:count", -1).length - 1;
 		check(qnameCount == 1, "flatten deduplicates cross-graph duplicates: " + flatText);
+		
+		java.io.StringWriter owl = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e7 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(owl, "owl", Namespaces.newAliasTable());
+		e7.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+				IRI.of(Namespaces.RDFS_NS + "Class")));
+		e7.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
+				IRI.of("http://www.w3.org/ns/prov#Activity")));
+		e7.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("3")));
+		e7.finish();
+		String owlText = owl.toString();
+		check(owlText.contains("owl:Class"), "rdfs:Class recast as owl:Class: " + owlText);
+		check(owlText.contains("prov:Activity") || owlText.contains("http://www.w3.org/ns/prov#Activity"),
+				"subclass target kept");
+		check(!owlText.contains("togetl:count"), "instance statements dropped");
+		check(!owlText.contains("GRAPH"), "owl output is default-graph");
 	}
 	
 	private static void testFileHeadersMatchLexer() throws Exception {

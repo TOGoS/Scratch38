@@ -397,6 +397,7 @@ short-description: return address on the package
 short-description: a physical shop item with finishing history (StainedItems.tef `=item`)
 
 =type tag:nuke24.net,2026-11:work:CoatApplication
+subclass-of: prov:Activity
 short-description: an application of coating substance to items - a deliberate doing (prov:Activity lineage); author-minted WSEVENT ids or hash-minted for legacy `coat:` strings
 
 =type tag:nuke24.net,2026-11:work:Substance
@@ -460,9 +461,11 @@ short-description: hole spacing on a GridBeam member (quantity)
 short-description: the print event that produced this item (resolves date-print-slugs into the prints: space)
 
 =type tag:nuke24.net,2026-11:work:SandingOperation
+subclass-of: work:ShopEvent
 short-description: a sanding event on items (author-minted WSEVENT, PROV activity lineage)
 
 =type tag:nuke24.net,2026-11:work:ShopEvent
+subclass-of: prov:Activity
 short-description: a generic shop event with WSEVENT id
 
 =attribute tag:nuke24.net,2026-11:work:demolded
