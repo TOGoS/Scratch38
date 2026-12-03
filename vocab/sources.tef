@@ -23,3 +23,23 @@ file-host: music-files
 short-description: TOGoS's storage-bin type catalogue (ProjectNotes2/2018/BinTypes.tef)
 alias: tag:nuke24.net,2026-11:togetl:sources:BinTypes.tef
 alias: BinTypes
+
+=source tag:nuke24.net,2026-11:togetl:sources:Projects
+short-description: TOGoS's project registry (ProjectNotes2/2022/Projects.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:Projects.tef
+alias: Projects
+
+=source tag:nuke24.net,2026-11:togetl:sources:Orders
+short-description: TOGoS's purchase-order log (ProjectNotes2/2022/Orders.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:Orders.tef
+alias: Orders
+
+=source tag:nuke24.net,2026-11:togetl:sources:StainedItems
+short-description: TOGoS's finishing experiment catalogue (ProjectNotes2/2018/StainTest/StainedItems.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:StainedItems.tef
+alias: StainedItems
+
+=source tag:nuke24.net,2026-11:togetl:sources:Plants
+short-description: TOGoS's husbandry log - plants and pets (ProjectNotes2/2021/Plants.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:Plants.tef
+alias: Plants
