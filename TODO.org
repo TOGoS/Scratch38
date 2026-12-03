@@ -180,4 +180,29 @@ Implementation notes:
 - Determinism for IRI string-equality joins: fixed option order,
   uppercase %XX, lowercase hex.
 - All forms above verified loadable through strict Oxigraph parser.
+Reference: the original proposal is
+http://www.nuke24.net/docs/2014/GitObjectURIScheme.html (updated through
+2024); the new grammar re-allocates its three slots rather than replacing
+the concept:
+
+  2014 doc                 v2 (this ticket)
+  ?repository=...&...   ->  ;repository=... (matrix)
+  #path/to/file         ->  /path/to/file
+  (nothing - second '#' broke it)  ->  #mode=cap (domain params)
+
+Porting notes from the original doc:
+- repository may be specified MULTIPLE times: it is an ordered fallback
+  list, so canonicalization must preserve repository order (other matrix
+  keys may sort; '-' or ';' separated? pick one).
+- 'type', 'encoding', 'signedby' params port to matrix options too
+  (resolution-time semantics, like repository).
+- 'latest' pseudo-hash (with ;branch=) remains a reserved ID token.
+- Test-vector equivalences (blob hash == urn:sha1 == swh:1:cnt) must still
+  hold after the path moves from fragment to path component.
+- Migration ambiguity: legacy single-'#' fragment was a PATH per the doc,
+  but corpus valueless-looking domain params (#p1403) are syntactically
+  identical to single path segments. Heuristic: treat #X as path when X
+  looks like a file path ('/' or known extension) else domain param, and
+  warn either way; notes use .scad, so mostly clear-cut.
+- The 2014 proposal page should get a changelog entry once v2 settles.
 
