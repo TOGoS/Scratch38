@@ -691,3 +691,39 @@ Consequences:
 - Open from Batch-1, untouched by this: S#### slicer profiles and other
   longer-lived ids still need their own space (or OID/hash minting) -
   decided alongside the work: term list in S36CR-34.
+
+---
+
+# Owner rulings 2026-12-02 (round 5)
+
+1. **`prints:` is a printer-log event space, not a "was-a-print happened"
+   guarantee.** Some `-XX` slugs record recalibration/maintenance, not
+   prints. Namespace selection stays context-first (mostly 3DPrintingLog.org,
+   but codes MAY be referenced from other docs - that's fine, context just
+   needs the pattern check as validator). Whether an event was an actual
+   print is `rdf:type` data (`work:PrintEvent` vs
+   `work:MachineMaintenance`/...), exactly per the classes-not-prefixes
+   ruling. Space name kept as `prints:`; project-local namespace means a
+   rename stays alias-healable if the name ever grates.
+
+2. **Slicer setting ids get four separate spaces** - the same S#### code is
+   reused across Slic3r's print, filament, and printer settings, plus
+   combined configurations; distinct meanings => distinct IRIs:
+   - `tag:nuke24.net,2026-11:3dparts:slic3r:print:S0675`
+   - `tag:nuke24.net,2026-11:3dparts:slic3r:filament:S0675`
+   - `tag:nuke24.net,2026-11:3dparts:slic3r:printer:S0675`
+   - combined: agent's pick => `:combined:` (owner veto'd
+     `allthreeatonce`; `bundle:`/`full:` are fallbacks)
+   Importer disambiguates by table column/context; genuinely ambiguous
+   mention => warn rather than guess a space. The combined setting should
+   link its three constituents via `dcterms:hasPart`.
+   Explicitly LOW PRIORITY ("we can fix it later") - the date in the tag
+   URI makes everything minted now stable under future renames.
+   (Naming note: `slic3r:` rather than `slic3rsettings:` assumes the
+   product; if non-Slic3r profiles ever land, a generic `slicer:` space with
+   product asserted as data would avoid a parallel set. Same "fix later"
+   class of decision.)
+
+3. **Owner status on ONTOLOGY-BRAINSTORM.md: "sold on SOSA."** Mid-read of
+   the rest; S36CR-34 unblocked for the SOSA portion, remainder of the term
+   list pending read-through.

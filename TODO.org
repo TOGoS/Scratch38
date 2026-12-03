@@ -120,8 +120,10 @@ branch), pending owner read-through of the SOSA section:
 Decisions 2026-12-02 with owner: work: umbrella yes; canonical URIs yes;
 hash-minted observations yes; skos:keyword for tags.
 
-Blocked on: owner reviewing SOSA fit (§3) and approving the term list before
-anything lands in vocab/ or mappings/.
+Blocked on: owner finishing the read-through and approving the term list
+before anything lands in vocab/ or mappings/. PARTIAL CLEAR 2026-12-02:
+"sold on SOSA" - the sosa:/prov: portion may be drafted; dcterms/skos/work:
+list still pending read.
 
 ** TODO S36CR-36 - Export TOGETLTSV to standard RDF; pick/prototype a visual frontend
 
