@@ -86,8 +86,8 @@ public final class Identifiers {
 	// Open letter part (S36CR-30 round 1): ANY WS+-letters+-+digits shares the
 	// Workspool OID base; the prefix hints at the class, rdf:type refines it.
 	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)(?:\\s+(p\\d+))?$");
-	// JARSB-<nnnn> (pickling jars) is a separate enterprise arc: Earthling
-	// Interactive's IANA number 44868, not Workspool's 44848 (S36CR-30 round 8).
+	// JARSB-<nnnn> (pickling jars) is its own OID arc (.262) under the same
+	// Earthling Interactive enterprise number as the Workspool arcs.
 	static final Pattern      JARSB_PATTERN = Pattern.compile("^JARSB-(\\d+)$");
 	// Discouraged-but-accepted WS spellings -> canonical prefix (author
 	// confirmed WSTYLE is a typo family of WSTYPE; importers warn on use).
@@ -110,6 +110,21 @@ public final class Identifiers {
 		}
 		int dash = shortName.indexOf('-');
 		return dash > 0 ? WS_PREFIX_ALIASES.get(shortName.substring(0, dash)) : null;
+	}
+	
+	/**
+	 * Sources occasionally contain the long-form URN with enterprise number
+	 * 44848: a typo of the IANA-registered 44868 (Earthling Interactive;
+	 * owner confirmed 2026-12-02). Rewrites any urn:oid:1.3.6.1.4.1.44848.*
+	 * to the canonical 44868 arc; callers report (ImportReport
+	 * OID_ENTERPRISE_TYPO) when the value came back changed, so source
+	 * documents get fixed too.
+	 */
+	public static String fixOidEnterpriseTypo(String iri) {
+		final String legacy = "urn:oid:1.3.6.1.4.1.44848.";
+		return iri.startsWith(legacy)
+				? "urn:oid:1.3.6.1.4.1.44868." + iri.substring(legacy.length())
+				: iri;
 	}
 	
 	/**

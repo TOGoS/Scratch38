@@ -680,7 +680,7 @@ date-prefix shape but live in SEPARATE namespaces:
 Consequences:
 
 - The `-XX` code is load-bearing twice: uniqueness suffix AND the printer
-  reference (plog has no PRINTER key, suffix only - corpus finding). The
+  reference (3DPrintingLog.org has no PRINTER key, suffix only - corpus finding). The
   importer therefore asserts, beside identity: `work:printer -> <resolved
   machine>`.
 - Printer codes want a registry entry per machine (KM/E3/DB/...), same
@@ -767,3 +767,22 @@ D7. Approve the census term list (drafts/term-census.md) so S36CR-34 can
 D8. Frontend first move: (a) WebVOWL eyeball of exports, (b) Oxigraph +
     SPARQL page, (c) skip ahead to TS1010 grouped view. Recommend: (b),
     cheap and answers real queries; (a) is zero-work alongside.
+
+---
+
+# Owner rulings 2026-12-02 (round 9): 44848 was a typo - single enterprise 44868
+
+1. **ALL OID arcs share enterprise number 44868** (Earthling Interactive,
+   IANA-registered). The 44848 in Namespaces.java (wsitem .260, parts .265)
+   was MY transcription of a typo; owner confirmed 2026-12-02. Arcs:
+   .260 items, .261 projbase, .262 jars, .265 3dparts.
+   Fixed: Namespaces.java constants, Identifiers comments, vocab/domain.tef
+   namespace declarations (with historical note).
+   Literal `urn:oid:1.3.6.1.4.1.44848.*` in SOURCE DOCS is another
+   fix-the-docs item (Projects.tef oid-prefix lines, available-ids.org);
+   importer side: Identifiers.fixOidEnterpriseTypo() canonicalizes on
+   emit + reports new ImportReport kind oid-enterprise-typo (value defect),
+   so output is consistent pre- and post-doc-fix. Tests updated;
+   regenerated streams contain zero 44848.
+2. **"plog" is the owner's project log on the website, not 3DPrintingLog.**
+   My shorthand renamed in all branch docs (3DPrintingLog.org spelled out).

@@ -400,7 +400,7 @@ export as their data: URI-as-IRI (only lossless standard form).
 Validation chain (uv-managed throwaway envs, nothing installed system-wide):
 - rdflib parses nt/nq/ttl outputs of namespaces + 3DPrintingData streams;
   quad counts match (183 / 4633).
-- PyOxigraph loads the full plog stream as nquads and answers SPARQL -
+- PyOxigraph loads the full 3DPrintingLog stream as nquads and answers SPARQL -
   the "translate to a well-known format and use existing tools" path works.
 
 Serializability gotchas found and handled (all locked into testRdfExporter):

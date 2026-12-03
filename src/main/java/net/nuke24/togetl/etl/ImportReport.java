@@ -36,13 +36,16 @@ public final class ImportReport {
 	public static final String UNPARSED_VALUE = "unparsed-value";
 	public static final String UNKNOWN_SOURCE_FILE = "unknown-source-file";
 	public static final String UNKNOWN_DIALECT = "unknown-dialect";
+	/** urn:oid:...44848 written in a source: typo of the registered 44868
+	 *  (Earthling Interactive); the importer canonicalizes and reports. */
+	public static final String OID_ENTERPRISE_TYPO = "oid-enterprise-typo";
 	
 	// Kinds meaning a source *value* was malformed but parseable past, as
 	// opposed to a structural parse failure (which gives up on the document)
 	// or soft warnings (unmapped/legacy fields). Value defects yield exit 2;
 	// warnings stay 0 (error and give-up are orthogonal).
 	private static final Set<String> VALUE_DEFECT_KINDS = new HashSet<String>(Arrays.asList(
-			INVALID_IRI, UNPARSED_VALUE, EMPTY_VALUE));
+			INVALID_IRI, UNPARSED_VALUE, EMPTY_VALUE, OID_ENTERPRISE_TYPO));
 	
 	public static final String TSV_HEADER =
 			"kind\tentryType\tfield\tcount\tfirstLocation";

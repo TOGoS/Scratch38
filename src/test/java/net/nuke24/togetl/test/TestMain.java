@@ -1098,15 +1098,22 @@ public final class TestMain {
 				Identifiers.mint("part", "a:b"),
 				"colon is kept");
 		
-		// S36CR-30 round 1: WSWHATEVER is open-ended over the letter part.
+		// S36CR-30 round 1/8/9: WSWHATEVER is open-ended over the letter part,
+		// and the enterprise number is 44868 everywhere (44848 was a typo).
 		assertEquals(
-				"urn:oid:1.3.6.1.4.1.44848.260.4007",
+				"urn:oid:1.3.6.1.4.1.44868.260.4007",
 				Identifiers.shortNameToUri("WSFUZZ-4007"),
 				"any WS<LETTERS>-<digits> shares the Workspool base");
 		assertEquals(
-				"urn:oid:1.3.6.1.4.1.44848.260.3424#p180",
+				"urn:oid:1.3.6.1.4.1.44868.260.3424#p180",
 				Identifiers.shortNameToUri("WSITEM-3424 p180"),
 				"page suffix still applies");
+		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
+				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44848.260.4007"),
+				"legacy typo arc canonicalized");
+		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
+				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44868.260.4007"),
+				"canonical arc passes through unchanged");
 		assertEquals("WSTYPE", Identifiers.wsAliasTarget("WSTYLE-9"), "WSTYLE aliases to WSTYPE");
 		check(Identifiers.wsAliasTarget("WSITEM-9") == null, "canonical prefixes have no alias");
 		// Round 8: JARSB is its own enterprise arc.

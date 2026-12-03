@@ -107,7 +107,7 @@ branch), pending owner read-through of the SOSA section:
                                              into classification vs composition
   - sosa:Observation family               -> all `key/<date>:` qualified
                                              headers, measurements, JoeLog,
-                                             plog drawer keys
+                                             3DPrintingLog.org drawer keys
   - prov:Activity (used/wasGeneratedBy)   -> deliberate doings: coat
                                              applications, print events,
                                              plant operations

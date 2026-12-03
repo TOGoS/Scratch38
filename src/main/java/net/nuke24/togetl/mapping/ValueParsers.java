@@ -175,12 +175,16 @@ public final class ValueParsers {
 	}
 	
 	private static void emitIriOrAsWritten(ValueParserContext context, String value) throws IOException {
-		if (isAcceptableIri(value)) {
-			context.emit(IRI.of(value));
+		String fixed = Identifiers.fixOidEnterpriseTypo(value);
+		if (!fixed.equals(value)) {
+			context.report(ImportReport.OID_ENTERPRISE_TYPO);
+		}
+		if (isAcceptableIri(fixed)) {
+			context.emit(IRI.of(fixed));
 		} else {
 			context.report(ImportReport.INVALID_IRI);
-			context.emit(Literal.of(value));
-			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(value));
+			context.emit(Literal.of(fixed));
+			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
 		}
 	}
 	
@@ -190,10 +194,14 @@ public final class ValueParsers {
 			context.report(ImportReport.EMPTY_VALUE);
 			return;
 		}
-		if (isAcceptableIri(trimmed)) {
-			context.emit(IRI.of(trimmed));
+		String fixed = Identifiers.fixOidEnterpriseTypo(trimmed);
+		if (!fixed.equals(trimmed)) {
+			context.report(ImportReport.OID_ENTERPRISE_TYPO);
+		}
+		if (isAcceptableIri(fixed)) {
+			context.emit(IRI.of(fixed));
 		} else {
-			context.emit(IRI.of(Identifiers.shortNameToUri(trimmed)));
+			context.emit(IRI.of(Identifiers.shortNameToUri(fixed)));
 		}
 	}
 	

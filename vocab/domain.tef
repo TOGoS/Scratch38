@@ -118,14 +118,18 @@ short-description: a rendering of the part produced from an OpenSCAD model
 short-description: the OpenSCAD design source used to generate the part
 
 
-=namespace urn:oid:1.3.6.1.4.1.44848.260.
+=namespace urn:oid:1.3.6.1.4.1.44868.260.
 short-description: items (physical objects) in TOGoS's Workspool
 
 All WS*- shorthand references (WSITEM-, WSTASK-, WSBATCH-, WSPROJECT-,
 WSTYPE-) expand to identifiers in this namespace. In TOGETLTSV streams,
 the alias 'wsitem:' abbreviates it. See S36CR-012.
+Historically some sources wrote the enterprise number as 44848 - that was
+a typo for 44868 (Earthling Interactive; IANA-registered, owner confirmed
+2026-12-02). The importer canonicalizes 44848 URNs to this arc and reports
+the 'oid-enterprise-typo' kind so the source can be fixed.
 
-=namespace urn:oid:1.3.6.1.4.1.44848.265.
+=namespace urn:oid:1.3.6.1.4.1.44868.265.
 short-description: 3D-printable part designs
  Identifiers.shortNameToUri expands p* to .265.<n>, gfm* to .265.<500+n>,
  and bt* to .265.<600+n>; the alias '3dparts:parts' would collide with the
@@ -171,7 +175,8 @@ awaiting a placement decision.
 =namespace urn:oid:1.3.6.1.4.1.44868.262.
 short-description: jar entities, referenced as JARSB-<nnnn> in the pickling notes
 
-Enterprise number 44868 (Earthling Interactive; IANA-registered, distinct
-from 44848 used by Workspool), arc .262. In TOGETLTSV streams the alias
+Enterprise number 44868 (Earthling Interactive; IANA-registered - the same
+number as Workspool arcs .260/.265; sources showing 44848 anywhere carry a
+typo, see the .260 note above), arc .262. In TOGETLTSV streams the alias
 'jarsb:' abbreviates it, so JARSB-4330 renders as jarsb:4330.
 See S36CR-30 ruling 2026-12-02.
