@@ -484,7 +484,7 @@ no concept:
 
 | family | kind | sample terms | source files |
 | --- | --- | --- | --- |
-| `sosa:`/`ssn:` (external) | classes+props | Observation, ObservableProperty, FeatureOfInterest, Sensor, Procedure, Result, hasResult, resultTime | Projects, Plants, BinTypes, JoeLog, plog |
+| `sosa:`/`ssn:` (external) | classes+props | Observation, ObservableProperty, FeatureOfInterest, Sensor, Procedure, Result, hasResult, resultTime | Projects, Plants, BinTypes, JoeLog, 3DPrintingLog |
 | `finish:` (new, or workshop subfamily) | classes+props | CoatApplication(event), appliedTo, appliedUsing, appliedAt, wipedOffAt, substance(ref→WSTYPE), PartialCoat, Sanding | StainedItems, Parts |
 | `substance:`→ probably *skip*: substances ARE `WSTYPE` typed `workshop:MaterialType` | classes | MaterialType, WoodType, PaintColor | StainedItems, BinTypes |
 | `workshop:` | classes+props | ItemInstance?, TypeSpec, Batch(collection), Kit, similarTo, owner, brand, color, material, distinguishingCharacteristic, labeled/label, acquired{At,From,Cost} | Parts, Tools, Notebooks |
@@ -492,8 +492,8 @@ no concept:
 | `proj:` | classes+props | Project, Task, subtaskOf, dependsOn, succeeds, result→item, ideated, statusTimeline(→via Observation) | Projects, 3DPData |
 | `hort:`/`living:` | classes+props | Species, cutting/cutFrom, planted, replanting, feeding, environmentalChange, endOfLife, microchipNumber | Plants, MushroomJournal, JoeLog |
 | `ord:` | classes+props | Order, placedAt, shippedTo, vendorOrderIdentifier(scheme), subOrderOf, productListing, paymentHash | Orders |
-| `mfg:` | classes+props | Process, consumes(+qty), produces(+qty), requiresTool | recipe, plog batch tables |
-| `print:` (3dparts subfamily?) | classes+props | PrintEvent(id=ts-slug), ofGcodeVariant, onPrinter, usingSpool, withProfile(S####), zOffset/nozzleTemp/bedTemp(→SOSA meas.), result/verdict | plog |
+| `mfg:` | classes+props | Process, consumes(+qty), produces(+qty), requiresTool | recipe, 3DPrintingLog batch tables |
+| `print:` (3dparts subfamily?) | classes+props | PrintEvent(id=ts-slug), ofGcodeVariant, onPrinter, usingSpool, withProfile(S####), zOffset/nozzleTemp/bedTemp(→SOSA meas.), result/verdict | 3DPrintingLog |
 | `general:isAbout` (new general term) | prop | log `subject:`/`object:` → subject of a log | BinTypes, Plants, JoeLog, WallMountStandards |
 
 **Qualified-header rule (the keystone parser feature):** parse `key/qual`
