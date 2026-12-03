@@ -1097,6 +1097,42 @@ public final class TestMain {
 				"tag:nuke24.net,2026-11:togetl:part:a:b",
 				Identifiers.mint("part", "a:b"),
 				"colon is kept");
+		
+		// S36CR-30 round 1: WSWHATEVER is open-ended over the letter part.
+		assertEquals(
+				"urn:oid:1.3.6.1.4.1.44848.260.4007",
+				Identifiers.shortNameToUri("WSFUZZ-4007"),
+				"any WS<LETTERS>-<digits> shares the Workspool base");
+		assertEquals(
+				"urn:oid:1.3.6.1.4.1.44848.260.3424#p180",
+				Identifiers.shortNameToUri("WSITEM-3424 p180"),
+				"page suffix still applies");
+		assertEquals("WSTYPE", Identifiers.wsAliasTarget("WSTYLE-9"), "WSTYLE aliases to WSTYPE");
+		check(Identifiers.wsAliasTarget("WSITEM-9") == null, "canonical prefixes have no alias");
+		// Round 8: JARSB is its own enterprise arc.
+		assertEquals(
+				"urn:oid:1.3.6.1.4.1.44868.262.4330",
+				Identifiers.shortNameToUri("JARSB-4330"),
+				"jar codes expand to 44868.262");
+		
+		// Rounds 4/4b: dated slugs normalize to ISO 8601 basic form.
+		assertEquals("20240928T1952-KM",
+				Identifiers.parseDatedSlug("2024-09-28T19:52-KM").normalized, "dash/colon strip");
+		assertEquals("20260103",
+				Identifiers.parseDatedSlug("2026-01-03").normalized, "date-only slug");
+		assertEquals("20240928T13",
+				Identifiers.parseDatedSlug("2024-09-28T13").normalized, "hour-only precision kept");
+		check(Identifiers.parseDatedSlug("2023ish-recipe").hedged, "hedge flag");
+		assertEquals("2023-recipe",
+				Identifiers.parseDatedSlug("2023ish-recipe").normalized, "hedge never in IRI");
+		assertEquals("20261202T2017-hi-there-note",
+				Identifiers.parseDatedSlug("2026-12-02T20:17-hi-there-note.").normalized,
+				"trailing prose junk trimmed");
+		check(Identifiers.parseDatedSlug("no-date-here") == null, "undated is not a dated slug");
+		check(Identifiers.notesIri("2026-01-03-status").equals("tag:nuke24.net,2026-11:notes:20260103-status"),
+				"notes IRI mint");
+		check(Identifiers.printsIri("2024-09-28T19:52-KM").equals("tag:nuke24.net,2026-11:prints:20240928T1952-KM"),
+				"prints IRI mint");
 	}
 	
 	private static void testGenericDialect() throws Exception {

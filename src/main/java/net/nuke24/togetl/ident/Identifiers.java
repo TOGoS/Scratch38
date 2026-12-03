@@ -3,6 +3,9 @@ package net.nuke24.togetl.ident;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -80,10 +83,34 @@ public final class Identifiers {
 	// simply allowing "#..." fragments after all our shorthand references, and update
 	// the source in that particular case to say "WSITEM-3424#p180", since resolving
 	// the reference would then be a direct expansion of the abbreviated part.
-	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^(?:WSBATCH|WSITEM|WSPROJECT|WSTASK|WSTYPE)-(\\d+)(?:\\s+(p\\d+))?$");
+	// Open letter part (S36CR-30 round 1): ANY WS+-letters+-+digits shares the
+	// Workspool OID base; the prefix hints at the class, rdf:type refines it.
+	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)(?:\\s+(p\\d+))?$");
+	// JARSB-<nnnn> (pickling jars) is a separate enterprise arc: Earthling
+	// Interactive's IANA number 44868, not Workspool's 44848 (S36CR-30 round 8).
+	static final Pattern      JARSB_PATTERN = Pattern.compile("^JARSB-(\\d+)$");
+	// Discouraged-but-accepted WS spellings -> canonical prefix (author
+	// confirmed WSTYLE is a typo family of WSTYPE; importers warn on use).
+	static final Map<String, String> WS_PREFIX_ALIASES;
+	static {
+		Map<String, String> wsAliases = new HashMap<String, String>();
+		wsAliases.put("WSTYLE", "WSTYPE");
+		WS_PREFIX_ALIASES = Collections.unmodifiableMap(wsAliases);
+	}
 	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");
 	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d+)$");
 	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d+)$");
+	
+	/** The canonical WS prefix when a shortName uses an alias spelling
+	 *  (WSTYLE-42 -> "WSTYPE"), else null. URI minting is unaffected: all
+	 *  WS* share one OID base; this feeds the importer's warning + class hint. */
+	public static String wsAliasTarget(String shortName) {
+		if (shortName == null) {
+			return null;
+		}
+		int dash = shortName.indexOf('-');
+		return dash > 0 ? WS_PREFIX_ALIASES.get(shortName.substring(0, dash)) : null;
+	}
 	
 	/**
 	 * Interprets a source reference key. This is the single place where the
@@ -95,6 +122,9 @@ public final class Identifiers {
 		}
 		assert( shortName.equals(shortName.trim()) );
 		Matcher m;
+		if( (m = JARSB_PATTERN.matcher(shortName)).matches() ) {
+			return Namespaces.JARSB_NS + m.group(1);
+		}
 		if( (m = WSWHATEVER_PATTERN.matcher(shortName)).matches() ) {
 			String page = m.group(2);
 			return Namespaces.WSITEM_NS + m.group(1) + (page != null ? "#" + page : "");
@@ -119,6 +149,133 @@ public final class Identifiers {
 			throw new IllegalArgumentException("documentIri must not be empty");
 		}
 		return shortSha256(documentIri.getBytes(StandardCharsets.UTF_8));
+	}
+	
+	// A dated log slug (S36CR-30 rounds 4/4b):
+	//   <date>[<sep><time>][-<suffix>][hedge]
+	// where date is dashed (2024-09-28) or run-on basic (20240928) or a bare
+	// year, time is HH[:MM[:SS]] / HHMM[SS] (colon/space separated forms),
+	// suffix is free text, and hedge is a trailing `?`, `~`, or `ish`.
+	// Dashes/colons are stripped to ISO 8601 basic form; the suffix is kept
+	// after the first '-'. Structural parsing (not one mega-regex) so we can
+	// reject impossible month/day and stop numeric suffixes from being
+	// mistaken for date parts.
+	private static final Pattern DASHED_DATE = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})");
+	private static final Pattern RUNON_DATE = Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})");
+	private static final Pattern BARE_YEAR = Pattern.compile("^(\\d{4})(?!\\d)");
+	private static final Pattern TIME = Pattern.compile("^(\\d{2})(?::?(\\d{2})(?::?(\\d{2}))?)?");
+	private static final Pattern HEDGE = Pattern.compile("^\\s*([?~]|ish)(?!\\w)");
+	
+	/** A normalized dated slug (see parseDatedSlug). */
+	public static final class DatedSlug {
+		public final String normalized;
+		public final boolean hedged;
+		
+		DatedSlug(String normalized, boolean hedged) {
+			this.normalized = normalized;
+			this.hedged = hedged;
+		}
+	}
+	
+	/**
+	 * Normalizes a date-prefixed log slug to ISO 8601 basic form
+	 * (`(YYYY|YYYYMMDD)[Thh[mm[ss]]][-suffix]`): fixed-width, chronologically
+	 * sortable, and the first '-' unambiguous between date and suffix.
+	 * Returns null when the input is not date-prefixed in a recognizable,
+	 * valid shape (callers then hash-mint per the round-3 identity rule and
+	 * warn).
+	 */
+	public static DatedSlug parseDatedSlug(String raw) {
+		if (raw == null) {
+			return null;
+		}
+		String s = raw.trim();
+		while (!s.isEmpty() && ".,;:!)]}\"'".indexOf(s.charAt(s.length() - 1)) >= 0) {
+			s = s.substring(0, s.length() - 1); // trailing prose junk; hedges handled below
+		}
+		
+		// Date: dashed, run-on, or bare year. Prefer longer (more specific) forms.
+		StringBuilder norm = new StringBuilder();
+		Matcher dm = DASHED_DATE.matcher(s);
+		if (dm.find() && validDM(dm.group(2), dm.group(3))) {
+			norm.append(dm.group(1)).append(dm.group(2)).append(dm.group(3));
+			s = s.substring(dm.end());
+		} else if ((dm = RUNON_DATE.matcher(s)).find() && validDM(dm.group(2), dm.group(3))) {
+			norm.append(dm.group(1)).append(dm.group(2)).append(dm.group(3));
+			s = s.substring(dm.end());
+		} else if ((dm = BARE_YEAR.matcher(s)).find()) {
+			norm.append(dm.group(1));
+			s = s.substring(dm.end());
+		} else {
+			return null;
+		}
+		
+		// Optional time, introduced by 'T' or whitespace.
+		if (!s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
+			String rest = s.substring(1);
+			Matcher tm = TIME.matcher(rest);
+			if (tm.find() && validTime(tm.group(1), tm.group(2), tm.group(3))) {
+				norm.append('T').append(tm.group(1));
+				if (tm.group(2) != null) norm.append(tm.group(2));
+				if (tm.group(3) != null) norm.append(tm.group(3));
+				s = rest.substring(tm.end());
+			}
+		}
+		
+		// Optional hedge immediately at end (with or before the '-' boundary).
+		boolean hedged = false;
+		Matcher hm = HEDGE.matcher(s);
+		if (hm.find()) {
+			hedged = true;
+			s = s.substring(hm.end());
+		}
+		
+		// Optional suffix after the first '-'.
+		if (s.startsWith("-")) {
+			String suffix = s.substring(1);
+			// Trailing hedge can also sit after the suffix (e.g. "...-KM?").
+			Matcher hm2 = Pattern.compile("(?:[?~]|ish)$").matcher(suffix);
+			if (hm2.find()) {
+				hedged = true;
+				suffix = suffix.substring(0, hm2.start());
+			}
+			if (!suffix.isEmpty()) {
+				norm.append('-').append(suffix);
+			}
+		} else if (!s.isEmpty()) {
+			return null; // leftover garbage after the date/time; not a clean slug
+		}
+		return new DatedSlug(norm.toString(), hedged);
+	}
+	
+	private static boolean validDM(String mm, String dd) {
+		int m = Integer.parseInt(mm), d = Integer.parseInt(dd);
+		return m >= 1 && m <= 12 && d >= 1 && d <= 31;
+	}
+	
+	private static boolean validTime(String hh, String mm, String ss) {
+		if (Integer.parseInt(hh) > 23) return false;
+		if (mm != null && Integer.parseInt(mm) > 59) return false;
+		if (ss != null && Integer.parseInt(ss) > 59) return false;
+		return true;
+	}
+	
+	/** notes: namespace IRI for a dated slug; throws when not date-prefixed. */
+	public static String notesIri(String rawSlug) {
+		return datedSlugIri(Namespaces.NOTES_NS, rawSlug);
+	}
+	
+	/** prints: namespace IRI for a dated slug; throws when not date-prefixed. */
+	public static String printsIri(String rawSlug) {
+		return datedSlugIri(Namespaces.PRINTS_NS, rawSlug);
+	}
+	
+	private static String datedSlugIri(String namespace, String rawSlug) {
+		DatedSlug slug = parseDatedSlug(rawSlug);
+		if (slug == null) {
+			throw new IllegalArgumentException("Not a dated slug: '" + rawSlug + "'");
+		}
+		return namespace + encodeKey(slug.normalized);
 	}
 	
 	public static String sha256(byte[] bytes) {

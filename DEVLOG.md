@@ -452,3 +452,20 @@ make green (58 tests, vocab report undefined 0 / duplicate 0).
 
 Next: Identifiers.java WSWHATEVER widening + notes/prints slug normalization,
 then qualified-header -> sosa:Observation emission.
+
+## 2026-12-02 - S36CR-34 ident layer: WSWHATEVER open-ended, JARSB arc, dated-slug normalizer - Master Qwen
+
+Identifiers.java now implements the S36CR-30 ID rulings:
+- WSWHATEVER pattern generalized to ^WS[A-Z]+-\d+ (was a fixed 5-prefix set);
+  all share urn:oid:...44848.260. Added wsAliasTarget() for the WSTYLE->WSTYPE
+  typo family (importer will warn on use).
+- JARSB-<n> expands to urn:oid:1.3.6.1.4.1.44868.262.<n> (Earthling
+  Interactive arc, distinct from Workspool 44848; owner-confirmed).
+- parseDatedSlug(): normalizes date-prefixed log slugs to ISO 8601 basic form
+  (dashed/run-on/bare-year date, optional T/space time at any precision,
+  trailing ?/~/ish hedge stripped-but-flagged, '-suffix' kept). Structural
+  parse with month/day/time range validation so a numeric suffix can't be
+  misread as date parts. notesIri()/printsIri() wrap it into the notes:/
+  prints: namespaces.
+Tests: testIdentifiers extended (WS aliasing, JARSB arc, dated-slug forms,
+undated rejection). 58 pass; 3DPrintingData import unaffected.
