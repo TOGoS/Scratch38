@@ -628,3 +628,35 @@ read-through of the SOSA section (§3 of this doc).
 
 ## Still pending owner read: SOSA §3 full explanation (activity/observation
 ## partition above is the practical core of it; PROV-O alignment for doings)
+
+---
+
+# Owner rulings 2026-12-02 (round 4): log-slug entity namespace
+
+1. **`tag:nuke24.net,2026-11:notes:`** (plural - collection, not type) is
+   the shared entity space for dated log slugs, common across ProjectNotes
+   and beyond (3DPrintingLog.org, JoeLog, journal-style files).
+   Form: `notes:<ISO-8601-basic-datetime>-<unique suffix>`, e.g.
+   `notes:20261202T2017-hi-there-note`.
+   - Date/time part normalized by STRIPPING dashes/colons: exact ISO 8601
+     basic format (`CCYYMMDD[Thh[mm[ss]]]`), fixed-width and chronologically
+     sortable; first `-` is then an unambiguous separator
+     (`^(\d{8}(T\d{2,4,6})?)-(.*)$`). Hour-only `T13` stays (encodes
+     precision).
+   - Hedges (`2019?`, `ish`) never enter the IRI: normalize to best guess,
+     retain as-written string + uncertainty as assertion, warn.
+   - Suffix case preserved (IRIs are case-sensitive); importer trims
+     trailing junk (`~`, table pipes).
+2. **Supersedes round-3 `togetl:print-event:<slug>` sketch.** `notes:`
+   promises only "a dated log entry"; the kind (PrintEvent, Observation,
+   status update) is `rdf:type`-asserted data - classes not prefixes,
+   consistent with round-2 ruling. No percent-encoding needed anywhere in
+   these IRIs.
+3. **Layering**: notebook file entity = `togetl:source:<Name>`
+   (S36CR-026); entry = `notes:<slug>`; link `dcterms:isPartOf`.
+4. **Collision policy**: suffix uniqueness remains author discipline; no
+   hierarchical namespacing. Loader warns on same-`notes:`-IRI conflicting
+   statements (reuses cardinality-conflict machinery).
+
+Reference consulted: http://www.nuke24.net/docs/2014/GitObjectURIScheme.html
+(original x-git-object proposal; fed S36CR-40 v2 grammar notes).
