@@ -479,3 +479,39 @@ short-description: wet-sanding event/annotation as written
 
 =attribute tag:nuke24.net,2026-11:work:identifyingCharacteristic
 short-description: how the author visually identifies this item (e.g. a paint dab)
+
+=type tag:nuke24.net,2026-11:work:Organism
+short-description: a living thing kept/tracked by the author (plants, and yes, pets - Plants.tef `=item`)
+
+=type tag:nuke24.net,2026-11:work:Terrarium
+short-description: a sealed or open plant enclosure system (Plants.tef `=terrarium`)
+
+=attribute tag:nuke24.net,2026-11:work:species
+short-description: species as written (literal; no taxonomy guessing)
+
+=attribute tag:nuke24.net,2026-11:work:microchipNumber
+short-description: animal microchip id; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:spaymeAnimalNumber
+short-description: SpayMe clinic animal number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:planted
+short-description: planting record as written
+
+=attribute tag:nuke24.net,2026-11:work:discarded
+short-description: disposal record as written
+
+=attribute tag:nuke24.net,2026-11:work:environmentalChange
+short-description: a dated note about lighting/watering/etc. regimen changes
+
+=attribute tag:nuke24.net,2026-11:work:replanting
+short-description: a dated replanting record (observation; may deserve Activity rework)
+
+=attribute tag:nuke24.net,2026-11:work:feeding
+short-description: a dated feeding record
+
+=attribute tag:nuke24.net,2026-11:work:alteration
+short-description: a dated alteration record (pruning, wiring, modification)
+
+=attribute tag:nuke24.net,2026-11:work:procedureRef
+short-description: procedure reference noted at a date

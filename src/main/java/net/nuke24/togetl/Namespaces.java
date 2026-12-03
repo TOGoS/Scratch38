@@ -109,6 +109,9 @@ public final class Namespaces {
 	// value+unit ("4+9/16 in", "27 gallon", "110.0mm"); normalization happens
 	// in the loader, not the stream (S36CR-30 quantity-literals ruling).
 	public static final IRI TOGETL_QUANTITY = togetl("quantity");
+	// Quarter-precision date ("2024Q2") - xsd has no gYearQuarter; corpus
+	// (Plants.tef) records quarters explicitly.
+	public static final IRI TOGETL_QUARTER = togetl("quarter");
 	public static final IRI TOGETL_DOCUMENT_LINK = togetl("document");
 	public static final IRI TOGETL_PARSE_ISSUE_LINK = togetl("parseIssue");
 	public static final IRI GENERAL_SHA256 = general("sha256");

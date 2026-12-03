@@ -158,6 +158,7 @@ public final class TestMain {
 		run("projects mapping", TestMain::testProjectsMapping);
 		run("orders mapping", TestMain::testOrdersMapping);
 		run("staineditems mapping", TestMain::testStaineditemsMapping);
+		run("plants mapping", TestMain::testPlantsMapping);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -1271,6 +1272,53 @@ public final class TestMain {
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
 		assertEquals(statements, read, "generic statements round trip");
+	}
+	
+	private static void testPlantsMapping() throws Exception {
+		String text =
+				"=terrarium WSITEM-800001\n"
+				+ "title: big jar\n"
+				+ "component: WSITEM-800002\n"
+				+ "status/2024Q2: thriving\n"
+				+ "statuses/2022-09-25: foggy\n"
+				+ "location/2025-11-11: windowsill\n"
+				+ "microchip-number: 985123456789012\n"
+				+ "\n"
+				+ "=task 2025-10-23-soilify\n"
+				+ "subject: WSITEM-800001\n"
+				+ "date: 2025-10-23\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"plants", MappingTable.load("plants"));
+		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String jar = Namespaces.WSITEM_NS + "800001";
+		String task = Namespaces.NOTES_NS + "20251023-soilify";
+		
+		check(has(statements, jar, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Terrarium").toString()),
+				"terrarium typed");
+		check(has(statements, task, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Task").toString()),
+				"dated slug task lands in notes: typed work:Task");
+		check(has(statements, task, net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"), jar),
+				"task subject -> foaf:primaryTopic");
+		// quarter precision
+		String qObs = Identifiers.observationIri(jar, Namespaces.WORK_NS + "status", "2024Q2", "thriving");
+		check(has(statements, qObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2024Q2", Namespaces.TOGETL_QUARTER).toString()),
+				"quarter qualifier types as togetl:quarter");
+		// plural family asWritten nudge
+		check(reportHas(report, "as-written-field", "terrarium", "statuses/2022-09-25"),
+				"statuses family nudged");
+		// identifier parent dual-emission
+		check(has(statements, jar, Namespaces.DCTERMS_IDENTIFIER,
+				Literal.of("985123456789012").toString()),
+				"microchip reaches dcterms:identifier");
+		check(has(statements, jar, net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "hasPart"), Namespaces.WSITEM_NS + "800002"),
+				"component -> dcterms:hasPart");
 	}
 	
 	private static void testStaineditemsMapping() throws Exception {

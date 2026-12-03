@@ -100,3 +100,6 @@ body's literal, which a data: URI can carry natively (S36CR-18).
 
 =attribute tag:nuke24.net,2026-11:togetl:ignored
 short-description: reserved sink predicate for ignore-parser rows; never actually emitted, exists so mapping guards stay honest
+
+=datatype tag:nuke24.net,2026-11:togetl:quarter
+short-description: a year-quarter date ("2024Q2"), normalized form yyyyQn; xsd lacks this precision

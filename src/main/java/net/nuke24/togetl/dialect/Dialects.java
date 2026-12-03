@@ -20,6 +20,7 @@ public final class Dialects {
 	public static final String PROJECTS = "projects";
 	public static final String ORDERS = "orders";
 	public static final String STAINEDITEMS = "staineditems";
+	public static final String PLANTS = "plants";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
@@ -27,7 +28,7 @@ public final class Dialects {
 	public static final String HEADER_SOURCE_DIALECT = "togetl:source-dialect";
 	
 	private static final List<String> NAMES =
-			Arrays.asList(GenericTEFDialect.NAME, PARTS, NAMESPACES, BINTYPES, PROJECTS, ORDERS, STAINEDITEMS);
+			Arrays.asList(GenericTEFDialect.NAME, PARTS, NAMESPACES, BINTYPES, PROJECTS, ORDERS, STAINEDITEMS, PLANTS);
 			
 	private Dialects() {
 	}
@@ -39,7 +40,7 @@ public final class Dialects {
 		}
 		if (PARTS.equals(name) || NAMESPACES.equals(name) || BINTYPES.equals(name)
 				|| PROJECTS.equals(name) || ORDERS.equals(name)
-				|| STAINEDITEMS.equals(name)) {
+				|| STAINEDITEMS.equals(name) || PLANTS.equals(name)) {
 			return new MappingTEFDialect(name, MappingTable.load(name));
 		}
 		throw new IllegalArgumentException(
@@ -81,6 +82,7 @@ public final class Dialects {
 		INDIVIDUALS.put(PROJECTS, "Projects");
 		INDIVIDUALS.put(ORDERS, "Orders");
 		INDIVIDUALS.put(STAINEDITEMS, "StainedItems");
+		INDIVIDUALS.put(PLANTS, "Plants");
 	}
 	
 	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:BinTypes}. */

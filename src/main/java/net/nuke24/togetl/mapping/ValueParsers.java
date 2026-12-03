@@ -573,6 +573,10 @@ public final class ValueParsers {
 				if (!iso.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
+			} else if (qualifier.matches("\\d{4}-?[Qq][1-4]")) {
+				String quarter = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+						Literal.of(quarter, Namespaces.TOGETL_QUARTER));
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
 				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));

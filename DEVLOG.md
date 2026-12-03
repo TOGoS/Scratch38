@@ -738,3 +738,16 @@ Fixed self-inflicted bug en route: a "no-op guard" replace had clobbered the
 tests) now covers structured+synthetic+typo paths with deterministic IRIs.
 Oxigraph: "what got coated in X and when?" answers across BOTH notations.
 Remaining 161 defects = genuine source placeholders/prose (item-123 etc.).
+
+## 2026-12-03 - Plants dialect + togetl:quarter datatype - Master Qwen
+
+mappings/plants.tsv (7th dialect): 197 entries -> 1896 statements, 208
+sosa:Observations (status(es)/, location(s)/, environmental-change(s)/,
+replantings/, feedings/, alterations/, notes rows all via base/* patterns;
+plural families get asWritten family nudges, singular stays canonical).
+=task values are dated slugs (2025-10-23-soilify) -> notes: space typed
+work:Task (29 minted); =narration/=info skip=. microchip/spayme numbers
+-> identifier parent dual-emit. NEW datatype togetl:quarter for the
+2024Q2/2026-Q1 precision (xsd lacks gYearQuarter; corpus uses it):
+normalized yyyyQn, typed into sosa:resultTime. Defects 7 -> 1 (genuine
+prose value). pohoto-ref typo row added. 65 tests, vocab 265 undefined 0.
