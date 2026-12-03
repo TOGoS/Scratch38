@@ -163,7 +163,7 @@ Decisions needed from owner after trying both.
 3DPrintingData (and any x-git-object values) produce IRIs like
   x-git-object:039bb...#2023/experimental/CableBoltDown0.scad#mode=cap
 which have two fragment separators; RFC 3987 allows one, and strict RDF 1.2
-parsers (Oxigraph) refuse to load them. RdfExporter now sanitizes on output
+parsers (Oxigraph) refuse to load them. RDFExporter now sanitizes on output
 (%23), but the stream itself should be valid: mint with the path/param
 separators percent-encoded at generation time, and audit other multi-part
 mints (bitprint data URIs are already safe). Found while implementing
@@ -171,7 +171,7 @@ S36CR-36 (export), 2026-12-02.
 
 ** DONE S36CR-36 (export half) - togetl export nt|nq|ttl, validated with rdflib + Oxigraph
 
-Implemented on subtrees/s0036/s36cr-30: RdfExporter + `togetl export`
+Implemented on subtrees/s0036/s36cr-30: RDFExporter + `togetl export`
 command; source column -> named graph; 58 tests incl. exporter cases.
 See DEVLOG 2026-12-02 for the serializability gotcha list. Remaining half
 of S36CR-36: pick the visualization front-end once owner tries WebVOWL /
@@ -195,7 +195,7 @@ Canonical grammar:
 
 Implementation notes:
 - Importer normalizes old forms -> canonical, with warning (house policy,
-  cf. typo-headers); RdfExporter %23 sanitizer (S36CR-38) stays as
+  cf. typo-headers); RDFExporter %23 sanitizer (S36CR-38) stays as
   defense-in-depth, S36CR-38 becomes root-fixed by this ticket.
 - Determinism for IRI string-equality joins: fixed option order,
   uppercase %XX, lowercase hex.

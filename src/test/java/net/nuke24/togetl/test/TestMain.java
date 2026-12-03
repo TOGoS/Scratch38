@@ -139,7 +139,7 @@ public final class TestMain {
 		run("tef entries arrive before end of input", TestMain::testTefEntriesArriveBeforeEnd);
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
 		run("file headers scan", TestMain::testFileHeadersScan);
-		run("rdf exporter", TestMain::testRdfExporter);
+		run("rdf exporter", TestMain::testRDFExporter);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
@@ -794,10 +794,10 @@ public final class TestMain {
 		}
 	}
 	
-	private static void testRdfExporter() throws Exception {
+	private static void testRDFExporter() throws Exception {
 		java.io.StringWriter nt = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e1 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(nt, "nt", Namespaces.newAliasTable());
+		net.nuke24.togetl.togetltsv.RDFExporter e1 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(nt, "nt", Namespaces.newAliasTable());
 		e1.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e1.write(new Statement(DOC, Location.at(4, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
@@ -809,8 +809,8 @@ public final class TestMain {
 		assertEquals(expected, nt.toString(), "n-triples output");
 		
 		java.io.StringWriter nq = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e2 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(nq, "nq", Namespaces.newAliasTable());
+		net.nuke24.togetl.togetltsv.RDFExporter e2 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(nq, "nq", Namespaces.newAliasTable());
 		e2.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(RDF + "type"),
 				BlankNode.of("b7")));
 		e2.finish();
@@ -818,8 +818,8 @@ public final class TestMain {
 			nq.toString(), "n-quads: source becomes the graph");
 		
 		java.io.StringWriter ttl = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e3 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(ttl, "ttl", Namespaces.newAliasTable());
+		net.nuke24.togetl.togetltsv.RDFExporter e3 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(ttl, "ttl", Namespaces.newAliasTable());
 		e3.write(new Statement("-", Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e3.finish();
@@ -828,8 +828,8 @@ public final class TestMain {
 		check(!ttl.toString().contains("\nGRAPH"), "default graph has no GRAPH block");
 		
 		java.io.StringWriter ttl2 = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e4 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(ttl2, "ttl", Namespaces.newAliasTable());
+		net.nuke24.togetl.togetltsv.RDFExporter e4 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(ttl2, "ttl", Namespaces.newAliasTable());
 		e4.write(new Statement(DOC, Location.at(1, 1),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Thing"), IRI.of(TOGETL + "x"),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Y")));
@@ -840,8 +840,8 @@ public final class TestMain {
 				"invalid bare-digit prefix never declared: " + ttl2);
 		
 		java.io.StringWriter ttl3 = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e5 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(ttl3, "ttl", Namespaces.newAliasTable());
+		net.nuke24.togetl.togetltsv.RDFExporter e5 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(ttl3, "ttl", Namespaces.newAliasTable());
 		e5.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "x"),
 				IRI.of("x-git-object:039bb#CableBoltDown0.scad#mode=cap")));
 		e5.finish();
@@ -851,8 +851,8 @@ public final class TestMain {
 				"prefix declared only when a usable qname exists: " + ttl3);
 		
 		java.io.StringWriter flat = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e6 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(flat, "ttl", Namespaces.newAliasTable(), true);
+		net.nuke24.togetl.togetltsv.RDFExporter e6 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(flat, "ttl", Namespaces.newAliasTable(), true);
 		e6.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.at(2, 1),
@@ -864,8 +864,8 @@ public final class TestMain {
 		check(qnameCount == 1, "flatten deduplicates cross-graph duplicates: " + flatText);
 		
 		java.io.StringWriter owl = new java.io.StringWriter();
-		net.nuke24.togetl.togetltsv.RdfExporter e7 =
-				new net.nuke24.togetl.togetltsv.RdfExporter(owl, "owl", Namespaces.newAliasTable());
+		net.nuke24.togetl.togetltsv.RDFExporter e7 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(owl, "owl", Namespaces.newAliasTable());
 		e7.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
 		e7.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),

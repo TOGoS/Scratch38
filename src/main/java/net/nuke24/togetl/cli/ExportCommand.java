@@ -14,7 +14,7 @@ import java.util.List;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.rdf.Statement;
-import net.nuke24.togetl.togetltsv.RdfExporter;
+import net.nuke24.togetl.togetltsv.RDFExporter;
 import net.nuke24.togetl.togetltsv.TOGETLTSVReader;
 
 /**
@@ -25,7 +25,7 @@ import net.nuke24.togetl.togetltsv.TOGETLTSVReader;
 public final class ExportCommand {
 	private final List<String> inputs = new ArrayList<String>();
 	private String output = "-";
-	private String format = RdfExporter.NQ;
+	private String format = RDFExporter.NQ;
 	private boolean flatten;
 	
 	private ExportCommand() {
@@ -101,8 +101,8 @@ public final class ExportCommand {
 		if (inputs.isEmpty()) {
 			throw new UsageException("no input; give TOGETLTSV files as arguments or use --input");
 		}
-		if (!RdfExporter.NT.equals(format) && !RdfExporter.NQ.equals(format)
-				&& !RdfExporter.TTL.equals(format) && !RdfExporter.OWL.equals(format)) {
+		if (!RDFExporter.NT.equals(format) && !RDFExporter.NQ.equals(format)
+				&& !RDFExporter.TTL.equals(format) && !RDFExporter.OWL.equals(format)) {
 			throw new UsageException("unknown --format: " + format + " (expected nt, nq, ttl, owl)");
 		}
 	}
@@ -117,7 +117,7 @@ public final class ExportCommand {
 	private int execute() throws IOException, TOGETLTSVParseFailure {
 		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 		Writer writer = new OutputStreamWriter(buffer, StandardCharsets.UTF_8);
-		RdfExporter exporter = new RdfExporter(writer, format, Namespaces.newAliasTable(), flatten);
+		RDFExporter exporter = new RDFExporter(writer, format, Namespaces.newAliasTable(), flatten);
 		for (String spec : inputs) {
 			String text = "-".equals(spec)
 					? readAll(System.in)

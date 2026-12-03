@@ -33,7 +33,7 @@ import net.nuke24.togetl.rdf.Statement;
  * documents are valid TriG, so this stays loadable by Turtle-aware tools via
  * their trig parser).</p>
  */
-public final class RdfExporter {
+public final class RDFExporter {
 	public static final String NT = "nt";
 	public static final String NQ = "nq";
 	public static final String TTL = "ttl";
@@ -64,11 +64,11 @@ public final class RdfExporter {
 	// TTL only: every qname label declared (alias-sanitized or auto-generated).
 	private final Set<String> usedLabels = new LinkedHashSet<String>();
 	
-	public RdfExporter(Writer out, String format, AliasTable aliases) {
+	public RDFExporter(Writer out, String format, AliasTable aliases) {
 		this(out, format, aliases, false);
 	}
 	
-	public RdfExporter(Writer out, String format, AliasTable aliases, boolean flattenGraphs) {
+	public RDFExporter(Writer out, String format, AliasTable aliases, boolean flattenGraphs) {
 		if (out == null) throw new IllegalArgumentException("out must not be null");
 		if (!NT.equals(format) && !NQ.equals(format) && !TTL.equals(format)
 				&& !OWL.equals(format)) {
