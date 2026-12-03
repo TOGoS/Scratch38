@@ -18,3 +18,8 @@ alias: tag:nuke24.net,2026-11:togetl:source:namespaces.tef
 =source tag:nuke24.net,2026-11:togetl:source:TOGoSMusicMetadata
 short-description: TOGoS's music metadata document (music.txt)
 file-host: music-files
+
+=source tag:nuke24.net,2026-11:togetl:source:BinTypes
+short-description: TOGoS's storage-bin type catalogue (ProjectNotes2/2018/BinTypes.tef)
+alias: tag:nuke24.net,2026-11:togetl:source:BinTypes.tef
+alias: BinTypes
