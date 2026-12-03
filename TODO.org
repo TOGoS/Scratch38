@@ -125,10 +125,23 @@ branch), pending owner read-through of the SOSA section:
 Decisions 2026-12-02 with owner: work: umbrella yes; canonical URIs yes;
 hash-minted observations yes; schema:keywords for tags (skos:keyword void).
 
-Blocked on: owner finishing the read-through and approving the term list
-before anything lands in vocab/ or mappings/. PARTIAL CLEAR 2026-12-02:
-"sold on SOSA" - the sosa:/prov: portion may be drafted; dcterms/skos/work:
-list still pending read.
+PROGRESS 2026-12-03 (subtrees/s0036/s36cr-30): groundwork + 5 dialects
+landed - aliases/vocab declarations (265 terms, 0 undefined), Identifiers
+(open WS*, JARSB arc, dated-slug normalizer, notes:/prints:/observations:/
+activities: mints, quarter/gYear/gYearMonth validation), parent= + value= +
+result= + skip= table notes, base/* header patterns, observation parser
+(SOSA), coat parser (PROV), refOrPlain, ignore parser, flatten export.
+Dialects: bintypes projects orders staineditems plants (+existing parts
+namespaces). 65 tests.
+OPEN QUESTIONS remaining:
+- JoeLog: entry-timestamp-as-observation-time mechanism (Activity +
+  Observations via togetl:observedDuring, per round-3 sketch) - needs
+  owner OK on the linking predicate + table syntax before building.
+- 3DPrintingLog.org is ORG not TEF: org->TEF bridge vs org-native dialect
+  vs hand-convert? Architectural fork.
+- Orders.tef coat: anomaly + rare vendor id taxonomy + 3 Projects fields
+  (done: context/ideated/todo ruled 2026-12-03) - rest = doc fix lists.
+MushroomJournal lives at 2016/Mishrooms/MushroomJournal.tef.
 
 ** TODO S36CR-36 - Export TOGETLTSV to standard RDF; pick/prototype a visual frontend
 
