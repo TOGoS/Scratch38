@@ -281,6 +281,41 @@ public final class Identifiers {
 		return datedSlugIri(Namespaces.NOTES_NS, rawSlug);
 	}
 	
+	/**
+	 * Whether value is a calendar-valid ISO lexical form safe to type as
+	 * xsd:date / xsd:gYearMonth / xsd:dateTime (hour-only times included).
+	 * Guards against regex-only acceptance of `2025-02-30` or
+	 * `2025-07-02T14, 2025-07-03T10` reaching typed literals: a mis-typed
+	 * literal is worse than a reported-unparsed one.
+	 */
+	public static boolean isIsoTypedValueValid(String value) {
+		try {
+			if (value.matches("\\d{4}-\\d{2}-\\d{2}")) {
+				java.time.LocalDate.parse(value);
+				return true;
+			}
+			if (value.matches("\\d{4}-\\d{2}")) {
+				java.time.YearMonth.parse(value);
+				return true;
+			}
+			if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}")) {
+				java.time.LocalDate.parse(value.substring(0, 10));
+				return Integer.parseInt(value.substring(11)) <= 23;
+			}
+			if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}")) {
+				java.time.LocalDateTime.parse(value + ":00");
+				return true;
+			}
+			if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?")) {
+				java.time.LocalDateTime.parse(value);
+				return true;
+			}
+			return false;
+		} catch (java.time.format.DateTimeParseException bad) {
+			return false;
+		}
+	}
+	
 	private static final Pattern DATE_QUALIFIER =
 			Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})(?:T(\\d{2})(?::?(\\d{2})(?::?(\\d{2}))?)?)?");
 	
@@ -295,24 +330,33 @@ public final class Identifiers {
 		if (qualifier == null) {
 			return null;
 		}
-		Matcher m = DATE_QUALIFIER.matcher(qualifier.trim());
+		String t = qualifier.trim();
+		if (t.matches("\\d{4}") && Integer.parseInt(t) >= 1) {
+			return t;
+		}
+		if (t.matches("\\d{4}-\\d{2}")) {
+			try {
+				java.time.YearMonth.parse(t);
+				return t;
+			} catch (java.time.format.DateTimeParseException badMonth) {
+				return null;
+			}
+		}
+		Matcher m = DATE_QUALIFIER.matcher(t);
 		if (!m.matches() && !m.lookingAt()) {
 			return null;
 		}
 		if (!m.lookingAt()) {
 			return null;
 		}
-		int mo = Integer.parseInt(m.group(2)), d = Integer.parseInt(m.group(3));
-		if (mo < 1 || mo > 12 || d < 1 || d > 31) {
-			return null;
-		}
 		String date = m.group(1) + "-" + m.group(2) + "-" + m.group(3);
-		if (m.group(4) == null) {
-			return date;
+		String out = date;
+		if (m.group(4) != null) {
+			out += "T" + m.group(4)
+					+ (m.group(5) != null ? ":" + m.group(5) : "")
+					+ (m.group(6) != null ? ":" + m.group(6) : "");
 		}
-		String time = m.group(4) + (m.group(5) != null ? ":" + m.group(5) : "")
-				+ (m.group(6) != null ? ":" + m.group(6) : "");
-		return date + "T" + time;
+		return isIsoTypedValueValid(out) ? out : null;
 	}
 	
 	public static boolean qualifierHasTime(String qualifier) {

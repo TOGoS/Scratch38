@@ -693,3 +693,23 @@ guess them. suborders/* + items/* compound families (24 rows) left unmapped
 as migration nudge per owner's "hold out for flat =type" call. ANOMALY:
 one =order entry carries `coat:` - StainedItems grammar leaking into
 Orders.tef; owner to look. 63 tests; vocab 223/undefined 0 across 5 tables.
+
+## 2026-12-03 - --flatten export + calendar-true timestamp typing (WebVOWL bug report) - Master Qwen
+
+Owner hit WebVOWL rejecting .nq ("NQuadsDocumentFormat cannot be cast to
+PrefixDocumentFormat" - OWL API wants prefix formats; TriG GRAPH blocks
+would ALSO fail its strict Turtle parser). Fixed: RdfExporter/`togetl
+export --flatten` merges named graphs into the default graph, deduplicated,
+producing strict Turtle. Validated all four artifacts parse with rdflib
+format=turtle (OWL-API stand-in) - /tmp/{bintypes,projects,orders,vocab}.flat.ttl.
+
+Validator output exposed a real stream bug my earlier regex-only timestamp
+branch had shipped: `2025-07-02T14, 2025-07-03T10` typed as xsd:dateTime,
+out-of-range days as xsd:date. Now: Identifiers.isIsoTypedValueValid gates
+ALL date typing via java.time (calendar-checked, hour-only allowed);
+isoDateTimeFromQualifier accepts partial precisions (2023 -> gYear,
+2023-11 -> gYearMonth) and validates full ones; ObservationParser types
+resultTime by precision via shared isoDatatype; pure-numeric qualifiers
+can no longer masquerade as sosa:Procedure individuals (letter required).
+status/2023-11 regressions covered in tests. 63 tests, streams revalidated
+zero bad typed dates.

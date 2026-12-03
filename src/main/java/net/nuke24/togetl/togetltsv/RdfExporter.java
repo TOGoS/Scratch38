@@ -40,6 +40,11 @@ public final class RdfExporter {
 	private final Writer out;
 	private final String format;
 	private final AliasTable aliases;
+	// true: dump every statement into the default graph (deduplicated) -
+	// strict Turtle/OWL-API consumers (e.g. WebVOWL) reject TriG GRAPH
+	// blocks; provenance stays in the source stream, the flattened export
+	// is for browsing/visualization (S36CR-36).
+	private final boolean flattenGraphs;
 	private final Map<String, List<Statement>> graphs = new LinkedHashMap<String, List<Statement>>();
 	private final List<String> graphOrder = new ArrayList<String>();
 	// TTL only: qname prefix -> namespace, collected as IRIs are used.
@@ -52,6 +57,10 @@ public final class RdfExporter {
 	private final Set<String> usedLabels = new LinkedHashSet<String>();
 	
 	public RdfExporter(Writer out, String format, AliasTable aliases) {
+		this(out, format, aliases, false);
+	}
+	
+	public RdfExporter(Writer out, String format, AliasTable aliases, boolean flattenGraphs) {
 		if (out == null) throw new IllegalArgumentException("out must not be null");
 		if (!NT.equals(format) && !NQ.equals(format) && !TTL.equals(format)) {
 			throw new IllegalArgumentException("Unsupported export format: " + format);
@@ -59,6 +68,7 @@ public final class RdfExporter {
 		this.out = out;
 		this.format = format;
 		this.aliases = aliases;
+		this.flattenGraphs = flattenGraphs;
 		for (String name : aliases.getAliases().keySet()) {
 			String base = stripTrailingSeparator(name);
 			String unique = sanitizePrefix(base);
@@ -148,6 +158,23 @@ public final class RdfExporter {
 	}
 	
 	public void finish() throws IOException {
+		if (flattenGraphs) {
+			List<Statement> merged = new ArrayList<Statement>();
+			Set<String> seen = new LinkedHashSet<String>();
+			for (String graph : graphOrder) {
+				for (Statement statement : graphs.get(graph)) {
+					if (seen.add(statement.getSubject().toString() + "\u0000"
+							+ statement.getPredicate().getValue() + "\u0000"
+							+ statement.getObject().toString())) {
+						merged.add(statement);
+					}
+				}
+			}
+			graphs.clear();
+			graphs.put("", merged);
+			graphOrder.clear();
+			graphOrder.add("");
+		}
 		if (TTL.equals(format)) {
 			// Pass 1: discover split-based prefixes so @prefix lines come first.
 			for (String graph : graphOrder) {

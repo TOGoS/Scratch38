@@ -26,6 +26,7 @@ public final class ExportCommand {
 	private final List<String> inputs = new ArrayList<String>();
 	private String output = "-";
 	private String format = RdfExporter.NQ;
+	private boolean flatten;
 	
 	private ExportCommand() {
 	}
@@ -85,6 +86,8 @@ public final class ExportCommand {
 				inputs.add(value != null ? value : next(args, ++i, key));
 			} else if ("--output".equals(key) || "-o".equals(key)) {
 				output = value != null ? value : next(args, ++i, key);
+			} else if ("--flatten".equals(key)) {
+				flatten = true;
 			} else if ("--format".equals(key)) {
 				format = value != null ? value : next(args, ++i, key);
 			} else if ("-".equals(arg)) {
@@ -114,7 +117,7 @@ public final class ExportCommand {
 	private int execute() throws IOException, TOGETLTSVParseFailure {
 		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 		Writer writer = new OutputStreamWriter(buffer, StandardCharsets.UTF_8);
-		RdfExporter exporter = new RdfExporter(writer, format, Namespaces.newAliasTable());
+		RdfExporter exporter = new RdfExporter(writer, format, Namespaces.newAliasTable(), flatten);
 		for (String spec : inputs) {
 			String text = "-".equals(spec)
 					? readAll(System.in)
@@ -165,7 +168,11 @@ public final class ExportCommand {
 		err.println("  --format=<nt|nq|ttl>   serialization (default: nq); ttl uses");
 		err.println("                         TriG named-graph syntax when needed");
 		err.println();
-		err.println("The source column becomes the named graph; locations are dropped");
+		err.println("  --flatten            merge all named graphs into the default graph");
+		err.println("                       (deduplicated) - for strict Turtle/OWL-API");
+		err.println("                       consumers like WebVOWL");
+		err.println("The source column becomes the named graph (unless --flatten);");
+		err.println("locations are dropped");
 		err.println("(not representable in RDF 1.1).");
 	}
 }

@@ -847,6 +847,19 @@ public final class TestMain {
 				"IRIs with PN_LOCAL-illegal chars stay absolute, extra '#' escaped: " + ttl3);
 		check(!ttl3.toString().contains("@prefix ns-039bb"),
 				"prefix declared only when a usable qname exists: " + ttl3);
+		
+		java.io.StringWriter flat = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RdfExporter e6 =
+				new net.nuke24.togetl.togetltsv.RdfExporter(flat, "ttl", Namespaces.newAliasTable(), true);
+		e6.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.at(2, 1),
+				IRI.of(PART), IRI.of(TOGETL + "count"), Literal.of("42", IRI.of(XSD + "integer"))));
+		e6.finish();
+		String flatText = flat.toString();
+		check(!flatText.contains("GRAPH"), "flatten emits no GRAPH blocks");
+		int qnameCount = flatText.split("togetl:count", -1).length - 1;
+		check(qnameCount == 1, "flatten deduplicates cross-graph duplicates: " + flatText);
 	}
 	
 	private static void testFileHeadersMatchLexer() throws Exception {
@@ -1379,6 +1392,12 @@ public final class TestMain {
 		check(has(statements, typoObs, Namespaces.RDF_TYPE,
 				Namespaces.SOSA_OBSERVATION.toString()),
 				"satus/ typo still mints observation");
+		check(has(statements, typoObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2023-11", Namespaces.XSD_GYEAR_MONTH).toString()),
+				"year-month qualifier types as gYearMonth, not date");
+		check(!has(statements, typoObs, Namespaces.SOSA_USED_PROCEDURE,
+				Namespaces.THINGIES_NS + "procedure:2023-11"),
+				"pure-numeric qualifier is never a procedure");
 		check(reportHas(report, "as-written-field", "project", "satus/2023-11"),
 				"satus typo reported");
 		// result: refOrPlain resolves a short name to an IRI quietly

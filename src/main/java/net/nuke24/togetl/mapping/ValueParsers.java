@@ -231,6 +231,17 @@ public final class ValueParsers {
 		}
 	}
 	
+	/** xsd datatype for an ISO value of any precision (year/gYearMonth/date/dateTime). */
+	static IRI isoDatatype(String iso) {
+		if (iso.matches("\\d{4}")) {
+			return Namespaces.XSD_GYEAR;
+		}
+		if (iso.matches("\\d{4}-\\d{2}")) {
+			return Namespaces.XSD_GYEAR_MONTH;
+		}
+		return iso.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE;
+	}
+	
 	private static final class PlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -463,8 +474,8 @@ public final class ValueParsers {
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
 				} else {
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(fixed));
-					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso,
-							iso.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE));
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+							Literal.of(iso, isoDatatype(iso)));
 				}
 				return;
 			}
@@ -484,9 +495,7 @@ public final class ValueParsers {
 			}
 			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
 			if (iso != null) {
-				IRI datatype = iso.indexOf('T') >= 0
-						? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE;
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, datatype));
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, isoDatatype(iso)));
 				// A date + trailing token (notes/2025-11-13-<variantId>) is a
 				// meaningful sub-scope, NOT a defect: resultTime records the
 				// date, the full qualifier stays in the deterministic IRI, and
@@ -495,7 +504,7 @@ public final class ValueParsers {
 				if (!iso.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
-			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$")) {
+			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
 				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));
 				context.emitRaw(IRI.of(proc), Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE);
@@ -511,14 +520,17 @@ public final class ValueParsers {
 		public void parse(ValueParserContext context) throws IOException {
 			String raw = context.getHeader().getValue().trim();
 			String value = stripAsides(context, raw);
-			if (value.matches("\\d{4}-\\d{2}-\\d{2}")) {
-				context.emit(Literal.of(value, Namespaces.XSD_DATE));
-			} else if (value.matches("\\d{4}-\\d{2}")) {
-				context.emit(Literal.of(value, Namespaces.XSD_GYEAR_MONTH));
-			} else if (value.matches("\\d{4}")) {
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			if (value.matches("\\d{4}") && Integer.parseInt(value) >= 1) {
 				context.emit(Literal.of(value, Namespaces.XSD_GYEAR));
-			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
-				context.emit(Literal.of(value, Namespaces.XSD_DATE_TIME));
+			} else if (Identifiers.isIsoTypedValueValid(value)) {
+				IRI datatype = value.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME
+						: value.length() == 7 ? Namespaces.XSD_GYEAR_MONTH
+								: Namespaces.XSD_DATE;
+				context.emit(Literal.of(value, datatype));
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));
