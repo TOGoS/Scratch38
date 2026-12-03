@@ -21,6 +21,30 @@ public final class OrgHeading {
 	private final List<OrgTimestamp> timestamps = new ArrayList<OrgTimestamp>();
 	private final List<OrgCheckbox> checkboxes = new ArrayList<OrgCheckbox>();
 	
+	private final List<String> contentLines = new ArrayList<String>();
+	private int firstContentLine;
+	private int lastContentLine;
+	
+	/** Body lines of this section: not headings, drawer properties,
+	 *  #+ directives, or table rows (S36CR-42: lossless harvest). */
+	public List<String> getContentLines() { return contentLines; }
+	public int getFirstContentLine() { return firstContentLine; }
+	public int getLastContentLine() { return lastContentLine; }
+	public String getContentText() {
+		StringBuilder sb = new StringBuilder();
+		for (String l : contentLines) {
+			if (sb.length() > 0) sb.append('\n');
+			sb.append(l);
+		}
+		if (sb.length() > 0) sb.append('\n');
+		return sb.toString();
+	}
+	public void addContentLine(int line, String text) {
+		if (contentLines.isEmpty()) firstContentLine = line;
+		lastContentLine = line;
+		contentLines.add(text);
+	}
+	
 	public OrgHeading(int level, String title, int line) {
 		this.level = level;
 		this.title = title;

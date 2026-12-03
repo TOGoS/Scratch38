@@ -21,6 +21,7 @@ public final class Dialects {
 	public static final String ORDERS = "orders";
 	public static final String STAINEDITEMS = "staineditems";
 	public static final String PLANTS = "plants";
+	public static final String GENERIC_ORG = "generic-org";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
@@ -45,6 +46,21 @@ public final class Dialects {
 		}
 		throw new IllegalArgumentException(
 				"Unknown dialect: " + name + " (expected one of " + NAMES + ")");
+	}
+	
+	/**
+	 * Org dialects (S36CR-42): separate registry; mapping-table dialects for
+	 * org will register here as they gain tables (e.g. 3DPrintingLog).
+	 */
+	public static net.nuke24.togetl.dialect.OrgDialect orgByName(String name) {
+		if (GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name)) {
+			return new GenericOrgDialect();
+		}
+		throw new IllegalArgumentException("Unknown org dialect: " + name);
+	}
+	
+	public static boolean isKnownOrg(String name) {
+		return GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name);
 	}
 	
 	/**
@@ -83,6 +99,7 @@ public final class Dialects {
 		INDIVIDUALS.put(ORDERS, "Orders");
 		INDIVIDUALS.put(STAINEDITEMS, "StainedItems");
 		INDIVIDUALS.put(PLANTS, "Plants");
+		INDIVIDUALS.put(GENERIC_ORG, "GenericOrg");
 	}
 	
 	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:BinTypes}. */

@@ -17,6 +17,7 @@ import net.nuke24.togetl.togetltsv.AliasTable;
 public final class Namespaces {
 	public static final String TOGETL_NS = "tag:nuke24.net,2026-11:togetl:";
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
+	public static final String ORG_NS = "tag:nuke24.net,2026-11:togetl:org:";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
 	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
 	public static final String PARTS3D_NS = "tag:nuke24.net,2026-11:3dparts:";
@@ -194,6 +195,7 @@ public final class Namespaces {
 		aliases.define("3dparts:", PARTS3D_NS);
 		aliases.define("wsitem:", WSITEM_NS);
 		aliases.define("tef:", TEF_NS);
+		aliases.define("org:", ORG_NS);
 		aliases.define("cc:", CC_NS);
 		aliases.define("dc:", DC_NS);
 		aliases.define("dcterms:", DCTERMS_NS);
@@ -227,5 +229,9 @@ public final class Namespaces {
 	
 	public static IRI tef(String localName) {
 		return IRI.of(TEF_NS + localName);
+	}
+	
+	public static IRI org(String localName) {
+		return IRI.of(ORG_NS + localName);
 	}
 }

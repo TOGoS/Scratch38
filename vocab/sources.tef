@@ -38,3 +38,7 @@ alias: tag:nuke24.net,2026-11:togetl:sources:StainedItems.tef
 =source tag:nuke24.net,2026-11:togetl:sources:Plants
 short-description: TOGoS's husbandry log - plants and pets (ProjectNotes2/2021/Plants.tef)
 alias: tag:nuke24.net,2026-11:togetl:sources:Plants.tef
+
+=source tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog
+short-description: TOGoS's 3D printing session log (ProjectNotes2/2023/3DPrinting/3DPrintingLog.org)
+alias: tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog.org

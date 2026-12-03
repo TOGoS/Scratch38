@@ -282,6 +282,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		}
 		
 		parseMarkers(currentHeading, line, lineNumber);
+		currentHeading.addContentLine(lineNumber, line);
 	}
 	
 	private void finish() {

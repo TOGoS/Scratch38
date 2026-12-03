@@ -245,8 +245,20 @@ itself; parse org natively to TOGETLTSV.
   config-input predicates (Z_OFFSET etc., NOT observations) vs measurements
   (measured -> sosa:Observation), S#### -> thingies:slicer:<kind>:<id>,
   spool/part refs -> wsitem:, x-git-object per S36CR-40 v2 grammar.
-- Register 3DPrintingLog in sources.tef; mint dialect individual
-  dialects:3DPrintingLog (add to Dialects.INDIVIDUALS + mapping table).
+- PHASE 1 DONE 2026-12-03: --format=org (auto by extension), generic-org
+  lossless dialect (headings/levels/customId/tags/props/body/tables/rows/
+  cells/planning/links/timestamps/checkboxes/directives -> togetl:org:),
+  #+TOGETL-FILE-ID/SOURCE-DIALECT header scan, org-diagnostic report kind.
+  Real 3DPrintingLog.org: 759 entries -> 260335 statements.
+- PHASE 2 NEXT: the 3DPrintingLog MAPPING dialect (drawers->prints: ids via
+  printsIri, Z_OFFSET-style keys as config-input predicates vs measured->
+  sosa:Observation, S#### -> thingies:slicer:*, p#### part refs -> wsitem:,
+  table-of-contents drawers). Source has 3 duplicate CUSTOM_IDs to fix
+  first: 2026-08-19T17:00-DB, 2026-08-24T17:01-DB, WSITEM-200844.
+- (done) Registered 3DPrintingLog in sources.tef.
+- TODO: register dialect individual Dialects.INDIVIDUALS 3dprintinglog->
+  "3DPrintingLog" when the mapping table lands; decide whether out/ builds
+  should include a curated org fixture.
 
 OPEN QUESTIONS for owner (asked, still unanswered - do not guess):
 1. JoeLog: OK to build entry-timestamp observation mechanism

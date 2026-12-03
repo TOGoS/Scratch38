@@ -1,0 +1,144 @@
+#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
+
+=namespace tag:nuke24.net,2026-11:togetl:org:
+short-description: structural terms for parsed Org-mode documents (S36CR-42)
+
+The generic Org dialect maps Emacs Org-mode structure (headings, drawers,
+tables, planning lines, checkboxes, links, timestamps, #+ directives) to
+these terms, mirroring how togetl:tef: describes TEF structure. Unlike the
+TEF case, no external spec owns these predicate names; Org's own
+vocabulary (headline, property drawer, affiliations, CUSTOM_ID...) is the
+inspiration. Structured extractions (links/timestamps/checkboxes) are also
+retained inside org:body verbatim text, so the harvest is lossless.
+
+=type tag:nuke24.net,2026-11:togetl:org:Heading
+short-description: an Org heading section (stars line + its body)
+
+=type tag:nuke24.net,2026-11:togetl:org:Table
+short-description: an Org table, optionally affiliated via #+NAME/#+CAPTION/#+LABEL
+
+=type tag:nuke24.net,2026-11:togetl:org:Row
+short-description: one row of an Org table
+
+=type tag:nuke24.net,2026-11:togetl:org:Cell
+short-description: one cell of an Org table row
+
+=type tag:nuke24.net,2026-11:togetl:org:Property
+short-description: a :KEY: value line inside a heading's :PROPERTIES: drawer
+
+=type tag:nuke24.net,2026-11:togetl:org:Directive
+short-description: a #+KEY: value affiliation line
+
+=type tag:nuke24.net,2026-11:togetl:org:Planning
+short-description: a SCHEDULED:/DEADLINE: line of a heading
+
+=type tag:nuke24.net,2026-11:togetl:org:Link
+short-description: a link ([[target][label]] etc.) found in heading structure
+
+=type tag:nuke24.net,2026-11:togetl:org:Timestamp
+short-description: an Org timestamp (<2024-01-02 Mon> etc.)
+
+=type tag:nuke24.net,2026-11:togetl:org:Checkbox
+short-description: a TODO checkbox [ ] / [X] state marker
+
+=attribute tag:nuke24.net,2026-11:togetl:org:level
+short-description: heading star count (xsd:integer)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:title
+short-description: heading text after TODO keyword, priority cookie, and tags
+
+=attribute tag:nuke24.net,2026-11:togetl:org:body
+short-description: the section's non-structural text, verbatim (media type text/org)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:todoKeyword
+short-description: the TODO/DOCONE keyword of a heading
+
+=attribute tag:nuke24.net,2026-11:togetl:org:priority
+short-description: the [#A] style priority cookie
+
+=attribute tag:nuke24.net,2026-11:togetl:org:customId
+short-description: the CUSTOM_ID property value (link target anchor)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:tag
+short-description: one :tags: value (repeated)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:subHeading
+short-description: a directly nested child heading
+
+=attribute tag:nuke24.net,2026-11:togetl:org:topHeading
+short-description: a level-1 heading of the document (org:hasHeading convention)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasHeading
+short-description: document (or parent heading) links to a heading
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasTable
+short-description: heading (or document) contains a table
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasProperty
+short-description: heading has a drawer property node
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasPlanning
+short-description: heading has a planning line node
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasLink
+short-description: heading contains a link
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasTimestamp
+short-description: heading contains a timestamp
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasCheckbox
+short-description: heading contains a checkbox
+
+=attribute tag:nuke24.net,2026-11:togetl:org:hasDirective
+short-description: document or heading has a #+ directive node
+
+=attribute tag:nuke24.net,2026-11:togetl:org:name
+short-description: the key/name of a property, directive, or #+NAME of a table
+
+=attribute tag:nuke24.net,2026-11:togetl:org:value
+short-description: the value text of a property or directive
+
+=attribute tag:nuke24.net,2026-11:togetl:org:caption
+short-description: table #+CAPTION text
+
+=attribute tag:nuke24.net,2026-11:togetl:org:label
+short-description: table #+LABEL text
+
+=attribute tag:nuke24.net,2026-11:togetl:org:attribute
+short-description: one ATTR_* table attribute (repeated)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:formula
+short-description: one TBLFM formula line
+
+=attribute tag:nuke24.net,2026-11:togetl:org:row
+short-description: a row of a table
+
+=attribute tag:nuke24.net,2026-11:togetl:org:cell
+short-description: a cell of a row
+
+=attribute tag:nuke24.net,2026-11:togetl:org:index
+short-description: 0-based position within a row or column count context
+
+=attribute tag:nuke24.net,2026-11:togetl:org:separator
+short-description: true for table separator rows (|---|)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:text
+short-description: the raw text of a timestamp or checkbox
+
+=attribute tag:nuke24.net,2026-11:togetl:org:keyword
+short-description: the keyword of a planning line (SCHEDULED/DEADLINE)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:timestamp
+short-description: the timestamp of a planning line
+
+=attribute tag:nuke24.net,2026-11:togetl:org:target
+short-description: link target
+
+=attribute tag:nuke24.net,2026-11:togetl:org:linkLabel
+short-description: link display label
+
+=attribute tag:nuke24.net,2026-11:togetl:org:state
+short-description: checkbox state (space, X, etc.)
+
+=attribute tag:nuke24.net,2026-11:togetl:org:heading
+short-description: the heading a table/directive is affiliated with
