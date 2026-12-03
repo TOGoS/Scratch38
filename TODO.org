@@ -116,7 +116,10 @@ branch), pending owner read-through of the SOSA section:
   individuals, kit, distinguishingCharacteristic, etc.
 - general: family: add rdfs:subPropertyOf bridges (general:title ->
   dcterms:title etc.) as the first step of the domain.tef "replace with
-  Dublin Core eventually" plan.
+  Dublin Core eventually" plan.  REVIEW-STAR: general:source (predicate)
+  now sits a grep apart from togetl:sources: (individual dir, S36CR-34
+  round 10) and togetl:sourceFile; candidate to fold into dcterms:source
+  during the census review pass.
 - Observation node identity: deterministic togetl:observation:<hash> minting
   (author-named events keep WSEVENT OIDs).
 Decisions 2026-12-02 with owner: work: umbrella yes; canonical URIs yes;

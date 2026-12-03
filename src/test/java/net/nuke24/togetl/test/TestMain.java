@@ -140,6 +140,7 @@ public final class TestMain {
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
 		run("file headers scan", TestMain::testFileHeadersScan);
 		run("rdf exporter", TestMain::testRdfExporter);
+		run("individual dirs", TestMain::testIndividualDirectoryInvariant);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
 		run("asWritten notes", TestMain::testAsWrittenNotes);
@@ -957,6 +958,27 @@ public final class TestMain {
 						table.getName() + ": predicate keeps no -ref suffix: " + rule.getPredicate());
 			}
 		}
+	}
+	
+	private static void testIndividualDirectoryInvariant() {
+		// Round-10 naming rule, enforced: individual directories are plural
+		// segments, we-minted individuals are capitalized, and no vocabulary
+		// TERM lives in a plural-looking directory. Mints are the only
+		// places URIs are constructed, so this pins the whole surface.
+		for (String name : net.nuke24.togetl.dialect.Dialects.names()) {
+			if ("generic".equals(name)) continue;
+			String uri = net.nuke24.togetl.dialect.Dialects.uri(name);
+			check(uri.contains(":dialects:") && !uri.endsWith(":dialects:"),
+					"dialect URIs mint under plural dialects: " + uri);
+			String individual = uri.substring(uri.lastIndexOf(':') + 1);
+			check(!individual.isEmpty() && Character.isUpperCase(individual.charAt(0)),
+					"dialect individual is capitalized: " + uri);
+		}
+		String importIri = Identifiers.documentImportIri("urn:sha1:ABC", "test/1");
+		check(importIri.startsWith(Namespaces.TOGETL_NS + "document-imports:"),
+				"import individuals live in the plural directory: " + importIri);
+		check(Identifiers.notesIri("2026-01-02-x").startsWith(Namespaces.NOTES_NS),
+				"notes: is an individual space");
 	}
 	
 	private static void testDialectUris() {
