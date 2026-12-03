@@ -141,6 +141,9 @@ short-description: the ending of an activity
 =attribute http://purl.org/dc/terms/title
 short-description: a name given to the resource
 
+=attribute http://purl.org/dc/terms/alternative
+short-description: an alternative name for the resource (used where `title` is already taken or differs)
+
 =attribute http://purl.org/dc/terms/description
 short-description: an account of the resource
 

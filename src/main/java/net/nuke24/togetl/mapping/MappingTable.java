@@ -204,13 +204,19 @@ public final class MappingTable {
 			throw new IllegalArgumentException(
 					"unknown valueParser: " + valueParser + " (known: " + ValueParsers.names() + ")");
 		}
+		String parent = parseParent(note, aliases);
+		if (parent != null && parent.equals(aliases.expand(predicate))) {
+			throw new IllegalArgumentException(
+					"parent= must differ from the row predicate: " + predicate);
+		}
 		FieldRule rule = new FieldRule(
 				entryType,
 				header,
 				aliases.expand(predicate),
 				valueParser,
 				cardinality,
-				parseAsWritten(note));
+				parseNoteValue(note, "asWritten="),
+				parent);
 		if ("*".equals(entryType)) {
 			table.wildcardFieldRules.put(header, rule);
 		} else {
@@ -219,10 +225,33 @@ public final class MappingTable {
 	}
 	
 	private static String parseAsWritten(String note) {
-		if (note.startsWith("asWritten=")) {
-			return note.substring("asWritten=".length());
+		return parseNoteValue(note, "asWritten=");
+	}
+	
+	/** Whitespace-separated key= tokens in the note column (S36CR-34). */
+	private static String parseNoteValue(String note, String key) {
+		for (String token : note.split("\\s+")) {
+			if (token.startsWith(key)) {
+				return token.substring(key.length());
+			}
 		}
 		return null;
+	}
+	
+	private static String parseParent(String note, AliasTable aliases) {
+		String raw = parseNoteValue(note, "parent=");
+		if (raw == null) {
+			return null;
+		}
+		String expanded = aliases.expand(raw);
+		if (!MappingTable.isAbsoluteIri(expanded)) {
+			throw new IllegalArgumentException("parent= must resolve to an absolute IRI: " + raw);
+		}
+		return expanded;
+	}
+	
+	static boolean isAbsoluteIri(String value) {
+		return value.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*");
 	}
 	
 	private static Path resolve(String nameOrPath) {

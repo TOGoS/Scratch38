@@ -213,6 +213,23 @@ short-description: year the product was discontinued (prose until dcterms:date s
 =attribute tag:nuke24.net,2026-11:work:upc
 short-description: Universal Product Code; also emitted as dcterms:identifier
 
+=attribute tag:nuke24.net,2026-11:work:photo
+short-description: a photographic depiction; also emitted as the broader foaf:depiction (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:listedVolume
+short-description: the vendor-listed volume of a container; also emitted as work:volume (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:similarTo
+short-description: a comparable item; also emitted as general:seeAlso (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:stacksOnLidOf
+short-description: this bin nests/stable-stacks on top of the LID of the referenced bin
+ A WSTYPE denotes a bin+lid pair (known data flaw); the split into bin/lid
+ pair IDs + "lid snaps onto bin" is a future model (S36CR-34 note).
+
+=attribute tag:nuke24.net,2026-11:work:nestsInside
+short-description: this bin fits inside the referenced bin when the latter has no lid
+
 =attribute tag:nuke24.net,2026-11:work:steriliteProductId
 short-description: Sterilite's own product number; also emitted as dcterms:identifier
 

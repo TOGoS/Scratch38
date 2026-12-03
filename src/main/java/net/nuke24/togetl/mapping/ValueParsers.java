@@ -54,7 +54,6 @@ public final class ValueParsers {
 		PARSERS.put("partRef", new PartRefParser());
 		PARSERS.put("number", new NumberParser());
 		PARSERS.put("quantity", new QuantityParser());
-		PARSERS.put("identifier", new IdentifierParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -202,8 +201,26 @@ public final class ValueParsers {
 		}
 		if (isAcceptableIri(fixed)) {
 			context.emit(IRI.of(fixed));
-		} else {
+			return;
+		}
+		try {
 			context.emit(IRI.of(Identifiers.shortNameToUri(fixed)));
+		} catch (IllegalArgumentException unresolved) {
+			// Trailing annotation ("WSTYPE-4007 lid"): resolve the leading
+			// reference token, keep the full as-written for provenance, and
+			// report so the source gets cleaned up. (Header renames to
+			// stacks-on-lid-of / nests-inside make the annotation redundant;
+			// this stays as the general tolerance for reference fields.)
+			String[] tokens = fixed.split("\\s+", 2);
+			try {
+				context.emit(IRI.of(Identifiers.shortNameToUri(tokens[0])));
+			} catch (IllegalArgumentException stillUnresolved) {
+				context.report(ImportReport.UNPARSED_VALUE);
+				context.emit(Literal.of(fixed));
+				return;
+			}
+			context.report(ImportReport.UNPARSED_VALUE);
+			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
 		}
 	}
 	
@@ -330,31 +347,6 @@ public final class ValueParsers {
 				return;
 			}
 			context.emit(Literal.of(value, Namespaces.TOGETL_QUANTITY));
-		}
-	}
-	
-	/**
-	 * A scheme-specific identifier (UPC, model number, vendor product id):
-	 * emits the value for the rule's own predicate AND for the generic
-	 * dcterms:identifier parent, so "all identifiers of X" and "the UPC of X"
-	 * are both plain graph patterns without a reasoner or subPropertyOf
-	 * support. The scheme-vs-parent distinction lives in the vocab files
-	 * (S36CR-34 census).
-	 */
-	private static final class IdentifierParser implements ValueParser {
-		@Override
-		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim();
-			if (value.isEmpty()) {
-				context.report(ImportReport.EMPTY_VALUE);
-				return;
-			}
-			Literal literal = Literal.of(value);
-			context.emit(literal);
-			if (!Namespaces.DCTERMS_IDENTIFIER.toString()
-					.equals(context.getRule().getPredicate())) {
-				context.emitRaw(context.getSubject(), Namespaces.DCTERMS_IDENTIFIER, literal);
-			}
 		}
 	}
 	

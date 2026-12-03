@@ -269,6 +269,21 @@ public final class MappingTEFDialect implements TEFDialect {
 					context.getEntryType(),
 					context.getRule().getHeader(),
 					context.getLocation());
+			// rdfs:subPropertyOf-style parent (parent= note): emit the same
+			// value under the broader predicate so generic queries
+			// ("all identifiers", "all volumes", "all depictions") match
+			// without a reasoner. Not conflict-tracked (a child predicate is
+			// 1-cardinality but its parent legitimately aggregates many).
+			String parent = context.getRule().getParent();
+			if (parent != null) {
+				DialectSupport.emit(
+						context.getSource(),
+						out,
+						context.getLocation(),
+						context.getSubject(),
+						IRI.of(parent),
+						object);
+			}
 		}
 	}
 }

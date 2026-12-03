@@ -489,3 +489,32 @@ vocab report undefined 0 / proposed 0 / duplicate 0 across 170 terms,
 
 Docs: available-ids.org + Projects.tef + README.org 44848 typos fixed by
 owner (all docs clean; rewriter now guard-only).
+
+## 2026-12-02 - parent= note mechanism + semantic-conflation fixes from owner review - Master Qwen
+
+Owner caught that three bintypes asWritten merges asserted same-concept
+where the corpus has distinct concepts. Fixed + generalized:
+
+- NEW mapping-table note: `parent=<iri>` - rdfs:subPropertyOf-style dual
+  emission (child predicate AND broader parent per value), so "all
+  identifiers / depictions / volumes" are plain graph patterns without a
+  reasoner. Replaced the one-off identifier parser (removed).
+  Note column is now whitespace-separated key= tokens (asWritten= parent=).
+- photo-ref -> work:photo parent=foaf:depiction (a photo is a kind of
+  depiction, not a spelling variant of image-ref).
+- listed-volume -> work:listedVolume parent=work:volume (listed != actual).
+- short-description -> dcterms:alternative (intentional term, not a
+  misspelled title). similar-to -> work:similarTo parent=general:seeAlso.
+- True typos keep asWritten: protuct-ref, and stacks-on (see below).
+- Owner's header-rename plan for the bin/lid pairing flaw: `stacks-on-lid-of`
+  (A fits on B's lid) and `nests-inside` (A fits in open B). Both rows are
+  pre-wired to work:stacksOnLidOf / work:nestsInside; the legacy `stacks-on:`
+  header maps to stacksOnLidOf with an asWritten nudge to rename.
+- emitPartRef tolerance: trailing annotations ("WSTYPE-4007 lid") resolve the
+  leading reference token, keep full value as togetl:asWritten, and report
+  unparsed-value (=> exit 2 until the docs move to the new headers).
+- vocab: dcterms:alternative in external.tef; work:photo, work:listedVolume,
+  work:similarTo, work:stacksOnLidOf, work:nestsInside in domain.tef (with
+  the known bin+lid shared-ID flaw noted for the future pair-formula).
+Real import: dual emissions verified; report shows exactly 2 as-written
+fields (protuct-ref, stacks-on). 59 tests.

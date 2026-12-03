@@ -10,6 +10,11 @@ public final class FieldRule {
 	private final String valueParser;
 	private final String cardinality;
 	private final String asWritten;
+	// Absolute IRI of a broader predicate (rdfs:subPropertyOf-style parent)
+	// whose statements are ALSO emitted for each value, so generic queries
+	// ("all identifiers", "all depictions", "all volumes") work without a
+	// reasoner. Null when the row has no parent= note.
+	private final String parent;
 	
 	FieldRule(
 			String entryType,
@@ -17,7 +22,8 @@ public final class FieldRule {
 			String predicate,
 			String valueParser,
 			String cardinality,
-			String asWritten
+			String asWritten,
+			String parent
 	) {
 		this.entryType = entryType;
 		this.header = header;
@@ -25,6 +31,7 @@ public final class FieldRule {
 		this.valueParser = valueParser;
 		this.cardinality = cardinality;
 		this.asWritten = asWritten;
+		this.parent = parent;
 	}
 	
 	public String getEntryType() {
@@ -49,5 +56,9 @@ public final class FieldRule {
 	
 	public String getAsWritten() {
 		return asWritten;
+	}
+	
+	public String getParent() {
+		return parent;
 	}
 }

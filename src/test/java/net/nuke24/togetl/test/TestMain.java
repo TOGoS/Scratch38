@@ -1225,10 +1225,12 @@ public final class TestMain {
 				"=type WSTYPE-4001\n"
 				+ "title: Large Menards Bin / Tough Box\n"
 				+ "volume: 27 gallon\n"
+				+ "listed-volume: 28 gallon\n"
 				+ "photo-ref: urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
 				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY\n"
 				+ "upc: 0 73140 64268 4\n"
 				+ "similar-to: WSTYPE-4016\n"
+				+ "stacks-on: WSTYPE-4007 lid\n"
 				+ "height/without-lid: 13 in\n"
 				+ "\nInset is 15+1/2 wide.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -1238,6 +1240,8 @@ public final class TestMain {
 				"bintypes", MappingTable.load("bintypes"));
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String bin = Namespaces.WSITEM_NS + "4001";
+		String photo = "urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
+				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY";
 		
 		check(has(statements, bin, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "BinType").toString()),
@@ -1250,20 +1254,51 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
 				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
 				"volume is a compact quantity literal");
+		// parent= dual emission: listed-volume is BOTH work:listedVolume and
+		// (broader) work:volume, so "all volumes" matches without a reasoner.
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "listedVolume"),
+				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"listed-volume keeps its own predicate");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"listed-volume dual-emits as parent work:volume");
+		check(!has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "alternative"),
+				Literal.of("Large Menards Bin / Tough Box").toString()),
+				"dcterms:alternative not reused for title");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"), photo),
+				"photo-ref dual-emits as parent foaf:depiction");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "photo"), photo),
+				"photo-ref keeps its own work:photo");
 		check(has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
 				Literal.of("0 73140 64268 4").toString()),
-				"identifier parser also emits generic dcterms:identifier");
-		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"),
-				"urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
-				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY"),
-				"photo-ref canonicalized to foaf:depiction");
+				"upc dual-emits as parent dcterms:identifier");
 		check(has(statements, bin, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "4016"),
-				"similar-to resolves like a part ref");
-		check(reportHas(report, "as-written-field", "type", "photo-ref"),
-				"synonym route warns");
+				"similar-to dual-emits as parent general:seeAlso");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"),
+				Namespaces.WSITEM_NS + "4016"),
+				"similar-to keeps its own predicate");
+		// Trailing-annotation tolerance: "WSTYPE-4007 lid" resolves the leading
+		// reference, keeps the full string as asWritten, and reports.
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "stacksOnLidOf"),
+				Namespaces.WSITEM_NS + "4007"),
+				"stacks-on reference resolves past trailing 'lid'");
+		check(has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("WSTYPE-4007 lid").toString()),
+				"trailing annotation preserved as asWritten");
+		check(reportHas(report, "unparsed-value", "type", "stacks-on"),
+				"trailing annotation reported");
 		check(reportHas(report, "unmapped-field", "type", "height/without-lid"),
 				"qualified header left to the sosa slice");
+		// photo-ref is now a parent= synonym, not an asWritten merge.
+		check(!reportHas(report, "as-written-field", "type", "photo-ref"),
+				"photo-ref no longer flagged as a spelling variant");
 	}
 	
 	private static void testPartsMapping() throws Exception {
