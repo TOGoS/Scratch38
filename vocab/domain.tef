@@ -305,3 +305,6 @@ short-description: an edge exists between these; the specific predicate is TBD -
 
 =attribute tag:nuke24.net,2026-11:work:designFile
 short-description: the design file (drawing/model) backing a project, kept as a file reference
+
+=attribute tag:nuke24.net,2026-11:work:context
+short-description: free-form setting/association of a project ("Marvin House"); literal by owner decision

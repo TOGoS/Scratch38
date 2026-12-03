@@ -654,3 +654,20 @@ Remaining Projects report (13 rows, honest): 3 unmapped single fields
 (context/ideated/todo - owner to name), asWritten nudges (tags 31,
 created-asides 5, satus, short-desription, photo-picgrid-ref), 1 title
 conflict, 2 bad doc-ref IRIs, 3 unparsed refs. 62 tests.
+
+## 2026-12-03 - Owner field-calls batch: ignore parser, value=/ideated, work:context + Plants non-finding - Master Qwen
+
+- Variants: owner chose flat `=type` list only; compound variant/* parser stays
+  unbuilt (nothing was written for it - correct call).
+- `todo:` -> new `ignore` no-op parser with reserved sink predicate
+  togetl:ignored (declared, never emitted - guards stay honest).
+- `ideated: <date>` -> observation row with new `value=` note token: fixed
+  result "conceived" + date parsed FROM THE VALUE as resultTime (asides
+  stripped via stripAsides, raw kept asWritten).
+- `context: Marvin House` -> work:context free-form literal.
+- Non-finding: Plants.tef (and all of ProjectNotes2) contains NO login or
+  credential headers - my earlier "Plants' logins" summary line was wrong;
+  corrected in the record.
+Real Projects import: 51 unmapped occurrences are ALL as-written nudges
+(tags 31/36, created asides...); 330+ entries fully covered otherwise.
+62 tests.

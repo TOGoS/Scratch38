@@ -245,7 +245,8 @@ public final class MappingTable {
 				cardinality,
 				parseNoteValue(note, "asWritten="),
 				parent,
-				parseNoteValue(note, "result="));
+				parseNoteValue(note, "result="),
+				parseNoteValue(note, "value="));
 		if ("*".equals(entryType)) {
 			table.wildcardFieldRules.put(header, rule);
 		} else {

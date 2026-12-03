@@ -56,6 +56,7 @@ public final class ValueParsers {
 		PARSERS.put("quantity", new QuantityParser());
 		PARSERS.put("observation", new ObservationParser());
 		PARSERS.put("refOrPlain", new RefOrPlainParser());
+		PARSERS.put("ignore", new IgnoreParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -344,6 +345,29 @@ public final class ValueParsers {
 	 * (S36CR-30). Empty values report like other parsers instead of typing
 	 * an empty quantity.
 	 */
+	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
+	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
+		String value = referenceValue(raw).trim();
+		boolean cut = !value.equals(raw);
+		int paren = value.indexOf(" (");
+		if (paren > 0 && value.endsWith(")")) {
+			value = value.substring(0, paren).trim();
+			cut = true;
+		}
+		if (cut) {
+			context.report(ImportReport.AS_WRITTEN_FIELD);
+			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+		}
+		return value;
+	}
+	
+	/** Silent drop (owner: "ignore the shit out of" certain fields): no statements, no report. */
+	private static final class IgnoreParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+		}
+	}
+	
 	private static final class QuantityParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -423,6 +447,22 @@ public final class ValueParsers {
 			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
 			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
 			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
+			String fixed = context.getRule().getFixedResult();
+			if (fixed != null) {
+				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
+				// the claim is the row's value= token (status "conceived").
+				String dateValue = stripAsides(context, value);
+				String iso = dateValue == null ? null : Identifiers.isoDateTimeFromQualifier(dateValue);
+				if (iso == null) {
+					context.report(ImportReport.UNPARSED_VALUE);
+					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
+				} else {
+					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(fixed));
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso,
+							iso.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE));
+				}
+				return;
+			}
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 			} else {

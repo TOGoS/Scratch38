@@ -4,7 +4,8 @@
 # 142 `status/DATE:` dated claims (plus a lone `satus/` typo, kept as an
 # asWritten nudge). `stat/...` headers are MQTT topics inside #+begin_src
 # blocks and are intentionally NOT mapped (not a status synonym!).
-# `=available-ids` blocks are editing scaffolding: skip=, invisible.
+# `=available-ids` blocks are editing scaffolding: skip=, invisible. `todo:`
+# is ignored the same way (owner); `ideated: <date>` == `status/<date>: conceived`.
 #
 # subtask-of/member-of point child->parent, so they carry the specific
 # work: predicate AND dual-emit the generic dcterms:isPartOf (parent=).
@@ -31,6 +32,9 @@ field	*	short-desription	dcterms:alternative	plain	?	asWritten=short-desription
 field	*	photo-picgrid-ref	work:photo	fileRef	*	asWritten=photo-picgrid-ref
 field	*	design-ref	work:designFile	fileRef	*
 field	*	date	dcterms:date	timestamp	?
+field	*	ideated	work:status	observation	*	value=conceived
+field	*	context	work:context	plain	?
+field	*	todo	togetl:ignored	ignore	*
 field	*	created	dcterms:created	timestamp	?
 field	*	status	work:status	plain	*
 field	*	status/*	work:status	observation	*	result=plain

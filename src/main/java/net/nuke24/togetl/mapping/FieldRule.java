@@ -10,6 +10,9 @@ public final class FieldRule {
 	private final String valueParser;
 	private final String cardinality;
 	private final String asWritten;
+	// note "value=<literal>": fixed statement value, used by observation rows
+	// whose header text encodes the claim (ideated -> status "conceived").
+	private final String fixedResult;
 	// Absolute IRI of a broader predicate (rdfs:subPropertyOf-style parent)
 	// whose statements are ALSO emitted for each value, so generic queries
 	// ("all identifiers", "all depictions", "all volumes") work without a
@@ -28,7 +31,8 @@ public final class FieldRule {
 			String cardinality,
 			String asWritten,
 			String parent,
-			String resultParser
+			String resultParser,
+			String fixedResult
 	) {
 		this.entryType = entryType;
 		this.header = header;
@@ -38,6 +42,11 @@ public final class FieldRule {
 		this.asWritten = asWritten;
 		this.parent = parent;
 		this.resultParser = resultParser;
+		this.fixedResult = fixedResult;
+	}
+	
+	public String getFixedResult() {
+		return fixedResult;
 	}
 	
 	public String getEntryType() {

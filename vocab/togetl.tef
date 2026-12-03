@@ -97,3 +97,6 @@ For use when talking about the source resource itself (e.g. a file or a
 TEF entry), not about mapped domain subjects. A mapped dialect translates
 a TEF entry's `tef:content-type` header into the media type of the entry
 body's literal, which a data: URI can carry natively (S36CR-18).
+
+=attribute tag:nuke24.net,2026-11:togetl:ignored
+short-description: reserved sink predicate for ignore-parser rows; never actually emitted, exists so mapping guards stay honest

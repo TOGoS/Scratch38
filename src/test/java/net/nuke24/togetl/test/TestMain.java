@@ -1267,6 +1267,9 @@ public final class TestMain {
 				+ "status/2024-10-05: done\n"
 				+ "satus/2023-11: in-progress\n"
 				+ "result: WSITEM-100874\n"
+				+ "ideated: 2022-06-03 (work on parts started sooner)\n"
+				+ "context: Marvin House\n"
+				+ "todo: link to photos\n"
 				+ "related-to: WSPROJECT-200365\n"
 				+ "tags: bed, madison\n"
 				+ "\n"
@@ -1351,6 +1354,26 @@ public final class TestMain {
 				"available-ids not reported as unmapped");
 		check(!reportHas(report, "unmapped-field", "available-ids", "oid-prefix"),
 				"available-ids fields not reported");
+		// owner field calls: ideated == status/DATE:conceived; context literal;
+		// todo silently ignored (no statements, no report rows)
+		String ideatedObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"", "2022-06-03 (work on parts started sooner)");
+		check(has(statements, ideatedObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Literal.of("conceived").toString()),
+				"ideated becomes status observation with value=conceived");
+		check(has(statements, ideatedObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2022-06-03", Namespaces.XSD_DATE).toString()),
+				"ideated date-from-value becomes resultTime");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "context"),
+				Literal.of("Marvin House").toString()),
+				"context is a free-form literal field");
+		check(!reportHas(report, "unmapped-field", "project", "todo"),
+				"todo ignored silently");
+		for (Statement statement : statements) {
+			check(!statement.getPredicate().equals(Namespaces.togetl("ignored")),
+					"togetl:ignored never appears in output");
+		}
 	}
 	
 	private static void testBintypesMapping() throws Exception {
