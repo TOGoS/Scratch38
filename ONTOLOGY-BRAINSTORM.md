@@ -538,3 +538,31 @@ fuzzy-suggester in MappingTable.
    event class? (=log entries have timestamp ids in 3 files; narration exists
    in 3DPData+Plants.)
 8. `=available-ids` blocks: model as vocabulary-relevant data or ignore?
+
+---
+
+# Owner rulings 2026-12-02 (round 2)
+
+1. **`work:` umbrella approved** for terms still under discussion; fine-grained
+   organization lives in classes, not prefixes. Class local-names are
+   PascalCase (`work:CoatApplication`); property local-names keep the existing
+   lowerCamelCase convention (`work:appliedTo`).
+2. **Canonical standard URIs, no proxies**: `dcterms:`, `foaf:`, `skos:`,
+   `sosa:`, `ssn:`, `prov:` (as needed) enter `vocab/external.tef` under their
+   published IRIs; the alias table carries ergonomics.
+3. **Observation nodes are hash-minted**, not allocated: deterministic
+   `tag:nuke24.net,2026-11:togetl:observation:<shortSha256(feature, property,
+   time, rawSpan)>` so re-imports are idempotent with zero bookkeeping.
+   Author-named events (`=coat-application WSEVENT-300429`) keep their OIDs.
+4. **Keywords ≠ `dcterms:subject`.** Owner's keywords are retrieval strings
+   ("strings you might search for"), while subject is aboutness. Mapping:
+   `tags:`/`keywords:`/`tag:` (synonym trio in Parts/Projects/StainedItems)
+   → **`skos:keyword`** (alt: `schema:keywords`); aboutness
+   (log `subject:`/`object:`) stays `foaf:isPrimaryTopicOf` (or weak
+   `dcterms:subject` where "a topic among others" fits better than "primary").
+
+## TODO filed
+
+Findings implemented/tracked as **S36CR-34** (see TODO.org): external-terms
+census + `work:` delta + qualified-header→SOSA emission design, awaiting owner
+read-through of the SOSA section (§3 of this doc).

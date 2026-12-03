@@ -85,3 +85,40 @@ vendored `net.nuke24.togetl.ducer` package is gone. Maven now compiles
 (pom.xml), `make` drives and verifies-but-does-not-provision the toolchain
 (SETUP.md), and `.toolchain`/`java-env.sh`/`get-jdk.sh` are retired. Demo
 artifacts byte-identical across both build systems.
+
+** TODO S36CR-34 - Adopt existing standard terms instead of inventing where possible
+
+Findings from S36CR-30 corpus analysis (ONTOLOGY-BRAINSTORM.md on that
+branch), pending owner read-through of the SOSA section:
+
+- Borrow, don't mint (canonical URIs in vocab/external.tef + alias table):
+  - foaf:isPrimaryTopicOf / primaryTopic  -> log `subject:`/`object:` headers
+  - dcterms:created/modified/date         -> created:/date:/dated headers
+  - dcterms:identifier + rdfs:subPropertyOf scheme children
+                                          -> upc/model-number/*-order-id/
+                                             microchip-number/zigbee-id family
+  - dcterms:replaces/isReplacedBy         -> obsoleted-by (retire general: term?)
+  - skos:keyword                          -> tags:/keywords:/tag: (NOT
+                                            dcterms:subject: that's aboutness)
+  - skos:broader/narrower vs dcterms:hasPart/isPartOf
+                                          -> split current general:isMemberOf
+                                             into classification vs composition
+  - sosa:Observation family               -> all `key/<date>:` qualified
+                                             headers, measurements, JoeLog,
+                                             plog drawer keys
+  - prov:Activity (used/wasGeneratedBy)   -> deliberate doings: coat
+                                             applications, print events,
+                                             plant operations
+- Surviving `work:`-family terms (PascalCase classes / lowerCamel props):
+  finishing specifics not in any standard, acquisition, status property
+  individuals, kit, distinguishingCharacteristic, etc.
+- general: family: add rdfs:subPropertyOf bridges (general:title ->
+  dcterms:title etc.) as the first step of the domain.tef "replace with
+  Dublin Core eventually" plan.
+- Observation node identity: deterministic togetl:observation:<hash> minting
+  (author-named events keep WSEVENT OIDs).
+Decisions 2026-12-02 with owner: work: umbrella yes; canonical URIs yes;
+hash-minted observations yes; skos:keyword for tags.
+
+Blocked on: owner reviewing SOSA fit (§3) and approving the term list before
+anything lands in vocab/ or mappings/.
