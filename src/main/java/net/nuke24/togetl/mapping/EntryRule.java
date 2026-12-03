@@ -12,12 +12,42 @@ public final class EntryRule {
 	private final String subjectTemplate;
 	private final String typeIri;
 	private final String asWritten;
+	// note "skip": deliberately emit nothing for this entry type and do NOT
+	// report it (S36CR-34 round 13: owner wants `=available-ids` blocks and
+	// similar editing scaffolding ignored entirely, not surfaced as noise).
+	private final boolean skip;
 	
-	EntryRule(String entryType, String subjectTemplate, String typeIri, String asWritten) {
+	EntryRule(String entryType, String subjectTemplate, String typeIri, String asWritten, boolean skip) {
 		this.entryType = entryType;
 		this.subjectTemplate = subjectTemplate;
 		this.typeIri = typeIri;
 		this.asWritten = asWritten;
+		this.skip = skip;
+	}
+	
+	public boolean isSkip() {
+		return skip;
+	}
+	
+	/**
+	 * Splits the `&lt;id&gt; - &lt;title&gt;` inline idiom: returns
+	 * {id, title} when the value has a " - " separator, else null. The caller
+	 * is responsible for checking the pieces are well-formed.
+	 */
+	public static String[] splitInlineTitle(String value) {
+		if (value == null) {
+			return null;
+		}
+		int cut = value.indexOf(" - ");
+		if (cut <= 0) {
+			return null;
+		}
+		String head = value.substring(0, cut).trim();
+		String tail = value.substring(cut + 3).trim();
+		if (head.isEmpty() || tail.isEmpty()) {
+			return null;
+		}
+		return new String[] { head, tail };
 	}
 	
 	public String getEntryType() {
@@ -68,7 +98,18 @@ public final class EntryRule {
 			try {
 				result = result.replace("${fullUri}", Identifiers.shortNameToUri(value));
 			} catch (IllegalArgumentException e) {
-				return null;
+				// Inline-title idiom: `=project WSPROJECT-200279 - some title`
+				// (Projects.tef). Resolve the leading id; mapEntry surfaces the
+				// trailing text as dcterms:title.
+				String[] split = splitInlineTitle(value);
+				if (split == null) {
+					return null;
+				}
+				try {
+					result = result.replace("${fullUri}", Identifiers.shortNameToUri(split[0]));
+				} catch (IllegalArgumentException stillBad) {
+					return null;
+				}
 			}
 		}
 		// Dated log slugs (`=log 2025-11-13T20-woodmans-bins`) normalize to

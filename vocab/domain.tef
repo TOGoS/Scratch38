@@ -284,3 +284,24 @@ short-description: this bin/lid type is a variant belonging to the referenced fa
 
 =attribute tag:nuke24.net,2026-11:work:hasLid
 short-description: the referenced type is the lid of this bin type (the allocated WSTYPE id pair, box even / lid odd or sequential)
+
+=type tag:nuke24.net,2026-11:work:Project
+short-description: a planned undertaking with tasks and a result (ProjectNotes2 Projects.tef family)
+
+=type tag:nuke24.net,2026-11:work:Task
+short-description: a unit of work under a project (subtask-of links it up via dcterms:isPartOf)
+
+=attribute tag:nuke24.net,2026-11:work:subtaskOf
+short-description: this task is a subtask of the referenced project/task; also dcterms:isPartOf (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:memberOf
+short-description: this belongs to the referenced collection; also dcterms:isPartOf (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:result
+short-description: the output of a project/task - a reference OR prose, not a judgment (owner: "would you call 10 the verdict of 2*5?")
+
+=attribute tag:nuke24.net,2026-11:work:relatedTo
+short-description: an edge exists between these; the specific predicate is TBD - "the Object of predicate names"; also general:seeAlso (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:designFile
+short-description: the design file (drawing/model) backing a project, kept as a file reference

@@ -181,8 +181,12 @@ public final class MappingTable {
 		String subjectTemplate = parts[1].trim();
 		String type = parts[2].trim();
 		String note = parts.length > 3 ? parts[3].trim() : "";
-		if (entryType.isEmpty() || subjectTemplate.isEmpty()) {
-			throw new IllegalArgumentException("entry row has an empty entryType or subjectTemplate");
+		boolean skip = parseNoteValue(note, "skip=") != null;
+		if (entryType.isEmpty()) {
+			throw new IllegalArgumentException("entry row has an empty entryType");
+		}
+		if (!skip && subjectTemplate.isEmpty()) {
+			throw new IllegalArgumentException("entry row has an empty subjectTemplate (unless skip=)");
 		}
 		table.entryRules.put(
 				entryType,
@@ -190,7 +194,8 @@ public final class MappingTable {
 						entryType,
 						subjectTemplate,
 						type.isEmpty() ? null : aliases.expand(type),
-						parseAsWritten(note)));
+						parseNoteValue(note, "asWritten="),
+						skip));
 	}
 	
 	private static void parseField(MappingTable table, AliasTable aliases, String[] parts) {

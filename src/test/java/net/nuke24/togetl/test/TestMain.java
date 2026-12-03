@@ -155,6 +155,7 @@ public final class TestMain {
 		run("parts mapping", TestMain::testPartsMapping);
 		run("bintypes mapping", TestMain::testBintypesMapping);
 		run("bintypes similar-to", TestMain::testBintypesSimilarToNoInherit);
+		run("projects mapping", TestMain::testProjectsMapping);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -1255,6 +1256,101 @@ public final class TestMain {
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
 		assertEquals(statements, read, "generic statements round trip");
+	}
+	
+	private static void testProjectsMapping() throws Exception {
+		String text =
+				"=project WSPROJECT-100550\n"
+				+ "title: frame for king mattress in Madison\n"
+				+ "created: 2022-03-19\n"
+				+ "status: done\n"
+				+ "status/2024-10-05: done\n"
+				+ "satus/2023-11: in-progress\n"
+				+ "result: WSITEM-100874\n"
+				+ "related-to: WSPROJECT-200365\n"
+				+ "tags: bed, madison\n"
+				+ "\n"
+				+ "=task WSTASK-200251\n"
+				+ "subtask-of: WSPROJECT-100550\n"
+				+ "\n"
+				+ "=project WSPROJECT-100551 - Inline Title Thing\n"
+				+ "\nbody after headers\n"
+				+ "\n"
+				+ "=available-ids\n"
+				+ "oid-prefix: urn:oid:1.3.6.1.4.1.44868.260.\n"
+				+ "reserved-for: extra board\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"projects", MappingTable.load("projects"));
+		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String proj = Namespaces.WSITEM_NS + "100550";
+		String task = Namespaces.WSITEM_NS + "200251";
+		
+		check(has(statements, proj, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Project").toString()),
+				"project typed");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
+				Literal.of("2022-03-19", Namespaces.XSD_DATE).toString()),
+				"created -> dcterms:created typed");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
+				Literal.of("done").toString()),
+				"bare status is a direct assertion");
+		// status/2024-10-05 -> dated observation
+		String obs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2024-10-05", "done");
+		check(has(statements, obs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2024-10-05", Namespaces.XSD_DATE).toString()),
+				"status/DATE mints observation with resultTime");
+		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
+				Namespaces.WORK_NS + "status"), "status observable");
+		// typo base warns but still observes
+		String typoObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2023-11", "in-progress");
+		check(has(statements, typoObs, Namespaces.RDF_TYPE,
+				Namespaces.SOSA_OBSERVATION.toString()),
+				"satus/ typo still mints observation");
+		check(reportHas(report, "as-written-field", "project", "satus/2023-11"),
+				"satus typo reported");
+		// result: refOrPlain resolves a short name to an IRI quietly
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "result"),
+				Namespaces.WSITEM_NS + "100874"),
+				"refOrPlain resolved WSITEM result");
+		check(!reportHas(report, "unparsed-value", "project", "result"),
+				"prose-shaped result would NOT be a defect either (no report here)");
+		// related-to dual-emits seeAlso parent
+		check(has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
+				"related-to parent=general:seeAlso");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "relatedTo"),
+				Namespaces.WSITEM_NS + "200365"),
+				"related-to keeps its own predicate");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
+				Literal.of("bed").toString()),
+				"tags -> schema:keywords");
+		// subtask-of: child isPartOf parent (dual) + own predicate
+		check(has(statements, task, Namespaces.DCTERMS_IS_PART_OF, proj),
+				"subtask child dcterms:isPartOf parent");
+		// inline-title idiom: subject derives from leading id, tail becomes title
+		String inline = Namespaces.WSITEM_NS + "100551";
+		check(has(statements, inline, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Project").toString()),
+				"inline-title project got its subject via id split");
+		check(has(statements, inline,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
+				Literal.of("Inline Title Thing").toString()),
+				"inline title emitted as dcterms:title");
+		// available-ids skipped silently
+		check(!reportHas(report, "unmapped-entry-type", "available-ids", ""),
+				"available-ids not reported as unmapped");
+		check(!reportHas(report, "unmapped-field", "available-ids", "oid-prefix"),
+				"available-ids fields not reported");
 	}
 	
 	private static void testBintypesMapping() throws Exception {

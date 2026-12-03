@@ -54,11 +54,14 @@ public final class Namespaces {
 	public static final IRI XSD_DECIMAL = IRI.of(XSD_NS + "decimal");
 	public static final IRI XSD_DATE = IRI.of(XSD_NS + "date");
 	public static final IRI XSD_DATE_TIME = IRI.of(XSD_NS + "dateTime");
+	public static final IRI XSD_GYEAR = IRI.of(XSD_NS + "gYear");
+	public static final IRI XSD_GYEAR_MONTH = IRI.of(XSD_NS + "gYearMonth");
 	public static final IRI XSD_BOOLEAN = IRI.of(XSD_NS + "boolean");
 	public static final IRI XSD_STRING = IRI.of(XSD_NS + "string");
 	// Borrowed-term constants used directly by value parsers (tables reference
 	// the rest by alias-prefix string; full catalog lives in vocab files).
 	public static final IRI DCTERMS_IDENTIFIER = IRI.of(DCTERMS_NS + "identifier");
+	public static final IRI DCTERMS_IS_PART_OF = IRI.of(DCTERMS_NS + "isPartOf");
 	// SOSA terms emitted by the observation machinery (declared in
 	// vocab/external.tef; constants here because the parser needs IRIs,
 	// unlike table rows which route through the alias table).

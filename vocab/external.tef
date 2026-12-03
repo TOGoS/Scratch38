@@ -59,6 +59,12 @@ short-description: A date and time literal.
 =datatype http://www.w3.org/2001/XMLSchema#decimal
 short-description: A decimal literal.
 
+=datatype http://www.w3.org/2001/XMLSchema#gYear
+short-description: A partial date with year precision only ("2023").
+
+=datatype http://www.w3.org/2001/XMLSchema#gYearMonth
+short-description: A partial date with year-month precision ("2023-11").
+
 # --- Sosa/SSN: observation & measurement (S36CR-34) -----------------------
 # W3C/OGC Sensor, Observation, Sample, Actuator core
 # (https://www.w3.org/TR/vocab-ssn/). Adopted for all dated claims,
@@ -176,6 +182,9 @@ short-description: the nature or genre of the resource
 
 =attribute http://purl.org/dc/terms/format
 short-description: file format, physical medium, or dimensions (media type for content literals)
+
+=attribute http://purl.org/dc/terms/requires
+short-description: the subject requires the help of the referenced resource
 
 =attribute http://purl.org/dc/terms/replaces
 short-description: an information source that the described resource supersedes

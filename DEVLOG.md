@@ -627,3 +627,30 @@ pair-fix. Current compound variant/* in BinTypes.tef stays report-unmapped
 = migration nudge (same pattern as stacks-on); if owner still wants (A)
 working before migrating docs, a VariantParser is ~1 focused commit.
 61 tests.
+
+## 2026-12-03 - Projects dialect: status/DATE observations at scale, skip=, inline titles - Master Qwen
+
+mappings/projects.tsv (dialect `projects`, registered): 318 entries -> 2596
+statements on the real file. 143 status/DATE (+1 satus/ typo, +1 result/)
+sosa:Observations; subtask-of/member-of dual-emit dcterms:isPartOf;
+succeeds -> dcterms:replaces; related-to -> work:relatedTo parent=seeAlso;
+depends-on -> dcterms:requires; tags/keywords -> schema:keywords; result ->
+refOrPlain (WSITEM-100874 resolves as IRI, prose stays literal, no false
+defect).
+
+New generic machinery this slice needed:
+- entry note `skip=true`: available-ids blocks vanish silently (owner D6,
+  "ignore the shit out of").
+- EntryRule inline-title idiom: `=project WSPROJECT-200279 - Build the...`
+  now resolves subject from the leading id AND emits dcterms:title from the
+  tail (suppressed when an explicit title: header exists) -- 32+8 entries
+  were previously unmapped wholesale.
+- TimestampParser: xsd:gYear / gYearMonth partials (created: 2023-01), and
+  " ; asides"/"(asides)" typed-date the date, keep raw as togetl:asWritten.
+- stat/ and Parts: "unmapped headers" turned out to be a RAW-GREP ARTIFACT:
+  the TEF lexer stops headers at the first blank line, so MQTT topics and
+  org section headings are content. Report was right; census misled me.
+Remaining Projects report (13 rows, honest): 3 unmapped single fields
+(context/ideated/todo - owner to name), asWritten nudges (tags 31,
+created-asides 5, satus, short-desription, photo-picgrid-ref), 1 title
+conflict, 2 bad doc-ref IRIs, 3 unparsed refs. 62 tests.

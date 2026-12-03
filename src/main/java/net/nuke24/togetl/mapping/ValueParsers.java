@@ -55,6 +55,7 @@ public final class ValueParsers {
 		PARSERS.put("number", new NumberParser());
 		PARSERS.put("quantity", new QuantityParser());
 		PARSERS.put("observation", new ObservationParser());
+		PARSERS.put("refOrPlain", new RefOrPlainParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -356,6 +357,43 @@ public final class ValueParsers {
 	}
 	
 	/**
+	 * A value that is EITHER a resolvable reference (short name / absolute
+	 * IRI) OR prose (`result: WSITEM-100874` vs `result: taped the seam and
+	 * it held`). Resolves quietly to an IRI when possible; falls back to a
+	 * plain literal with NO defect report, since prose is a legitimate form
+	 * (owner: result is "the output", either shape).
+	 */
+	private static final class RefOrPlainParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			context.emit(resolveRefOrPlain(context, referenceValue(context.getHeader().getValue()).trim()));
+		}
+	}
+	
+	private static Node resolveRefOrPlain(ValueParserContext context, String value) {
+		if (value.isEmpty()) {
+			context.report(ImportReport.EMPTY_VALUE);
+			return Literal.of("");
+		}
+		String fixed = Identifiers.fixOidEnterpriseTypo(value);
+		if (!fixed.equals(value)) {
+			context.report(ImportReport.OID_ENTERPRISE_TYPO);
+		}
+		if (isAcceptableIri(fixed) && fixed.indexOf(' ') < 0) {
+			return IRI.of(Namespaces.newAliasTable().expand(fixed));
+		}
+		// Single-token short names only; multi-word prose is never partRef'd.
+		if (!fixed.matches("\\S+")) {
+			return Literal.of(value);
+		}
+		try {
+			return IRI.of(Identifiers.shortNameToUri(fixed));
+		} catch (IllegalArgumentException notARef) {
+			return Literal.of(value);
+		}
+	}
+	
+	/**
 	 * Reifies a qualified header as a {@code sosa:Observation} node
 	 * (S36CR-34 slice 2): `width/without-lid: 20 inch` becomes a deterministically
 	 * minted {@code togetl:observations:<hash>} standing between the entry
@@ -388,9 +426,12 @@ public final class ValueParsers {
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 			} else {
-				Node result = "quantity".equals(context.getRule().getResultParser())
+				String rp = context.getRule().getResultParser();
+				Node result = "quantity".equals(rp)
 						? Literal.of(value, Namespaces.TOGETL_QUANTITY)
-						: Literal.of(value);
+						: "refOrPlain".equals(rp)
+								? resolveRefOrPlain(context, value)
+								: Literal.of(value);
 				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
 			}
 			if (qualifier.isEmpty()) {
@@ -423,14 +464,33 @@ public final class ValueParsers {
 	private static final class TimestampParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim();
+			String raw = context.getHeader().getValue().trim();
+			String value = referenceValue(raw).trim();   // " ; aside" -> same convention as other parsers
+			String aside = null;
+			int paren = value.indexOf(" (");
+			if (paren > 0 && value.endsWith(")")) {
+				aside = value.substring(paren + 1);       // "(but I'd meant to for a year)"
+				value = value.substring(0, paren).trim();
+			}
+			if (aside == null && !raw.equals(value)) {
+				aside = raw;                              // the " ; because..." form
+			}
 			if (value.matches("\\d{4}-\\d{2}-\\d{2}")) {
 				context.emit(Literal.of(value, Namespaces.XSD_DATE));
+			} else if (value.matches("\\d{4}-\\d{2}")) {
+				context.emit(Literal.of(value, Namespaces.XSD_GYEAR_MONTH));
+			} else if (value.matches("\\d{4}")) {
+				context.emit(Literal.of(value, Namespaces.XSD_GYEAR));
 			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
 				context.emit(Literal.of(value, Namespaces.XSD_DATE_TIME));
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));
+				return;
+			}
+			if (aside != null) {
+				context.report(ImportReport.AS_WRITTEN_FIELD);
+				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
 			}
 		}
 	}
