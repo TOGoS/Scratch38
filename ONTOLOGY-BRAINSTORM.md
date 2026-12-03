@@ -660,3 +660,34 @@ read-through of the SOSA section (§3 of this doc).
 
 Reference consulted: http://www.nuke24.net/docs/2014/GitObjectURIScheme.html
 (original x-git-object proposal; fed S36CR-40 v2 grammar notes).
+
+## Amendment (round 4b): prints are NOT notes - two spaces, not one
+
+Owner correction 2026-12-02: print-event slugs and log-note slugs share the
+date-prefix shape but live in SEPARATE namespaces:
+
+- `tag:nuke24.net,2026-11:notes:<basic-date>-<suffix>`  (log entries; item
+  1 above unchanged)
+- `tag:nuke24.net,2026-11:prints:<basic-date>-<XX>`     (print events; raw
+  form `2024-09-28T19:52-KM`: colon-bearing time, two-capital printer code)
+
+Consequences:
+
+- The `-XX` code is load-bearing twice: uniqueness suffix AND the printer
+  reference (plog has no PRINTER key, suffix only - corpus finding). The
+  importer therefore asserts, beside identity: `work:printer -> <resolved
+  machine>`.
+- Printer codes want a registry entry per machine (KM/E3/DB/...), same
+  pattern as file-host in vocab/sources.tef: unknown code -> warn; printer
+  rename/retirement changes the registry, never already-issued print IRIs.
+- Namespace selection: CONTEXT first (which document/table the slug came
+  from); the raw-slug pattern `^\d{4}-\d\d-\d\dT\d\d:\d\d-[A-Z]{2}$`
+  (checked pre-normalization - the colon signal is gone after) validates and
+  warns on disagreement, never decides alone.
+- Same instant in both spaces stays two entities by design; a note ABOUT a
+  print cross-links them explicitly.
+- Round-3/4a superseded at the boundary: `togetl:print-event:` never lands;
+  prints: owns it.
+- Open from Batch-1, untouched by this: S#### slicer profiles and other
+  longer-lived ids still need their own space (or OID/hash minting) -
+  decided alongside the work: term list in S36CR-34.
