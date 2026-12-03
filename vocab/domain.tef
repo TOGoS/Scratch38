@@ -180,3 +180,53 @@ number as Workspool arcs .260/.265; sources showing 44848 anywhere carry a
 typo, see the .260 note above), arc .262. In TOGETLTSV streams the alias
 'jarsb:' abbreviates it, so JARSB-4330 renders as jarsb:4330.
 See S36CR-30 ruling 2026-12-02.
+
+# --- work: staging terms (S36CR-34; PascalCase classes, lowerCamel props) --
+
+=type tag:nuke24.net,2026-11:work:BinType
+short-description: a type (design/spec) of storage bin, catalogued in ProjectNotes2 BinTypes
+
+=attribute tag:nuke24.net,2026-11:work:acquiredFrom
+short-description: where the thing was acquired ("Menards/2018"); place+date prose retained as written
+
+=attribute tag:nuke24.net,2026-11:work:volume
+short-description: internal volume of a container (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:height
+short-description: vertical extent (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:width
+short-description: horizontal extent across (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:length
+short-description: horizontal extent along (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:color
+short-description: color as written ("clear", "black")
+
+=attribute tag:nuke24.net,2026-11:work:waterproof
+short-description: whether the item keeps water out
+
+=attribute tag:nuke24.net,2026-11:work:discontinued
+short-description: year the product was discontinued (prose until dcterms:date slots settle)
+
+=attribute tag:nuke24.net,2026-11:work:upc
+short-description: Universal Product Code; also emitted as dcterms:identifier
+
+=attribute tag:nuke24.net,2026-11:work:steriliteProductId
+short-description: Sterilite's own product number; also emitted as dcterms:identifier
+
+=attribute tag:nuke24.net,2026-11:work:productPage
+short-description: URL of the vendor's page describing the product
+
+=attribute tag:nuke24.net,2026-11:work:listedDimensions
+short-description: vendor-listed dimensions as a prose triple ("w x l x h (width x length x height)")
+
+=attribute tag:nuke24.net,2026-11:work:measuredDimensions
+short-description: author-measured dimensions as prose, pending the dimension grammar
+
+=attribute tag:nuke24.net,2026-11:work:advertisedDimensions
+short-description: advertised dimensions as prose (marketing source), pending the dimension grammar
+
+=attribute tag:nuke24.net,2026-11:work:stackedUnitHeight
+short-description: vertical pitch of one unit when stacked (togetl:quantity literal)

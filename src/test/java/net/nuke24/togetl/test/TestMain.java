@@ -152,6 +152,7 @@ public final class TestMain {
 		run("generic dialect", TestMain::testGenericDialect);
 		run("generic dialect round trip", TestMain::testGenericDialectRoundTrip);
 		run("parts mapping", TestMain::testPartsMapping);
+		run("bintypes mapping", TestMain::testBintypesMapping);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -1217,6 +1218,52 @@ public final class TestMain {
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
 		assertEquals(statements, read, "generic statements round trip");
+	}
+	
+	private static void testBintypesMapping() throws Exception {
+		String text =
+				"=type WSTYPE-4001\n"
+				+ "title: Large Menards Bin / Tough Box\n"
+				+ "volume: 27 gallon\n"
+				+ "photo-ref: urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
+				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY\n"
+				+ "upc: 0 73140 64268 4\n"
+				+ "similar-to: WSTYPE-4016\n"
+				+ "height/without-lid: 13 in\n"
+				+ "\nInset is 15+1/2 wide.\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"bintypes", MappingTable.load("bintypes"));
+		List<Statement> statements = collect(dialect, bytes, source, report);
+		String bin = Namespaces.WSITEM_NS + "4001";
+		
+		check(has(statements, bin, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "BinType").toString()),
+				"bin typed work:BinType");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
+				Literal.of("Large Menards Bin / Tough Box").toString()),
+				"title via borrowed dcterms:title");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"volume is a compact quantity literal");
+		check(has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
+				Literal.of("0 73140 64268 4").toString()),
+				"identifier parser also emits generic dcterms:identifier");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"),
+				"urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
+				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY"),
+				"photo-ref canonicalized to foaf:depiction");
+		check(has(statements, bin, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "4016"),
+				"similar-to resolves like a part ref");
+		check(reportHas(report, "as-written-field", "type", "photo-ref"),
+				"synonym route warns");
+		check(reportHas(report, "unmapped-field", "type", "height/without-lid"),
+				"qualified header left to the sosa slice");
 	}
 	
 	private static void testPartsMapping() throws Exception {

@@ -1,0 +1,37 @@
+# Bintypes dialect for ProjectNotes2/2018/BinTypes.tef (S36CR-34 slice 1).
+#
+# Borrowed terms (dcterms/foaf) carry the recordish metadata; work:* staging
+# terms hold the shop-specific ones. Synonym variants are extra rows with
+# asWritten notes (warn, never silently). Qualified headers (`height/
+# without-lid`, `notes/2025-11-13`) and =log entries are intentionally
+# unmapped here: they are the slice-2 sosa:Observation/notes: work and the
+# import report lists them meanwhile.
+
+#entry
+entryType	subjectTemplate	type	note
+type	${fullUri}	work:BinType
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	1
+field	*	short-description	dcterms:title	plain	1	asWritten=short-description
+field	*	image-ref	foaf:depiction	fileRef	*
+field	*	photo-ref	foaf:depiction	fileRef	*	asWritten=photo-ref
+field	*	source	work:acquiredFrom	plain	*
+field	*	volume	work:volume	quantity	1
+field	*	listed-volume	work:volume	quantity	1	asWritten=listed-volume
+field	*	height	work:height	quantity	*
+field	*	width	work:width	quantity	*
+field	*	length	work:length	quantity	*
+field	*	stacked-unit-height	work:stackedUnitHeight	quantity	1
+field	*	similar-to	general:seeAlso	csvPartRef	1	asWritten=similar-to
+field	*	color	work:color	plain	*
+field	*	waterproof	work:waterproof	bool	*
+field	*	discontinued	work:discontinued	plain	1
+field	*	upc	work:upc	identifier	1
+field	*	sterilite-product-id	work:steriliteProductId	identifier	*
+field	*	product-ref	work:productPage	iri	*
+field	*	protuct-ref	work:productPage	iri	*	asWritten=protuct-ref
+field	*	listed-dimensions	work:listedDimensions	plain	*
+field	*	measured-dimensions	work:measuredDimensions	plain	*
+field	*	advertised-dimensions	work:advertisedDimensions	plain	*

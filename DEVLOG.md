@@ -469,3 +469,23 @@ Identifiers.java now implements the S36CR-30 ID rulings:
   prints: namespaces.
 Tests: testIdentifiers extended (WS aliasing, JARSB arc, dated-slug forms,
 undated rejection). 58 pass; 3DPrintingData import unaffected.
+
+## 2026-12-02 - S36CR-34 slice 1: bintypes dialect, borrowed terms live in output - Master Qwen
+
+First real ProjectNotes2 file mapped with the standardized vocabulary.
+Added mappings/bintypes.tsv (dialect `bintypes`, registered in Dialects),
+QuantityParser (togetl:quantity datatype literals - compact per the
+quantity ruling) and IdentifierParser (scheme predicate PLUS generic
+dcterms:identifier, so both "the UPC of X" and "identifiers of X" are
+plain graph patterns - no reasoner/subPropertyOf needed).
+
+Importing BinTypes.tef with it: 30 entries -> 276 statements; dcterms:title,
+foaf:depiction, work:volume/height/..., work:upc+dcterms:identifier. 17
+headers intentionally left unmapped (the */date: and variant/* qualified
+ones + =log date/subject + stacks-on) - those are exactly slice 2 (SOSA
+Observation minting + sub-entity spaces) and show up in the report.
+vocab report undefined 0 / proposed 0 / duplicate 0 across 170 terms,
+3 mappings. New test bintypes mapping (59 total).
+
+Docs: available-ids.org + Projects.tef + README.org 44848 typos fixed by
+owner (all docs clean; rewriter now guard-only).

@@ -14,6 +14,7 @@ import net.nuke24.togetl.mapping.MappingTEFDialect;
 public final class Dialects {
 	public static final String PARTS = "parts";
 	public static final String NAMESPACES = "namespaces";
+	public static final String BINTYPES = "bintypes";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
@@ -21,7 +22,7 @@ public final class Dialects {
 	public static final String HEADER_SOURCE_DIALECT = "togetl:source-dialect";
 	
 	private static final List<String> NAMES =
-			Arrays.asList(GenericTEFDialect.NAME, PARTS, NAMESPACES);
+			Arrays.asList(GenericTEFDialect.NAME, PARTS, NAMESPACES, BINTYPES);
 			
 	private Dialects() {
 	}
@@ -31,7 +32,7 @@ public final class Dialects {
 		if (GenericTEFDialect.NAME.equals(name)) {
 			return new GenericTEFDialect();
 		}
-		if (PARTS.equals(name) || NAMESPACES.equals(name)) {
+		if (PARTS.equals(name) || NAMESPACES.equals(name) || BINTYPES.equals(name)) {
 			return new MappingTEFDialect(name, MappingTable.load(name));
 		}
 		throw new IllegalArgumentException(

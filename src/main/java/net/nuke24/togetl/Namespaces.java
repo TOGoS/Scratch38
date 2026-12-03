@@ -56,6 +56,9 @@ public final class Namespaces {
 	public static final IRI XSD_DATE_TIME = IRI.of(XSD_NS + "dateTime");
 	public static final IRI XSD_BOOLEAN = IRI.of(XSD_NS + "boolean");
 	public static final IRI XSD_STRING = IRI.of(XSD_NS + "string");
+	// Borrowed-term constants used directly by value parsers (tables reference
+	// the rest by alias-prefix string; full catalog lives in vocab files).
+	public static final IRI DCTERMS_IDENTIFIER = IRI.of(DCTERMS_NS + "identifier");
 	
 	// Classes.
 	public static final IRI TOGETL_DOCUMENT = togetl("Document");
@@ -86,6 +89,10 @@ public final class Namespaces {
 	public static final IRI TOGETL_FORMAT = togetl("format");
 	public static final IRI TOGETL_PARSER_VERSION = togetl("parserVersion");
 	public static final IRI TOGETL_HAS_BOM = togetl("hasBom");
+	// Compact measurement datatype: the literal keeps the author's as-written
+	// value+unit ("4+9/16 in", "27 gallon", "110.0mm"); normalization happens
+	// in the loader, not the stream (S36CR-30 quantity-literals ruling).
+	public static final IRI TOGETL_QUANTITY = togetl("quantity");
 	public static final IRI TOGETL_DOCUMENT_LINK = togetl("document");
 	public static final IRI TOGETL_PARSE_ISSUE_LINK = togetl("parseIssue");
 	public static final IRI GENERAL_SHA256 = general("sha256");

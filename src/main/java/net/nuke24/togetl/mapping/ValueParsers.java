@@ -53,6 +53,8 @@ public final class ValueParsers {
 		PARSERS.put("csvPartRef", new CsvPartRefParser());
 		PARSERS.put("partRef", new PartRefParser());
 		PARSERS.put("number", new NumberParser());
+		PARSERS.put("quantity", new QuantityParser());
+		PARSERS.put("identifier", new IdentifierParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -308,6 +310,50 @@ public final class ValueParsers {
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));
+			}
+		}
+	}
+	
+	/**
+	 * Measurement values kept as compact {@code togetl:quantity}-typed
+	 * literals (mixed fractions, units, hedges and all): the stream carries
+	 * exactly what was written; parsing to value+unit is the loader's job
+	 * (S36CR-30). Empty values report like other parsers instead of typing
+	 * an empty quantity.
+	 */
+	private static final class QuantityParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String value = context.getHeader().getValue().trim();
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			context.emit(Literal.of(value, Namespaces.TOGETL_QUANTITY));
+		}
+	}
+	
+	/**
+	 * A scheme-specific identifier (UPC, model number, vendor product id):
+	 * emits the value for the rule's own predicate AND for the generic
+	 * dcterms:identifier parent, so "all identifiers of X" and "the UPC of X"
+	 * are both plain graph patterns without a reasoner or subPropertyOf
+	 * support. The scheme-vs-parent distinction lives in the vocab files
+	 * (S36CR-34 census).
+	 */
+	private static final class IdentifierParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String value = context.getHeader().getValue().trim();
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			Literal literal = Literal.of(value);
+			context.emit(literal);
+			if (!Namespaces.DCTERMS_IDENTIFIER.toString()
+					.equals(context.getRule().getPredicate())) {
+				context.emitRaw(context.getSubject(), Namespaces.DCTERMS_IDENTIFIER, literal);
 			}
 		}
 	}

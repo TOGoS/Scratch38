@@ -18,6 +18,12 @@ short-description: a file referenced by a source document
 =type tag:nuke24.net,2026-11:togetl:Narration
 short-description: a narrative note attached to project data
 
+=datatype tag:nuke24.net,2026-11:togetl:quantity
+short-description: a measurement kept as the author wrote it (value+unit+precision/hedge)
+ The literal value is verbatim source text such as `4+9/16 in`, `27 gallon`,
+ or `110.0mm`; normalizing to a numeric value with a unit code is the
+ loader's job, not the stream's (S36CR-30 quantity-literals ruling).
+
 =type tag:nuke24.net,2026-11:togetl:Namespace
 short-description: an RDF namespace or ontology
 
