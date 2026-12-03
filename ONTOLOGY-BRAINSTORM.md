@@ -822,3 +822,30 @@ person table"). Effect:
   tokens unchanged. notes:/prints:/thingies: stand as owner-named.
 - The invariant is now just: "a directory name is a name, chosen when the
   first member is minted; do not pluralize reflexively."
+
+---
+
+# Amendment (round 12): plural individual directories RESTORED as settled rule
+
+Owner: "could go either way; I just want the namespaces to be consistent" +
+the requirement that type-space vs individual-space be distinguishable.
+Decision: plural wins because a class name is never plural - the rule is
+STRUCTURAL disambiguation, the only mechanism that doesn't rely on case or
+segment-count fictions (togetl:tef:Directive is a two-segment TERM, proving
+segment count out). Round-11's singular lean reverted; timing was free (no
+owner docs carry file-id headers yet, streams regenerable).
+
+Final naming rules:
+1. Top-level individual directories: plural lowercase - notes:, prints:,
+   thingies:, togetl:sources:, togetl:dialects:, togetl:document-imports:,
+   togetl:observations:.
+2. Irregular plurals / mass nouns: pick the name deliberately, register in
+   vocab; the rule is "plural by default", not "plural must be derivable".
+3. Individual NAMES capitalized where WE name them (dialects:Parts,
+   sources:BinTypes); author-slug keys verbatim (notes:20261202T2017-...).
+4. Sub-key segments (thingies:procedure:without-lid) are internal key
+   grammar, exempt from the directory rule.
+5. Machine tokens (mappings filename, CLI, short header forms like
+   `togetl:file-id: BinTypes`) unaffected - short forms resolve via the
+   sources.tef alias registry.
+Lint test individual naming pins (1)-(2).

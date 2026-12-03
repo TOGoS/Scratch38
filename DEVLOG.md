@@ -572,3 +572,16 @@ Dialects.INDIVIDUALS display map; lowercase machine tokens unchanged) and
 the owner-named plural spaces notes:/prints:/thingies: as named. Rule is
 now "directories keep the name their naming act gave them"; lint test
 renamed individual naming pins the current surface. 61 tests.
+
+## 2026-12-02 - Round 12: plural individual directories restored, rules settled - Master Qwen
+
+Owner asked for consistency + a structural type/individual distinction and
+left the choice open. Went plural (back to round-10 spelling): plural class
+names don't exist, so directory plurality is the only non-brittle signal;
+case and segment-count alternatives broken by togetl:tef:Directive etc.
+Reverted round-11: togetl:sources:/dialects:/document-imports:/observations:,
+fixtures/vocab/AGENTS/tests updated (no external URIs ever shipped; zero
+migration). Mass-noun escape hatch documented (choose+register, don't
+derive). Header forms for owner to paste into docs finalized:
+togetl:file-id: <Name> (short, via sources.tef alias) or full plural URI;
+source-dialect lines wait per-dialect go-ahead. 61 tests.

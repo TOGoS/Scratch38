@@ -6,20 +6,20 @@
 # file-level header. `file-host` declares where that file's bare
 # filename+hash references are hosted, overriding the suffix heuristics.
 
-=source tag:nuke24.net,2026-11:togetl:source:3DPrintingData
+=source tag:nuke24.net,2026-11:togetl:sources:3DPrintingData
 short-description: TOGoS's 3D printing data document
-alias: tag:nuke24.net,2026-11:togetl:source:3DPrintingData.tef
+alias: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData.tef
 
-=source tag:nuke24.net,2026-11:togetl:source:Namespaces
+=source tag:nuke24.net,2026-11:togetl:sources:Namespaces
 short-description: shared namespace and ontology registry document
-alias: tag:nuke24.net,2026-11:togetl:source:namespaces
-alias: tag:nuke24.net,2026-11:togetl:source:namespaces.tef
+alias: tag:nuke24.net,2026-11:togetl:sources:namespaces
+alias: tag:nuke24.net,2026-11:togetl:sources:namespaces.tef
 
-=source tag:nuke24.net,2026-11:togetl:source:TOGoSMusicMetadata
+=source tag:nuke24.net,2026-11:togetl:sources:TOGoSMusicMetadata
 short-description: TOGoS's music metadata document (music.txt)
 file-host: music-files
 
-=source tag:nuke24.net,2026-11:togetl:source:BinTypes
+=source tag:nuke24.net,2026-11:togetl:sources:BinTypes
 short-description: TOGoS's storage-bin type catalogue (ProjectNotes2/2018/BinTypes.tef)
-alias: tag:nuke24.net,2026-11:togetl:source:BinTypes.tef
+alias: tag:nuke24.net,2026-11:togetl:sources:BinTypes.tef
 alias: BinTypes

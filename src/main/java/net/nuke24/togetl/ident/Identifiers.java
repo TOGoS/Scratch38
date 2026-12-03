@@ -65,7 +65,7 @@ public final class Identifiers {
 			throw new IllegalArgumentException("parserVersion must not be empty");
 		}
 		return mint(
-				"document-import",
+				"document-imports",
 				shortSha256((documentIri + "\n" + parserVersion).getBytes(StandardCharsets.UTF_8)));
 	}
 	
@@ -278,6 +278,74 @@ public final class Identifiers {
 	/** notes: namespace IRI for a dated slug; throws when not date-prefixed. */
 	public static String notesIri(String rawSlug) {
 		return datedSlugIri(Namespaces.NOTES_NS, rawSlug);
+	}
+	
+	private static final Pattern DATE_QUALIFIER =
+			Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})(?:T(\\d{2})(?::?(\\d{2})(?::?(\\d{2}))?)?)?");
+	
+	/**
+	 * If a qualified-header qualifier (`.../2025-11-13` or `.../2025-11-13-16426A60`)
+	 * begins with a valid dashed ISO date(/time), returns the ISO prefix (so it can
+	 * become a `sosa:resultTime` typed literal) and sets nothing else; else null.
+	 * Trailing text after the date/time (an id/hedge suffix) is ignored for the
+	 * resultTime but does NOT block recognition.
+	 */
+	public static String isoDateTimeFromQualifier(String qualifier) {
+		if (qualifier == null) {
+			return null;
+		}
+		Matcher m = DATE_QUALIFIER.matcher(qualifier.trim());
+		if (!m.matches() && !m.lookingAt()) {
+			return null;
+		}
+		if (!m.lookingAt()) {
+			return null;
+		}
+		int mo = Integer.parseInt(m.group(2)), d = Integer.parseInt(m.group(3));
+		if (mo < 1 || mo > 12 || d < 1 || d > 31) {
+			return null;
+		}
+		String date = m.group(1) + "-" + m.group(2) + "-" + m.group(3);
+		if (m.group(4) == null) {
+			return date;
+		}
+		String time = m.group(4) + (m.group(5) != null ? ":" + m.group(5) : "")
+				+ (m.group(6) != null ? ":" + m.group(6) : "");
+		return date + "T" + time;
+	}
+	
+	public static boolean qualifierHasTime(String qualifier) {
+		return qualifier != null && qualifier.trim().matches("^\\d{4}-\\d{2}-\\d{2}T.*");
+	}
+	
+	/**
+	 * Deterministic `togetl:observation:<hash>` identity (S36CR-30 round 2/3):
+	 * hashed from the observation's feature, property, qualifier and raw value,
+	 * so re-imports re-derive the same node and the loader upserts idempotently
+	 * (no blank-node re-anonymization).
+	 */
+	public static String observationIri(String feature, String property,
+			String qualifier, String rawValue) {
+		String seed = String.join("\n",
+				feature == null ? "" : feature,
+				property == null ? "" : property,
+				qualifier == null ? "" : qualifier,
+				rawValue == null ? "" : rawValue);
+		return mint("observations", shortSha256(seed.getBytes(StandardCharsets.UTF_8)));
+	}
+	
+	/**
+	 * Reusable measurement-procedure individual (e.g. "without-lid"). Staged in
+	 * thingies: (instance space) typed sosa:Procedure; deterministic from the
+	 * slug so the same procedure across bins/notes is one individual, promotable
+	 * later without touching observation statements.
+	 */
+	public static String procedureIri(String slug) {
+		String clean = slug == null ? "" : slug.trim().replaceAll("\\s+", "-");
+		if (clean.isEmpty()) {
+			throw new IllegalArgumentException("Procedure slug must not be empty");
+		}
+		return Namespaces.THINGIES_NS + "procedure:" + encodeKey(clean.toLowerCase(java.util.Locale.ROOT));
 	}
 	
 	/** prints: namespace IRI for a dated slug; throws when not date-prefixed. */

@@ -699,7 +699,7 @@ public final class TestMain {
 		String text =
 				"#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3\n"
 				+ "# a preamble comment\n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Thing\n"
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Thing\n"
 				+ "plain-header: value\n"
 				+ "\n"
 				+ "Preamble prose.\n"
@@ -710,7 +710,7 @@ public final class TestMain {
 				net.nuke24.togetl.tef.TEFReader.read(DOC, text.getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, document.getHeaders().size(), "file-level header count");
 		assertEquals("togetl:file-id", document.getHeaders().get(0).getKey(), "namespaced header key");
-		assertEquals("tag:nuke24.net,2026-11:togetl:source:Thing",
+		assertEquals("tag:nuke24.net,2026-11:togetl:sources:Thing",
 				document.getHeaders().get(0).getValue(), "header value");
 		assertEquals("plain-header", document.getHeaders().get(1).getKey(), "plain header key");
 		// The prose after the blank line still forms an implicit entry, but the
@@ -736,14 +736,14 @@ public final class TestMain {
 	
 	private static void testFileHeadersScan() throws Exception {
 		String text =
-				"﻿togetl:file-id: tag:nuke24.net,2026-11:togetl:source:First\r\n"
+				"﻿togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:First\r\n"
 				+ "togetl:file-id: tag:ignored:Second\r\n"
 				+ "# not a header\r\n"
 				+ "\r\n"
 				+ "togetl:file-id: tag:after-blank:Third\n";
 		net.nuke24.togetl.tef.FileHeaders headers = net.nuke24.togetl.tef.FileHeaders.scan(
 				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
-		assertEquals("tag:nuke24.net,2026-11:togetl:source:First", headers.get("togetl:file-id"),
+		assertEquals("tag:nuke24.net,2026-11:togetl:sources:First", headers.get("togetl:file-id"),
 				"first occurrence wins, BOM and CRLF handled");
 		assertEquals(1, headers.getLine("togetl:file-id"), "header line recorded");
 		assertEquals(null, net.nuke24.togetl.tef.FileHeaders.scan(
@@ -755,11 +755,11 @@ public final class TestMain {
 	
 	private static void testSourceRegistry() throws Exception {
 		String text =
-				"=source tag:nuke24.net,2026-11:togetl:source:Canonical\n"
-				+ "alias: tag:nuke24.net,2026-11:togetl:source:OldName\n"
+				"=source tag:nuke24.net,2026-11:togetl:sources:Canonical\n"
+				+ "alias: tag:nuke24.net,2026-11:togetl:sources:OldName\n"
 				+ "file-host: music-files\n"
 				+ "\n"
-				+ "=source tag:nuke24.net,2026-11:togetl:source:Other\n"
+				+ "=source tag:nuke24.net,2026-11:togetl:sources:Other\n"
 				+ "file-host: not a host!\n";
 		java.io.File temp = java.io.File.createTempFile("sources", ".tef");
 		try {
@@ -771,18 +771,18 @@ public final class TestMain {
 			}
 			net.nuke24.togetl.ident.SourceRegistry registry =
 					net.nuke24.togetl.ident.SourceRegistry.load(temp.toPath());
-			assertEquals("tag:nuke24.net,2026-11:togetl:source:Canonical",
-					registry.canonicalize("tag:nuke24.net,2026-11:togetl:source:OldName"),
+			assertEquals("tag:nuke24.net,2026-11:togetl:sources:Canonical",
+					registry.canonicalize("tag:nuke24.net,2026-11:togetl:sources:OldName"),
 					"alias resolves to canonical");
-			check(registry.isKnown("tag:nuke24.net,2026-11:togetl:source:Canonical"),
+			check(registry.isKnown("tag:nuke24.net,2026-11:togetl:sources:Canonical"),
 					"canonical is known");
-			check(!registry.isKnown("tag:nuke24.net,2026-11:togetl:source:Missing"),
+			check(!registry.isKnown("tag:nuke24.net,2026-11:togetl:sources:Missing"),
 					"unknown is not known");
 			assertEquals("music-files",
-					registry.getFileHost("tag:nuke24.net,2026-11:togetl:source:OldName"),
+					registry.getFileHost("tag:nuke24.net,2026-11:togetl:sources:OldName"),
 					"host follows the alias to the canonical entry");
 			assertEquals(null,
-					registry.getFileHost("tag:nuke24.net,2026-11:togetl:source:Other"),
+					registry.getFileHost("tag:nuke24.net,2026-11:togetl:sources:Other"),
 					"invalid file-host is ignored");
 			check(!registry.isEmpty(), "loaded registry is not empty");
 		} finally {
@@ -851,7 +851,7 @@ public final class TestMain {
 		// Both implementations must agree on which headers are file-level.
 		String afterEntry =
 				"=part p1\n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Hijack\n"
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Hijack\n"
 				+ "\n"
 				+ "body\n";
 		TEFDocument doc = TEFReader.read(DOC, afterEntry.getBytes(StandardCharsets.UTF_8));
@@ -862,7 +862,7 @@ public final class TestMain {
 		String whitespaceContinues =
 				"key: v\n"
 				+ "   \n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Kept\n";
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Kept\n";
 		TEFDocument wsDoc = TEFReader.read(DOC, whitespaceContinues.getBytes(StandardCharsets.UTF_8));
 		boolean lexerHasIt = false;
 		for (TEFHeader header : wsDoc.getHeaders()) {
@@ -871,7 +871,7 @@ public final class TestMain {
 			}
 		}
 		check(lexerHasIt, "lexer: a whitespace-only line continues the block");
-		assertEquals("tag:nuke24.net,2026-11:togetl:source:Kept",
+		assertEquals("tag:nuke24.net,2026-11:togetl:sources:Kept",
 				scanHeadersText(whitespaceContinues).get("togetl:file-id"),
 				"pre-scan sees the same header");
 		
@@ -968,7 +968,7 @@ public final class TestMain {
 		for (String name : net.nuke24.togetl.dialect.Dialects.names()) {
 			if ("generic".equals(name)) continue;
 			String uri = net.nuke24.togetl.dialect.Dialects.uri(name);
-			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialect:")
+			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
 							&& nameFor(uri) != null,
 					"dialect URI under the singular dialect directory: " + uri);
 			String individual = uri.substring(uri.lastIndexOf(':') + 1);
@@ -976,8 +976,11 @@ public final class TestMain {
 					"dialect individual is capitalized: " + uri);
 		}
 		check(Identifiers.documentImportIri("urn:sha1:ABC", "test/1")
-						.startsWith(Namespaces.TOGETL_NS + "document-import:"),
-				"document-import directory pinned");
+						.startsWith(Namespaces.TOGETL_NS + "document-imports:"),
+				"document-imports directory plural per round-12 rule");
+		check(Identifiers.observationIri("urn:x", "tag:y", "", "v")
+						.startsWith(Namespaces.TOGETL_NS + "observations:"),
+				"observations directory plural");
 		check(Identifiers.notesIri("2026-01-02-x").startsWith(Namespaces.NOTES_NS),
 				"notes: individual space pinned (owner-chosen plural stands)");
 	}
@@ -992,7 +995,7 @@ public final class TestMain {
 	
 	private static void testDialectUris() {
 		String uri = net.nuke24.togetl.dialect.Dialects.uri("parts");
-		assertEquals("tag:nuke24.net,2026-11:togetl:dialect:Parts", uri, "dialect URI shape");
+		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(
 				"tag:nuke24.net,2026-11:togetl:dialect:parts"), "legacy singular URI still resolves");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
@@ -1586,17 +1589,17 @@ public final class TestMain {
 		
 		// Sections: a sourced report must round-trip its source attribution.
 		ImportReport sourced = new ImportReport();
-		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-import:cafe0000");
+		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000");
 		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.at(4, 1));
 		StringWriter sourcedOut = new StringWriter();
 		sourced.writeTsv(sourcedOut);
 		check(sourcedOut.toString().contains(ImportReport.SECTION_PREFIX
-					+ "tag:nuke24.net,2026-11:togetl:document-import:cafe0000"),
+					+ "tag:nuke24.net,2026-11:togetl:document-imports:cafe0000"),
 				"sourced report writes a section marker");
 		List<ImportReport.Row> sourcedBack = ImportReport.readTsv(
 				new StringReader(sourcedOut.toString()), "sourced.tsv");
 		assertEquals(1, sourcedBack.size(), "sourced row count");
-		assertEquals("tag:nuke24.net,2026-11:togetl:document-import:cafe0000",
+		assertEquals("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000",
 				sourcedBack.get(0).getSource(), "section marker round-trips onto the row");
 		List<ImportReport.Row> expected = report.getRows();
 		List<ImportReport.Row> actual = ImportReport.readTsv(
@@ -2157,7 +2160,7 @@ public final class TestMain {
 		// Declared alias plus header-declared dialect, no --dialect flag.
 		Path aliasFile = dir.resolve("anything.tef");
 		Path aliasOut = dir.resolve("alias.togetltsv");
-		Files.write(aliasFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:3DPrintingData.tef\n"
+		Files.write(aliasFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData.tef\n"
 				+ "togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialect:parts\n"
 				+ "\n"
 				+ "=part p1\n"
@@ -2166,7 +2169,7 @@ public final class TestMain {
 				"--derive-source-uri=bitprint", "--output", aliasOut.toString(), aliasFile.toString()
 		}), "file-header dialect selection needs no flag");
 		String aliasText = new String(Files.readAllBytes(aliasOut), StandardCharsets.UTF_8);
-		check(aliasText.contains("togetl:sourceFile togetl:source:3DPrintingData\n"),
+		check(aliasText.contains("togetl:sourceFile togetl:sources:3DPrintingData\n"),
 				"alias canonicalized in the sourceFile edge");
 		check(aliasText.contains("togetl:sourceFilename data:,anything.tef"),
 				"source filename recorded as identity evidence");
@@ -2177,7 +2180,7 @@ public final class TestMain {
 		Path unknown = dir.resolve("unknown.tef");
 		Path unknownOut = dir.resolve("unknown.togetltsv");
 		Path unknownReport = dir.resolve("unknown.report.tsv");
-		Files.write(unknown, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:NoSuchThing\n"
+		Files.write(unknown, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:NoSuchThing\n"
 				+ "weird-file-header: x\n"
 				+ "\n"
 				+ "=part p1\n"
@@ -2188,7 +2191,7 @@ public final class TestMain {
 				unknown.toString()
 		}), "unknown identity is a warning, not a failure");
 		String unknownText = new String(Files.readAllBytes(unknownOut), StandardCharsets.UTF_8);
-		check(unknownText.contains("togetl:sourceFile togetl:source:NoSuchThing\n"),
+		check(unknownText.contains("togetl:sourceFile togetl:sources:NoSuchThing\n"),
 				"unregistered URI used as declared");
 		String unknownReportText = new String(Files.readAllBytes(unknownReport), StandardCharsets.UTF_8);
 		check(unknownReportText.contains("unknown-source-file")
@@ -2207,28 +2210,28 @@ public final class TestMain {
 				"--output", plainOut.toString(), plain.toString()
 		}), "plain import exit code");
 		check(new String(Files.readAllBytes(plainOut), StandardCharsets.UTF_8)
-						.contains("togetl:sourceFile togetl:source:xyzzy7\n"),
+						.contains("togetl:sourceFile togetl:sources:xyzzy7\n"),
 				"identity derived from filename with extension stripped");
 		
 		// The --source-file-id flag outranks the file's own declaration...
 		Path flagFile = dir.resolve("flagged.tef");
 		Path flagOut = dir.resolve("flagged.togetltsv");
-		Files.write(flagFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:3DPrintingData\n"
+		Files.write(flagFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData\n"
 				+ "\n"
 				+ "=part p1\n"
 				+ "name: F\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--dialect", "parts", "--derive-source-uri=bitprint",
-				"--source-file-id", "tag:nuke24.net,2026-11:togetl:source:Namespaces",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:Namespaces",
 				"--output", flagOut.toString(), flagFile.toString()
 		}), "flag override import exit code");
 		check(new String(Files.readAllBytes(flagOut), StandardCharsets.UTF_8)
-						.contains("togetl:sourceFile togetl:source:Namespaces\n"),
+						.contains("togetl:sourceFile togetl:sources:Namespaces\n"),
 				"--source-file-id outranks the header declaration");
 		// ...and names one document, so multiple inputs are refused.
 		assertEquals(1, ImportCommand.run(new String[] {
 				"--derive-source-uri=bitprint",
-				"--source-file-id", "tag:nuke24.net,2026-11:togetl:source:Anything",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:Anything",
 				"--output", dir.resolve("never.togetltsv").toString(),
 				flagFile.toString(), aliasFile.toString()
 		}), "--source-file-id with multiple inputs is a usage error");
@@ -2237,7 +2240,7 @@ public final class TestMain {
 		// Registered file-host overrides the suffix heuristics outright.
 		Path music = dir.resolve("musicy.tef");
 		Path musicOut = dir.resolve("music.togetltsv");
-		Files.write(music, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:TOGoSMusicMetadata\n"
+		Files.write(music, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:TOGoSMusicMetadata\n"
 				+ "\n"
 				+ "=part p1\n"
 				+ "stl-file: cover.stl\turn:bitprint:ABC\n"

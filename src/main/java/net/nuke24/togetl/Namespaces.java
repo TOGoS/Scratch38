@@ -59,6 +59,16 @@ public final class Namespaces {
 	// Borrowed-term constants used directly by value parsers (tables reference
 	// the rest by alias-prefix string; full catalog lives in vocab files).
 	public static final IRI DCTERMS_IDENTIFIER = IRI.of(DCTERMS_NS + "identifier");
+	// SOSA terms emitted by the observation machinery (declared in
+	// vocab/external.tef; constants here because the parser needs IRIs,
+	// unlike table rows which route through the alias table).
+	public static final IRI SOSA_OBSERVATION = IRI.of(SOSA_NS + "Observation");
+	public static final IRI SOSA_PROCEDURE = IRI.of(SOSA_NS + "Procedure");
+	public static final IRI SOSA_OBSERVED_PROPERTY = IRI.of(SOSA_NS + "observedProperty");
+	public static final IRI SOSA_HAS_FEATURE_OF_INTEREST = IRI.of(SOSA_NS + "hasFeatureOfInterest");
+	public static final IRI SOSA_HAS_SIMPLE_RESULT = IRI.of(SOSA_NS + "hasSimpleResult");
+	public static final IRI SOSA_RESULT_TIME = IRI.of(SOSA_NS + "resultTime");
+	public static final IRI SOSA_USED_PROCEDURE = IRI.of(SOSA_NS + "usedProcedure");
 	
 	// Classes.
 	public static final IRI TOGETL_DOCUMENT = togetl("Document");

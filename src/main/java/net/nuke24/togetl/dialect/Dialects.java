@@ -60,13 +60,14 @@ public final class Dialects {
 		return nameForUri(value);
 	}
 	
-	// Naming (S36CR-34 rounds 10->11): individual NAMES are capitalized
-	// (owner habit; "Parts", "BinTypes"), while directory segments take no
-	// enforced plural/singular rule - the togetl: infrastructure directories
-	// are singular (source:, dialect:, document-import:) and owner-named
-	// spaces keep their chosen spelling (notes:, prints:, thingies:).
-	// The lowercase machine token stays the filename/CLI/short-header
-	// spelling; this map holds display names for URI minting.
+	// Naming (S36CR-34 round 12, settled): top-level INDIVIDUAL directories
+	// are plural segments (dialects:, sources:, notes:, observations:) -
+	// a class name is never plural, so this structurally distinguishes the
+	// type space from the individual space. Irregular/plural-less names are
+	// chosen deliberately and registered in vocab, not derived. Individual
+	// names are capitalized (owner habit); lowercase machine tokens (file
+	// names, CLI, short header forms) are unaffected. Sub-key segments
+	// (thingies:procedure:<slug>) are internal key grammar, not directories.
 	private static final Map<String, String> INDIVIDUALS = new LinkedHashMap<String, String>();
 	static {
 		INDIVIDUALS.put(PARTS, "Parts");
@@ -77,7 +78,7 @@ public final class Dialects {
 	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:BinTypes}. */
 	public static String uri(String name) {
 		String individual = INDIVIDUALS.get(name);
-		return Identifiers.mint("dialect", individual != null ? individual : name);
+		return Identifiers.mint("dialects", individual != null ? individual : name);
 	}
 	
 	/** The short name a dialect IRI resolves to (legacy lowercase URIs too). */
