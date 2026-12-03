@@ -57,6 +57,7 @@ public final class ValueParsers {
 		PARSERS.put("observation", new ObservationParser());
 		PARSERS.put("refOrPlain", new RefOrPlainParser());
 		PARSERS.put("ignore", new IgnoreParser());
+		PARSERS.put("coat", new CoatParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -161,7 +162,8 @@ public final class ValueParsers {
 	}
 	
 	private static String[] splitCsv(String value) {
-		String[] raw = value.split(",");
+		// commas inside parentheses annotate, they do not separate lists
+		String[] raw = value.replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)").split(",");
 		int count = 0;
 		String[] trimmed = new String[raw.length];
 		for (String item : raw) {
@@ -226,8 +228,67 @@ public final class ValueParsers {
 				context.emit(Literal.of(fixed));
 				return;
 			}
-			context.report(ImportReport.UNPARSED_VALUE);
+			context.report(ImportReport.REFERENCE_ANNOTATION);
 			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
+		}
+	}
+	
+	/**
+	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification
+	 * (S36CR-30 slice 3, owner D2): mints a hash-keyed work:CoatApplication
+	 * activity (prov:Activity lineage) attached to the entry via
+	 * work:appliedTo; extracts the leading substance phrase as a
+	 * work:substanceName LITERAL (never guessed into a WSTYPE - owner
+	 * round 8: "let's not try to make the program guess"); a cleanly
+	 * extractable date becomes prov:atTime; the entire raw string is always
+	 * preserved as togetl:asWritten. Parentheticals (method/location/count,
+	 * ~94% dates per corpus analysis) are NOT parsed into structure yet -
+	 * deliberately, pending owner review of the taxonomy.
+	 */
+	private static final class CoatParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String raw = context.getHeader().getValue().trim();
+			if (raw.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			String item = context.getSubject().toString();
+			String activity = Identifiers.mint("activities",
+					Identifiers.shortSha256(
+							(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			IRI actIri = IRI.of(activity);
+			IRI coatClass = IRI.of(Namespaces.WORK_NS + "CoatApplication");
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, coatClass);
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
+			context.emitRaw(actIri, IRI.of(Namespaces.WORK_NS + "appliedTo"), context.getSubject());
+			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+			// leading substance: cut at first " (", " @", or trailing date-only
+			String substance = raw;
+			int cut = substance.indexOf(" (");
+			int at = substance.indexOf(" @");
+			if (cut < 0 || (at >= 0 && at < cut)) {
+				cut = at;
+			}
+			if (cut > 0) {
+				substance = substance.substring(0, cut).trim();
+			}
+			if (!substance.isEmpty()) {
+				context.emitRaw(actIri, IRI.of(Namespaces.WORK_NS + "substanceName"), Literal.of(substance));
+			}
+			// date anywhere in the string: only adopt when unambiguous (a
+			// standalone yyyy[-mm[-dd][Thh...]] token), else asWritten covers it
+			java.util.regex.Matcher m = java.util.regex.Pattern
+					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+					.matcher(raw);
+			if (m.find()) {
+				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
+				if (iso != null) {
+					context.emitRaw(actIri, IRI.of(Namespaces.PROV_NS + "atTime"),
+							Literal.of(iso, isoDatatype(iso)));
+				}
+			}
+			context.report(ImportReport.AS_WRITTEN_FIELD);
 		}
 	}
 	
@@ -425,6 +486,14 @@ public final class ValueParsers {
 		// Single-token short names only; multi-word prose is never partRef'd.
 		if (!fixed.matches("\\S+")) {
 			return Literal.of(value);
+		}
+		// print-event slugs (2024-02-19T22:00-E3) resolve into prints:
+		if (fixed.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z]{2})?")) {
+			try {
+				return IRI.of(Identifiers.printsIri(fixed));
+			} catch (IllegalArgumentException notASlug) {
+				return Literal.of(value);
+			}
 		}
 		try {
 			return IRI.of(Identifiers.shortNameToUri(fixed));

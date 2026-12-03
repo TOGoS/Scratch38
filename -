@@ -1,0 +1,6 @@
+kind	entryType	field	count	firstLocation
+#source tag:nuke24.net,2026-11:togetl:document-imports:4dca809baed5da20
+unmapped-entry-type	log		1	L1C1...L7C1
+unmapped-field	log	name	1	L2C1...L2C8
+unmapped-field	log	tef:content-type	1	L4C1...L4C27
+unmapped-field	log	title	1	L3C1...L3C9

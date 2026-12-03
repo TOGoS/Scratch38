@@ -392,3 +392,90 @@ short-description: description of package contents/appearance
 
 =attribute tag:nuke24.net,2026-11:work:packageReturnAddress
 short-description: return address on the package
+
+=type tag:nuke24.net,2026-11:work:StainedItem
+short-description: a physical shop item with finishing history (StainedItems.tef `=item`)
+
+=type tag:nuke24.net,2026-11:work:CoatApplication
+short-description: an application of coating substance to items - a deliberate doing (prov:Activity lineage); author-minted WSEVENT ids or hash-minted for legacy `coat:` strings
+
+=type tag:nuke24.net,2026-11:work:Substance
+short-description: a finishing substance (stain/oil/varnish), WSTYPE-identified
+
+=type tag:nuke24.net,2026-11:work:WoodType
+short-description: a species/lot of wood material
+
+=type tag:nuke24.net,2026-11:work:PaintColor
+short-description: a paint color reference
+
+=type tag:nuke24.net,2026-11:work:Batch
+short-description: a batch grouping of items (WSBATCH; common-origin hint, not a container edge)
+
+=type tag:nuke24.net,2026-11:work:Component
+short-description: a WSITEM component part (StainedItems `=part` - deliberately NOT 3dparts:Part, which is a 3D-printable design record)
+
+=attribute tag:nuke24.net,2026-11:work:appliedTo
+short-description: the coat application targeted this item (part of the application was applied to the item)
+
+=attribute tag:nuke24.net,2026-11:work:partialCoat
+short-description: like appliedTo but the author flagged partial coverage; raw text preserved as asWritten
+
+=attribute tag:nuke24.net,2026-11:work:appliedUsing
+short-description: the tool/method used to apply the coat (as-written prose for now)
+
+=attribute tag:nuke24.net,2026-11:work:substanceName
+short-description: substance named only in prose; literal by owner decision, never guessed into a WSTYPE
+
+=attribute tag:nuke24.net,2026-11:work:substance
+short-description: substance of material of which this thing is made/comprised
+
+=attribute tag:nuke24.net,2026-11:work:woodType
+short-description: the wood type a piece is made from
+
+=attribute tag:nuke24.net,2026-11:work:material
+short-description: material as written (epoxy mix etc.), prose preserved
+
+=attribute tag:nuke24.net,2026-11:work:labeled
+short-description: labeling event/annotation as written (typed-node refinement deferred)
+
+=attribute tag:nuke24.net,2026-11:work:sanded
+short-description: sanding event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:drilled
+short-description: drilling event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:cut
+short-description: cutting event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:usedTool
+short-description: the tool (WSITEM) used for an operation
+
+=attribute tag:nuke24.net,2026-11:work:gridbeamHoleCount
+short-description: number of holes drilled in a GridBeam member
+
+=attribute tag:nuke24.net,2026-11:work:gridbeamHoleSpacing
+short-description: hole spacing on a GridBeam member (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:printedVia
+short-description: the print event that produced this item (resolves date-print-slugs into the prints: space)
+
+=type tag:nuke24.net,2026-11:work:SandingOperation
+short-description: a sanding event on items (author-minted WSEVENT, PROV activity lineage)
+
+=type tag:nuke24.net,2026-11:work:ShopEvent
+short-description: a generic shop event with WSEVENT id
+
+=attribute tag:nuke24.net,2026-11:work:demolded
+short-description: demolding event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:glued
+short-description: gluing event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:burned
+short-description: wood-burning (pyrography/searing) event as written
+
+=attribute tag:nuke24.net,2026-11:work:wetSanded
+short-description: wet-sanding event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:identifyingCharacteristic
+short-description: how the author visually identifies this item (e.g. a paint dab)

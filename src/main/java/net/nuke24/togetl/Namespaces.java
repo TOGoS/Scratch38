@@ -65,6 +65,9 @@ public final class Namespaces {
 	// SOSA terms emitted by the observation machinery (declared in
 	// vocab/external.tef; constants here because the parser needs IRIs,
 	// unlike table rows which route through the alias table).
+	public static final IRI PROV_ACTIVITY = IRI.of(PROV_NS + "Activity");
+	public static final IRI PROV_USED = IRI.of(PROV_NS + "used");
+	public static final IRI PROV_AT_TIME = IRI.of(PROV_NS + "atTime");
 	public static final IRI SOSA_OBSERVATION = IRI.of(SOSA_NS + "Observation");
 	public static final IRI SOSA_PROCEDURE = IRI.of(SOSA_NS + "Procedure");
 	public static final IRI SOSA_OBSERVED_PROPERTY = IRI.of(SOSA_NS + "observedProperty");

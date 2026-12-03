@@ -157,6 +157,7 @@ public final class TestMain {
 		run("bintypes similar-to", TestMain::testBintypesSimilarToNoInherit);
 		run("projects mapping", TestMain::testProjectsMapping);
 		run("orders mapping", TestMain::testOrdersMapping);
+		run("staineditems mapping", TestMain::testStaineditemsMapping);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -1272,6 +1273,73 @@ public final class TestMain {
 		assertEquals(statements, read, "generic statements round trip");
 	}
 	
+	private static void testStaineditemsMapping() throws Exception {
+		String text =
+				"=item WSITEM-900001\n"
+				+ "short-description: 1.5in cube, test\n"
+				+ "coat: Minwax Cherrywood gel stain (2 coats, wiped)\n"
+				+ "sanded: 220 grit with palm sander (2018-11-28)\n"
+				+ "created: 2018-11-28\n"
+				+ "\n"
+				+ "=coat-application WSEVENT-300010\n"
+				+ "substance-ref: WSTYPE-7001\n"
+				+ "applied: 2023-06-07\n"
+				+ "applied-using: foam brush\n"
+				+ "applied-to: WSITEM-900001\n"
+				+ "\n"
+				+ "=itwm WSITEM-900002\n"
+				+ "title: typo probe\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"staineditems", MappingTable.load("staineditems"));
+		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String item = Namespaces.WSITEM_NS + "900001";
+		String event = Namespaces.WSITEM_NS + "300010";
+		
+		check(has(statements, item, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "StainedItem").toString()),
+				"item typed work:StainedItem");
+		// structured coat-application -> PROV activity
+		check(has(statements, event, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "CoatApplication").toString()),
+				"coat-application typed");
+		check(has(statements, event, Namespaces.PROV_USED, Namespaces.WSITEM_NS + "7001"),
+				"substance-ref -> prov:used");
+		check(has(statements, event, Namespaces.PROV_AT_TIME,
+				Literal.of("2023-06-07", Namespaces.XSD_DATE).toString()),
+				"applied -> prov:atTime");
+		check(has(statements, event,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "appliedTo"), item),
+				"applied-to links the event to the item");
+		// legacy coat: -> synthetic activity, literal substance, asWritten
+		String synthetic = Identifiers.mint("activities", Identifiers.shortSha256(
+				(item + "\n" + "Minwax Cherrywood gel stain (2 coats, wiped)")
+						.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		check(has(statements, synthetic, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "CoatApplication").toString()),
+				"legacy coat mints a synthetic activity");
+		check(has(statements, synthetic,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "substanceName"),
+				Literal.of("Minwax Cherrywood gel stain").toString()),
+				"substance extracted as literal, never a guessed OID");
+		check(has(statements, synthetic, Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("Minwax Cherrywood gel stain (2 coats, wiped)").toString()),
+				"raw coat string preserved");
+		// lifecycle verb = direct predicate, text as written
+		check(has(statements, item,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "sanded"),
+				Literal.of("220 grit with palm sander (2018-11-28)").toString()),
+				"sanded verb preserved literally");
+		// entry-type typo
+		check(has(statements, Namespaces.WSITEM_NS + "900002", Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("itwm").toString()),
+				"=itwm typo recorded");
+		check(reportHas(report, "as-written-entry", "itwm", ""),
+				"=itwm reported");
+	}
+	
 	private static void testOrdersMapping() throws Exception {
 		String text =
 				"=order WSORDER-200908\n"
@@ -1536,8 +1604,8 @@ public final class TestMain {
 		check(has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("WSTYPE-4007 lid").toString()),
 				"trailing annotation preserved as asWritten");
-		check(reportHas(report, "unparsed-value", "type", "stacks-on"),
-				"trailing annotation reported");
+		check(reportHas(report, "reference-annotation", "type", "stacks-on"),
+				"trailing annotation softly reported (not a defect)");
 
 		// photo-ref is now a parent= synonym, not an asWritten merge.
 		check(!reportHas(report, "as-written-field", "type", "photo-ref"),

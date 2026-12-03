@@ -39,6 +39,10 @@ public final class ImportReport {
 	/** urn:oid:...44848 written in a source: typo of the registered 44868
 	 *  (Earthling Interactive); the importer canonicalizes and reports. */
 	public static final String OID_ENTERPRISE_TYPO = "oid-enterprise-typo";
+	/** reference with trailing annotation ("WSITEM-200551 (back, edges)"):
+	 *  the leading token resolved, the note lives on as togetl:asWritten.
+	 *  Soft by design - annotations are legitimate authoring, not defects. */
+	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	
 	// Kinds meaning a source *value* was malformed but parseable past, as
 	// opposed to a structural parse failure (which gives up on the document)

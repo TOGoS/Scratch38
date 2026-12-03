@@ -713,3 +713,28 @@ resultTime by precision via shared isoDatatype; pure-numeric qualifiers
 can no longer masquerade as sosa:Procedure individuals (letter required).
 status/2023-11 regressions covered in tests. 63 tests, streams revalidated
 zero bad typed dates.
+
+## 2026-12-03 - Slice 3: staineditems dialect, coat parser, annotation softening - Master Qwen
+
+mappings/staineditems.tsv (6th dialect): 1738 entries -> 19527 statements.
+- =coat-application (WSEVENT) -> work:CoatApplication + prov:used (substance-ref),
+  prov:atTime (applied), work:appliedUsing, work:appliedTo (csvPartRef, tolerant).
+- NEW `coat` valueParser for the 1820 legacy `coat:` strings: conservative
+  lossless reification - hash-minted togetl:activities:<hash> (item+raw),
+  work:substanceName LITERAL (never guessed to WSTYPE, owner round 8),
+  unambiguous embedded date -> prov:atTime, full raw -> togetl:asWritten,
+  AS_WRITTEN_FIELD report marks each for migration to structured entries.
+  Parenthetical method/location taxonomy deliberately unparsed pending owner.
+- NEW reference-annotation report kind (SOFT): "WSITEM-200551 (back, edges)"
+  resolves leading token, keeps note, no longer counts as source defect
+  (was flooding exit-2: applied-to 86 etc.).
+- splitCsv now paren-aware (commas inside parens annotate, don't split).
+- =itwm entry typo -> asWritten=itwm row; =voat-application typo row;
+  =sanding/=event/=note mapped; =narrative + =todo skip=true; =type (1)
+  left for owner.
+- refOrPlain resolves print-slugs (2024-02-19T22:00-E3) into prints: (print-id).
+Fixed self-inflicted bug en route: a "no-op guard" replace had clobbered the
+`log` entry line - caught via minimal repro; test staineditems mapping (64
+tests) now covers structured+synthetic+typo paths with deterministic IRIs.
+Oxigraph: "what got coated in X and when?" answers across BOTH notations.
+Remaining 161 defects = genuine source placeholders/prose (item-123 etc.).
