@@ -130,3 +130,48 @@ short-description: 3D-printable part designs
  Identifiers.shortNameToUri expands p* to .265.<n>, gfm* to .265.<500+n>,
  and bt* to .265.<600+n>; the alias '3dparts:parts' would collide with the
  tag-URI vocabulary namespace, so no short alias is defined.
+
+=namespace tag:nuke24.net,2026-11:work:
+short-description: staging space for domain terms whose home namespace is not yet decided
+
+Classes are PascalCase, properties lowerCamelCase. Organization lives in
+class/subclass edges, not sub-prefixes (S36CR-30 rulings). Terms are
+expected to graduate to standards-mirroring external vocabularies or named
+domain namespaces as they settle; the project-local tag namespace makes
+renames alias-healable. See ONTOLOGY-BRAINSTORM.md on subtrees/s0036/s36cr-30.
+
+=namespace tag:nuke24.net,2026-11:notes:
+short-description: dated log-entry entities, `<basic-ISO-8601>-<unique-suffix>` (e.g. notes:20261202T2017-hi-there-note)
+
+Normalization by STRIPPING dashes/colons from the author's date form gives
+ISO 8601 basic format (fixed-width, chronologically sortable) and makes the
+first '-' an unambiguous separator. Hedge markers (`2019?`, `ish`) never
+enter the IRI: normalize to best guess, retain asWritten, warn. The kind of
+entry is rdf:type data, not encoded here.
+
+=namespace tag:nuke24.net,2026-11:prints:
+short-description: printer-log event entities, `<basic-ISO-8601>-<XX printer code>` (e.g. prints:20240928T1952-KM)
+
+Despite the name this space holds all printer-log events, including
+recalibration/maintenance (whether an event was literally a print is
+rdf:type data). The two-capital suffix doubles as a printer reference;
+codes resolve through a machine registry (cf. file-host in sources.tef),
+so machine renames never churn issued IRIs. Namespace selection is
+context-first; the raw-slug pattern validates and warns, never decides.
+
+=namespace tag:nuke24.net,2026-11:thingies:
+short-description: staging space for instance entities whose home namespace is not yet decided, `<kind>:<author-slug>` (e.g. thingies:slicer:print:S0675)
+
+The instance-side counterpart of work: terms. Slug parts are kept
+as-written (case included); determinism comes from the author-visible key,
+so re-imports are idempotent and the same slug in two files is one entity.
+grep -c 'thingies:' over output streams is the punch list of entities
+awaiting a placement decision.
+
+=namespace urn:oid:1.3.6.1.4.1.44868.262.
+short-description: jar entities, referenced as JARSB-<nnnn> in the pickling notes
+
+Enterprise number 44868 (Earthling Interactive; IANA-registered, distinct
+from 44848 used by Workspool), arc .262. In TOGETLTSV streams the alias
+'jarsb:' abbreviates it, so JARSB-4330 renders as jarsb:4330.
+See S36CR-30 ruling 2026-12-02.

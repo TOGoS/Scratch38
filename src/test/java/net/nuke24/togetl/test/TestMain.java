@@ -254,6 +254,18 @@ public final class TestMain {
 		aliases.define("ex-sub:", "http://example.com/sub/");
 		assertEquals("http://example.com/sub/x", aliases.expand("ex-sub:x"), "longest alias wins");
 		assertEquals("ex-sub:x", aliases.compress("http://example.com/sub/x"), "longest target wins");
+		
+		// S36CR-34/30 catalog entries: external borrows + instance spaces.
+		assertEquals("http://www.w3.org/ns/sosa/Observation", aliases.expand("sosa:Observation"), "sosa alias");
+		assertEquals("http://schema.org/keywords", aliases.expand("schema:keywords"), "schema alias");
+		assertEquals("tag:nuke24.net,2026-11:work:CoatApplication", aliases.expand("work:CoatApplication"), "work alias");
+		assertEquals("tag:nuke24.net,2026-11:notes:20261202T2017-hi-there-note",
+				aliases.expand("notes:20261202T2017-hi-there-note"), "notes alias");
+		assertEquals("tag:nuke24.net,2026-11:prints:20240928T1952-KM",
+				aliases.expand("prints:20240928T1952-KM"), "prints alias");
+		assertEquals("tag:nuke24.net,2026-11:thingies:slicer:print:S0675",
+				aliases.expand("thingies:slicer:print:S0675"), "thingies alias");
+		assertEquals("urn:oid:1.3.6.1.4.1.44868.262.4330", aliases.expand("jarsb:4330"), "jarsb OID alias");
 	}
 	
 	private static void testRoundTrip() throws Exception {

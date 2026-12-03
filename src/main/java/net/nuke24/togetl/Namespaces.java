@@ -18,6 +18,7 @@ public final class Namespaces {
 	public static final String TOGETL_NS = "tag:nuke24.net,2026-11:togetl:";
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
+	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
 	public static final String PARTS3D_NS = "tag:nuke24.net,2026-11:3dparts:";
 	public static final String WSITEM_NS = "urn:oid:1.3.6.1.4.1.44848.260.";
 	public static final String PARTS3D_PARTS_NS = "urn:oid:1.3.6.1.4.1.44848.265.";
@@ -27,6 +28,21 @@ public final class Namespaces {
 	public static final String DC_NS = "http://purl.org/dc/elements/1.1/";
 	public static final String DCTERMS_NS = "http://purl.org/dc/terms/";
 	public static final String CC_NS = "http://ns.nuke24.net/ContentCouch/";
+	// Borrowed external vocabularies (S36CR-34; canonical URIs, terms declared
+	// in vocab/external.tef as the importer needs them).
+	public static final String SOSA_NS = "http://www.w3.org/ns/sosa/";
+	public static final String PROV_NS = "http://www.w3.org/ns/prov#";
+	public static final String SKOS_NS = "http://www.w3.org/2004/02/skos/core#";
+	public static final String FOAF_NS = "http://xmlns.com/foaf/0.1/";
+	public static final String SCHEMA_NS = "http://schema.org/";
+	// Instance (entity) namespaces, parallel to the term namespaces above.
+	// notes:/prints:/thingies: are the round-4/4b/7/8 rulings: dated log
+	// slugs, printer-log event slugs, and the staging space for instances
+	// whose home namespace is not yet decided, respectively.
+	public static final String NOTES_NS = "tag:nuke24.net,2026-11:notes:";
+	public static final String PRINTS_NS = "tag:nuke24.net,2026-11:prints:";
+	public static final String THINGIES_NS = "tag:nuke24.net,2026-11:thingies:";
+	public static final String JARSB_NS = "urn:oid:1.3.6.1.4.1.44868.262.";
 	
 	public static final IRI RDF_TYPE = IRI.of(RDF_NS + "type");
 	public static final IRI RDF_PROPERTY = IRI.of(RDF_NS + "Property");
@@ -148,12 +164,22 @@ public final class Namespaces {
 		aliases.define("xsd:", XSD_NS);
 		aliases.define("togetl:", TOGETL_NS);
 		aliases.define("general:", GENERAL_NS);
+		aliases.define("work:", WORK_NS);
 		aliases.define("3dparts:", PARTS3D_NS);
 		aliases.define("wsitem:", WSITEM_NS);
 		aliases.define("tef:", TEF_NS);
 		aliases.define("cc:", CC_NS);
 		aliases.define("dc:", DC_NS);
 		aliases.define("dcterms:", DCTERMS_NS);
+		aliases.define("sosa:", SOSA_NS);
+		aliases.define("prov:", PROV_NS);
+		aliases.define("skos:", SKOS_NS);
+		aliases.define("foaf:", FOAF_NS);
+		aliases.define("schema:", SCHEMA_NS);
+		aliases.define("notes:", NOTES_NS);
+		aliases.define("prints:", PRINTS_NS);
+		aliases.define("thingies:", THINGIES_NS);
+		aliases.define("jarsb:", JARSB_NS);
 		return aliases;
 	}
 	
