@@ -7,7 +7,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>net.nuke24</groupId>
 	<artifactId>togetl</artifactId>
-	<version>0.2.2</version>
+	<version>0.2.3-SNAPSHOT</version>
 	<packaging>jar</packaging>
 	<name>TOGETL</name>
 	<description>TOGoS's Extract, Transform, Load system: converts TEF/Org/music source documents into TOGETLTSV statement streams</description>
