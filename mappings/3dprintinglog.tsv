@@ -1,0 +1,149 @@
+# 3DPrintingLog dialect for ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
+# (S36CR-42 phase 2) - the first ORG mapping dialect.
+#
+# Round 18 (owner): "Z_OFFSET on a part makes no sense" - the
+# PRINTER-INSTRUCTION settings (temps, offsets, speeds, glue, result,
+# preparation, planned time) are print-only rows, not wildcards. A stray
+# :Z_OFFSET: under an item/part/anchor heading then reports as
+# unmapped-field (the report is the doc-fix list; e.g. the
+# 2025-01-26T00:578-E3 typo-anchor loses its settings until fixed).
+# Relational keys (GCODE_ID, ITEM_ID, PHOTO_REF, SUBJECT_ID, ...) stay
+# entryType * wildcards: they are meaningful on any heading. PHOTO_REf / Z_OFFSEt are real case-typos in the
+# source; they map canonically with asWritten nudges.
+#
+# Classification comes from MappingOrgDialect: print-slug CUSTOM_IDs become
+# `print` entries minted into the prints: space; other CUSTOM_IDs become
+# `note` entries in notes:. Drawer :KEY: properties are headers; multiple
+# occurrences of a setting (Z_OFFSET etc.) are INTENTIONAL (owner
+# #2026-12-03-3pl-drawer-usage: "they were changed during the course of the
+# print") - cardinality * everywhere, and the ORDER of settings changes is
+# not yet captured (open question: sequence nodes?).
+#
+# Config-vs-measurement (round 3): Z_OFFSET/temps/speeds are inputs the
+# author TOLD the printer - direct predicates on the print event, NOT
+# sosa:Observations. GCODE_ID values like p1404a are base+variant ids whose
+# minting scheme is unruled - kept as literals by refOrPlain (see TODO).
+
+#entry
+entryType	subjectTemplate	type	note
+print	${printsIri}	work:PrintEvent
+note	${notesIri}	work:LogEntry
+anchor	${anchorIri}	work:Anchor
+slicing	${thingiesIri:gcode}	work:GcodeFile
+print_item	${fullUri}	work:PrintedItem
+print_filament	${printsIri}	work:PrintEvent
+print_batch	${fullUri}	work:ItemBatch
+printer	${fullUri}	work:Printer
+slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig
+item	${fullUri}		
+batch	${fullUri}		
+task	${fullUri}		
+part	${fullUri}		
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	?
+field	print	Z_OFFSET	work:zOffset	quantity	*
+field	print	NOZZLE_TEMP	work:nozzleTemp	quantity	*
+field	print	BED_TEMP	work:bedTemp	quantity	*
+field	print	XY_OFFSET	work:xyOffset	quantity	*
+field	print	PRINT_SPEED	work:printSpeed	quantity	*
+field	print	EXTRUSION_MULTIPLIER	work:extrusionMultiplier	quantity	*
+field	*	GCODE_ID	work:gcodeRef	refOrPlain	*
+field	*	ITEM_ID	work:relatedItem	csvPartRef	*
+field	*	ITEM_IDS	work:relatedItem	csvPartRef	*	asWritten=ITEM_IDS
+field	*	FILAMENT_ID	work:filamentRef	csvPartRef	*
+field	*	BATCH_ID	work:batchRef	csvPartRef	*
+field	*	SUBJECT_ID	foaf:primaryTopic	csvPartRef	*
+field	*	PHOTO_REF	foaf:depiction	iri	*
+field	print	USING_GLUE	work:usedGlue	bool	*
+field	print	FEEDING_FROM_DRYER	work:fedFromDryer	bool	*
+field	print	RESULT	work:result	refOrPlain	*
+field	print	PREPARATION	work:preparation	plain	*
+field	note	subject	foaf:primaryTopic	csvPartRef	*
+field	*	PHOTO_REf	foaf:depiction	iri	*	asWritten=PHOTO_REf
+field	print	Z_OFFSEt	work:zOffset	quantity	*	asWritten=Z_OFFSEt
+field	*	PROJECT_ID	work:forProject	csvPartRef	*
+field	print	PRINT_TIME	work:printTime	quantity	*
+field	print	TIME_TO_PRINT	work:printTime	quantity	*	asWritten=TIME_TO_PRINT
+field	print	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
+field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
+field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
+
+# Registry tables (S36CR-42 phase 2b, round 15): MappingOrgDialect turns
+# known-shape #+NAME tables into the synthetic entry types above; column
+# headers arrive slugified ("GCode"+"number" -> gcode_number). The id
+# column becomes the entry value and is not re-emitted as a header.
+# Route A print->part: print.gcodeRef -> gcode.slicedFromPart.
+# Route B print<-item: item.prov:wasGeneratedBy print, item.work:printedFromPart.
+
+#field slicing
+field	slicing	part_stl_number	work:slicedFromPart	partRef	*
+field	slicing	SLICED	work:slicedAt	timestamp	?
+field	slicing	slicer_xy_compensation	work:xyCompensation	quantity	*
+field	*	STL_ID	work:printedFromPart	partRef	*	asWritten=STL_ID
+field	*	PRODUCT_REF	foaf:page	iri	?
+field	slicing	ss	work:slicerSettings	slicerRef	*
+field	slicing	ss_mat	work:materialName	plain	*
+field	slicing	mat	work:materialName	plain	*
+field	slicing	part_pos	work:bedPosition	plain	*
+field	slicing	x_y_scale	work:slicerXyScale	quantity	*
+field	slicing	x_y_comp	work:xyCompensation	quantity	*
+field	slicing	part_x_y_scale	work:partXyScale	quantity	*
+field	slicing	part_z_scale	work:partZScale	quantity	*
+field	slicing	part_cx	work:bedPositionX	quantity	*
+field	slicing	part_cy	work:bedPositionY	quantity	*
+field	slicing	min_layer_height	work:minLayerHeight	quantity	*
+
+#field print_item
+field	print_item	print_id	prov:wasGeneratedBy	refOrPlain	*
+field	print_item	stl_number	work:printedFromPart	partRef	*
+field	print_item	slice_id	work:gcodeRef	refOrPlain	*	asWritten=slice_id
+field	print_item	slice_scale	work:slicerXyScale	quantity	*
+field	print_item	slice_x_y_scale	work:slicerXyScale	quantity	*
+field	print_item	slice_z_scale	work:slicerZScale	quantity	*
+
+#field print (table rows reinforce the same prints: subjects)
+field	print	gcode_number	work:gcodeRef	refOrPlain	*
+# duration is MEASURED: printer clock minus owner's warm-up estimate, so it
+# is a sosa:Observation of the print (round 16); no resultTime (the reading
+# moment is not recorded).
+field	print	print_duration	work:actualPrintDuration	observation	*	result=quantity
+field	print	print_time	work:actualPrintDuration	observation	*	result=quantity
+field	print	mat	work:materialName	plain	*
+field	print	col	work:colorCode	plain	*
+field	print	note	rdfs:comment	plain	*
+
+#field printer / slicer_config registries
+field	printer	printer_code	work:printerCode	plain	?
+field	printer	description	rdfs:comment	plain	?
+field	slicer_config	target_filament	work:targetMaterial	plain	?
+field	slicer_config	print_conf	work:slicerIncludes	slicerRef	*
+field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
+field	slicer_config	ptr_conf	work:slicerIncludes	slicerRef	*
+
+#field legacy/older tables (round 16)
+field	print_item	desc	rdfs:comment	plain	*
+field	print_item	stl	work:printedFromPart	partRef	*	asWritten=stl
+field	print_item	gcode	work:gcodeRef	refOrPlain	*	asWritten=gcode
+field	print_item	material	work:materialName	plain	*
+field	print_item	print_started	work:printStarted	timestamp	*
+field	print_item	pd	work:actualPrintDuration	observation	*	result=quantity
+field	print_filament	filament_id	work:filamentRef	bareItemRef	*
+field	print_filament	filament_id?	work:filamentRef	bareItemRef	*	asWritten=filament_id?
+field	print_batch	print_id	prov:wasGeneratedBy	refOrPlain	*
+field	print_batch	stl_number	work:printedFromPart	partRef	*
+field	print_batch	item_count	work:itemCount	quantity	?
+field	slicing	config	work:slicerSettings	slicerRef	*
+field	slicing	filament_length	work:filamentLength	quantity	*
+field	slicing	filament_volume	work:filamentVolume	quantity	*
+field	slicing	cost	work:costUsd	quantity	*
+
+# Round 17 (owner): headings whose CUSTOM_ID IS a recognized entity id
+# (WSITEM-/WSBATCH-/WSTASK-N, p####/gfm####/bt#### parts, variant gcode
+# ids, S#### profiles) stop staging as anchors: the drawer attaches to the
+# entity itself. Types are intentionally left blank - the table-derived
+# entries and the parts/bintypes dialects already type these IRIs, and a
+# log heading proves nothing about the kind of thing beyond its id shape.
+# Ambiguities kept honest (see ONTOLOGY-BRAINSTORM round 17): Z_OFFSET on a
+# PART heading lands on the part as a "typical settings" claim.

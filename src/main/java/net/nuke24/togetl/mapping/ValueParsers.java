@@ -53,6 +53,14 @@ public final class ValueParsers {
 		PARSERS.put("csvPartRef", new CsvPartRefParser());
 		PARSERS.put("partRef", new PartRefParser());
 		PARSERS.put("number", new NumberParser());
+		PARSERS.put("quantity", new QuantityParser());
+		PARSERS.put("observation", new ObservationParser());
+		PARSERS.put("refOrPlain", new RefOrPlainParser());
+		PARSERS.put("slicerRef", new SlicerRefParser());
+		PARSERS.put("bareItemRef", new BareItemRefParser());
+		PARSERS.put("ignore", new IgnoreParser());
+		PARSERS.put("coat", new CoatParser());
+		PARSERS.put("operation", new OperationParser());
 		PARSERS.put("timestamp", new TimestampParser());
 		PARSERS.put("bool", new BoolParser());
 		PARSERS.put("x-rdf-subject", new XRdfSubjectParser());
@@ -157,7 +165,8 @@ public final class ValueParsers {
 	}
 	
 	private static String[] splitCsv(String value) {
-		String[] raw = value.split(",");
+		// commas inside parentheses annotate, they do not separate lists
+		String[] raw = value.replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)").split(",");
 		int count = 0;
 		String[] trimmed = new String[raw.length];
 		for (String item : raw) {
@@ -175,11 +184,19 @@ public final class ValueParsers {
 	}
 	
 	private static void emitIriOrAsWritten(ValueParserContext context, String value) throws IOException {
-		if (isAcceptableIri(value)) {
-			context.emit(IRI.of(value));
+		// Alias (CURIE) expansion mirrors the predicate column: vocab files
+		// may write `subproperty-of: dcterms:identifier` instead of spelling
+		// out http://purl.org/dc/terms/ .
+		String fixed = Identifiers.fixOidEnterpriseTypo(value);
+		if (!fixed.equals(value)) {
+			context.report(ImportReport.OID_ENTERPRISE_TYPO);
+		}
+		String expanded = Namespaces.newAliasTable().expand(fixed);
+		if (isAcceptableIri(expanded)) {
+			context.emit(IRI.of(expanded));
 		} else {
 			context.report(ImportReport.INVALID_IRI);
-			context.emit(Literal.of(value));
+			context.emit(Literal.of(expanded));
 			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(value));
 		}
 	}
@@ -190,11 +207,103 @@ public final class ValueParsers {
 			context.report(ImportReport.EMPTY_VALUE);
 			return;
 		}
-		if (isAcceptableIri(trimmed)) {
-			context.emit(IRI.of(trimmed));
-		} else {
-			context.emit(IRI.of(Identifiers.shortNameToUri(trimmed)));
+		String fixed = Identifiers.fixOidEnterpriseTypo(trimmed);
+		if (!fixed.equals(trimmed)) {
+			context.report(ImportReport.OID_ENTERPRISE_TYPO);
 		}
+		if (isAcceptableIri(fixed)) {
+			context.emit(IRI.of(fixed));
+			return;
+		}
+		try {
+			context.emit(IRI.of(Identifiers.shortNameToUri(fixed)));
+		} catch (IllegalArgumentException unresolved) {
+			// Trailing annotation ("WSTYPE-4007 lid"): resolve the leading
+			// reference token, keep the full as-written for provenance, and
+			// report so the source gets cleaned up. (Header renames to
+			// stacks-on-lid-of / nests-inside make the annotation redundant;
+			// this stays as the general tolerance for reference fields.)
+			String[] tokens = fixed.split("\\s+", 2);
+			try {
+				context.emit(IRI.of(Identifiers.shortNameToUri(tokens[0])));
+			} catch (IllegalArgumentException stillUnresolved) {
+				context.report(ImportReport.UNPARSED_VALUE);
+				context.emit(Literal.of(fixed));
+				return;
+			}
+			context.report(ImportReport.REFERENCE_ANNOTATION);
+			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
+		}
+	}
+	
+	/**
+	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification
+	 * (S36CR-30 slice 3, owner D2): mints a hash-keyed work:CoatApplication
+	 * activity (prov:Activity lineage) attached to the entry via
+	 * work:appliedTo; extracts the leading substance phrase as a
+	 * work:substanceName LITERAL (never guessed into a WSTYPE - owner
+	 * round 8: "let's not try to make the program guess"); a cleanly
+	 * extractable date becomes prov:atTime; the entire raw string is always
+	 * preserved as togetl:asWritten. Parentheticals (method/location/count,
+	 * ~94% dates per corpus analysis) are NOT parsed into structure yet -
+	 * deliberately, pending owner review of the taxonomy.
+	 */
+	private static final class CoatParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String raw = context.getHeader().getValue().trim();
+			if (raw.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			String item = context.getSubject().toString();
+			String activity = Identifiers.mint("activities",
+					Identifiers.shortSha256(
+							(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			IRI actIri = IRI.of(activity);
+			IRI coatClass = IRI.of(Namespaces.WORK_NS + "CoatApplication");
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, coatClass);
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
+			context.emitRaw(actIri, IRI.of(Namespaces.WORK_NS + "appliedTo"), context.getSubject());
+			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+			// leading substance: cut at first " (", " @", or trailing date-only
+			String substance = raw;
+			int cut = substance.indexOf(" (");
+			int at = substance.indexOf(" @");
+			if (cut < 0 || (at >= 0 && at < cut)) {
+				cut = at;
+			}
+			if (cut > 0) {
+				substance = substance.substring(0, cut).trim();
+			}
+			if (!substance.isEmpty()) {
+				context.emitRaw(actIri, IRI.of(Namespaces.WORK_NS + "substanceName"), Literal.of(substance));
+			}
+			// date anywhere in the string: only adopt when unambiguous (a
+			// standalone yyyy[-mm[-dd][Thh...]] token), else asWritten covers it
+			java.util.regex.Matcher m = java.util.regex.Pattern
+					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+					.matcher(raw);
+			if (m.find()) {
+				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
+				if (iso != null) {
+					context.emitRaw(actIri, IRI.of(Namespaces.PROV_NS + "atTime"),
+							Literal.of(iso, isoDatatype(iso)));
+				}
+			}
+			context.report(ImportReport.AS_WRITTEN_FIELD);
+		}
+	}
+	
+	/** xsd datatype for an ISO value of any precision (year/gYearMonth/date/dateTime). */
+	static IRI isoDatatype(String iso) {
+		if (iso.matches("\\d{4}")) {
+			return Namespaces.XSD_GYEAR;
+		}
+		if (iso.matches("\\d{4}-\\d{2}")) {
+			return Namespaces.XSD_GYEAR_MONTH;
+		}
+		return iso.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE;
 	}
 	
 	private static final class PlainParser implements ValueParser {
@@ -304,14 +413,283 @@ public final class ValueParsers {
 		}
 	}
 	
-	private static final class TimestampParser implements ValueParser {
+	/**
+	 * Measurement values kept as compact {@code togetl:quantity}-typed
+	 * literals (mixed fractions, units, hedges and all): the stream carries
+	 * exactly what was written; parsing to value+unit is the loader's job
+	 * (S36CR-30). Empty values report like other parsers instead of typing
+	 * an empty quantity.
+	 */
+	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
+	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
+		String value = referenceValue(raw).trim();
+		boolean cut = !value.equals(raw);
+		int paren = value.indexOf(" (");
+		if (paren > 0 && value.endsWith(")")) {
+			value = value.substring(0, paren).trim();
+			cut = true;
+		}
+		String unhedged = value.replaceAll("(?:ish|[?~])$", "");
+		if (!unhedged.equals(value)) {
+			value = unhedged;
+			cut = true;
+		}
+		if (cut) {
+			context.report(ImportReport.AS_WRITTEN_FIELD);
+			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+		}
+		return value;
+	}
+	
+	/** Silent drop (owner: "ignore the shit out of" certain fields): no statements, no report. */
+	private static final class IgnoreParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+		}
+	}
+	
+	/**
+	 * Lifecycle-verb headers reified like `coat:` (S36CR-34 round 14):
+	 * `sanded: 220 grit with palm sander (2018-11-28)` becomes
+	 * `item work:sanded <activity>` with <activity> typed by the row's
+	 * `operation=` note (work:SandingOperation), a prov:atTime when the
+	 * value contains an unambiguous date, and the full as-written text
+	 * preserved. Tool/grit prose is NOT split (no guessing).
+	 */
+	private static final class OperationParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String raw = context.getHeader().getValue().trim();
+			String item = context.getSubject().toString();
+			String opClass = context.getRule().getOperationClass();
+			if (opClass == null) {
+				throw new IllegalArgumentException("operation parser row lacks operation= note");
+			}
+			if (raw.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			String activity = Identifiers.mint("activities", Identifiers.shortSha256(
+					(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			IRI actIri = IRI.of(activity);
+			context.emit(actIri); // subject-predicate -> activity, e.g. item work:sanded act
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, IRI.of(opClass));
+			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
+			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+			java.util.regex.Matcher m = java.util.regex.Pattern
+					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+					.matcher(raw);
+			if (m.find()) {
+				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
+				if (iso != null) {
+					context.emitRaw(actIri, Namespaces.PROV_AT_TIME, Literal.of(iso, isoDatatype(iso)));
+				}
+			}
+			context.report(ImportReport.AS_WRITTEN_FIELD);
+		}
+	}
+	
+	private static final class QuantityParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			String value = context.getHeader().getValue().trim();
-			if (value.matches("\\d{4}-\\d{2}-\\d{2}")) {
-				context.emit(Literal.of(value, Namespaces.XSD_DATE));
-			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
-				context.emit(Literal.of(value, Namespaces.XSD_DATE_TIME));
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			context.emit(Literal.of(value, Namespaces.TOGETL_QUANTITY));
+		}
+	}
+	
+	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
+	 *  (round 5 four-slot grammar; the print-settings slot is what these
+	 *  registry columns and GCODE drawer notes reference). */
+	private static final class SlicerRefParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
+				String token = value.trim();
+				if (token.matches("S\\d+")) {
+					context.emit(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + token));
+				} else {
+					context.report(ImportReport.UNPARSED_VALUE);
+					context.emit(Literal.of(token));
+				}
+			}
+		}
+	}
+	
+	/**
+	 * A value that is EITHER a resolvable reference (short name / absolute
+	 * IRI) OR prose (`result: WSITEM-100874` vs `result: taped the seam and
+	 * it held`). Resolves quietly to an IRI when possible; falls back to a
+	 * plain literal with NO defect report, since prose is a legitimate form
+	 * (owner: result is "the output", either shape).
+	 */
+	/** Bare Workspool numbers (spool ids, batch item numbers in tables) ->
+	 *  wsitem: IRIs; anything else falls back to refOrPlain behavior. */
+	private static final class BareItemRefParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
+				String token = value.trim();
+				if (token.matches("\\d{4,8}")) {
+					context.emit(IRI.of(Namespaces.WSITEM_NS + token));
+				} else {
+					context.emit(resolveRefOrPlain(context, token));
+				}
+			}
+		}
+	}
+	
+	private static final class RefOrPlainParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			context.emit(resolveRefOrPlain(context, referenceValue(context.getHeader().getValue()).trim()));
+		}
+	}
+	
+	private static Node resolveRefOrPlain(ValueParserContext context, String value) {
+		if (value.isEmpty()) {
+			context.report(ImportReport.EMPTY_VALUE);
+			return Literal.of("");
+		}
+		String fixed = Identifiers.fixOidEnterpriseTypo(value);
+		if (!fixed.equals(value)) {
+			context.report(ImportReport.OID_ENTERPRISE_TYPO);
+		}
+		if (isAcceptableIri(fixed) && fixed.indexOf(' ') < 0) {
+			return IRI.of(Namespaces.newAliasTable().expand(fixed));
+		}
+		// Single-token short names only; multi-word prose is never partRef'd.
+		if (!fixed.matches("\\S+")) {
+			return Literal.of(value);
+		}
+		// print-event slugs (2024-02-19T22:00-E3) resolve into prints:
+		if (fixed.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z][A-Z0-9])?")) {
+			try {
+				return IRI.of(Identifiers.printsIri(fixed));
+			} catch (IllegalArgumentException notASlug) {
+				return Literal.of(value);
+			}
+		}
+		try {
+			return IRI.of(Identifiers.shortNameToUri(fixed));
+		} catch (IllegalArgumentException notARef) {
+			return Literal.of(value);
+		}
+	}
+	
+	/**
+	 * Reifies a qualified header as a {@code sosa:Observation} node
+	 * (S36CR-34 slice 2): `width/without-lid: 20 inch` becomes a deterministically
+	 * minted {@code togetl:observations:<hash>} standing between the entry
+	 * (hasFeatureOfInterest), the property (observedProperty = the row predicate,
+	 * the two-roles pun in action) and the value (hasSimpleResult, parsed via
+	 * the row's `result=` parser). Qualifier classification is the hardcoded
+	 * list agreed in place of any mini-language:
+	 *   ISO date(/time) prefix -> sosa:resultTime (trailing suffix reported and
+	 *     preserved as togetl:asWritten);
+	 *   plain kebab slug (without-lid) -> sosa:usedProcedure -> a reusable
+	 *     thingies:procedure:<slug> individual typed sosa:Procedure;
+	 *   anything else -> observation kept, qualifier warned.
+	 * Rows declare a `base/*` header pattern with this parser; unqualified
+	 * headers still go to the direct two-role predicate rows.
+	 */
+	private static final class ObservationParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String key = context.getHeader().getKey();
+			String value = context.getHeader().getValue().trim();
+			int slash = key.indexOf('/');
+			String qualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
+			String property = context.getRule().getPredicate();
+			String subject = context.getSubject().toString();
+			String obs = Identifiers.observationIri(subject, property, qualifier, value);
+			IRI obsIri = IRI.of(obs);
+			// The entry subject OBSERVES this node - without emitting the
+			// main predicate link the whole observation cluster floats
+			// unconnected (round 16: Projects had 736 orphaned nodes).
+			context.emit(obsIri);
+			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
+			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
+			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
+			String fixed = context.getRule().getFixedResult();
+			if (fixed != null) {
+				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
+				// the claim is the row's value= token (status "conceived").
+				String dateValue = stripAsides(context, value);
+				String iso = dateValue == null ? null : Identifiers.isoDateTimeFromQualifier(dateValue);
+				if (iso == null) {
+					context.report(ImportReport.UNPARSED_VALUE);
+					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
+				} else {
+					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(fixed));
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+							Literal.of(iso, isoDatatype(iso)));
+				}
+				return;
+			}
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+			} else {
+				String rp = context.getRule().getResultParser();
+				Node result = "quantity".equals(rp)
+						? Literal.of(value, Namespaces.TOGETL_QUANTITY)
+						: "refOrPlain".equals(rp)
+								? resolveRefOrPlain(context, value)
+								: Literal.of(value);
+				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+			}
+			if (qualifier.isEmpty()) {
+				return;
+			}
+			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
+			if (iso != null) {
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, isoDatatype(iso)));
+				// A date + trailing token (notes/2025-11-13-<variantId>) is a
+				// meaningful sub-scope, NOT a defect: resultTime records the
+				// date, the full qualifier stays in the deterministic IRI, and
+				// asWritten keeps it visible. Only a qualifier that is neither
+				// date nor clean slug is reported below.
+				if (!iso.equals(qualifier)) {
+					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
+				}
+			} else if (qualifier.matches("\\d{4}-?[Qq][1-4]")) {
+				String quarter = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+						Literal.of(quarter, Namespaces.TOGETL_QUARTER));
+			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
+				String proc = Identifiers.procedureIri(qualifier);
+				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));
+				context.emitRaw(IRI.of(proc), Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE);
+			} else {
+				context.report(ImportReport.UNPARSED_VALUE);
+				context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
+			}
+		}
+	}
+	
+	private static final class TimestampParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			String raw = context.getHeader().getValue().trim();
+			String value = stripAsides(context, raw);
+			if (value.isEmpty()) {
+				context.report(ImportReport.EMPTY_VALUE);
+				return;
+			}
+			if (value.matches("\\d{4}") && Integer.parseInt(value) >= 1) {
+				context.emit(Literal.of(value, Namespaces.XSD_GYEAR));
+			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}")
+					&& Identifiers.isIsoTypedValueValid(value.substring(0, 10) + "T00:00")) {
+				// hour-precision log entries (legacy item_0 "Print started")
+				context.emit(Literal.of(value, Namespaces.TOGETL_HOUR_DATE_TIME));
+			} else if (Identifiers.isIsoTypedValueValid(value)) {
+				IRI datatype = value.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME
+						: value.length() == 7 ? Namespaces.XSD_GYEAR_MONTH
+								: Namespaces.XSD_DATE;
+				context.emit(Literal.of(value, datatype));
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));

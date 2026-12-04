@@ -6,15 +6,39 @@
 # file-level header. `file-host` declares where that file's bare
 # filename+hash references are hosted, overriding the suffix heuristics.
 
-=source tag:nuke24.net,2026-11:togetl:source:3DPrintingData
+=source tag:nuke24.net,2026-11:togetl:sources:3DPrintingData
 short-description: TOGoS's 3D printing data document
-alias: tag:nuke24.net,2026-11:togetl:source:3DPrintingData.tef
+alias: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData.tef
 
-=source tag:nuke24.net,2026-11:togetl:source:Namespaces
+=source tag:nuke24.net,2026-11:togetl:sources:Namespaces
 short-description: shared namespace and ontology registry document
-alias: tag:nuke24.net,2026-11:togetl:source:namespaces
-alias: tag:nuke24.net,2026-11:togetl:source:namespaces.tef
+alias: tag:nuke24.net,2026-11:togetl:sources:namespaces
+alias: tag:nuke24.net,2026-11:togetl:sources:namespaces.tef
 
-=source tag:nuke24.net,2026-11:togetl:source:TOGoSMusicMetadata
+=source tag:nuke24.net,2026-11:togetl:sources:TOGoSMusicMetadata
 short-description: TOGoS's music metadata document (music.txt)
 file-host: music-files
+
+=source tag:nuke24.net,2026-11:togetl:sources:BinTypes
+short-description: TOGoS's storage-bin type catalogue (ProjectNotes2/2018/BinTypes.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:BinTypes.tef
+
+=source tag:nuke24.net,2026-11:togetl:sources:Projects
+short-description: TOGoS's project registry (ProjectNotes2/2022/Projects.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:Projects.tef
+
+=source tag:nuke24.net,2026-11:togetl:sources:Orders
+short-description: TOGoS's purchase-order log (ProjectNotes2/2022/Orders.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:Orders.tef
+
+=source tag:nuke24.net,2026-11:togetl:sources:StainedItems
+short-description: TOGoS's finishing experiment catalogue (ProjectNotes2/2018/StainTest/StainedItems.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:StainedItems.tef
+
+=source tag:nuke24.net,2026-11:togetl:sources:Plants
+short-description: TOGoS's husbandry log - plants and pets (ProjectNotes2/2021/Plants.tef)
+alias: tag:nuke24.net,2026-11:togetl:sources:Plants.tef
+
+=source tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog
+short-description: TOGoS's 3D printing session log (ProjectNotes2/2023/3DPrinting/3DPrintingLog.org)
+alias: tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog.org

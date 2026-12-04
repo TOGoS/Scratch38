@@ -1,0 +1,57 @@
+# Projects dialect for ProjectNotes2/2022/Projects.tef (S36CR-34).
+#
+# 249 =project + 61 =task entries; the canonical sosa:Observation corpus:
+# 142 `status/DATE:` dated claims (plus a lone `satus/` typo, kept as an
+# asWritten nudge). `stat/...` headers are MQTT topics inside #+begin_src
+# blocks and are intentionally NOT mapped (not a status synonym!).
+# `=available-ids` blocks are editing scaffolding: skip=, invisible. `todo:`
+# is ignored the same way (owner); `ideated: <date>` == `status/<date>: conceived`.
+#
+# subtask-of/member-of point child->parent, so they carry the specific
+# work: predicate AND dual-emit the generic dcterms:isPartOf (parent=).
+# result is "the output" (owner): either a ref-ish token or prose ->
+# refOrPlain. related-to is "an edge exists, label TBD" -> work:relatedTo
+# child of general:seeAlso. succeeds: means "this replaces that" ->
+# dcterms:replaces. Capitalized lines (Parts:, Notes:, Design:, ...) are
+# org-style section headings leaking as pseudo-headers; left unmapped as
+# doc-hygiene signal.
+
+#entry
+entryType	subjectTemplate	type	note
+project	${fullUri}	work:Project
+task	${fullUri}	work:Task
+log	${notesIri}	work:LogEntry
+note	${notesIri}	work:LogEntry
+available-ids			skip=true
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	?
+field	*	short-description	dcterms:alternative	plain	?
+field	*	short-desription	dcterms:alternative	plain	?	asWritten=short-desription
+field	*	photo-picgrid-ref	work:photo	fileRef	*	asWritten=photo-picgrid-ref
+field	*	design-ref	work:designFile	fileRef	*
+field	*	date	dcterms:date	timestamp	?
+field	*	ideated	work:status	observation	*	value=conceived
+field	*	context	work:context	plain	?
+field	*	todo	togetl:ignored	ignore	*
+field	*	created	dcterms:created	timestamp	?
+field	*	status	work:status	plain	*
+field	*	status/*	work:status	observation	*	result=plain
+field	*	satus/*	work:status	observation	*	result=plain asWritten=satus
+field	*	subtask-of	work:subtaskOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	depends-on	dcterms:requires	csvPartRef	*
+field	*	succeeds	dcterms:replaces	csvPartRef	?
+field	*	result	work:result	refOrPlain	*
+field	*	result/*	work:result	observation	*	result=refOrPlain
+field	*	related-to	work:relatedTo	csvPartRef	*	parent=general:seeAlso
+field	*	see-also	general:seeAlso	csvPartRef	*
+field	*	tags	schema:keywords	csv	*	asWritten=tags
+field	*	keywords	schema:keywords	csv	*
+field	*	image-ref	foaf:depiction	fileRef	*
+field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
+field	*	doc-ref	general:isDocumentedBy	iri	*
+field	*	note/*	work:note	observation	*
+field	*	notes/*	work:note	observation	*
+field	log	subject	foaf:primaryTopic	partRef	?

@@ -1,0 +1,54 @@
+# Plants dialect for ProjectNotes2/2021/Plants.tef (S36CR-34).
+#
+# Husbandry records (plants AND pets - species: Human exists). The densest
+# qualified-header corpus: status(es)/, location(s)/, environmental-change(s)/,
+# replantings/, feedings/ - all DATE-qualified claims reified as
+# sosa:Observations (base/* pattern rows; plural variants are separate rows
+# with asWritten family nudges).
+# =log entries normalize into the shared notes: space; =info is label-id
+# bookkeeping: skipped.
+
+#entry
+entryType	subjectTemplate	type	note
+item	${fullUri}	work:Organism
+terrarium	${fullUri}	work:Terrarium
+log	${notesIri}	work:LogEntry
+task	${notesIri}	work:Task
+project	${fullUri}	work:Project
+batch	${fullUri}	work:Batch
+narration			skip=true
+info			skip=true
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	?
+field	*	name	general:name	plain	?
+field	*	short-description	dcterms:alternative	plain	?
+field	*	created	dcterms:created	timestamp	*
+field	*	date	dcterms:date	timestamp	*
+field	*	subject	foaf:primaryTopic	csvPartRef	*
+field	*	species	work:species	plain	*
+field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	component	dcterms:hasPart	csvPartRef	*
+field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
+field	*	pohoto-ref	work:photo	fileRef	*	parent=foaf:depiction asWritten=pohoto-ref
+field	*	image-ref	foaf:depiction	fileRef	*
+field	*	microchip-number	work:microchipNumber	plain	?	parent=dcterms:identifier
+field	*	spayme-animal-number	work:spaymeAnimalNumber	plain	?	parent=dcterms:identifier
+field	*	planted	work:planted	plain	*
+field	*	discarded	work:discarded	plain	*
+field	*	cut	work:cut	plain	*
+field	*	labeled	work:labeled	plain	*
+field	*	status/*	work:status	observation	*	result=plain
+field	*	statuses/*	work:status	observation	*	result=plain asWritten=statuses
+field	*	location/*	work:location	observation	*
+field	*	locations/*	work:location	observation	*	asWritten=locations
+field	*	environmental-change/*	work:environmentalChange	observation	*
+field	*	environmental-changes/*	work:environmentalChange	observation	*	asWritten=environmental-changes
+field	*	replantings/*	work:replanting	observation	*
+field	*	feedings/*	work:feeding	observation	*
+field	*	alterations/*	work:alteration	observation	*
+field	*	procedure/*	work:procedureRef	observation	*
+field	*	note/*	work:note	observation	*
+field	*	notes/*	work:note	observation	*
+field	*	todo	togetl:ignored	ignore	*

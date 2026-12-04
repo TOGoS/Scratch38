@@ -1,7 +1,7 @@
 #format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
 # TEF is ‹TOGoS's Entry File›, documented here: https://github.com/TOGoS/TEF
-togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Namespaces
-togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialect:namespaces
+togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Namespaces
+togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Namespaces
 
 =namespace http://ns.nuke24.net/ContentCouch/
 project-homepage-url: https://github.com/TOGoS/ContentCouch/

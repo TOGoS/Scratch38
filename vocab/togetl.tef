@@ -18,6 +18,12 @@ short-description: a file referenced by a source document
 =type tag:nuke24.net,2026-11:togetl:Narration
 short-description: a narrative note attached to project data
 
+=datatype tag:nuke24.net,2026-11:togetl:quantity
+short-description: a measurement kept as the author wrote it (value+unit+precision/hedge)
+ The literal value is verbatim source text such as `4+9/16 in`, `27 gallon`,
+ or `110.0mm`; normalizing to a numeric value with a unit code is the
+ loader's job, not the stream's (S36CR-30 quantity-literals ruling).
+
 =type tag:nuke24.net,2026-11:togetl:Namespace
 short-description: an RDF namespace or ontology
 
@@ -91,3 +97,12 @@ For use when talking about the source resource itself (e.g. a file or a
 TEF entry), not about mapped domain subjects. A mapped dialect translates
 a TEF entry's `tef:content-type` header into the media type of the entry
 body's literal, which a data: URI can carry natively (S36CR-18).
+
+=attribute tag:nuke24.net,2026-11:togetl:ignored
+short-description: reserved sink predicate for ignore-parser rows; never actually emitted, exists so mapping guards stay honest
+
+=datatype tag:nuke24.net,2026-11:togetl:quarter
+short-description: a year-quarter date ("2024Q2"), normalized form yyyyQn; xsd lacks this precision
+
+=datatype tag:nuke24.net,2026-11:togetl:hourDateTime
+short-description: a date-time known only to whole hours ("2023-05-08T14"), normalized form yyyy-MM-ddTHH; xsd:dateTime would fabricate minute precision

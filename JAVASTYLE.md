@@ -8,6 +8,12 @@ or because TOGoS specifically asked for reformatting.
 Ideally formatting would be done mechanically by a formatting tool,
 which as of this writing I don't yet have in place.
 
+## Naming
+
+- Acronyms in class names stay upper-case, matching the pre-existing set
+  (`IRI`, `HashURIScheme`, `TOGETLTSVReader`, `RDFExporter`); never fold one to
+  CamelCase mid-name (`RdfExporter`, `TsvReader` are wrong).
+
 ## Formatting
 
 - Use tabs for indentation in Java source files.

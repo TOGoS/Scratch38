@@ -28,6 +28,53 @@ public final class FileHeaders {
 	private final Map<String, String> values = new LinkedHashMap<String, String>();
 	private final Map<String, Integer> lineNumbers = new LinkedHashMap<String, Integer>();
 	
+	/**
+	 * Org variant (S36CR-42): reads leading #+TOGETL-*: keywords (case
+	 * insensitive) as the file-level header region; TOGETL-FILE-ID maps to
+	 * the togetl:file-id key, TOGETL-SOURCE-DIALECT to togetl:source-dialect.
+	 */
+	public static FileHeaders scanOrg(InputStream in) throws IOException {
+		ByteArrayOutputStream buf = new ByteArrayOutputStream();
+		byte[] block = new byte[4096];
+		int n;
+		while ((n = in.read(block)) >= 0) {
+			buf.write(block, 0, n);
+			if (endOfHeaderRegion(buf) >= 0) {
+				break;
+			}
+		}
+		FileHeaders headers = new FileHeaders();
+		String[] lines = new String(buf.toByteArray(), StandardCharsets.UTF_8).split("\n", -1);
+		for (int i = 0; i < lines.length; i++) {
+			String line = lines[i].trim();
+			if (line.isEmpty()) {
+				break;
+			}
+			if (!line.startsWith("#+") && !line.startsWith("#+")) {
+				break;
+			}
+			int colon = line.indexOf(':');
+			if (colon < 0) {
+				continue;
+			}
+			String keyword = line.substring(2, colon).trim().toUpperCase(java.util.Locale.ROOT);
+			String value = line.substring(colon + 1).trim();
+			String key;
+			if ("TOGETL-FILE-ID".equals(keyword)) {
+				key = "togetl:file-id";
+			} else if ("TOGETL-SOURCE-DIALECT".equals(keyword)) {
+				key = "togetl:source-dialect";
+			} else {
+				continue;
+			}
+			if (!headers.values.containsKey(key)) {
+				headers.values.put(key, value);
+				headers.lineNumbers.put(key, i + 1);
+			}
+		}
+		return headers;
+	}
+	
 	public static FileHeaders scan(InputStream in) throws IOException {
 		ByteArrayOutputStream buf = new ByteArrayOutputStream();
 		byte[] block = new byte[4096];

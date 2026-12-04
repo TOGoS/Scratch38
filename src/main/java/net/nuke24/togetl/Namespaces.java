@@ -17,16 +17,33 @@ import net.nuke24.togetl.togetltsv.AliasTable;
 public final class Namespaces {
 	public static final String TOGETL_NS = "tag:nuke24.net,2026-11:togetl:";
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
+	public static final String ORG_NS = "tag:nuke24.net,2026-11:togetl:org:";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
+	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
 	public static final String PARTS3D_NS = "tag:nuke24.net,2026-11:3dparts:";
-	public static final String WSITEM_NS = "urn:oid:1.3.6.1.4.1.44848.260.";
-	public static final String PARTS3D_PARTS_NS = "urn:oid:1.3.6.1.4.1.44848.265.";
+	public static final String WSITEM_NS = "urn:oid:1.3.6.1.4.1.44868.260.";
+	public static final String PARTS3D_PARTS_NS = "urn:oid:1.3.6.1.4.1.44868.265.";
 	public static final String RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 	public static final String RDFS_NS = "http://www.w3.org/2000/01/rdf-schema#";
 	public static final String XSD_NS = "http://www.w3.org/2001/XMLSchema#";
 	public static final String DC_NS = "http://purl.org/dc/elements/1.1/";
 	public static final String DCTERMS_NS = "http://purl.org/dc/terms/";
 	public static final String CC_NS = "http://ns.nuke24.net/ContentCouch/";
+	// Borrowed external vocabularies (S36CR-34; canonical URIs, terms declared
+	// in vocab/external.tef as the importer needs them).
+	public static final String SOSA_NS = "http://www.w3.org/ns/sosa/";
+	public static final String PROV_NS = "http://www.w3.org/ns/prov#";
+	public static final String SKOS_NS = "http://www.w3.org/2004/02/skos/core#";
+	public static final String FOAF_NS = "http://xmlns.com/foaf/0.1/";
+	public static final String SCHEMA_NS = "http://schema.org/";
+	// Instance (entity) namespaces, parallel to the term namespaces above.
+	// notes:/prints:/thingies: are the round-4/4b/7/8 rulings: dated log
+	// slugs, printer-log event slugs, and the staging space for instances
+	// whose home namespace is not yet decided, respectively.
+	public static final String NOTES_NS = "tag:nuke24.net,2026-11:notes:";
+	public static final String PRINTS_NS = "tag:nuke24.net,2026-11:prints:";
+	public static final String THINGIES_NS = "tag:nuke24.net,2026-11:thingies:";
+	public static final String JARSB_NS = "urn:oid:1.3.6.1.4.1.44868.262.";
 	
 	public static final IRI RDF_TYPE = IRI.of(RDF_NS + "type");
 	public static final IRI RDF_PROPERTY = IRI.of(RDF_NS + "Property");
@@ -38,8 +55,27 @@ public final class Namespaces {
 	public static final IRI XSD_DECIMAL = IRI.of(XSD_NS + "decimal");
 	public static final IRI XSD_DATE = IRI.of(XSD_NS + "date");
 	public static final IRI XSD_DATE_TIME = IRI.of(XSD_NS + "dateTime");
+	public static final IRI XSD_GYEAR = IRI.of(XSD_NS + "gYear");
+	public static final IRI XSD_GYEAR_MONTH = IRI.of(XSD_NS + "gYearMonth");
 	public static final IRI XSD_BOOLEAN = IRI.of(XSD_NS + "boolean");
 	public static final IRI XSD_STRING = IRI.of(XSD_NS + "string");
+	// Borrowed-term constants used directly by value parsers (tables reference
+	// the rest by alias-prefix string; full catalog lives in vocab files).
+	public static final IRI DCTERMS_IDENTIFIER = IRI.of(DCTERMS_NS + "identifier");
+	public static final IRI DCTERMS_IS_PART_OF = IRI.of(DCTERMS_NS + "isPartOf");
+	// SOSA terms emitted by the observation machinery (declared in
+	// vocab/external.tef; constants here because the parser needs IRIs,
+	// unlike table rows which route through the alias table).
+	public static final IRI PROV_ACTIVITY = IRI.of(PROV_NS + "Activity");
+	public static final IRI PROV_USED = IRI.of(PROV_NS + "used");
+	public static final IRI PROV_AT_TIME = IRI.of(PROV_NS + "atTime");
+	public static final IRI SOSA_OBSERVATION = IRI.of(SOSA_NS + "Observation");
+	public static final IRI SOSA_PROCEDURE = IRI.of(SOSA_NS + "Procedure");
+	public static final IRI SOSA_OBSERVED_PROPERTY = IRI.of(SOSA_NS + "observedProperty");
+	public static final IRI SOSA_HAS_FEATURE_OF_INTEREST = IRI.of(SOSA_NS + "hasFeatureOfInterest");
+	public static final IRI SOSA_HAS_SIMPLE_RESULT = IRI.of(SOSA_NS + "hasSimpleResult");
+	public static final IRI SOSA_RESULT_TIME = IRI.of(SOSA_NS + "resultTime");
+	public static final IRI SOSA_USED_PROCEDURE = IRI.of(SOSA_NS + "usedProcedure");
 	
 	// Classes.
 	public static final IRI TOGETL_DOCUMENT = togetl("Document");
@@ -70,6 +106,14 @@ public final class Namespaces {
 	public static final IRI TOGETL_FORMAT = togetl("format");
 	public static final IRI TOGETL_PARSER_VERSION = togetl("parserVersion");
 	public static final IRI TOGETL_HAS_BOM = togetl("hasBom");
+	// Compact measurement datatype: the literal keeps the author's as-written
+	// value+unit ("4+9/16 in", "27 gallon", "110.0mm"); normalization happens
+	// in the loader, not the stream (S36CR-30 quantity-literals ruling).
+	public static final IRI TOGETL_QUANTITY = togetl("quantity");
+	// Quarter-precision date ("2024Q2") - xsd has no gYearQuarter; corpus
+	// (Plants.tef) records quarters explicitly.
+	public static final IRI TOGETL_QUARTER = togetl("quarter");
+	public static final IRI TOGETL_HOUR_DATE_TIME = togetl("hourDateTime");
 	public static final IRI TOGETL_DOCUMENT_LINK = togetl("document");
 	public static final IRI TOGETL_PARSE_ISSUE_LINK = togetl("parseIssue");
 	public static final IRI GENERAL_SHA256 = general("sha256");
@@ -148,12 +192,23 @@ public final class Namespaces {
 		aliases.define("xsd:", XSD_NS);
 		aliases.define("togetl:", TOGETL_NS);
 		aliases.define("general:", GENERAL_NS);
+		aliases.define("work:", WORK_NS);
 		aliases.define("3dparts:", PARTS3D_NS);
 		aliases.define("wsitem:", WSITEM_NS);
 		aliases.define("tef:", TEF_NS);
+		aliases.define("org:", ORG_NS);
 		aliases.define("cc:", CC_NS);
 		aliases.define("dc:", DC_NS);
 		aliases.define("dcterms:", DCTERMS_NS);
+		aliases.define("sosa:", SOSA_NS);
+		aliases.define("prov:", PROV_NS);
+		aliases.define("skos:", SKOS_NS);
+		aliases.define("foaf:", FOAF_NS);
+		aliases.define("schema:", SCHEMA_NS);
+		aliases.define("notes:", NOTES_NS);
+		aliases.define("prints:", PRINTS_NS);
+		aliases.define("thingies:", THINGIES_NS);
+		aliases.define("jarsb:", JARSB_NS);
 		return aliases;
 	}
 	
@@ -175,5 +230,9 @@ public final class Namespaces {
 	
 	public static IRI tef(String localName) {
 		return IRI.of(TEF_NS + localName);
+	}
+	
+	public static IRI org(String localName) {
+		return IRI.of(ORG_NS + localName);
 	}
 }

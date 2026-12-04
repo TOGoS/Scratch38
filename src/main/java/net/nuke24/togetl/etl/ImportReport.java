@@ -36,13 +36,26 @@ public final class ImportReport {
 	public static final String UNPARSED_VALUE = "unparsed-value";
 	public static final String UNKNOWN_SOURCE_FILE = "unknown-source-file";
 	public static final String UNKNOWN_DIALECT = "unknown-dialect";
+	/** urn:oid:...44848 written in a source: typo of the registered 44868
+	 *  (Earthling Interactive); the importer canonicalizes and reports. */
+	public static final String OID_ENTERPRISE_TYPO = "oid-enterprise-typo";
+	/** reference with trailing annotation ("WSITEM-200551 (back, edges)"):
+	 *  the leading token resolved, the note lives on as togetl:asWritten.
+	 *  Soft by design - annotations are legitimate authoring, not defects. */
+	public static final String REFERENCE_ANNOTATION = "reference-annotation";
+	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
+	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
+	/** Print slug carries a machine code absent from the printer registries. */
+	public static final String UNKNOWN_PRINTER_CODE = "unknown-printer-code";
+	/** Registry-table row whose id cell does not fit the kind's id shape. */
+	public static final String TABLE_ROW_SKIPPED = "table-row-skipped";
 	
 	// Kinds meaning a source *value* was malformed but parseable past, as
 	// opposed to a structural parse failure (which gives up on the document)
 	// or soft warnings (unmapped/legacy fields). Value defects yield exit 2;
 	// warnings stay 0 (error and give-up are orthogonal).
 	private static final Set<String> VALUE_DEFECT_KINDS = new HashSet<String>(Arrays.asList(
-			INVALID_IRI, UNPARSED_VALUE, EMPTY_VALUE));
+			INVALID_IRI, UNPARSED_VALUE, EMPTY_VALUE, OID_ENTERPRISE_TYPO, ORG_DIAGNOSTIC));
 	
 	public static final String TSV_HEADER =
 			"kind\tentryType\tfield\tcount\tfirstLocation";

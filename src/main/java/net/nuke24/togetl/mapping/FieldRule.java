@@ -10,6 +10,21 @@ public final class FieldRule {
 	private final String valueParser;
 	private final String cardinality;
 	private final String asWritten;
+	// note "value=<literal>": fixed statement value, used by observation rows
+	// whose header text encodes the claim (ideated -> status "conceived").
+	private final String fixedResult;
+	// note "operation=<alias:iri>": activity class minted by the operation
+	// parser for this header's values (sanded -> work:SandingOperation).
+	private final String operationClass;
+	// Absolute IRI of a broader predicate (rdfs:subPropertyOf-style parent)
+	// whose statements are ALSO emitted for each value, so generic queries
+	// ("all identifiers", "all depictions", "all volumes") work without a
+	// reasoner. Null when the row has no parent= note.
+	private final String parent;
+	// For observation rows: the valueParser applied to the qualified header's
+	// value to build the sosa:hasSimpleResult literal (e.g. quantity for
+	// dimensions, plain for notes). Null defaults to plain.
+	private final String resultParser;
 	
 	FieldRule(
 			String entryType,
@@ -17,7 +32,11 @@ public final class FieldRule {
 			String predicate,
 			String valueParser,
 			String cardinality,
-			String asWritten
+			String asWritten,
+			String parent,
+			String resultParser,
+			String fixedResult,
+			String operationClass
 	) {
 		this.entryType = entryType;
 		this.header = header;
@@ -25,6 +44,18 @@ public final class FieldRule {
 		this.valueParser = valueParser;
 		this.cardinality = cardinality;
 		this.asWritten = asWritten;
+		this.parent = parent;
+		this.resultParser = resultParser;
+		this.fixedResult = fixedResult;
+		this.operationClass = operationClass;
+	}
+	
+	public String getOperationClass() {
+		return operationClass;
+	}
+	
+	public String getFixedResult() {
+		return fixedResult;
 	}
 	
 	public String getEntryType() {
@@ -49,5 +80,13 @@ public final class FieldRule {
 	
 	public String getAsWritten() {
 		return asWritten;
+	}
+	
+	public String getParent() {
+		return parent;
+	}
+	
+	public String getResultParser() {
+		return resultParser;
 	}
 }

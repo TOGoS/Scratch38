@@ -23,4 +23,6 @@ field	*	demo-ref	general:demo	iri	*
 field	*	project-homepage-url	general:projectHomepage	iri	1
 field	*	alias	general:alias	iri	*
 field	*	subformat-of	general:subformatOf	iri	1
+field	*	subproperty-of	rdfs:subPropertyOf	iri	1
+field	*	subclass-of	rdfs:subClassOf	iri	1
 field	*	created	general:created	plain	1

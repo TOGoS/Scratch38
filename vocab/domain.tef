@@ -118,15 +118,551 @@ short-description: a rendering of the part produced from an OpenSCAD model
 short-description: the OpenSCAD design source used to generate the part
 
 
-=namespace urn:oid:1.3.6.1.4.1.44848.260.
+=namespace urn:oid:1.3.6.1.4.1.44868.260.
 short-description: items (physical objects) in TOGoS's Workspool
 
 All WS*- shorthand references (WSITEM-, WSTASK-, WSBATCH-, WSPROJECT-,
 WSTYPE-) expand to identifiers in this namespace. In TOGETLTSV streams,
 the alias 'wsitem:' abbreviates it. See S36CR-012.
+Historically some sources wrote the enterprise number as 44848 - that was
+a typo for 44868 (Earthling Interactive; IANA-registered, owner confirmed
+2026-12-02). The importer canonicalizes 44848 URNs to this arc and reports
+the 'oid-enterprise-typo' kind so the source can be fixed.
 
-=namespace urn:oid:1.3.6.1.4.1.44848.265.
+=namespace urn:oid:1.3.6.1.4.1.44868.265.
 short-description: 3D-printable part designs
  Identifiers.shortNameToUri expands p* to .265.<n>, gfm* to .265.<500+n>,
  and bt* to .265.<600+n>; the alias '3dparts:parts' would collide with the
  tag-URI vocabulary namespace, so no short alias is defined.
+
+=namespace tag:nuke24.net,2026-11:work:
+short-description: staging space for domain terms whose home namespace is not yet decided
+
+Classes are PascalCase, properties lowerCamelCase. Organization lives in
+class/subclass edges, not sub-prefixes (S36CR-30 rulings). Terms are
+expected to graduate to standards-mirroring external vocabularies or named
+domain namespaces as they settle; the project-local tag namespace makes
+renames alias-healable. See ONTOLOGY-BRAINSTORM.md on subtrees/s0036/s36cr-30.
+
+=namespace tag:nuke24.net,2026-11:notes:
+short-description: dated log-entry entities, `<basic-ISO-8601>-<unique-suffix>` (e.g. notes:20261202T2017-hi-there-note)
+
+Normalization by STRIPPING dashes/colons from the author's date form gives
+ISO 8601 basic format (fixed-width, chronologically sortable) and makes the
+first '-' an unambiguous separator. Hedge markers (`2019?`, `ish`) never
+enter the IRI: normalize to best guess, retain asWritten, warn. The kind of
+entry is rdf:type data, not encoded here.
+
+=namespace tag:nuke24.net,2026-11:prints:
+short-description: printer-log event entities, `<basic-ISO-8601>-<XX printer code>` (e.g. prints:20240928T1952-KM)
+
+Despite the name this space holds all printer-log events, including
+recalibration/maintenance (whether an event was literally a print is
+rdf:type data). The two-capital suffix doubles as a printer reference;
+codes resolve through a machine registry (cf. file-host in sources.tef),
+so machine renames never churn issued IRIs. Namespace selection is
+context-first; the raw-slug pattern validates and warns, never decides.
+
+=namespace tag:nuke24.net,2026-11:thingies:
+short-description: staging space for instance entities whose home namespace is not yet decided, `<kind>:<author-slug>` (e.g. thingies:slicer:print:S0675)
+
+The instance-side counterpart of work: terms. Slug parts are kept
+as-written (case included); determinism comes from the author-visible key,
+so re-imports are idempotent and the same slug in two files is one entity.
+grep -c 'thingies:' over output streams is the punch list of entities
+awaiting a placement decision.
+
+=namespace urn:oid:1.3.6.1.4.1.44868.262.
+short-description: jar entities, referenced as JARSB-<nnnn> in the pickling notes
+
+Enterprise number 44868 (Earthling Interactive; IANA-registered - the same
+number as Workspool arcs .260/.265; sources showing 44848 anywhere carry a
+typo, see the .260 note above), arc .262. In TOGETLTSV streams the alias
+'jarsb:' abbreviates it, so JARSB-4330 renders as jarsb:4330.
+See S36CR-30 ruling 2026-12-02.
+
+# --- work: staging terms (S36CR-34; PascalCase classes, lowerCamel props) --
+
+=type tag:nuke24.net,2026-11:work:BinType
+short-description: a type (design/spec) of storage bin, catalogued in ProjectNotes2 BinTypes
+
+=attribute tag:nuke24.net,2026-11:work:acquiredFrom
+short-description: where the thing was acquired ("Menards/2018"); place+date prose retained as written
+
+=attribute tag:nuke24.net,2026-11:work:volume
+short-description: internal volume of a container (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:height
+short-description: vertical extent (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:width
+short-description: horizontal extent across (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:length
+short-description: horizontal extent along (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:color
+short-description: color as written ("clear", "black")
+
+=attribute tag:nuke24.net,2026-11:work:waterproof
+short-description: whether the item keeps water out
+
+=attribute tag:nuke24.net,2026-11:work:discontinued
+short-description: year the product was discontinued (prose until dcterms:date slots settle)
+
+=attribute tag:nuke24.net,2026-11:work:upc
+subproperty-of: dcterms:identifier
+short-description: Universal Product Code; also emitted as dcterms:identifier
+
+=attribute tag:nuke24.net,2026-11:work:photo
+subproperty-of: foaf:depiction
+short-description: a photographic depiction; also emitted as the broader foaf:depiction (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:advertisedVolume
+subproperty-of: work:volume
+short-description: vendor-advertised volume of a container; also emitted as work:volume (parent=)
+ Sources have written this `listed-volume` too; the importer canonicalizes
+ listed-volume to advertisedVolume (with an asWritten note to fix the source),
+ since "advertised" names the claim's origin ("what the company says") where
+ "listed" does not.
+
+=attribute tag:nuke24.net,2026-11:work:similarTo
+subproperty-of: general:seeAlso
+short-description: "pretend this entry shares the referenced entry's headers" - a fuzzy prototype/inheritance hint the author uses to avoid repeating headers
+ Deliberately a POINTER only: the importer does NOT merge or inherit the
+ target's headers (that guess is ambiguous; owner decision 2026-12-02). Also
+ emitted as general:seeAlso (parent=) for "related items" queries.
+
+=attribute tag:nuke24.net,2026-11:work:dimensions
+short-description: the set of dimensions of an item (abstract parent for the advertised/measured prose variants)
+
+=attribute tag:nuke24.net,2026-11:work:advertisedDimensions
+subproperty-of: work:dimensions
+short-description: vendor-advertised dimensions as a prose triple ("23 x 16 x 12 inches"); also emitted as work:dimensions (parent=)
+ Sources also write `listed-dimensions` for this; the importer canonicalizes
+ listed-dimensions to advertisedDimensions (with an asWritten source-fix note).
+
+=attribute tag:nuke24.net,2026-11:work:measuredDimensions
+subproperty-of: work:dimensions
+short-description: author-measured dimensions as prose; also emitted as work:dimensions (parent=), pending the dimension grammar
+
+=attribute tag:nuke24.net,2026-11:work:stacksOnLidOf
+short-description: this bin nests/stable-stacks on top of the LID of the referenced bin
+ A WSTYPE denotes a bin+lid pair (known data flaw); the split into bin/lid
+ pair IDs + "lid snaps onto bin" is a future model (S36CR-34 note). The
+ legacy `stacks-on` header maps here with an asWritten source-fix nudge;
+ the author's intended split headers are `stacks-on-lid-of` / `nests-inside`.
+
+=attribute tag:nuke24.net,2026-11:work:nestsInside
+short-description: this bin fits inside the referenced bin when the latter has no lid
+
+=attribute tag:nuke24.net,2026-11:work:steriliteProductId
+subproperty-of: dcterms:identifier
+short-description: Sterilite's own product number; also emitted as dcterms:identifier
+
+=attribute tag:nuke24.net,2026-11:work:productPage
+short-description: URL of the vendor's page describing the product
+
+=type tag:nuke24.net,2026-11:work:LogEntry
+short-description: a dated log/narration entry (e.g. `=log 2025-11-13T20-woodmans-bins`), normalized into the notes: entity space
+ Distinct from togetl:Narration (which is a project-data aside); a LogEntry
+ is a dated journal line whose slug identifies it in the shared notes:
+ namespace. Its `date:` and `subject:` headers map to dcterms:date and
+ foaf:primaryTopic respectively.
+
+=attribute tag:nuke24.net,2026-11:work:stackedUnitHeight
+short-description: vertical pitch of one unit when stacked (togetl:quantity literal)
+
+=attribute tag:nuke24.net,2026-11:work:note
+short-description: a dated free-text note about an item (qualifier = the date or id; reified as sosa:Observation)
+
+=attribute tag:nuke24.net,2026-11:work:status
+short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)
+
+=attribute tag:nuke24.net,2026-11:work:variantOf
+short-description: this bin/lid type is a variant belonging to the referenced family type (S36CR-34 round 13)
+
+=attribute tag:nuke24.net,2026-11:work:hasLid
+short-description: the referenced type is the lid of this bin type (the allocated WSTYPE id pair, box even / lid odd or sequential)
+
+=type tag:nuke24.net,2026-11:work:Project
+short-description: a planned undertaking with tasks and a result (ProjectNotes2 Projects.tef family)
+
+=type tag:nuke24.net,2026-11:work:Task
+short-description: a unit of work under a project (subtask-of links it up via dcterms:isPartOf)
+
+=attribute tag:nuke24.net,2026-11:work:subtaskOf
+short-description: this task is a subtask of the referenced project/task; also dcterms:isPartOf (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:memberOf
+short-description: this belongs to the referenced collection; also dcterms:isPartOf (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:result
+short-description: the output of a project/task - a reference OR prose, not a judgment (owner: "would you call 10 the verdict of 2*5?")
+
+=attribute tag:nuke24.net,2026-11:work:relatedTo
+short-description: an edge exists between these; the specific predicate is TBD - "the Object of predicate names"; also general:seeAlso (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:designFile
+short-description: the design file (drawing/model) backing a project, kept as a file reference
+
+=attribute tag:nuke24.net,2026-11:work:context
+short-description: free-form setting/association of a project ("Marvin House"); literal by owner decision
+
+=type tag:nuke24.net,2026-11:work:Order
+short-description: a purchase order (ProjectNotes2 Orders.tef family), identified by WSORDER-*
+
+=attribute tag:nuke24.net,2026-11:work:received
+short-description: date/time the order was received (hedges like "18ish" kept via asWritten)
+
+=attribute tag:nuke24.net,2026-11:work:delivered
+short-description: date/time the carrier delivered the order
+
+=attribute tag:nuke24.net,2026-11:work:cost
+short-description: price paid, as written with currency ("102.00 USD", "0.00812305 BTC (874.56 USD)")
+
+=attribute tag:nuke24.net,2026-11:work:shipTo
+short-description: free-form delivery destination label ("farmhouse", "4909 tool warehouse")
+
+=attribute tag:nuke24.net,2026-11:work:suborderOf
+short-description: this order is a component of the referenced order; also dcterms:isPartOf (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:orderPage
+short-description: archived or live page showing the order (fileRef)
+
+=attribute tag:nuke24.net,2026-11:work:amazonOrderId
+short-description: Amazon's order number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:ebayOrderNumber
+short-description: eBay's order number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:aliexpressOrderId
+short-description: AliExpress order id; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:neweggOrderId
+short-description: Newegg order number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:orderId
+short-description: a vendor order identifier whose vendor is single-use so far; the asWritten note carries the vendor-specific header spelling; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:confirmationNumber
+short-description: a confirmation number/code from a vendor; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:trackingNumber
+short-description: a carrier tracking number (USPS/FedEx/...); the asWritten note carries the carrier; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:caseNumber
+short-description: a support/dispute case number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:applicationNumber
+short-description: an application reference number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:estimatedDelivery
+short-description: the estimated/expected delivery date as recorded at ordering time
+
+=attribute tag:nuke24.net,2026-11:work:orderConfirmation
+short-description: archived confirmation document (URL, screenshot ref) for the order
+
+=attribute tag:nuke24.net,2026-11:work:location
+short-description: where a thing is, observed over time (location/DATE reifies)
+
+=attribute tag:nuke24.net,2026-11:work:cancelled
+short-description: date/time the order was cancelled
+
+=attribute tag:nuke24.net,2026-11:work:deliveredBy
+short-description: carrier or person who delivered
+
+=attribute tag:nuke24.net,2026-11:work:estimatedCost
+short-description: quoted/estimated price before purchase (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:btcTransactionHash
+short-description: Bitcoin transaction hash; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:networkFee
+short-description: blockchain network fee paid (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:trackingPage
+short-description: shipping tracking page or receipt (file ref)
+
+=attribute tag:nuke24.net,2026-11:work:forAccount
+short-description: the account/purpose an expense was charged to
+
+=attribute tag:nuke24.net,2026-11:work:packageDescription
+short-description: description of package contents/appearance
+
+=attribute tag:nuke24.net,2026-11:work:packageReturnAddress
+short-description: return address on the package
+
+=type tag:nuke24.net,2026-11:work:StainedItem
+short-description: a physical shop item with finishing history (StainedItems.tef `=item`)
+
+=type tag:nuke24.net,2026-11:work:CoatApplication
+subclass-of: prov:Activity
+short-description: an application of coating substance to items - a deliberate doing (prov:Activity lineage); author-minted WSEVENT ids or hash-minted for legacy `coat:` strings
+
+=type tag:nuke24.net,2026-11:work:Substance
+short-description: a finishing substance (stain/oil/varnish), WSTYPE-identified
+
+=type tag:nuke24.net,2026-11:work:WoodType
+short-description: a species/lot of wood material
+
+=type tag:nuke24.net,2026-11:work:PaintColor
+short-description: a paint color reference
+
+=type tag:nuke24.net,2026-11:work:Batch
+short-description: a batch grouping of items (WSBATCH; common-origin hint, not a container edge)
+
+=type tag:nuke24.net,2026-11:work:Component
+short-description: a WSITEM component part (StainedItems `=part` - deliberately NOT 3dparts:Part, which is a 3D-printable design record)
+
+=attribute tag:nuke24.net,2026-11:work:appliedTo
+short-description: the coat application targeted this item (part of the application was applied to the item)
+
+=attribute tag:nuke24.net,2026-11:work:partialCoat
+short-description: like appliedTo but the author flagged partial coverage; raw text preserved as asWritten
+
+=attribute tag:nuke24.net,2026-11:work:appliedUsing
+short-description: the tool/method used to apply the coat (as-written prose for now)
+
+=attribute tag:nuke24.net,2026-11:work:substanceName
+short-description: substance named only in prose; literal by owner decision, never guessed into a WSTYPE
+
+=attribute tag:nuke24.net,2026-11:work:substance
+short-description: substance of material of which this thing is made/comprised
+
+=attribute tag:nuke24.net,2026-11:work:woodType
+short-description: the wood type a piece is made from
+
+=attribute tag:nuke24.net,2026-11:work:material
+short-description: material as written (epoxy mix etc.), prose preserved
+
+=attribute tag:nuke24.net,2026-11:work:labeled
+short-description: labeling event/annotation as written (typed-node refinement deferred)
+
+=attribute tag:nuke24.net,2026-11:work:sanded
+short-description: sanding event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:drilled
+short-description: drilling event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:cut
+short-description: cutting event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:usedTool
+short-description: the tool (WSITEM) used for an operation
+
+=attribute tag:nuke24.net,2026-11:work:gridbeamHoleCount
+short-description: number of holes drilled in a GridBeam member
+
+=attribute tag:nuke24.net,2026-11:work:gridbeamHoleSpacing
+short-description: hole spacing on a GridBeam member (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:printedVia
+short-description: the print event that produced this item (resolves date-print-slugs into the prints: space)
+
+=type tag:nuke24.net,2026-11:work:SandingOperation
+subclass-of: work:WorkshopActivity
+short-description: a sanding event on items (author-minted WSEVENT, PROV activity lineage)
+
+=type tag:nuke24.net,2026-11:work:WorkshopActivity
+subclass-of: prov:Activity
+short-description: a generic workshop doing with a WSEVENT id - the base class for operations (misting, sanding, coating) that may carry measurements as observations
+
+=attribute tag:nuke24.net,2026-11:work:demolded
+short-description: demolding event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:glued
+short-description: gluing event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:burned
+short-description: wood-burning (pyrography/searing) event as written
+
+=attribute tag:nuke24.net,2026-11:work:wetSanded
+short-description: wet-sanding event/annotation as written
+
+=attribute tag:nuke24.net,2026-11:work:identifyingCharacteristic
+short-description: how the author visually identifies this item (e.g. a paint dab)
+
+=type tag:nuke24.net,2026-11:work:Organism
+short-description: a living thing kept/tracked by the author (plants, and yes, pets - Plants.tef `=item`)
+
+=type tag:nuke24.net,2026-11:work:Terrarium
+short-description: a sealed or open plant enclosure system (Plants.tef `=terrarium`)
+
+=attribute tag:nuke24.net,2026-11:work:species
+short-description: species as written (literal; no taxonomy guessing)
+
+=attribute tag:nuke24.net,2026-11:work:microchipNumber
+short-description: animal microchip id; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:spaymeAnimalNumber
+short-description: SpayMe clinic animal number; also dcterms:identifier (parent=)
+
+=attribute tag:nuke24.net,2026-11:work:planted
+short-description: planting record as written
+
+=attribute tag:nuke24.net,2026-11:work:discarded
+short-description: disposal record as written
+
+=attribute tag:nuke24.net,2026-11:work:environmentalChange
+short-description: a dated note about lighting/watering/etc. regimen changes
+
+=attribute tag:nuke24.net,2026-11:work:replanting
+short-description: a dated replanting record (observation; may deserve Activity rework)
+
+=attribute tag:nuke24.net,2026-11:work:feeding
+short-description: a dated feeding record
+
+=attribute tag:nuke24.net,2026-11:work:alteration
+short-description: a dated alteration record (pruning, wiring, modification)
+
+=attribute tag:nuke24.net,2026-11:work:procedureRef
+short-description: procedure reference noted at a date
+
+=type tag:nuke24.net,2026-11:work:PrintEvent
+subclass-of: work:WorkshopActivity
+short-description: a printer session logged in 3DPrintingLog (prints: entity; includes calibration/maintenance entries - whether it was literally a print is open vocabulary refinement)
+
+=attribute tag:nuke24.net,2026-11:work:zOffset
+short-description: Z offset TOLD to the printer (config input, not a measurement); repeats = changed mid-print
+
+=attribute tag:nuke24.net,2026-11:work:nozzleTemp
+short-description: nozzle temperature setting (config input; not independently verified)
+
+=attribute tag:nuke24.net,2026-11:work:bedTemp
+short-description: bed temperature setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:xyOffset
+short-description: XY offset setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:printSpeed
+short-description: print speed setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:extrusionMultiplier
+short-description: extrusion multiplier setting (config input)
+
+=attribute tag:nuke24.net,2026-11:work:gcodeRef
+short-description: the gcode file a print ran from; p####x variant ids stage as thingies:gcode: entities (round 15)
+
+=attribute tag:nuke24.net,2026-11:work:relatedItem
+short-description: an item associated with this print/log entry that is not its main topic
+
+=attribute tag:nuke24.net,2026-11:work:filamentRef
+short-description: spool/filament item used
+
+=attribute tag:nuke24.net,2026-11:work:batchRef
+short-description: material batch the print consumed
+
+=attribute tag:nuke24.net,2026-11:work:usedGlue
+short-description: whether adhesive was used (bool as written)
+
+=attribute tag:nuke24.net,2026-11:work:fedFromDryer
+short-description: whether filament fed directly from the dryer (bool as written)
+
+=attribute tag:nuke24.net,2026-11:work:preparation
+short-description: preparation steps as written (e.g. "ran Z-leveling")
+
+=type tag:nuke24.net,2026-11:work:Anchor
+short-description: an arbitrary org CUSTOM_ID anchor that is neither a print slug nor a dated slug - staged in thingies:anchor: until placed (S36CR-34 round 7)
+
+=attribute tag:nuke24.net,2026-11:work:forProject
+short-description: the project this print was made for
+
+=attribute tag:nuke24.net,2026-11:work:printTime
+short-description: expected/planned print duration as written (quantity)
+
+=attribute tag:nuke24.net,2026-11:work:gcodeNumber
+short-description: numeric portion of a gcode file id, as written
+
+# --- Registry-table joins (S36CR-42 phase 2b, round 15) --------------
+# 3DPrintingLog.org keeps machine-readable #+NAME tables whose rows become
+# synthetic entries: print_N (print -> gcode), slicing_N(_part) (gcode ->
+# part/profile), prunt_item_N/item_NNNNNN (item -> print/part), printer_N
+# and slicer_config_N registries.
+
+=type tag:nuke24.net,2026-11:work:GcodeFile
+short-description: a slicer output file (p####x), staged in thingies:gcode: until a minting scheme is ruled (round 15)
+
+=type tag:nuke24.net,2026-11:work:PrintedItem
+short-description: a physical Workspool item recorded as produced by a print (3DPrintingLog item tables); identity lives in the wsitem: space
+
+=type tag:nuke24.net,2026-11:work:Printer
+short-description: a physical printer machine; 3DPrintingLog printer_N tables key codes onto WSITEM items
+
+=type tag:nuke24.net,2026-11:work:SlicerConfig
+short-description: a slicer settings profile (S####), staged in thingies:slicer:print: (round 5 four-slot grammar)
+
+=attribute tag:nuke24.net,2026-11:work:slicedAt
+short-description: when the slicing that produced a gcode file was run (heading drawer timestamp)
+
+=attribute tag:nuke24.net,2026-11:work:slicedFromPart
+short-description: the part whose STL a gcode file was sliced from
+
+=attribute tag:nuke24.net,2026-11:work:printedFromPart
+short-description: the part whose STL a printed item was made from
+
+=attribute tag:nuke24.net,2026-11:work:slicerSettings
+short-description: slicer profile(s) a gcode was produced with
+
+=attribute tag:nuke24.net,2026-11:work:slicerIncludes
+short-description: a profile composed into this slicer config
+
+=attribute tag:nuke24.net,2026-11:work:targetMaterial
+short-description: filament material a slicer config targets, as written (substance without OID stays literal)
+
+=attribute tag:nuke24.net,2026-11:work:bedPosition
+short-description: build-plate position label of a part in a slice job, as written (pairing with the part needs reification - open question)
+
+=attribute tag:nuke24.net,2026-11:work:bedPositionX
+short-description: build-plate X center of a part, as written (cm)
+
+=attribute tag:nuke24.net,2026-11:work:bedPositionY
+short-description: build-plate Y center of a part, as written (cm)
+
+=attribute tag:nuke24.net,2026-11:work:slicerXyScale
+short-description: plate-level X/Y scale told to the slicer (config, not observation)
+
+=attribute tag:nuke24.net,2026-11:work:slicerZScale
+short-description: plate-level Z scale told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:partXyScale
+short-description: per-part X/Y scale told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:partZScale
+short-description: per-part Z scale told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:xyCompensation
+short-description: plate-level X/Y compensation told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:minLayerHeight
+short-description: minimum layer height used in a slice, as written
+
+=attribute tag:nuke24.net,2026-11:work:actualPrintDuration
+short-description: measured print duration - printer clock minus the owner's warm-up estimate (round 16); used as sosa:observedProperty, resultTime not recorded
+
+=attribute tag:nuke24.net,2026-11:work:materialName
+short-description: material named as written (PLA etc.) where no substance OID exists
+
+=attribute tag:nuke24.net,2026-11:work:colorCode
+short-description: filament color code as written in a print table
+
+=type tag:nuke24.net,2026-11:work:ItemBatch
+short-description: a batch of identical printed items with its own WSBATCH number
+
+=attribute tag:nuke24.net,2026-11:work:itemCount
+short-description: number of items produced in a batch (as written)
+
+=attribute tag:nuke24.net,2026-11:work:filamentLength
+short-description: filament length consumed, as written (tables carry cm)
+
+=attribute tag:nuke24.net,2026-11:work:filamentVolume
+short-description: filament volume consumed, as written (tables carry cm3)
+
+=attribute tag:nuke24.net,2026-11:work:costUsd
+short-description: filament cost in USD, as written
+
+=attribute tag:nuke24.net,2026-11:work:printStarted
+short-description: print start time as written in the legacy item_0 table (partial dates kept at their own xsd precision)
+
+=attribute tag:nuke24.net,2026-11:work:printerCode
+short-description: two-letter printer code used in print slugs, registered per machine

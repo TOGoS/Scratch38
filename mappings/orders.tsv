@@ -1,0 +1,100 @@
+# Orders dialect for ProjectNotes2/2022/Orders.tef (S36CR-34).
+#
+# 155 =order entries (WSORDER ids; one WSIRDER typo still resolves - same
+# OID base). The vendor-order-id zoo: high-frequency vendors get dedicated
+# predicates (work:amazonOrderId...), single-use vendor spellings route to
+# the class predicate (work:orderId / work:confirmationNumber /
+# work:trackingNumber) with asWritten notes preserving the vendor label -
+# every one of them also dual-emits dcterms:identifier (parent=), so
+# "all identifiers of this order" is one graph pattern.
+# status/DATE rows reify as sosa:Observation; suborder-of keeps its name
+# and dual-emits dcterms:isPartOf.
+
+#entry
+entryType	subjectTemplate	type	note
+order	${fullUri}	work:Order
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	?
+field	*	short-description	dcterms:alternative	plain	?
+field	*	placed	dcterms:created	timestamp	?
+field	*	received	work:received	timestamp	?
+field	*	delivered	work:delivered	timestamp	?
+field	*	cost	work:cost	quantity	?
+field	*	ship-to	work:shipTo	plain	?
+field	*	status	work:status	plain	?
+field	*	status/*	work:status	observation	*	result=plain
+field	*	suborder-of	work:suborderOf	csvPartRef	?	parent=dcterms:isPartOf
+field	*	product-ref	work:productPage	iri	*
+field	*	order-page-ref	work:orderPage	fileRef	?
+field	*	amazon-order-id	work:amazonOrderId	plain	*	parent=dcterms:identifier
+field	*	amazon-order-number	work:amazonOrderId	plain	*	parent=dcterms:identifier asWritten=amazon-order-number
+field	*	ebay-order-number	work:ebayOrderNumber	plain	*	parent=dcterms:identifier
+field	*	ebay-order-id	work:ebayOrderNumber	plain	*	parent=dcterms:identifier asWritten=ebay-order-id
+field	*	ebay-order-numbre	work:ebayOrderNumber	plain	*	parent=dcterms:identifier asWritten=ebay-order-numbre
+field	*	aliexpress-order-id	work:aliexpressOrderId	plain	*	parent=dcterms:identifier
+field	*	newegg-order-id	work:neweggOrderId	plain	*	parent=dcterms:identifier
+field	*	newegg-order-number	work:neweggOrderId	plain	*	parent=dcterms:identifier asWritten=newegg-order-number
+field	*	steam-confirmation-code	work:confirmationNumber	plain	*	parent=dcterms:identifier asWritten=steam-confirmation-code
+field	*	confirmation-number	work:confirmationNumber	plain	*	parent=dcterms:identifier
+field	*	confiration-number	work:confirmationNumber	plain	*	parent=dcterms:identifier asWritten=confiration-number
+field	*	confirmation-code	work:confirmationNumber	plain	*	parent=dcterms:identifier asWritten=confirmation-code
+field	*	order-number	work:orderId	plain	*	parent=dcterms:identifier
+field	*	order-code	work:orderId	plain	*	parent=dcterms:identifier asWritten=order-code
+field	*	order-id	work:orderId	plain	*	parent=dcterms:identifier
+field	*	usps-tracking-number	work:trackingNumber	plain	*	parent=dcterms:identifier asWritten=usps-tracking-number
+field	*	fedex-tracking-number	work:trackingNumber	plain	*	parent=dcterms:identifier asWritten=fedex-tracking-number
+field	*	wisdpi-confirmation-number	work:confirmationNumber	plain	*	parent=dcterms:identifier asWritten=wisdpi-confirmation-number
+field	*	west3d-confirmation-number	work:confirmationNumber	plain	*	parent=dcterms:identifier asWritten=west3d-confirmation-number
+field	*	shoyeido-confirmation-number	work:confirmationNumber	plain	*	parent=dcterms:identifier asWritten=shoyeido-confirmation-number
+field	*	pi-hut-oder-id	work:orderId	plain	*	parent=dcterms:identifier asWritten=pi-hut-oder-id
+field	*	greenrx-order-id	work:orderId	plain	*	parent=dcterms:identifier asWritten=greenrx-order-id
+field	*	aurpay-order-id	work:orderId	plain	*	parent=dcterms:identifier asWritten=aurpay-order-id
+field	*	bhphotovideo-order-number	work:orderId	plain	*	parent=dcterms:identifier asWritten=bhphotovideo-order-number
+field	*	digikey-web-order-number	work:orderId	plain	*	parent=dcterms:identifier asWritten=digikey-web-order-number
+field	*	amazon-purchase-id	work:orderId	plain	*	parent=dcterms:identifier asWritten=amazon-purchase-id
+field	*	wesdpi-order-number	work:orderId	plain	*	parent=dcterms:identifier asWritten=wesdpi-order-number
+field	*	wesdpi-order-ref	work:orderId	iri	*	parent=dcterms:identifier asWritten=wesdpi-order-ref
+field	*	bitpay-invoice-id	work:orderId	plain	*	parent=dcterms:identifier asWritten=bitpay-invoice-id
+field	*	bhphotovideo-cart-id	work:orderId	plain	*	parent=dcterms:identifier asWritten=bhphotovideo-cart-id
+field	*	ebay-missing-item-case-number	work:caseNumber	plain	*	parent=dcterms:identifier
+field	*	application-number	work:applicationNumber	plain	*	parent=dcterms:identifier
+field	*	estimated-delivery-date	work:estimatedDelivery	timestamp	?
+field	*	expected-delivery-date	work:estimatedDelivery	timestamp	?	asWritten=expected-delivery-date
+field	*	order-confirmation-url	work:orderConfirmation	iri	*
+field	*	order-confirmation-ref	work:orderConfirmation	fileRef	*	asWritten=order-confirmation-ref
+field	*	order-confirmation-screenshot-ref	work:orderConfirmation	fileRef	*	asWritten=order-confirmation-screenshot-ref
+field	*	image-ref	foaf:depiction	fileRef	*
+field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
+field	*	doc-ref	general:isDocumentedBy	iri	*
+field	*	see-also	general:seeAlso	csvPartRef	*
+field	*	tags	schema:keywords	csv	*	asWritten=tags
+field	*	keywords	schema:keywords	csv	*
+field	*	created	dcterms:created	timestamp	?
+field	*	purchased	dcterms:created	timestamp	?	asWritten=purchased
+field	*	puchased	dcterms:created	timestamp	?	asWritten=puchased
+field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	replaces	dcterms:replaces	csvPartRef	?
+field	*	obsoleted-by	dcterms:isReplacedBy	csvPartRef	?
+field	*	cancelled	work:cancelled	timestamp	?
+field	*	delivered-by	work:deliveredBy	plain	?
+field	*	ship-to-	work:shipTo	plain	*	asWritten=ship-to-
+field	*	shipped-to	work:shipTo	plain	*	asWritten=shipped-to
+field	*	to	work:shipTo	plain	*	asWritten=to
+field	*	x-ship-to	work:shipTo	plain	*	asWritten=x-ship-to
+field	*	estimated-cost	work:estimatedCost	quantity	?
+field	*	expected-arrival	work:estimatedDelivery	timestamp	?	asWritten=expected-arrival
+field	*	produict-ref	work:productPage	iri	*	asWritten=produict-ref
+field	*	short-descripion	dcterms:alternative	plain	?	asWritten=short-descripion
+field	*	btc-transaction-hash	work:btcTransactionHash	plain	*	parent=dcterms:identifier
+field	*	btc-network-fee	work:networkFee	quantity	?
+field	*	bitpay-receipt	work:orderConfirmation	fileRef	?
+field	*	tracking-ref	work:trackingPage	fileRef	?
+field	*	for-account	work:forAccount	plain	?
+field	*	contains	dcterms:hasPart	csvPartRef	*
+field	*	package-description	work:packageDescription	plain	?
+field	*	package-return-address	work:packageReturnAddress	plain	?
+field	*	note/*	work:note	observation	*
+field	*	notes/*	work:note	observation	*
+field	*	location/*	work:location	observation	*

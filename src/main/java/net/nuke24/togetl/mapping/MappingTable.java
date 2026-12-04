@@ -53,7 +53,25 @@ public final class MappingTable {
 		if (rule != null) {
 			return rule;
 		}
-		return wildcardFieldRules.get(header);
+		rule = wildcardFieldRules.get(header);
+		if (rule != null) {
+			return rule;
+		}
+		// Qualified-header fallback: a `base/*` rule matches any `base/<qual>`,
+		// so `height/without-lid` resolves to the `height/*` observation rule
+		// (S36CR-34 slice 2). Only the first segment is keyed; deeper slashes
+		// (variant/black/upc) still resolve via their base (`variant/*`) and
+		// the parser sees the full remainder as the qualifier.
+		int slash = header.indexOf('/');
+		if (slash > 0) {
+			String pattern = header.substring(0, slash) + "/*";
+			rule = fieldRules.get(entryType + '\u0000' + pattern);
+			if (rule != null) {
+				return rule;
+			}
+			return wildcardFieldRules.get(pattern);
+		}
+		return null;
 	}
 	
 	public Set<String> getUsedIris() {
@@ -163,8 +181,12 @@ public final class MappingTable {
 		String subjectTemplate = parts[1].trim();
 		String type = parts[2].trim();
 		String note = parts.length > 3 ? parts[3].trim() : "";
-		if (entryType.isEmpty() || subjectTemplate.isEmpty()) {
-			throw new IllegalArgumentException("entry row has an empty entryType or subjectTemplate");
+		boolean skip = parseNoteValue(note, "skip=") != null;
+		if (entryType.isEmpty()) {
+			throw new IllegalArgumentException("entry row has an empty entryType");
+		}
+		if (!skip && subjectTemplate.isEmpty()) {
+			throw new IllegalArgumentException("entry row has an empty subjectTemplate (unless skip=)");
 		}
 		table.entryRules.put(
 				entryType,
@@ -172,7 +194,8 @@ public final class MappingTable {
 						entryType,
 						subjectTemplate,
 						type.isEmpty() ? null : aliases.expand(type),
-						parseAsWritten(note)));
+						parseNoteValue(note, "asWritten="),
+						skip));
 	}
 	
 	private static void parseField(MappingTable table, AliasTable aliases, String[] parts) {
@@ -204,13 +227,31 @@ public final class MappingTable {
 			throw new IllegalArgumentException(
 					"unknown valueParser: " + valueParser + " (known: " + ValueParsers.names() + ")");
 		}
+		String resultParser = parseNoteValue(note, "result=");
+		if (resultParser != null && !ValueParsers.isKnown(resultParser)) {
+			throw new IllegalArgumentException(
+					"unknown result= parser: " + resultParser + " (known: " + ValueParsers.names() + ")");
+		}
+		String parent = parseParent(note, aliases);
+		if (parent != null && parent.equals(aliases.expand(predicate))) {
+			throw new IllegalArgumentException(
+					"parent= must differ from the row predicate: " + predicate);
+		}
+		String operation = parseNoteValue(note, "operation=");
+		if (operation != null && !isAbsoluteIri(aliases.expand(operation))) {
+			throw new IllegalArgumentException("operation= must resolve to an absolute IRI: " + operation);
+		}
 		FieldRule rule = new FieldRule(
 				entryType,
 				header,
 				aliases.expand(predicate),
 				valueParser,
 				cardinality,
-				parseAsWritten(note));
+				parseNoteValue(note, "asWritten="),
+				parent,
+				parseNoteValue(note, "result="),
+				parseNoteValue(note, "value="),
+				operation == null ? null : aliases.expand(operation));
 		if ("*".equals(entryType)) {
 			table.wildcardFieldRules.put(header, rule);
 		} else {
@@ -219,10 +260,33 @@ public final class MappingTable {
 	}
 	
 	private static String parseAsWritten(String note) {
-		if (note.startsWith("asWritten=")) {
-			return note.substring("asWritten=".length());
+		return parseNoteValue(note, "asWritten=");
+	}
+	
+	/** Whitespace-separated key= tokens in the note column (S36CR-34). */
+	private static String parseNoteValue(String note, String key) {
+		for (String token : note.split("\\s+")) {
+			if (token.startsWith(key)) {
+				return token.substring(key.length());
+			}
 		}
 		return null;
+	}
+	
+	private static String parseParent(String note, AliasTable aliases) {
+		String raw = parseNoteValue(note, "parent=");
+		if (raw == null) {
+			return null;
+		}
+		String expanded = aliases.expand(raw);
+		if (!MappingTable.isAbsoluteIri(expanded)) {
+			throw new IllegalArgumentException("parent= must resolve to an absolute IRI: " + raw);
+		}
+		return expanded;
+	}
+	
+	static boolean isAbsoluteIri(String value) {
+		return value.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*");
 	}
 	
 	private static Path resolve(String nameOrPath) {

@@ -1,0 +1,78 @@
+# StainedItems dialect for ProjectNotes2/2018/StainTest/StainedItems.tef
+# (S36CR-34 slice 3).
+#
+# The finishing ontology: =coat-application entries are author-minted
+# WSEVENT ids -> PROV activities (substance = prov:used, applied =
+# prov:atTime, targets = work:appliedTo). Legacy `coat:` free-text on items
+# is reified CONSERVATIVELY by the coat parser: hash-minted activity,
+# work:substanceName literal (no OID guessing - owner round 8), date when
+# unambiguous, and the full raw string always preserved as togetl:asWritten.
+# Parenthetical method/location/count taxonomy is deliberately unparsed
+# pending owner review. Lifecycle verbs are direct predicates carrying the
+# as-written text (typed-node refinement later).
+# `=narrative` is file-about itself: skipped (owner round 5).
+# `=part` here means a WSITEM component - NOT 3dparts:Part (category
+# error; work:Component). `=itwm` is an entry-type typo (asWritten nudge).
+
+#entry
+entryType	subjectTemplate	type	note
+item	${fullUri}	work:StainedItem
+itwm	${fullUri}	work:StainedItem	asWritten=itwm
+coat-application	${fullUri}	work:CoatApplication
+substance	${fullUri}	work:Substance
+wood-type	${fullUri}	work:WoodType
+paint-color	${fullUri}	work:PaintColor
+batch	${fullUri}	work:Batch
+project	${fullUri}	work:Project
+task	${fullUri}	work:Task
+part	${fullUri}	work:Component
+
+log	${notesIri}	work:LogEntry
+sanding	${fullUri}	work:SandingOperation
+event	${fullUri}	work:WorkshopActivity
+note	${notesIri}	work:LogEntry
+todo			skip=true
+voat-application	${fullUri}	work:CoatApplication	asWritten=coat-application
+narrative			skip=true
+
+#field
+field	entryType	header	predicate	valueParser	cardinality	note
+field	*	title	dcterms:title	plain	?
+field	*	short-description	dcterms:alternative	plain	?
+field	*	created	dcterms:created	timestamp	*
+field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	image-ref	foaf:depiction	fileRef	*
+field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
+field	*	similar-to	work:similarTo	csvPartRef	*	parent=general:seeAlso
+field	*	todo	togetl:ignored	ignore	*
+field	*	coat	work:appliedTo	coat	*
+field	*	partial-coat	work:partialCoat	coat	*
+field	*	substance	work:substance	refOrPlain	*
+field	*	wood-type	work:woodType	refOrPlain	*
+field	*	material	work:material	plain	*
+field	*	labeled	work:labeled	plain	*
+field	*	sanded	work:sanded	operation	*	operation=work:SandingOperation
+field	*	drilled	work:drilled	plain	*
+field	*	cut	work:cut	plain	*
+field	*	drilled-using	work:usedTool	csvPartRef	*
+field	*	gridbeam-hole-count	work:gridbeamHoleCount	number	*
+field	*	gridbeam-hole-spacing	work:gridbeamHoleSpacing	quantity	*
+field	*	print-id	work:printedVia	refOrPlain	*
+field	coat-application	substance-ref	prov:used	csvPartRef	*
+field	coat-application	applied	prov:atTime	timestamp	*
+field	coat-application	applied-using	work:appliedUsing	plain	*
+field	coat-application	applied-to	work:appliedTo	csvPartRef	*
+field	*	note/*	work:note	observation	*
+field	*	notes/*	work:note	observation	*
+field	*	status/*	work:status	observation	*	result=plain
+field	log	date	dcterms:date	timestamp	?
+field	log	subject	foaf:primaryTopic	partRef	?
+field	*	demolded	work:demolded	plain	*
+field	*	glued	work:glued	plain	*
+field	*	burned	work:burned	plain	*
+field	*	wet-sanded	work:wetSanded	operation	*	operation=work:SandingOperation
+field	*	identifying-characteristic	work:identifyingCharacteristic	plain	*
+field	*	created-by	dcterms:creator	plain	*
+field	*	stl-ref	3dparts:stlFile	fileRef	*
+field	*	openscad-rendering-ref	3dparts:openscadRendering	fileRef	*
+field	*	design-ref	work:designFile	fileRef	*

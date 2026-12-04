@@ -58,10 +58,13 @@ Some specific cases:
   Content-hash schemes implement `HashURIScheme` (conceptual slot: the scheme is swappable;
   bitprint and sha1 both exist today).
 - Above that version identity sits the stable source-file entity (S36CR-026): imports
-  link the document to `togetl:sourceFile` (a `tag:nuke24.net,2026-11:togetl:source:<Name>`
+  link the document to `togetl:sourceFile` (a `tag:nuke24.net,2026-11:togetl:sources:<Name>`
   IRI, registered with aliases and an optional `file-host` in `vocab/sources.tef`),
   resolved by precedence: `--source-file-id` flag > file-level `togetl:file-id:`
-  header > explicit `--source-uri` > extension-stripped filename, and record
+  header > explicit `--source-uri` > extension-stripped filename
+  (headers carry canonical full URIs, e.g. `tag:nuke24.net,2026-11:togetl:sources:BinTypes`
+  and `tag:nuke24.net,2026-11:togetl:dialects:BinTypes`; bare short names are NOT accepted
+  in file headers or registry - only `--dialect` takes them), and record
   `togetl:sourceFilename` as identity evidence.
 - For `fileRef` values with `filename + urn:bitprint:*`, importer canonicalizes to:
   `http://<files-host>.nuke24.net/uri-res/raw/<urn>/<filename>`, where the host is

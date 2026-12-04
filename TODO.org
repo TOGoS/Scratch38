@@ -85,3 +85,221 @@ vendored `net.nuke24.togetl.ducer` package is gone. Maven now compiles
 (pom.xml), `make` drives and verifies-but-does-not-provision the toolchain
 (SETUP.md), and `.toolchain`/`java-env.sh`/`get-jdk.sh` are retired. Demo
 artifacts byte-identical across both build systems.
+
+** TODO S36CR-34 - Adopt existing standard terms instead of inventing where possible
+
+Findings from S36CR-30 corpus analysis (ONTOLOGY-BRAINSTORM.md on that
+branch), pending owner read-through of the SOSA section:
+
+- Borrow, don't mint (canonical URIs in vocab/external.tef + alias table):
+  - foaf:isPrimaryTopicOf / primaryTopic  -> log `subject:`/`object:` headers
+  - dcterms:created/modified/date         -> created:/date:/dated headers
+  - dcterms:identifier + rdfs:subPropertyOf scheme children
+                                          -> upc/model-number/*-order-id/
+                                             microchip-number/zigbee-id family
+  - dcterms:replaces/isReplacedBy         -> obsoleted-by (retire general: term?)
+  - schema:keywords                       -> tags:/keywords:/tag: (NOT
+                                            dcterms:subject: that's aboutness;
+                                            skos:keyword was never in the SKOS
+                                            Recommendation - corrected 2026-12-02)
+  - skos:broader/narrower vs dcterms:hasPart/isPartOf
+                                          -> split current general:isMemberOf
+                                             into classification vs composition
+  - sosa:Observation family               -> all `key/<date>:` qualified
+                                             headers, measurements, JoeLog,
+                                             3DPrintingLog.org drawer keys
+  - prov:Activity (used/wasGeneratedBy)   -> deliberate doings: coat
+                                             applications, print events,
+                                             plant operations
+- Surviving `work:`-family terms (PascalCase classes / lowerCamel props):
+  finishing specifics not in any standard, acquisition, status property
+  individuals, kit, distinguishingCharacteristic, etc.
+- general: family: add rdfs:subPropertyOf bridges (general:title ->
+  dcterms:title etc.) as the first step of the domain.tef "replace with
+  Dublin Core eventually" plan.  REVIEW-STAR: general:source (predicate)
+  now sits a grep apart from togetl:sources: (individual dir, S36CR-34
+  round 10) and togetl:sourceFile; candidate to fold into dcterms:source
+  during the census review pass.
+- Observation node identity: deterministic togetl:observation:<hash> minting
+  (author-named events keep WSEVENT OIDs).
+Decisions 2026-12-02 with owner: work: umbrella yes; canonical URIs yes;
+hash-minted observations yes; schema:keywords for tags (skos:keyword void).
+
+PROGRESS 2026-12-03 (subtrees/s0036/s36cr-30): groundwork + 5 dialects
+landed - aliases/vocab declarations (265 terms, 0 undefined), Identifiers
+(open WS*, JARSB arc, dated-slug normalizer, notes:/prints:/observations:/
+activities: mints, quarter/gYear/gYearMonth validation), parent= + value= +
+result= + skip= table notes, base/* header patterns, observation parser
+(SOSA), coat parser (PROV), refOrPlain, ignore parser, flatten export.
+Dialects: bintypes projects orders staineditems plants (+existing parts
+namespaces). 65 tests.
+OPEN QUESTIONS remaining:
+- JoeLog: entry-timestamp-as-observation-time mechanism (Activity +
+  Observations via togetl:observedDuring, per round-3 sketch) - needs
+  owner OK on the linking predicate + table syntax before building.
+- 3DPrintingLog.org is ORG not TEF: org->TEF bridge vs org-native dialect
+  vs hand-convert? Architectural fork.
+- Orders.tef coat: anomaly + rare vendor id taxonomy + 3 Projects fields
+  (done: context/ideated/todo ruled 2026-12-03) - rest = doc fix lists.
+MushroomJournal lives at 2016/Mishrooms/MushroomJournal.tef.
+
+** TODO S36CR-36 - Export TOGETLTSV to standard RDF; pick/prototype a visual frontend
+
+Owner wants to see ontology results visually. Options sketched:
+- `togetl export --format=nt|ttl|jsonld` (TOGETLTSV -> N-Triples/Turtle/
+  JSON-LD; the 5-column model maps ~mechanically; aliases expand) so ANY
+  existing RDF tool can load the streams: Oxigraph or Jena Fuseki as SPARQL
+  store, TopBraid/Protege for browsing, WebVOWL to visualize the vocab
+  itself (useful right now for reviewing the SOSA shape).
+- or extend TS1010's browser (existing SQLite loader + PHP viewer already
+  render streams; adding an "observations for this entity" grouped view is
+  in-house).
+Recommendation: export first (unblocks browsing in real tools immediately,
+doubles as interop proof), TS1010 grouped-observation view second.
+Decisions needed from owner after trying both.
+
+** TODO S36CR-38 - Importer mints technically-invalid compound IRIs (second '#')
+
+3DPrintingData (and any x-git-object values) produce IRIs like
+  x-git-object:039bb...#2023/experimental/CableBoltDown0.scad#mode=cap
+which have two fragment separators; RFC 3987 allows one, and strict RDF 1.2
+parsers (Oxigraph) refuse to load them. RDFExporter now sanitizes on output
+(%23), but the stream itself should be valid: mint with the path/param
+separators percent-encoded at generation time, and audit other multi-part
+mints (bitprint data URIs are already safe). Found while implementing
+S36CR-36 (export), 2026-12-02.
+
+** DONE S36CR-36 (export half) - togetl export nt|nq|ttl, validated with rdflib + Oxigraph
+
+Implemented on subtrees/s0036/s36cr-30: RDFExporter + `togetl export`
+command; source column -> named graph; 58 tests incl. exporter cases.
+See DEVLOG 2026-12-02 for the serializability gotcha list. Remaining half
+of S36CR-36: pick the visualization front-end once owner tries WebVOWL /
+an Oxigraph-backed browser against the exported files.
+
+** TODO S36CR-40 - Rework x-git-object scheme (LOW PRIORITY: leaf-node URIs)
+
+Owner direction 2026-12-02 (settled; implement whenever, not central).
+Canonical grammar:
+
+  x-git-object:<hash>[;<resolution-options>][/<path>][#<domain-params>]
+
+- Common case is bare: hash (+ optional /path, #params). No URL.
+- ';' matrix options reserved so implementations agree IF resolution info
+  is ever needed: repository=http%3A%2F%2Fhost%2Frepo.git (DECIDED: values
+  percent-encode '/' ';' '='; future: ref=<branch|tag>, which would also
+  give the hand-written "aa5a...c6a~" commit-ish suffixes a syntax).
+- Exactly one '#', last: domain params as '&' separated key=value pairs
+  (DECIDED, e.g. #mode=cap; '&' is pchar-legal).
+- Replaces today's <hash>#<path>[#<param>] (two '#' = invalid IRI ref).
+
+Implementation notes:
+- Importer normalizes old forms -> canonical, with warning (house policy,
+  cf. typo-headers); RDFExporter %23 sanitizer (S36CR-38) stays as
+  defense-in-depth, S36CR-38 becomes root-fixed by this ticket.
+- Determinism for IRI string-equality joins: fixed option order,
+  uppercase %XX, lowercase hex.
+- All forms above verified loadable through strict Oxigraph parser.
+Reference: the original proposal is
+http://www.nuke24.net/docs/2014/GitObjectURIScheme.html (updated through
+2024); the new grammar re-allocates its three slots rather than replacing
+the concept:
+
+  2014 doc                 v2 (this ticket)
+  ?repository=...&...   ->  ;repository=... (matrix)
+  #path/to/file         ->  /path/to/file
+  (nothing - second '#' broke it)  ->  #mode=cap (domain params)
+
+Porting notes from the original doc:
+- repository may be specified MULTIPLE times: it is an ordered fallback
+  list, so canonicalization must preserve repository order (other matrix
+  keys may sort; '-' or ';' separated? pick one).
+- 'type', 'encoding', 'signedby' params port to matrix options too
+  (resolution-time semantics, like repository).
+- 'latest' pseudo-hash (with ;branch=) remains a reserved ID token.
+- Test-vector equivalences (blob hash == urn:sha1 == swh:1:cnt) must still
+  hold after the path moves from fragment to path component.
+- Migration ambiguity: legacy single-'#' fragment was a PATH per the doc,
+  but corpus valueless-looking domain params (#p1403) are syntactically
+  identical to single path segments. Heuristic: treat #X as path when X
+  looks like a file path ('/' or known extension) else domain param, and
+  warn either way; notes use .scad, so mostly clear-cut.
+- The 2014 proposal page should get a changelog entry once v2 settles.
+
+** TODO S36CR-42 - Org-native importer: input format -> RDF without the TEF detour
+
+Owner priority after TEF stopping points. 3DPrintingLog.org is 'porcelain'
+itself; parse org natively to TOGETLTSV.
+
+- File-level metadata ALREADY EXISTS in the notes, as org keywords (owner
+  added to 3DPrintingLog.org 2026-12-03, this is the spec):
+    #+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog
+    #+TOGETL-SOURCE-DIALECT: tag:nuke24.net,2026-11:togetl:dialects:3DPrintingLog
+  (mirror of TEF's togetl:file-id:/togetl:source-dialect: line headers;
+  canonical full URIs, capitalized dialect individuals; the existing org
+  reader's keyword scan (S36CR-016 lineage) is the hook.)
+- Existing org parsing (headings, drawers, tables, custom ids) already
+  feeds 3DPrintingData.tef generation; reuse for a direct org dialect.
+- Dialect content per earlier rulings: drawers -> prints: events
+  (slug 2024-09-28T19:52-KM normalized via printsIri), drawer keys ->
+  config-input predicates (Z_OFFSET etc., NOT observations) vs measurements
+  (measured -> sosa:Observation), S#### -> thingies:slicer:<kind>:<id>,
+  spool/part refs -> wsitem:, x-git-object per S36CR-40 v2 grammar.
+- PHASE 1 DONE 2026-12-03: --format=org (auto by extension), generic-org
+  lossless dialect (headings/levels/customId/tags/props/body/tables/rows/
+  cells/planning/links/timestamps/checkboxes/directives -> togetl:org:),
+  #+TOGETL-FILE-ID/SOURCE-DIALECT header scan, org-diagnostic report kind.
+  Real 3DPrintingLog.org: 759 entries -> 260335 statements.
+- PHASE 2 DONE 2026-12-03: mapping dialect over drawers (print/note/anchor
+  classification, config predicates, 492 entities, 1576 statements).
+- PHASE 2b DONE 2026-12-03 (round 15): registry tables -> synthetic entries
+  (slicing/print/print_item/printer/slicer_config kinds); two routes to
+  parts joined (1215 + 927 print-part pairs, 624 corroborated by both);
+  print-slug regex fixed for digit machine codes (-E3 was silently
+  misclassified); unknown-printer-code + table-row-skipped +
+  reference-annotation report kinds. Real log now 26257 statements.
+- PHASE 2c DONE 2026-12-03 (round 16): durations -> sosa:Observation
+  (result=quantity, no resultTime); item_0 + wsbatch_*_item -> print_item;
+  print_filament_* / prunt_batch / *_filament_usage mapped; togetl:
+  hourDateTime for T14-precision log times; orphaned-observation main-link
+  bug fixed across ALL dialects (736 Projects nodes were disconnected).
+  Real log: 37438 statements, 111 report rows.
+- PHASE 2d DONE 2026-12-03 (round 17): entity-shaped CUSTOM_IDs (item/
+  batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
+  S#### resolves in shortNameToUri; heading/table IRIs co-define.
+  OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+- ROUND 18 DONE 2026-12-03: settings rows print-only (owner: Z_OFFSET on a
+  part makes no sense); relational keys stay wildcards; suppressed strays
+  surface as unmapped-field report rows (typo-anchor 2025-01-26T00:578-E3
+  now reports instead of staging settings onto an anchor). Compound ids =
+  their own thing (anchor stays); aboutness explicit via :SUBJECT_ID: only.
+- REPORT UX (owner confession 2026-12-03: never reads the report file;
+  agents should treat surfacing it as part of the job). Future D8-era UI:
+  yellow warning markers next to an import display in the browser, click
+  -> the fix list for that spot. NOT NOW - backlog only.
+- FIX TOOLING direction (owner): once conventions settle, build tooling to
+  semi-automatically fix SOURCE DOCS from report rows (duplicate CUSTOM_IDs,
+  link-target mismatches, 00:578-style typos) rather than baking more
+  repair-smarts into the parser. Parser stays honest+strict; docs get
+  scrubbed out-of-band.
+- PHASE 2e TODO: material/color/filament registries (await substance
+  decisions); 20241111_threads2_performance_testing; prunt_item dimension
+  columns (owner: ignore now, may return; they report as unmapped-field).
+- SOURCE FIXES pending (owner): duplicate CUSTOM_IDs now 2023-11-09T12:17-KM
+  and 2026-02-28T17:07-KM (the DB pair and WSITEM-200844 were fixed);
+  51 reference-annotation cells where [[#target]] disagrees with the
+  displayed print/item id; 3 table rows with header text in data position.
+- (done) Registered 3DPrintingLog in sources.tef.
+- TODO: register dialect individual Dialects.INDIVIDUALS 3dprintinglog->
+  "3DPrintingLog" when the mapping table lands; decide whether out/ builds
+  should include a curated org fixture.
+
+OPEN QUESTIONS for owner (asked, still unanswered - do not guess):
+1. JoeLog: OK to build entry-timestamp observation mechanism
+   (headers of a dated =misting/=status entry become sosa:Observations
+   linked togetl:observedDuring to a work:WorkshopActivity)? Predicate
+   name + table syntax need approval.
+2. WebVOWL connected view: derive (non-axiomatic) rdfs:domain/range from
+   mapping tables for visualization only? Offered 2026-12-03.
+3. (RESOLVED 2026-12-03: the Orders.tef `coat:` stray was a typo for
+   `cost:` - owner fixed the doc; imports confirm no coat lines remain.)

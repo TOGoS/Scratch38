@@ -106,6 +106,11 @@ public final class MappingTEFDialect implements TEFDialect {
 		@Override
 		protected void mapEntry(TEFEntry entry, int entryIndex) throws IOException {
 			EntryRule entryRule = table.entryRule(entry.getType());
+			if (entryRule != null && entryRule.isSkip()) {
+				// Deliberately-ignored editing scaffolding (e.g. =available-ids):
+				// emit nothing, report nothing (S36CR-34 round 13).
+				return;
+			}
 			String subjectText = entryRule == null
 					? null
 					: entryRule.buildSubject(entry, documentIri, documentHash, entryIndex);
@@ -134,6 +139,19 @@ public final class MappingTEFDialect implements TEFDialect {
 				report.record(ImportReport.AS_WRITTEN_ENTRY, entry.getType(), "", entryLocation);
 				DialectSupport.emit(source, out, entryLocation, subject,
 						Namespaces.TOGETL_AS_WRITTEN, Literal.of(entryRule.getAsWritten()));
+			}
+			
+			// Inline-title idiom (EntryRule.splitInlineTitle): only when the
+			// id actually needed the split, the rule used ${fullUri}, and no
+			// explicit title: header exists.
+			String rawValue = entry.getValue() == null ? "" : entry.getValue().trim();
+			if (entryRule.getSubjectTemplate().contains("${fullUri}") && !rawValue.isEmpty()) {
+				String[] inline = EntryRule.splitInlineTitle(rawValue);
+				if (inline != null && !resolvesAsReference(rawValue) && resolvesAsReference(inline[0])
+						&& !hasHeader(entry, "title")) {
+					DialectSupport.emit(source, out, entryLocation, subject,
+							IRI.of(Namespaces.DCTERMS_NS + "title"), Literal.of(inline[1]));
+				}
 			}
 			
 			if (!entry.getContent().isEmpty()) {
@@ -269,6 +287,42 @@ public final class MappingTEFDialect implements TEFDialect {
 					context.getEntryType(),
 					context.getRule().getHeader(),
 					context.getLocation());
+			// rdfs:subPropertyOf-style parent (parent= note): emit the same
+			// value under the broader predicate so generic queries
+			// ("all identifiers", "all volumes", "all depictions") match
+			// without a reasoner. Not conflict-tracked (a child predicate is
+			// 1-cardinality but its parent legitimately aggregates many).
+			String parent = context.getRule().getParent();
+			if (parent != null) {
+				DialectSupport.emit(
+						context.getSource(),
+						out,
+						context.getLocation(),
+						context.getSubject(),
+						IRI.of(parent),
+						object);
+			}
 		}
 	}
+	private static boolean resolvesAsReference(String value) {
+		if (ValueParsers.isAcceptableIri(value)) {
+			return true;
+		}
+		try {
+			Identifiers.shortNameToUri(value);
+			return true;
+		} catch (IllegalArgumentException notAReference) {
+			return false;
+		}
+	}
+	
+	private static boolean hasHeader(TEFEntry entry, String key) {
+		for (TEFHeader header : entry.getHeaders()) {
+			if (key.equals(header.getKey())) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
 }

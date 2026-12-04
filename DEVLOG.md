@@ -345,3 +345,561 @@ issued skip + stale purge, sequential consumption, exhaustion error, and
 missing-file error all behave as documented. The `@opencode/plugin` stub
 in that harness is the only part not exercised against the real runtime;
 inside OpenCode the server provides it.
+
+## 2026-12-02 - Ontology exploration: SOSA alignment, one-URI-two-roles, quantity literals - Master Qwen
+
+S36CR-30 continued (brainstorm branch). Three-agent corpus analysis landed
+(reports merged into ONTOLOGY-BRAINSTORM.md): StainedItems.tef contains its own
+schema migration (author's coat-application reification, L10627); 3DPrintingLog
+validates the S36CR-016 org harvest against its real case-variant drawers;
+7/8 probed ProjectNotes2 files parse with the *actual* TEFReader today
+(StainedItems L5248 needs a source blank-line fix).
+
+Design decisions settled with TOGoS this conversation:
+
+- `work:` = umbrella prefix for self-minted terms; classes PascalCase,
+  properties lowerCamelCase; fine organization lives in classes, not prefixes.
+- Borrowed standards (canonical URIs, into vocab/external.tef once §3 is read):
+  SOSA for dated claims/measurements; PROV for doings (misting, coating,
+  printing); dcterms:created/identifier/replaces/hasPart; skos:keyword (NOT
+  dcterms:subject — owner's tags are retrieval strings, aboutness is
+  foaf:isPrimaryTopicOf); skos:broader vs dcterms:hasPart splits today's
+  overloaded general:isMemberOf.
+- One URI, two roles (SSN's own "pun"): dim:height is simultaneously a
+  DatatypeProperty-style predicate (stable facts) and a sosa:ObservableProperty
+  individual (observed claims). No parallel vocabularies; no DL reasoner in the
+  pipeline so the pun is free. Wikidata does the same thing.
+- Input ≠ observation: Z_OFFSET/NOZZLE_TEMP are configuration told to the
+  printer, not read off the world → direct predicates on the print-event
+  activity node, not Observations. Misted-entry with humidity header → split
+  into Activity + Observations linked by togetl:observedDuring.
+- Quantities: compact `data:,4+9/16 in|togetl:quantity` literals (one TSV
+  token — the |datatype pipe machinery from S36CR-18 already round-trips
+  this), NOT reified value/unit/precision node chains (stream-size concern;
+  owner's "write 15, not Peano" analogy). Provenance (listed/measured/
+  advertised) via rdfs:subPropertyOf families. Loader normalizes.
+- Identity: use the source's ID when it names one (OID, CUSTOM_ID slug →
+  deterministic tag-URI mint like document-import:); hash-mint
+  togetl:observation:<hash> only for unnamed parser artifacts.
+- WSWHATEVER generalization (round 1, still current): any WS+-digits shares
+  urn:oid:…44848.260.; prefix hints class; store rdf:type on mint, warn on
+  prefix↔type disagreement across references; WSTYLE=typo(WSTYPE);
+  WSBATCH=collection.
+
+New artifacts: drafts/term-census.md (borrow-vs-mint working list), TODO
+S36CR-34 (external-terms adoption, unblocked except §3 read), S36CR-36
+(export to standard RDF + visualization spike).
+
+## 2026-12-02 - S36CR-36 export implemented: togetl export (nt/nq/ttl), tool-validated - Master Qwen
+
+Implemented on this branch: `RdfExporter` (togetltsv package) + `togetl export`
+CLI subcommand. The source column becomes the named graph ("-" -> default);
+locations dropped (not RDF 1.1 representable); media-typed (data:) literals
+export as their data: URI-as-IRI (only lossless standard form).
+
+Validation chain (uv-managed throwaway envs, nothing installed system-wide):
+- rdflib parses nt/nq/ttl outputs of namespaces + 3DPrintingData streams;
+  quad counts match (183 / 4633).
+- PyOxigraph loads the full 3DPrintingLog stream as nquads and answers SPARQL -
+  the "translate to a well-known format and use existing tools" path works.
+
+Serializability gotchas found and handled (all locked into testRdfExporter):
+- Alias names aren't Turtle PN_PREFIXes: "3dparts:" (leading digit) ->
+  renamed to p-3dparts consistently in declarations AND usages.
+- Alias keys include the trailing ':'/'#'/'/' separator; qname label parsing
+  must resolve the exact matching alias (a naive first-colon split turns
+  urn:oid: IRIs into ambiguous urn: qnames).
+- Auto-generated namespace prefixes must only be declared when the local
+  part is actually PN_LOCAL-legal (whitelist: word chars, '-', ':', '.',
+  '%'; no leading -/. no trailing .); "mode=cap" style locals stay absolute.
+- Named-graph Turtle is really TriG (GRAPH <g> { } blocks); documented as
+  such - rdflib loads with format=trig, and plain Turtle is a TriG subset.
+- RDF 1.2 strict parsers (Oxigraph) reject IRIs with two '#': found the
+  importer minting x-git-object:<sha>#<path>#<param> - technically invalid
+  IRI references. Exporter now percent-encodes '#' beyond the first (%23)
+  defensively; filed S36CR-38 for the root cause in the importer.
+
+Frontend recommendation (owner asked, TBD): quick wins via export today -
+WebVOWL for vocab-shape review (static page, drag-drop ttl), Oxigraph
+in-process or oxigraph CLI + any SPARQL UI for data browsing; the in-house
+option remains a TS1010 grouped-observation view once S36CR-34's SOSA
+terms actually produce observation nodes worth grouping.
+
+## 2026-12-02 - Round 8 + S36CR-34 groundwork: vocab external.tef, instance namespaces, StainedItems parses - Master Qwen
+
+Round 8 rulings logged: StainedItems blank-line fix confirmed in
+/home/tog/docs/ProjectNotes2 (commit 1dc175af) - real importer now gets
+1738 entries / 45335 statements / exit 0 (last corpus parse blocker gone);
+urn:oid:1.3.6.1.4.1.44868.262. confirmed as Earthling Interactive's IANA arc
+(JARSB- nnnn -> jarsb: alias); thingies: final enough; substances with no
+OID are literal work:substanceName, no guessing; D8 frontend approved.
+
+Keyword-term self-correction: round 2's skos:keyword is NOT in the SKOS
+Recommendation (2004 draft discussion explicitly rejected the word). Fixed
+everywhere to schema:keywords; owner ratified after asking about
+dcterms:subject (usable but aboutness-weighted). dcterms:subject stays
+declared for genuine topic uses; log subject:/object: aboutness remains
+foaf:isPrimaryTopicOf.
+
+S36CR-34 groundwork committed: Namespaces.java + newAliasTable gain sosa:
+prov: skos: foaf: schema: work: notes: prints: thingies: jarsb: aliases and
+NS constants; vocab/domain.tef declares the four instance spaces (notes:/
+prints:/thingies:/jarsb) + work: staging terms namespace, all with the
+ruling rationale inline; vocab/external.tef declares the ~50 borrowed terms
+(sosa Observation family, prov Activity family, dcterms 14 attributes, skos
+5, foaf 5, schema:keywords) - term-by-term from drafts/term-census.md.
+make green (58 tests, vocab report undefined 0 / duplicate 0).
+
+Next: Identifiers.java WSWHATEVER widening + notes/prints slug normalization,
+then qualified-header -> sosa:Observation emission.
+
+## 2026-12-02 - S36CR-34 ident layer: WSWHATEVER open-ended, JARSB arc, dated-slug normalizer - Master Qwen
+
+Identifiers.java now implements the S36CR-30 ID rulings:
+- WSWHATEVER pattern generalized to ^WS[A-Z]+-\d+ (was a fixed 5-prefix set);
+  all share urn:oid:...44848.260. Added wsAliasTarget() for the WSTYLE->WSTYPE
+  typo family (importer will warn on use).
+- JARSB-<n> expands to urn:oid:1.3.6.1.4.1.44868.262.<n> (Earthling
+  Interactive arc, distinct from Workspool 44848; owner-confirmed).
+- parseDatedSlug(): normalizes date-prefixed log slugs to ISO 8601 basic form
+  (dashed/run-on/bare-year date, optional T/space time at any precision,
+  trailing ?/~/ish hedge stripped-but-flagged, '-suffix' kept). Structural
+  parse with month/day/time range validation so a numeric suffix can't be
+  misread as date parts. notesIri()/printsIri() wrap it into the notes:/
+  prints: namespaces.
+Tests: testIdentifiers extended (WS aliasing, JARSB arc, dated-slug forms,
+undated rejection). 58 pass; 3DPrintingData import unaffected.
+
+## 2026-12-02 - S36CR-34 slice 1: bintypes dialect, borrowed terms live in output - Master Qwen
+
+First real ProjectNotes2 file mapped with the standardized vocabulary.
+Added mappings/bintypes.tsv (dialect `bintypes`, registered in Dialects),
+QuantityParser (togetl:quantity datatype literals - compact per the
+quantity ruling) and IdentifierParser (scheme predicate PLUS generic
+dcterms:identifier, so both "the UPC of X" and "identifiers of X" are
+plain graph patterns - no reasoner/subPropertyOf needed).
+
+Importing BinTypes.tef with it: 30 entries -> 276 statements; dcterms:title,
+foaf:depiction, work:volume/height/..., work:upc+dcterms:identifier. 17
+headers intentionally left unmapped (the */date: and variant/* qualified
+ones + =log date/subject + stacks-on) - those are exactly slice 2 (SOSA
+Observation minting + sub-entity spaces) and show up in the report.
+vocab report undefined 0 / proposed 0 / duplicate 0 across 170 terms,
+3 mappings. New test bintypes mapping (59 total).
+
+Docs: available-ids.org + Projects.tef + README.org 44848 typos fixed by
+owner (all docs clean; rewriter now guard-only).
+
+## 2026-12-02 - parent= note mechanism + semantic-conflation fixes from owner review - Master Qwen
+
+Owner caught that three bintypes asWritten merges asserted same-concept
+where the corpus has distinct concepts. Fixed + generalized:
+
+- NEW mapping-table note: `parent=<iri>` - rdfs:subPropertyOf-style dual
+  emission (child predicate AND broader parent per value), so "all
+  identifiers / depictions / volumes" are plain graph patterns without a
+  reasoner. Replaced the one-off identifier parser (removed).
+  Note column is now whitespace-separated key= tokens (asWritten= parent=).
+- photo-ref -> work:photo parent=foaf:depiction (a photo is a kind of
+  depiction, not a spelling variant of image-ref).
+- listed-volume -> work:listedVolume parent=work:volume (listed != actual).
+- short-description -> dcterms:alternative (intentional term, not a
+  misspelled title). similar-to -> work:similarTo parent=general:seeAlso.
+- True typos keep asWritten: protuct-ref, and stacks-on (see below).
+- Owner's header-rename plan for the bin/lid pairing flaw: `stacks-on-lid-of`
+  (A fits on B's lid) and `nests-inside` (A fits in open B). Both rows are
+  pre-wired to work:stacksOnLidOf / work:nestsInside; the legacy `stacks-on:`
+  header maps to stacksOnLidOf with an asWritten nudge to rename.
+- emitPartRef tolerance: trailing annotations ("WSTYPE-4007 lid") resolve the
+  leading reference token, keep full value as togetl:asWritten, and report
+  unparsed-value (=> exit 2 until the docs move to the new headers).
+- vocab: dcterms:alternative in external.tef; work:photo, work:listedVolume,
+  work:similarTo, work:stacksOnLidOf, work:nestsInside in domain.tef (with
+  the known bin+lid shared-ID flaw noted for the future pair-formula).
+Real import: dual emissions verified; report shows exactly 2 as-written
+fields (protuct-ref, stacks-on). 59 tests.
+
+## 2026-12-02 - listed/advertised converge, =log -> notes:, similar-to is pointer-only, schema-level subPropertyOf - Master Qwen
+
+Owner batch:
+- listed-* ARE advertised-* synonyms (prefer "advertised": names the claim's
+  origin; "listed...by whom?"). Table now maps listed-volume and
+  listed-dimensions onto work:advertisedVolume / work:advertisedDimensions
+  with asWritten source-fix nudges; principle extends to future measured-/
+  advertised-prefixed properties. Dimensions family given a
+  work:dimensions parent (advertised+measured dual-emit).
+- =log: same treatment everywhere -> ${notesIri} subjectTemplate token
+  normalizes slugs into the shared notes: space (type work:LogEntry);
+  date:/subject: -> dcterms:date/foaf:primaryTopic. Verified on real data:
+  notes:20251113T20-woodmans-bins + notes:20261026-zook-park-bin-research.
+- similar-to semantics clarified: author shorthand for "pretend this entry
+  has ~the target's headers". Decision: record the POINTER only, never
+  inherit/merge (ambiguous guess). Guarded by new test
+  bintypes similar-to (referrer must NOT gain target's title/volume).
+- Dual-emission question from owner prompted the schema half: namespaces
+  dialect now supports subproperty-of:/subclass-of: headers emitting real
+  rdfs:subPropertyOf/rdfs:subClassOf triples (aliases expand in iri VALUES
+  too, like the predicate column); domain.tef declares all 7 work:* parent
+  edges. So the parent relationship is now machine-readable schema, and the
+  parent= dual-emission in data is an explicit denormalization for the
+  reasoner-free loader. Recommendation: keep schema edges authoritative;
+  drop or toggle data dual-emission once TS1010 computes property closure.
+60 tests; vocab 179 terms undefined 0.
+
+## 2026-12-02 - Round 10: plural individual directories, capitalized individuals - Master Qwen
+
+Convention settled with owner (rooted in their TS habits: plural module for
+instances, singular for the type): singular segment = term space, plural =
+individual directory, individuals capitalized. Renamed the three
+togetl: individual dirs: source:->sources:, dialect:->dialects:,
+document-import:->document-imports:. Dialects keeps lowercase machine
+tokens (filenames/CLI/short headers) with an INDIVIDUALS display map
+(parts->Parts, bintypes->BinTypes); legacy singular dialect URIs still
+resolve; old source: URIs kept as aliases in sources.tef so pre-rename
+headers canonicalize (verified). Fixtures + tests + AGENTS.md updated;
+regenerated streams show togetl:sources:/document-imports: throughout.
+60 tests green.
+
+## 2026-12-02 - Round 11: plural-directory rule reverted (owner veto via point 4) - Master Qwen
+
+Owner judged enforced plurality not worth it (mass-noun/generalization
+problem; they are a singular-table-name person anyway). Reverted the three
+round-10 renames: source:, dialect:, document-import: restored (zero-churn:
+plural URIs only ever existed minutes of local time in regenerable streams;
+fixtures/vocab/AGENTS/tests reverted, no alias cruft needed). RETAINED from
+round 10: capitalized individual names (dialect:Parts, dialect:BinTypes via
+Dialects.INDIVIDUALS display map; lowercase machine tokens unchanged) and
+the owner-named plural spaces notes:/prints:/thingies: as named. Rule is
+now "directories keep the name their naming act gave them"; lint test
+renamed individual naming pins the current surface. 61 tests.
+
+## 2026-12-02 - Round 12: plural individual directories restored, rules settled - Master Qwen
+
+Owner asked for consistency + a structural type/individual distinction and
+left the choice open. Went plural (back to round-10 spelling): plural class
+names don't exist, so directory plurality is the only non-brittle signal;
+case and segment-count alternatives broken by togetl:tef:Directive etc.
+Reverted round-11: togetl:sources:/dialects:/document-imports:/observations:,
+fixtures/vocab/AGENTS/tests updated (no external URIs ever shipped; zero
+migration). Mass-noun escape hatch documented (choose+register, don't
+derive). Header forms for owner to paste into docs finalized:
+togetl:file-id: <Name> (short, via sources.tef alias) or full plural URI;
+source-dialect lines wait per-dialect go-ahead. 61 tests.
+
+## 2026-12-02 - S36CR-34 slice 2: qualified headers -> sosa:Observation - Master Qwen
+
+Mechanism (table-declarative, no DSL):
+- MappingTable.fieldRule gains `base/*` pattern fallback: `height/without-lid`
+  resolves to the row declaring header `height/*`.
+- New `observation` valueParser (hardcoded qualifier classification, per the
+  owner's "regex list in Java, not Lisp" directive):
+  * ISO date(/time) prefix -> sosa:resultTime (date + trailing id suffix,
+    e.g. notes/2025-11-13-16428012, is MEANINGFUL, not a defect: asWritten
+    keeps it, no exit-2 flag);
+  * plain kebab slug (without-lid) -> sosa:usedProcedure -> reusable
+    thingies:procedure:<slug> typed sosa:Procedure;
+  * else -> observation kept + unparsed-value warn.
+- Deterministic node: togetl:observations:<shortSha256(feature, property,
+  qualifier, value)> - idempotent re-import, no blank-node re-anonymization.
+- result= note token picks the value parser for hasSimpleResult (quantity
+  for dims, plain default).
+- bintypes.tsv rows: height|width|length|volume|note|notes|status + /*.
+Real BinTypes: bin 4025 now carries width=20+1/4 with-lid vs width=20
+without-lid as distinct observations; 3 dated notes; only variant/* remains
+unmapped (sub-entity family, slice 2b). Exit-2 down to the 1 stacks-on
+annotation (intended rename nudge). Oxigraph demo: "all observations about
+bin X" + procedure joins work in SPARQL. 61 tests.
+
+## 2026-12-03 - Round 13: bin/lid/variant model - flat entries recommended - Master Qwen
+
+Owner weighing two spellings for BinTypes variants:
+(A) inline compound headers under one =type: variant/black/box-id: WSTYPE-40221,
+    variant/black/upc: ...  (needs a grouping parser; variant entity keyed on
+    box-id, color+upc+refs hang off it)
+(B) flat: each box/lid is its own =type WSTYPE-40221 with `family:` backlink
+    and `lid:` forward-link to WSTYPE-40222.
+(B) is now implemented (rows + work:variantOf/work:hasLid vocab + test), and
+is recommended: (A)'s own example allocates separate WSTYPE ids for box/lid,
+which is exactly (B)'s entries; flat reuses ALL existing machinery (color:,
+upc:, observations, stacks-on-lid-of, photo-ref all work unchanged per entry),
+one subject per entry, and finally gives lids their own identity for the
+pair-fix. Current compound variant/* in BinTypes.tef stays report-unmapped
+= migration nudge (same pattern as stacks-on); if owner still wants (A)
+working before migrating docs, a VariantParser is ~1 focused commit.
+61 tests.
+
+## 2026-12-03 - Projects dialect: status/DATE observations at scale, skip=, inline titles - Master Qwen
+
+mappings/projects.tsv (dialect `projects`, registered): 318 entries -> 2596
+statements on the real file. 143 status/DATE (+1 satus/ typo, +1 result/)
+sosa:Observations; subtask-of/member-of dual-emit dcterms:isPartOf;
+succeeds -> dcterms:replaces; related-to -> work:relatedTo parent=seeAlso;
+depends-on -> dcterms:requires; tags/keywords -> schema:keywords; result ->
+refOrPlain (WSITEM-100874 resolves as IRI, prose stays literal, no false
+defect).
+
+New generic machinery this slice needed:
+- entry note `skip=true`: available-ids blocks vanish silently (owner D6,
+  "ignore the shit out of").
+- EntryRule inline-title idiom: `=project WSPROJECT-200279 - Build the...`
+  now resolves subject from the leading id AND emits dcterms:title from the
+  tail (suppressed when an explicit title: header exists) -- 32+8 entries
+  were previously unmapped wholesale.
+- TimestampParser: xsd:gYear / gYearMonth partials (created: 2023-01), and
+  " ; asides"/"(asides)" typed-date the date, keep raw as togetl:asWritten.
+- stat/ and Parts: "unmapped headers" turned out to be a RAW-GREP ARTIFACT:
+  the TEF lexer stops headers at the first blank line, so MQTT topics and
+  org section headings are content. Report was right; census misled me.
+Remaining Projects report (13 rows, honest): 3 unmapped single fields
+(context/ideated/todo - owner to name), asWritten nudges (tags 31,
+created-asides 5, satus, short-desription, photo-picgrid-ref), 1 title
+conflict, 2 bad doc-ref IRIs, 3 unparsed refs. 62 tests.
+
+## 2026-12-03 - Owner field-calls batch: ignore parser, value=/ideated, work:context + Plants non-finding - Master Qwen
+
+- Variants: owner chose flat `=type` list only; compound variant/* parser stays
+  unbuilt (nothing was written for it - correct call).
+- `todo:` -> new `ignore` no-op parser with reserved sink predicate
+  togetl:ignored (declared, never emitted - guards stay honest).
+- `ideated: <date>` -> observation row with new `value=` note token: fixed
+  result "conceived" + date parsed FROM THE VALUE as resultTime (asides
+  stripped via stripAsides, raw kept asWritten).
+- `context: Marvin House` -> work:context free-form literal.
+- Non-finding: Plants.tef (and all of ProjectNotes2) contains NO login or
+  credential headers - my earlier "Plants' logins" summary line was wrong;
+  corrected in the record.
+Real Projects import: 51 unmapped occurrences are ALL as-written nudges
+(tags 31/36, created asides...); 330+ entries fully covered otherwise.
+62 tests.
+
+## 2026-12-03 - Orders dialect + WSIRDER alias + shared stripAsides - Master Qwen
+
+mappings/orders.tsv (dialect `orders`, INDIVIDUALS Orders): 155 =order
+entries -> 1391 quads. Vendor order-id zoo policy: frequent vendors get
+dedicated predicates (work:amazonOrderId etc.), 25 single-use spellings
+(pi-hut-oder-id, wesdpi-order-ref, wisdpi-confirmation-number...) fold onto
+class predicates (work:orderId/confirmationNumber/trackingNumber) with
+asWritten preserving the vendor spelling; ALL dual-emit dcterms:identifier
+(parent=, 141 triples) so "every identifier of this order" is one pattern.
+Cardinalities: ids/shipTo/product-ref * (multi-value is legit: split
+checkouts, multi-package orders - conflicts vanished).
+Identifiers.WS_PREFIX_ALIASES += WSIRDER->WSORDER (source has that typo once;
+subject still resolves, same shared OID base).
+TimestampParser refactored onto shared stripAsides: now also trims trailing
+hedges (received: 2023-07-05T18ish -> T18 typed + asWritten).
+Remaining honest flags (7, exit 2): date ranges (2026-07-08..14), `received:
+yes`, comma-asides (", from Movin Shoes") - doc-hygiene, parser must not
+guess them. suborders/* + items/* compound families (24 rows) left unmapped
+as migration nudge per owner's "hold out for flat =type" call. ANOMALY:
+one =order entry carries `coat:` - StainedItems grammar leaking into
+Orders.tef; owner to look. 63 tests; vocab 223/undefined 0 across 5 tables.
+
+## 2026-12-03 - --flatten export + calendar-true timestamp typing (WebVOWL bug report) - Master Qwen
+
+Owner hit WebVOWL rejecting .nq ("NQuadsDocumentFormat cannot be cast to
+PrefixDocumentFormat" - OWL API wants prefix formats; TriG GRAPH blocks
+would ALSO fail its strict Turtle parser). Fixed: RdfExporter/`togetl
+export --flatten` merges named graphs into the default graph, deduplicated,
+producing strict Turtle. Validated all four artifacts parse with rdflib
+format=turtle (OWL-API stand-in) - /tmp/{bintypes,projects,orders,vocab}.flat.ttl.
+
+Validator output exposed a real stream bug my earlier regex-only timestamp
+branch had shipped: `2025-07-02T14, 2025-07-03T10` typed as xsd:dateTime,
+out-of-range days as xsd:date. Now: Identifiers.isIsoTypedValueValid gates
+ALL date typing via java.time (calendar-checked, hour-only allowed);
+isoDateTimeFromQualifier accepts partial precisions (2023 -> gYear,
+2023-11 -> gYearMonth) and validates full ones; ObservationParser types
+resultTime by precision via shared isoDatatype; pure-numeric qualifiers
+can no longer masquerade as sosa:Procedure individuals (letter required).
+status/2023-11 regressions covered in tests. 63 tests, streams revalidated
+zero bad typed dates.
+
+## 2026-12-03 - Slice 3: staineditems dialect, coat parser, annotation softening - Master Qwen
+
+mappings/staineditems.tsv (6th dialect): 1738 entries -> 19527 statements.
+- =coat-application (WSEVENT) -> work:CoatApplication + prov:used (substance-ref),
+  prov:atTime (applied), work:appliedUsing, work:appliedTo (csvPartRef, tolerant).
+- NEW `coat` valueParser for the 1820 legacy `coat:` strings: conservative
+  lossless reification - hash-minted togetl:activities:<hash> (item+raw),
+  work:substanceName LITERAL (never guessed to WSTYPE, owner round 8),
+  unambiguous embedded date -> prov:atTime, full raw -> togetl:asWritten,
+  AS_WRITTEN_FIELD report marks each for migration to structured entries.
+  Parenthetical method/location taxonomy deliberately unparsed pending owner.
+- NEW reference-annotation report kind (SOFT): "WSITEM-200551 (back, edges)"
+  resolves leading token, keeps note, no longer counts as source defect
+  (was flooding exit-2: applied-to 86 etc.).
+- splitCsv now paren-aware (commas inside parens annotate, don't split).
+- =itwm entry typo -> asWritten=itwm row; =voat-application typo row;
+  =sanding/=event/=note mapped; =narrative + =todo skip=true; =type (1)
+  left for owner.
+- refOrPlain resolves print-slugs (2024-02-19T22:00-E3) into prints: (print-id).
+Fixed self-inflicted bug en route: a "no-op guard" replace had clobbered the
+`log` entry line - caught via minimal repro; test staineditems mapping (64
+tests) now covers structured+synthetic+typo paths with deterministic IRIs.
+Oxigraph: "what got coated in X and when?" answers across BOTH notations.
+Remaining 161 defects = genuine source placeholders/prose (item-123 etc.).
+
+## 2026-12-03 - Plants dialect + togetl:quarter datatype - Master Qwen
+
+mappings/plants.tsv (7th dialect): 197 entries -> 1896 statements, 208
+sosa:Observations (status(es)/, location(s)/, environmental-change(s)/,
+replantings/, feedings/, alterations/, notes rows all via base/* patterns;
+plural families get asWritten family nudges, singular stays canonical).
+=task values are dated slugs (2025-10-23-soilify) -> notes: space typed
+work:Task (29 minted); =narration/=info skip=. microchip/spayme numbers
+-> identifier parent dual-emit. NEW datatype togetl:quarter for the
+2024Q2/2026-Q1 precision (xsd lacks gYearQuarter; corpus uses it):
+normalized yyyyQn, typed into sosa:resultTime. Defects 7 -> 1 (genuine
+prose value). pohoto-ref typo row added. 65 tests, vocab 265 undefined 0.
+
+## 2026-12-03 - export --format=owl: schema-only OWL-shaped view (WebVOWL)
+
+WebVOWL reported "Received empty graph" for vocab.flat.ttl: its OWL-API
+generator only draws schema entities (owl:Class / owl:ObjectProperty /
+subClassOf / domain / range axioms); our vocab declares rdfs:Class /
+rdf:Property with per-term metadata and instance-free content, so the
+generated graph had nothing it recognized.
+
+- RdfExporter gains OWL format: retainSchemaOnly() keeps statements about
+  vocabulary terms (seeded by rdf:type rdfs:Class|rdf:Property, grown via
+  subClassOf/subPropertyOf/domain/range), recasts rdfs:Class -> owl:Class
+  and rdf:Property -> owl:ObjectProperty (stream carries no
+  datatype-vs-object property distinction), drops bookkeeping + instances,
+  default graph. CLI: togetl export --format=owl.
+- vocab/domain.tef: the decided class edges finally declared:
+  work:CoatApplication & work:ShopEvent subclass-of prov:Activity;
+  work:SandingOperation subclass-of work:ShopEvent.
+Result: 41 classes + 178 properties + 12 hierarchy axioms, strict-Turtle
+valid; /tmp/vocab.owl.ttl ready for WebVOWL retest (expect: property nodes
+float unless domain/range exist - honest rendering of what we've asserted).
+65 tests.
+
+## 2026-12-03 - work:ShopEvent -> work:WorkshopActivity - Master Qwen
+
+Owner rename. Chose Activity over Event: it's what we assert
+(subclass-of prov:Activity), matches round-3's doings-vs-knowings split
+(misting/sanding/coating are activities that HOST observations), and
+"Event" would collide in prose with dated log entries while WSEVENT-*
+is only the id family's name. Updated domain.tef type entry (description
+now states the base-class role for operations carrying measurements)
+and staineditems.tsv `=event` row; SandingOperation subclass-of follows.
+No issued data churn (streams regenerable; one `=event` entry in file).
+
+## 2026-12-03 - WebVOWL "empty graph" diagnosis: OWLAPI parses us fine - Master Qwen
+
+Ran the actual net.sourceforge.owlapi 5.1.20 against the artifacts:
+vocab.owl.ttl -> axioms=236 classes=41 objProps=178 (parses perfectly;
+the emptiness is WebVOWL's own graph step, likely pruning unlabeled,
+unconnected Declarations). plants.nq -> 10 inferred classes from type
+assertions - hence the lone "Observation" node.
+
+Improvements to the owl export:
+- general:shortDescription -> rdfs:comment, general:name -> rdfs:label
+  (WebVOWL labels nodes; unlabeled singletons are prune-bait);
+- blank-node owl:Ontology declaration header added.
+Result: 455 axioms, 41 classes, 178 properties.
+
+Experiment kit handed to owner (isolates remaining unknowns):
+/tmp/vocab.owl.ttl   - labeled + header (pruning hypothesis)
+/tmp/vocab.taghttp.ttl - tag: rewritten to http://ns.nuke24.net/... proxy
+                          (IRI-scheme hypothesis; visualization-only copy)
+/tmp/vocab.owl.rdf   - RDF/XML serialization (format-quirk hypothesis)
+Note the honest baseline: with no domain/range asserted, WebVOWL can only
+show sparse nodes + the few hierarchy edges. Derived domain/range from
+mapping tables (marked non-axiomatic) would be the connected-picture work.
+Probe lives at /tmp/owltest (throwaway). 65 tests.
+
+## 2026-12-03 - Header canonicality: full URIs required, short names dropped; S36CR-42 org importer - Master Qwen
+
+Owner ruling: file headers (TEF line headers, org #+TOGETL-FILE-ID /
+#+TOGETL-SOURCE-DIALECT keywords - spec now live in 3DPrintingLog.org)
+carry CANONICAL FULL URIs with capitalized dialect individuals
+(tag:...:togetl:dialects:BinTypes). Removed: bare-name aliases from
+sources.tef, legacy lowercase/singular dialect URI acceptance, and
+short-name resolution on the header path (source-dialect header now
+nameForUri: URI-only; --dialect CLI keeps short names - Makefile).
+AGENTS.md documents it. Tests: legacy URI asserted rejected; fixtures
+already canonical. Next priority per owner: S36CR-42 org-native importer
+(org -> TOGETLTSV directly, no TEF porcelain); 3DPrintingLog dialect
+(prints: events, config-vs-measurement keys, thingies:slicer:*).
+
+## 2026-12-03 - WebVOWL isolation confirmed: tag: IRIs; --proxy-iri flag; owner headers live - Master Qwen
+
+vocab.taghttp.ttl RENDERED in WebVOWL (confetti + Activity cluster, as
+predicted) while identical-content tag: file stays empty -> tag:-scheme
+IRIs are the poison, confirmed by differential. Made it a supported feature:
+RDFExporter/`togetl export --proxy-iri from=to` (repeatable) rewrites IRI
+prefixes in @prefix declarations + absolute IRIs, never literal text; qnames
+survive through proxied namespaces. /tmp/vocab.web.ttl: 455 axioms, 0 tag:
+remnants, OWLAPI-probe identical counts.
+Owner also: fixed Orders coat:->cost: (TODO Q3 closed), added canonical
+headers to all 5 mapped ProjectNotes2 files - flagless `togetl import` now
+auto-detects dialect + source identity for every one (verified: togetl:
+dialect togetl:dialects:Orders etc. in output). Orders defects after fixes:
+7 unparsed (genuine date shapes: ranges, multi), 37 unmapped (suborders/*
+compound + rare), 55 asWritten nudges (by design).
+WorkshopActivity note: SandingOperation subclass already asserted; if the
+`sanded:` verb headers should ALSO become operations, that is the deferred
+lifecycle-reification decision. 65 tests.
+
+## 2026-12-03 - Round 14: sanded/wet-sanded reified as SandingOperation (operation= token) - Master Qwen
+
+Owner call: `sanded:` should turn into a Sanding just like `coat:` turns
+into a CoatApplication. New general `operation` valueParser + `operation=<iri>`
+field-note token (parsed/expanded/validated in MappingTable):
+  item work:sanded <togetl:activities:hash(item,class,raw)>;
+  activity typed by the operation= class AND prov:Activity;
+  prov:atTime from any unambiguous date in the value; raw kept as togetl:asWritten;
+  no tool/grit splitting (no guessing).
+Rows: sanded + wet-sanded -> operation=work:SandingOperation (wet distinction
+stays on the work:wetSanded predicate + asWritten). 311 activities minted on
+the real file; 65 tests. Marked via git notes as the semantic merge point
+before the org-native importer (S36CR-42) starts.
+
+## 2026-12-03 - S36CR-42 phase 1 done: org-native generic importer - Master Qwen
+
+--format=org (auto by .org extension) -> OrgReader -> GenericOrgDialect ->
+togetl:org: structural statements, fully lossless: headings (level, title,
+TODO keyword, priority, tags, CUSTOM_ID + drawer properties), persistent-
+stack nesting (654 subHeading edges on the real log - a per-iteration
+cursor bug that flattened everything is now test-pinned), body sections as
+verbatim text/org literals, tables (affiliation by parser heading index,
+rows/cells incl. separator lines kept raw), planning/links/timestamps/
+checkboxes, #+ directives, org-diagnostic report kind (5 on the real log:
+3 duplicate CUSTOM_IDs - genuine source bugs: 2026-08-19T17:00-DB,
+2026-08-24T17:01-DB, WSITEM-200844). FileHeaders.scanOrg reads
+#+TOGETL-FILE-ID/#+TOGETL-SOURCE-DIALECT (case-insensitive). Registered
+3DPrintingLog in sources.tef. Real harvest: 759 entries, 260335 statements.
+Tests 66 (new generic org dialect + smoke). Next: the 3DPrintingLog MAPPING
+dialect (phase 2) on top of this; duplicate CUSTOM_IDs want doc fixes first.
+
+## 2026-12-03 - S36CR-42 phase 2: the first org MAPPING dialect (3DPrintingLog) - Master Qwen
+
+Owner cleaned the log (dupes 5->2) and documented drawer conventions in-file
+(#2026-12-03-3pl-drawer-usage): single CUSTOM_ID, PRINT_ID/ITEM_ID/GCODE_ID
+association slots, repeated settings = changed mid-print. Built on that:
+
+- MappingOrgDialect: classifies headings (print-slug CUSTOM_ID -> print /
+  ${printsIri} work:PrintEvent; dated CUSTOM_ID -> note / notes:; arbitrary
+  anchor -> thingies:anchor:<id> work:Anchor; none -> aggregated soft report)
+  and feeds synthetic TEFEntry objects to the existing MappingTEFDialect -
+  patterns, note-tokens, value parsers, conflicts all reused with zero
+  duplication; no TEF file ever exists.
+- mappings/3dprintinglog.tsv: config inputs (Z_OFFSET etc. quantity,
+  cardinality * BY DESIGN - repeats are mid-print changes, not conflicts),
+  ITEM_ID/ITEM_IDS/FILAMENT_ID/BATCH_ID/PROJECT_ID/SUBJECT_ID refs,
+  PHOTO_REF, RESULT refOrPlain; source case-typos (PHOTO_REf, Z_OFFSEt,
+  PRINt_SPEED, GCODE_ID?, CUSTOM_UD...) map with asWritten nudges.
+- ${anchorIri} template token; vocab: work:PrintEvent (subclass-of
+  WorkshopActivity), Anchor, zOffset/nozzleTemp/bedTemp/xyOffset/printSpeed/
+  extrusionMultiplier/gcodeRef/gcodeNumber/forProject/printTime/relatedItem/
+  filamentRef/batchRef/usedGlue/fedFromDryer/preparation.
+- Two bugs caught by minimal repro: double document metadata (dialect vs
+  CLI both emitting - dialect now owns it), and the note-anchor identity
+  failures whose "unmapped tef:content-type x89" was downstream noise from
+  aborted subjects - fixed by staging anchors instead.
+Real file flagless (header-selected dialect): 492 entities (295 PrintEvents,
+107 LogEntries, 90 Anchors), 1576 statements; 9 honest defects incl. the 2
+remaining duplicate CUSTOM_IDs (2023-11-09T12:17-KM, 2026-02-28T17:07-KM).
+67 tests. Open: printer-code -> machine registry link; mid-print setting
+ORDER; p1404a gcode-id minting; org link checker for broken #fragments.

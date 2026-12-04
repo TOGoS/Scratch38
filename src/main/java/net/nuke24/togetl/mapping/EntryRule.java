@@ -1,5 +1,6 @@
 package net.nuke24.togetl.mapping;
 
+import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.tef.TEFEntry;
 import net.nuke24.togetl.tef.TEFHeader;
@@ -12,12 +13,42 @@ public final class EntryRule {
 	private final String subjectTemplate;
 	private final String typeIri;
 	private final String asWritten;
+	// note "skip": deliberately emit nothing for this entry type and do NOT
+	// report it (S36CR-34 round 13: owner wants `=available-ids` blocks and
+	// similar editing scaffolding ignored entirely, not surfaced as noise).
+	private final boolean skip;
 	
-	EntryRule(String entryType, String subjectTemplate, String typeIri, String asWritten) {
+	EntryRule(String entryType, String subjectTemplate, String typeIri, String asWritten, boolean skip) {
 		this.entryType = entryType;
 		this.subjectTemplate = subjectTemplate;
 		this.typeIri = typeIri;
 		this.asWritten = asWritten;
+		this.skip = skip;
+	}
+	
+	public boolean isSkip() {
+		return skip;
+	}
+	
+	/**
+	 * Splits the `&lt;id&gt; - &lt;title&gt;` inline idiom: returns
+	 * {id, title} when the value has a " - " separator, else null. The caller
+	 * is responsible for checking the pieces are well-formed.
+	 */
+	public static String[] splitInlineTitle(String value) {
+		if (value == null) {
+			return null;
+		}
+		int cut = value.indexOf(" - ");
+		if (cut <= 0) {
+			return null;
+		}
+		String head = value.substring(0, cut).trim();
+		String tail = value.substring(cut + 3).trim();
+		if (head.isEmpty() || tail.isEmpty()) {
+			return null;
+		}
+		return new String[] { head, tail };
 	}
 	
 	public String getEntryType() {
@@ -67,6 +98,59 @@ public final class EntryRule {
 			}
 			try {
 				result = result.replace("${fullUri}", Identifiers.shortNameToUri(value));
+			} catch (IllegalArgumentException e) {
+				// Inline-title idiom: `=project WSPROJECT-200279 - some title`
+				// (Projects.tef). Resolve the leading id; mapEntry surfaces the
+				// trailing text as dcterms:title.
+				String[] split = splitInlineTitle(value);
+				if (split == null) {
+					return null;
+				}
+				try {
+					result = result.replace("${fullUri}", Identifiers.shortNameToUri(split[0]));
+				} catch (IllegalArgumentException stillBad) {
+					return null;
+				}
+			}
+		}
+		// Dated log slugs (`=log 2025-11-13T20-woodmans-bins`) normalize to
+		// the shared notes: entity space (S36CR-30 round 4/8), same in every
+		// file that has =log entries.
+		if (result.contains("${notesIri}")) {
+			if (value.isEmpty()) {
+				return null;
+			}
+			try {
+				result = result.replace("${notesIri}", Identifiers.notesIri(value));
+			} catch (IllegalArgumentException e) {
+				return null;
+			}
+		}
+		if (result.contains("${thingiesIri:")) {
+			if (value.isEmpty()) {
+				return null;
+			}
+			int open = result.indexOf("${thingiesIri:") + "${thingiesIri:".length();
+			int close = result.indexOf('}', open);
+			String kind = result.substring(open, close);
+			result = result.replace("${thingiesIri:" + kind + "}",
+					Namespaces.THINGIES_NS + kind + ":" + Identifiers.encodeKey(value));
+		}
+		if (result.contains("${anchorIri}")) {
+			// Arbitrary org CUSTOM_ID anchors: staged in thingies:, pending
+			// placement decisions (S36CR-34 round 7 instance-staging rule).
+			if (value.isEmpty()) {
+				return null;
+			}
+			result = result.replace("${anchorIri}",
+					Namespaces.THINGIES_NS + "anchor:" + Identifiers.encodeKey(value));
+		}
+		if (result.contains("${printsIri}")) {
+			if (value.isEmpty()) {
+				return null;
+			}
+			try {
+				result = result.replace("${printsIri}", Identifiers.printsIri(value));
 			} catch (IllegalArgumentException e) {
 				return null;
 			}

@@ -34,6 +34,10 @@ public final class Main {
 			System.exit(VocabCommand.run(rest));
 			return;
 		}
+		if ("export".equals(command)) {
+			System.exit(ExportCommand.run(rest));
+			return;
+		}
 		System.err.println("Unknown command: " + command);
 		usage();
 		System.exit(1);
@@ -45,6 +49,7 @@ public final class Main {
 		System.err.println("Commands:");
 		System.err.println("  import    Convert a source document to TOGETLTSV");
 		System.err.println("  vocab     Check vocabulary definitions against mappings");
+		System.err.println("  export    Re-serialize TOGETLTSV streams as RDF (nt/nq/ttl)");
 		System.err.println("  version   Print the version");
 		System.err.println("  help      Print this message");
 		System.err.println();

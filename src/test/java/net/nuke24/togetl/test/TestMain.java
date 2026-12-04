@@ -139,6 +139,10 @@ public final class TestMain {
 		run("tef entries arrive before end of input", TestMain::testTefEntriesArriveBeforeEnd);
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
 		run("file headers scan", TestMain::testFileHeadersScan);
+		run("rdf exporter", TestMain::testRDFExporter);
+		run("generic org dialect", TestMain::testGenericOrgDialect);
+		run("mapping org dialect", TestMain::testMappingOrgDialect);
+		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
 		run("asWritten notes", TestMain::testAsWrittenNotes);
@@ -151,6 +155,12 @@ public final class TestMain {
 		run("generic dialect", TestMain::testGenericDialect);
 		run("generic dialect round trip", TestMain::testGenericDialectRoundTrip);
 		run("parts mapping", TestMain::testPartsMapping);
+		run("bintypes mapping", TestMain::testBintypesMapping);
+		run("bintypes similar-to", TestMain::testBintypesSimilarToNoInherit);
+		run("projects mapping", TestMain::testProjectsMapping);
+		run("orders mapping", TestMain::testOrdersMapping);
+		run("staineditems mapping", TestMain::testStaineditemsMapping);
+		run("plants mapping", TestMain::testPlantsMapping);
 		run("entry content types", TestMain::testEntryContentTypes);
 		run("parts conflicts and duplicates", TestMain::testPartsConflicts);
 		run("parts reference annotations", TestMain::testPartsReferenceAnnotations);
@@ -253,6 +263,18 @@ public final class TestMain {
 		aliases.define("ex-sub:", "http://example.com/sub/");
 		assertEquals("http://example.com/sub/x", aliases.expand("ex-sub:x"), "longest alias wins");
 		assertEquals("ex-sub:x", aliases.compress("http://example.com/sub/x"), "longest target wins");
+		
+		// S36CR-34/30 catalog entries: external borrows + instance spaces.
+		assertEquals("http://www.w3.org/ns/sosa/Observation", aliases.expand("sosa:Observation"), "sosa alias");
+		assertEquals("http://schema.org/keywords", aliases.expand("schema:keywords"), "schema alias");
+		assertEquals("tag:nuke24.net,2026-11:work:CoatApplication", aliases.expand("work:CoatApplication"), "work alias");
+		assertEquals("tag:nuke24.net,2026-11:notes:20261202T2017-hi-there-note",
+				aliases.expand("notes:20261202T2017-hi-there-note"), "notes alias");
+		assertEquals("tag:nuke24.net,2026-11:prints:20240928T1952-KM",
+				aliases.expand("prints:20240928T1952-KM"), "prints alias");
+		assertEquals("tag:nuke24.net,2026-11:thingies:slicer:print:S0675",
+				aliases.expand("thingies:slicer:print:S0675"), "thingies alias");
+		assertEquals("urn:oid:1.3.6.1.4.1.44868.262.4330", aliases.expand("jarsb:4330"), "jarsb OID alias");
 	}
 	
 	private static void testRoundTrip() throws Exception {
@@ -683,7 +705,7 @@ public final class TestMain {
 		String text =
 				"#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3\n"
 				+ "# a preamble comment\n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Thing\n"
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Thing\n"
 				+ "plain-header: value\n"
 				+ "\n"
 				+ "Preamble prose.\n"
@@ -694,7 +716,7 @@ public final class TestMain {
 				net.nuke24.togetl.tef.TEFReader.read(DOC, text.getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, document.getHeaders().size(), "file-level header count");
 		assertEquals("togetl:file-id", document.getHeaders().get(0).getKey(), "namespaced header key");
-		assertEquals("tag:nuke24.net,2026-11:togetl:source:Thing",
+		assertEquals("tag:nuke24.net,2026-11:togetl:sources:Thing",
 				document.getHeaders().get(0).getValue(), "header value");
 		assertEquals("plain-header", document.getHeaders().get(1).getKey(), "plain header key");
 		// The prose after the blank line still forms an implicit entry, but the
@@ -720,14 +742,14 @@ public final class TestMain {
 	
 	private static void testFileHeadersScan() throws Exception {
 		String text =
-				"﻿togetl:file-id: tag:nuke24.net,2026-11:togetl:source:First\r\n"
+				"﻿togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:First\r\n"
 				+ "togetl:file-id: tag:ignored:Second\r\n"
 				+ "# not a header\r\n"
 				+ "\r\n"
 				+ "togetl:file-id: tag:after-blank:Third\n";
 		net.nuke24.togetl.tef.FileHeaders headers = net.nuke24.togetl.tef.FileHeaders.scan(
 				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
-		assertEquals("tag:nuke24.net,2026-11:togetl:source:First", headers.get("togetl:file-id"),
+		assertEquals("tag:nuke24.net,2026-11:togetl:sources:First", headers.get("togetl:file-id"),
 				"first occurrence wins, BOM and CRLF handled");
 		assertEquals(1, headers.getLine("togetl:file-id"), "header line recorded");
 		assertEquals(null, net.nuke24.togetl.tef.FileHeaders.scan(
@@ -739,11 +761,11 @@ public final class TestMain {
 	
 	private static void testSourceRegistry() throws Exception {
 		String text =
-				"=source tag:nuke24.net,2026-11:togetl:source:Canonical\n"
-				+ "alias: tag:nuke24.net,2026-11:togetl:source:OldName\n"
+				"=source tag:nuke24.net,2026-11:togetl:sources:Canonical\n"
+				+ "alias: tag:nuke24.net,2026-11:togetl:sources:OldName\n"
 				+ "file-host: music-files\n"
 				+ "\n"
-				+ "=source tag:nuke24.net,2026-11:togetl:source:Other\n"
+				+ "=source tag:nuke24.net,2026-11:togetl:sources:Other\n"
 				+ "file-host: not a host!\n";
 		java.io.File temp = java.io.File.createTempFile("sources", ".tef");
 		try {
@@ -755,18 +777,18 @@ public final class TestMain {
 			}
 			net.nuke24.togetl.ident.SourceRegistry registry =
 					net.nuke24.togetl.ident.SourceRegistry.load(temp.toPath());
-			assertEquals("tag:nuke24.net,2026-11:togetl:source:Canonical",
-					registry.canonicalize("tag:nuke24.net,2026-11:togetl:source:OldName"),
+			assertEquals("tag:nuke24.net,2026-11:togetl:sources:Canonical",
+					registry.canonicalize("tag:nuke24.net,2026-11:togetl:sources:OldName"),
 					"alias resolves to canonical");
-			check(registry.isKnown("tag:nuke24.net,2026-11:togetl:source:Canonical"),
+			check(registry.isKnown("tag:nuke24.net,2026-11:togetl:sources:Canonical"),
 					"canonical is known");
-			check(!registry.isKnown("tag:nuke24.net,2026-11:togetl:source:Missing"),
+			check(!registry.isKnown("tag:nuke24.net,2026-11:togetl:sources:Missing"),
 					"unknown is not known");
 			assertEquals("music-files",
-					registry.getFileHost("tag:nuke24.net,2026-11:togetl:source:OldName"),
+					registry.getFileHost("tag:nuke24.net,2026-11:togetl:sources:OldName"),
 					"host follows the alias to the canonical entry");
 			assertEquals(null,
-					registry.getFileHost("tag:nuke24.net,2026-11:togetl:source:Other"),
+					registry.getFileHost("tag:nuke24.net,2026-11:togetl:sources:Other"),
 					"invalid file-host is ignored");
 			check(!registry.isEmpty(), "loaded registry is not empty");
 		} finally {
@@ -774,11 +796,431 @@ public final class TestMain {
 		}
 	}
 	
+	private static void testMappingOrgDialect() throws Exception {
+		String text =
+				"#+TOGETL-SOURCE-DIALECT: tag:nuke24.net,2026-11:togetl:dialects:3DPrintingLog\n"
+				+ "* Print one\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 2025-01-01T10:00-KM\n"
+				+ ":Z_OFFSET: 0.1mm\n"
+				+ ":Z_OFFSET: 0.05mm\n"
+				+ ":GCODE_ID: p1404a\n"
+				+ ":END:\n"
+				+ "print body\n"
+				+ "* Note\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 2025-02-03-anchor\n"
+				+ ":END:\n"
+				+ "note body\n"
+				+ "* Anchor\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: whatever-anchor\n"
+				+ ":END:\n"
+				+ "anchor body\n"
+				+ "* Item heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: WSITEM-200718\n"
+				+ ":Z_OFFSET: 0.05mm\n"
+				+ ":GCODE_ID: p1404a\n"
+				+ ":END:\n"
+				+ "item prose\n"
+				+ "* Part heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: p1150\n"
+				+ ":END:\n"
+				+ "part prose\n"
+				+ "* Gcode heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: bt008a\n"
+				+ ":SLICED: 2026-02-17T23:34\n"
+				+ ":slicer_xy_compensation: -0.15\n"
+				+ ":END:\n"
+				+ "gcode prose\n"
+				+ "* Config heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: S0675\n"
+				+ ":END:\n"
+				+ "config prose\n"
+				+ "#+NAME: print_1\n"
+				+ "| Print | GCode    | Print    |  . |\n"
+				+ "| ID    | number   | duration |  . |\n"
+				+ "|-------+----------+----------+----|\n"
+				+ "| [[#2025-01-01T10:00-KM][2025-01-01T10:00-KM]] | p1404a | 3:22 | . |\n"
+				+ "| [[#WSITEM-201318][2025-03-03T08:15-E3]] | p1404a | 2:05 | . |\n"
+				+ "\n"
+				+ "#+NAME: slicing_1\n"
+				+ "| GCode  | Part STL | SS    |\n"
+				+ "| number | Number   |       |\n"
+				+ "|--------+----------+-------|\n"
+				+ "| p1404a | p1404    | S0612 |\n"
+				+ "| p2654e4a | p2654  | S0612 |\n"
+				+ "\n"
+				+ "#+NAME: item_123456\n"
+				+ "| WSITEM | STL    | Print                 |\n"
+				+ "| number | number | ID                    |\n"
+				+ "|--------+--------+-----------------------|\n"
+				+ "| 123456 | p1404  | 2025-01-01T10:00-KM   |\n"
+				+ "\n"
+				+ "#+NAME: item_0\n"
+				+ "| Desc           | STL   | GCode  | Material  | Print started    | PD | Item # |\n"
+				+ "|----------------+-------+--------+-----------+------------------+----+--------|\n"
+				+ "| Caliper holder | p1003 | p1003a | Green PLA | 2023-05-08T14    |    | 200501 |\n"
+				+ "\n"
+				+ "#+NAME: p1404a_et_al_filament_usage\n"
+				+ "| GCode  | Config | Filament | Filament | Cost  |\n"
+				+ "| number |        |   length |   volume | (USD) |\n"
+				+ "|--------+--------+----------+----------+-------|\n"
+				+ "| p1404a | S0612  |    12077 |      290 |  7.59 |\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.etl.SourceProvenance provenance =
+				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
+		String docIri = provenance.getSha1Uri();
+		SourceDocument source = SourceDocument.of(
+				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				"tag:nuke24.net,2026-11:togetl:sources:TestLog", "log.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.MappingOrgDialect dialect =
+				new net.nuke24.togetl.dialect.MappingOrgDialect(
+						"3dprintinglog",
+						net.nuke24.togetl.mapping.MappingTable.load("3dprintinglog"));
+		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+			@Override
+			public void accept(Statement statement) {
+				statements.add(statement);
+			}
+		}, report);
+		String print = Namespaces.PRINTS_NS + "20250101T1000-KM";
+		String note = Namespaces.NOTES_NS + "20250203-anchor";
+		String anchor = Namespaces.THINGIES_NS + "anchor:whatever-anchor";
+		
+		long metadata = 0;
+		for (Statement statement : statements) {
+			if (statement.getPredicate().equals(Namespaces.TOGETL_PARSER_VERSION)) {
+				metadata++;
+			}
+		}
+		check(metadata == 1, "document metadata emitted exactly once: " + metadata);
+		check(has(statements, print, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintEvent").toString()),
+				"print-slug heading becomes work:PrintEvent in prints:");
+		check(has(statements, print,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+				Literal.of("0.1mm", Namespaces.TOGETL_QUANTITY).toString())
+				&& has(statements, print,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+						Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString()),
+				"mid-print Z_OFFSET changes both kept, no conflict");
+		check(has(statements, print,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
+				Namespaces.THINGIES_NS + "gcode:p1404a"),
+				"variant gcode ids stage as thingies:gcode: IRIs (joinable)");
+		check(has(statements, print, Namespaces.RDFS_COMMENT,
+				Literal.of("print body\n", null, "text/org").toString()),
+				"body -> text/org comment");
+		check(has(statements, note, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "LogEntry").toString()),
+				"dated anchor becomes notes: LogEntry");
+		check(has(statements, anchor, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
+				"undated anchor staged in thingies:");
+		// Round 17: entity-shaped CUSTOM_IDs stop being anchors.
+		// Round 18 (owner): printer-instruction settings are PRINT-ONLY.
+		// On an item heading they suppress to unmapped-field report rows...
+		check(!has(statements, Namespaces.WSITEM_NS + "200718",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+				Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString())
+				&& reportHas(report, "unmapped-field", "item", "Z_OFFSET"),
+				"Z_OFFSET on an item heading reports instead of emitting");
+		// ...but relational keys stay wildcard: item -> gcode is meaningful.
+		check(has(statements, Namespaces.WSITEM_NS + "200718",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
+				Namespaces.THINGIES_NS + "gcode:p1404a"),
+				"GCODE_ID stays meaningful on non-print headings");
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "1150", Namespaces.RDFS_COMMENT,
+				Literal.of("part prose\n", null, "text/org").toString()),
+				"p#### heading: body lands on the part entity (cross-doc join)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a", Namespaces.RDFS_COMMENT,
+				Literal.of("gcode prose\n", null, "text/org").toString()),
+				"bt008a heading joins the slicing gcode entity (not the part)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedAt"),
+						Literal.of("2026-02-17T23:34", Namespaces.XSD_DATE_TIME).toString())
+				&& has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "xyCompensation"),
+						Literal.of("-0.15", Namespaces.TOGETL_QUANTITY).toString()),
+				"gcode heading drawer keys land on the slicing entity");
+		check(has(statements, Namespaces.THINGIES_NS + "slicer:print:S0675",
+				Namespaces.RDFS_COMMENT,
+				Literal.of("config prose\n", null, "text/org").toString()),
+				"S0675 heading joins the staged slicer profile");
+		check(!statements.toString().contains("anchor:WSITEM-200718")
+				&& !statements.toString().contains("anchor:p1150"),
+				"entity-shaped ids are no longer staged in thingies:anchor:");
+		check(!reportHas(report, "unmapped-field", "anchor", "tef:content-type"),
+				"synthetic content-type header is consumed, not reported");
+		// Registry tables (S36CR-42 phase 2b): route A print->gcode->part,
+		// route B print<-item->part, all joins through real IRIs.
+		String gcode = Namespaces.THINGIES_NS + "gcode:p1404a";
+		String item = Namespaces.WSITEM_NS + "123456";
+		check(has(statements, gcode, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "GcodeFile").toString()),
+				"slicing table rows mint work:GcodeFile staging entities");
+		check(has(statements, gcode,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
+				Namespaces.PARTS3D_PARTS_NS + "1404"),
+				"slicing row links gcode to its part (route A second hop)");
+		check(has(statements, gcode,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicerSettings"),
+				Namespaces.THINGIES_NS + "slicer:print:S0612"),
+				"SS column stages the slicer profile");
+		String durObs = Identifiers.observationIri(
+				print, Namespaces.WORK_NS + "actualPrintDuration", "", "3:22");
+		check(has(statements, print,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+						durObs)
+				&& has(statements, durObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+						Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString())
+				&& has(statements, durObs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, print),
+				"table duration is a sosa:Observation of the heading print (round 16)");
+		check(has(statements, item, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintedItem").toString()),
+				"item table row types the WSITEM as work:PrintedItem");
+		check(has(statements, item,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.PROV_NS + "wasGeneratedBy"),
+				print),
+				"item prov:wasGeneratedBy print (route B first hop)");
+		check(has(statements, item,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
+				Namespaces.PARTS3D_PARTS_NS + "1404"),
+				"item links to its part (route B second hop)");
+		check(!reportHas(report, "table-row-skipped", "print", "2025-01-01T10:00-KM"),
+				"padded/link cells do not trigger row-skip reports");
+		// printer codes include digit suffixes (E3); when a print cell links
+		// through a mismatched anchor, the display text rescues the id
+		String e3 = Identifiers.printsIri("2025-03-03T08:15-E3");
+		String e3Obs = Identifiers.observationIri(
+				e3, Namespaces.WORK_NS + "actualPrintDuration", "", "2:05");
+		check(has(statements, e3,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+				e3Obs),
+				"E3 print codes parse and mismatched link targets fall back to display text");
+		String legacy = Namespaces.WSITEM_NS + "200501";
+		check(has(statements, legacy,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
+						Namespaces.PARTS3D_PARTS_NS + "1003")
+				&& has(statements, legacy, Namespaces.RDFS_COMMENT,
+						Literal.of("Caliper holder").toString()),
+				"legacy item_0 survives: part -> item derivable despite quirks");
+		check(has(statements, legacy,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printStarted"),
+						Literal.of("2023-05-08T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
+				"hour-precision Print started keeps its own datatype (round 16)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:p1404a",
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "costUsd"),
+						Literal.of("7.59", Namespaces.TOGETL_QUANTITY).toString()),
+				"filament_usage tables attach cost to the gcode entity");
+		check(reportHas(report, "reference-annotation", "print:print_1",
+						"[[#WSITEM-201318][2025-03-03T08:15-E3]]"),
+				"rescued id is flagged in the report for doc fixing");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:p2654e4a",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
+				Namespaces.PARTS3D_PARTS_NS + "2654"),
+				"multi-char gcode variants (p2654e4a) map like single-letter ones");
+	}
+	
+	private static void testGenericOrgDialect() throws Exception {
+		String text =
+				"#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:Smoke\n"
+				+ "* Top :tag:\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: cid-1\n"
+				+ ":k: v\n"
+				+ ":END:\n"
+				+ "body line\n"
+				+ "** Sub\n"
+				+ "| a | b |\n"
+				+ "|---+---|\n"
+				+ "| 1 | 2 |\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.etl.SourceProvenance provenance =
+				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
+		String docIri = provenance.getSha1Uri();
+		SourceDocument source = SourceDocument.of(
+				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				"tag:nuke24.net,2026-11:togetl:sources:Smoke", "smoke.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.GenericOrgDialect dialect =
+				new net.nuke24.togetl.dialect.GenericOrgDialect();
+		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+			@Override
+			public void accept(Statement statement) {
+				statements.add(statement);
+			}
+		}, report);
+		String h0 = docIri + "#org-heading-0";
+		String h1 = docIri + "#org-heading-1";
+		
+		check(has(statements, h0, Namespaces.RDF_TYPE, Namespaces.org("Heading").toString()),
+				"heading typed org:Heading");
+		check(has(statements, h0, Namespaces.org("level"),
+				Literal.of("1", Namespaces.XSD_INTEGER).toString()), "heading level");
+		check(has(statements, h0, Namespaces.org("customId"), Literal.of("cid-1").toString()),
+				"CUSTOM_ID from drawer property");
+		check(has(statements, h0, Namespaces.org("tag"), Literal.of("tag").toString()),
+				"heading tag");
+		check(has(statements, h0, Namespaces.org("body"),
+				Literal.of("body line\n", null, "text/org").toString()),
+				"body captured verbatim as text/org");
+		check(has(statements, h0, Namespaces.org("subHeading"), h1), "nesting edge");
+		boolean hasProp = false;
+		boolean hasTable = false;
+		long cells = 0;
+		for (Statement statement : statements) {
+			if (statement.getPredicate().equals(Namespaces.org("hasProperty"))
+					&& statement.getSubject().toString().equals(h0)) {
+				hasProp = true;
+			}
+			if (statement.getPredicate().equals(Namespaces.org("hasTable"))
+					&& statement.getSubject().toString().equals(h1)) {
+				hasTable = true;
+			}
+			if (statement.getPredicate().equals(Namespaces.org("cell"))) {
+				cells++;
+			}
+		}
+		check(hasProp, "drawer property attached");
+		check(hasTable, "table affiliated with inner heading");
+		// data rows contribute 2 cells each; the |---+---| separator line
+		// survives as one raw cell - structural fidelity over tidiness
+		check(cells == 5, "2+1+2 raw cells (separator kept verbatim): " + cells);
+		check(has(statements, docIri + "#org-table-0", Namespaces.RDF_TYPE,
+				Namespaces.org("Table").toString()), "table typed");
+	}
+	
+	private static void testRDFExporter() throws Exception {
+		java.io.StringWriter nt = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e1 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(nt, "nt", Namespaces.newAliasTable());
+		e1.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e1.write(new Statement(DOC, Location.at(4, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+				Literal.of("Note\nhere", null, "text/org")));
+		e1.finish();
+		String expected =
+				"<" + PART + "> <" + TOGETL + "count> \"42\"^^<" + XSD + "integer> .\n"
+				+ "<" + PART + "> <" + TOGETL + "body> <data:text/org,Note%0Ahere> .\n";
+		assertEquals(expected, nt.toString(), "n-triples output");
+		
+		java.io.StringWriter nq = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e2 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(nq, "nq", Namespaces.newAliasTable());
+		e2.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(RDF + "type"),
+				BlankNode.of("b7")));
+		e2.finish();
+		assertEquals("<" + PART + "> <" + RDF + "type> _:b7 <" + DOC + "> .\n",
+			nq.toString(), "n-quads: source becomes the graph");
+		
+		java.io.StringWriter ttl = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e3 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(ttl, "ttl", Namespaces.newAliasTable());
+		e3.write(new Statement("-", Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e3.finish();
+		check(ttl.toString().contains("togetl:count \"42\"^^xsd:integer ."),
+				"turtle compresses via alias table: " + ttl);
+		check(!ttl.toString().contains("\nGRAPH"), "default graph has no GRAPH block");
+		
+		java.io.StringWriter ttl2 = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e4 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(ttl2, "ttl", Namespaces.newAliasTable());
+		e4.write(new Statement(DOC, Location.at(1, 1),
+				IRI.of("tag:nuke24.net,2026-11:3dparts:Thing"), IRI.of(TOGETL + "x"),
+				IRI.of("tag:nuke24.net,2026-11:3dparts:Y")));
+		e4.finish();
+		check(ttl2.toString().contains("@prefix p-3dparts: <tag:nuke24.net,2026-11:3dparts:> ."),
+				"digit-start alias prefix is sanitized for Turtle: " + ttl2);
+		check(!ttl2.toString().contains("@prefix 3dparts:"),
+				"invalid bare-digit prefix never declared: " + ttl2);
+		
+		java.io.StringWriter ttl3 = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e5 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(ttl3, "ttl", Namespaces.newAliasTable());
+		e5.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "x"),
+				IRI.of("x-git-object:039bb#CableBoltDown0.scad#mode=cap")));
+		e5.finish();
+		check(ttl3.toString().contains("<x-git-object:039bb#CableBoltDown0.scad%23mode=cap>"),
+				"IRIs with PN_LOCAL-illegal chars stay absolute, extra '#' escaped: " + ttl3);
+		check(!ttl3.toString().contains("@prefix ns-039bb"),
+				"prefix declared only when a usable qname exists: " + ttl3);
+		
+		java.io.StringWriter flat = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e6 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(flat, "ttl", Namespaces.newAliasTable(), true);
+		e6.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.at(2, 1),
+				IRI.of(PART), IRI.of(TOGETL + "count"), Literal.of("42", IRI.of(XSD + "integer"))));
+		e6.finish();
+		String flatText = flat.toString();
+		check(!flatText.contains("GRAPH"), "flatten emits no GRAPH blocks");
+		int qnameCount = flatText.split("togetl:count", -1).length - 1;
+		check(qnameCount == 1, "flatten deduplicates cross-graph duplicates: " + flatText);
+		
+		java.io.StringWriter owl = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e7 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(owl, "owl", Namespaces.newAliasTable());
+		e7.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+				IRI.of(Namespaces.RDFS_NS + "Class")));
+		e7.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
+				IRI.of("http://www.w3.org/ns/prov#Activity")));
+		e7.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("3")));
+		e7.finish();
+		String owlText = owl.toString();
+		check(owlText.contains("owl:Class"), "rdfs:Class recast as owl:Class: " + owlText);
+		check(owlText.contains("prov:Activity") || owlText.contains("http://www.w3.org/ns/prov#Activity"),
+				"subclass target kept");
+		check(!owlText.contains("togetl:count"), "instance statements dropped");
+		check(!owlText.contains("GRAPH"), "owl output is default-graph");
+		check(owlText.contains("owl:Ontology"), "ontology declaration header present");
+		
+		java.io.StringWriter owl2 = new java.io.StringWriter();
+		net.nuke24.togetl.togetltsv.RDFExporter e8 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(owl2, "owl", Namespaces.newAliasTable());
+		e8.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+				IRI.of(Namespaces.RDFS_NS + "Class")));
+		e8.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART),
+				IRI.of(Namespaces.GENERAL_NS + "shortDescription"), Literal.of("a part")));
+		e8.finish();
+		check(owl2.toString().contains("rdfs:comment"),
+				"vocab short-description promoted to rdfs:comment: " + owl2);
+		
+		java.io.StringWriter proxied = new java.io.StringWriter();
+		java.util.List<String[]> pairs = new java.util.ArrayList<String[]>();
+		pairs.add(new String[] {"tag:nuke24.net,2026-11:", "http://ns.nuke24.net/prox/"});
+		net.nuke24.togetl.togetltsv.RDFExporter e9 =
+				new net.nuke24.togetl.togetltsv.RDFExporter(proxied, "ttl",
+						Namespaces.newAliasTable(), false, pairs);
+		e9.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				Literal.of("42", IRI.of(XSD + "integer"))));
+		e9.finish();
+		String px = proxied.toString();
+		check(px.contains("@prefix togetl: <http://ns.nuke24.net/prox/togetl:>"),
+				"alias namespace proxied in declaration: " + px);
+		check(!px.contains("tag:nuke24.net,2026-11"), "no tag: survives the proxy: " + px);
+		check(px.contains("togetl:count \"42\"^^xsd:integer"),
+				"qnames still used through the proxy: " + px);
+	}
+	
 	private static void testFileHeadersMatchLexer() throws Exception {
 		// Both implementations must agree on which headers are file-level.
 		String afterEntry =
 				"=part p1\n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Hijack\n"
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Hijack\n"
 				+ "\n"
 				+ "body\n";
 		TEFDocument doc = TEFReader.read(DOC, afterEntry.getBytes(StandardCharsets.UTF_8));
@@ -789,7 +1231,7 @@ public final class TestMain {
 		String whitespaceContinues =
 				"key: v\n"
 				+ "   \n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:source:Kept\n";
+				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Kept\n";
 		TEFDocument wsDoc = TEFReader.read(DOC, whitespaceContinues.getBytes(StandardCharsets.UTF_8));
 		boolean lexerHasIt = false;
 		for (TEFHeader header : wsDoc.getHeaders()) {
@@ -798,7 +1240,7 @@ public final class TestMain {
 			}
 		}
 		check(lexerHasIt, "lexer: a whitespace-only line continues the block");
-		assertEquals("tag:nuke24.net,2026-11:togetl:source:Kept",
+		assertEquals("tag:nuke24.net,2026-11:togetl:sources:Kept",
 				scanHeadersText(whitespaceContinues).get("togetl:file-id"),
 				"pre-scan sees the same header");
 		
@@ -887,9 +1329,50 @@ public final class TestMain {
 		}
 	}
 	
+	private static void testIndividualNamingInvariant() {
+		// Round-11 naming rule, enforced: we-minted individual NAMES are
+		// capitalized; directory segments are NOT a rule (togetl: dirs are
+		// singular; owner-named spaces keep their chosen spelling). This
+		// pins the current surface so any change is intentional.
+		for (String name : net.nuke24.togetl.dialect.Dialects.names()) {
+			if ("generic".equals(name)) continue;
+			String uri = net.nuke24.togetl.dialect.Dialects.uri(name);
+			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
+							&& nameFor(uri) != null,
+					"dialect URI under the singular dialect directory: " + uri);
+			String individual = uri.substring(uri.lastIndexOf(':') + 1);
+			check(!individual.isEmpty() && Character.isUpperCase(individual.charAt(0)),
+					"dialect individual is capitalized: " + uri);
+		}
+		check(Identifiers.documentImportIri("urn:sha1:ABC", "test/1")
+						.startsWith(Namespaces.TOGETL_NS + "document-imports:"),
+				"document-imports directory plural per round-12 rule");
+		check(Identifiers.observationIri("urn:x", "tag:y", "", "v")
+						.startsWith(Namespaces.TOGETL_NS + "observations:"),
+				"observations directory plural");
+		check(Identifiers.notesIri("2026-01-02-x").startsWith(Namespaces.NOTES_NS),
+				"notes: individual space pinned (owner-chosen plural stands)");
+	}
+	
+	private static String nameFor(String dialectUri) {
+		try {
+			return net.nuke24.togetl.dialect.Dialects.nameForUri(dialectUri);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+	
 	private static void testDialectUris() {
 		String uri = net.nuke24.togetl.dialect.Dialects.uri("parts");
-		assertEquals("tag:nuke24.net,2026-11:togetl:dialect:parts", uri, "dialect URI shape");
+		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
+		boolean rejected = false;
+		try {
+			net.nuke24.togetl.dialect.Dialects.nameForUri(
+					"tag:nuke24.net,2026-11:togetl:dialect:parts");
+		} catch (IllegalArgumentException gone) {
+			rejected = true;
+		}
+		check(rejected, "legacy lowercase singular dialect URI no longer resolves");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
 		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("parts"), "resolve accepts a name");
@@ -1027,6 +1510,49 @@ public final class TestMain {
 				"tag:nuke24.net,2026-11:togetl:part:a:b",
 				Identifiers.mint("part", "a:b"),
 				"colon is kept");
+		
+		// S36CR-30 round 1/8/9: WSWHATEVER is open-ended over the letter part,
+		// and the enterprise number is 44868 everywhere (44848 was a typo).
+		assertEquals(
+				"urn:oid:1.3.6.1.4.1.44868.260.4007",
+				Identifiers.shortNameToUri("WSFUZZ-4007"),
+				"any WS<LETTERS>-<digits> shares the Workspool base");
+		assertEquals(
+				"urn:oid:1.3.6.1.4.1.44868.260.3424#p180",
+				Identifiers.shortNameToUri("WSITEM-3424 p180"),
+				"page suffix still applies");
+		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
+				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44848.260.4007"),
+				"legacy typo arc canonicalized");
+		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
+				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44868.260.4007"),
+				"canonical arc passes through unchanged");
+		assertEquals("WSTYPE", Identifiers.wsAliasTarget("WSTYLE-9"), "WSTYLE aliases to WSTYPE");
+		check(Identifiers.wsAliasTarget("WSITEM-9") == null, "canonical prefixes have no alias");
+		// Round 8: JARSB is its own enterprise arc.
+		assertEquals(
+				"urn:oid:1.3.6.1.4.1.44868.262.4330",
+				Identifiers.shortNameToUri("JARSB-4330"),
+				"jar codes expand to 44868.262");
+		
+		// Rounds 4/4b: dated slugs normalize to ISO 8601 basic form.
+		assertEquals("20240928T1952-KM",
+				Identifiers.parseDatedSlug("2024-09-28T19:52-KM").normalized, "dash/colon strip");
+		assertEquals("20260103",
+				Identifiers.parseDatedSlug("2026-01-03").normalized, "date-only slug");
+		assertEquals("20240928T13",
+				Identifiers.parseDatedSlug("2024-09-28T13").normalized, "hour-only precision kept");
+		check(Identifiers.parseDatedSlug("2023ish-recipe").hedged, "hedge flag");
+		assertEquals("2023-recipe",
+				Identifiers.parseDatedSlug("2023ish-recipe").normalized, "hedge never in IRI");
+		assertEquals("20261202T2017-hi-there-note",
+				Identifiers.parseDatedSlug("2026-12-02T20:17-hi-there-note.").normalized,
+				"trailing prose junk trimmed");
+		check(Identifiers.parseDatedSlug("no-date-here") == null, "undated is not a dated slug");
+		check(Identifiers.notesIri("2026-01-03-status").equals("tag:nuke24.net,2026-11:notes:20260103-status"),
+				"notes IRI mint");
+		check(Identifiers.printsIri("2024-09-28T19:52-KM").equals("tag:nuke24.net,2026-11:prints:20240928T1952-KM"),
+				"prints IRI mint");
 	}
 	
 	private static void testGenericDialect() throws Exception {
@@ -1104,6 +1630,477 @@ public final class TestMain {
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
 		assertEquals(statements, read, "generic statements round trip");
+	}
+	
+	private static void testPlantsMapping() throws Exception {
+		String text =
+				"=terrarium WSITEM-800001\n"
+				+ "title: big jar\n"
+				+ "component: WSITEM-800002\n"
+				+ "status/2024Q2: thriving\n"
+				+ "statuses/2022-09-25: foggy\n"
+				+ "location/2025-11-11: windowsill\n"
+				+ "microchip-number: 985123456789012\n"
+				+ "\n"
+				+ "=task 2025-10-23-soilify\n"
+				+ "subject: WSITEM-800001\n"
+				+ "date: 2025-10-23\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"plants", MappingTable.load("plants"));
+		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String jar = Namespaces.WSITEM_NS + "800001";
+		String task = Namespaces.NOTES_NS + "20251023-soilify";
+		
+		check(has(statements, jar, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Terrarium").toString()),
+				"terrarium typed");
+		check(has(statements, task, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Task").toString()),
+				"dated slug task lands in notes: typed work:Task");
+		check(has(statements, task, net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"), jar),
+				"task subject -> foaf:primaryTopic");
+		// quarter precision
+		String qObs = Identifiers.observationIri(jar, Namespaces.WORK_NS + "status", "2024Q2", "thriving");
+		check(has(statements, qObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2024Q2", Namespaces.TOGETL_QUARTER).toString()),
+				"quarter qualifier types as togetl:quarter");
+		// plural family asWritten nudge
+		check(reportHas(report, "as-written-field", "terrarium", "statuses/2022-09-25"),
+				"statuses family nudged");
+		// identifier parent dual-emission
+		check(has(statements, jar, Namespaces.DCTERMS_IDENTIFIER,
+				Literal.of("985123456789012").toString()),
+				"microchip reaches dcterms:identifier");
+		check(has(statements, jar, net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "hasPart"), Namespaces.WSITEM_NS + "800002"),
+				"component -> dcterms:hasPart");
+	}
+	
+	private static void testStaineditemsMapping() throws Exception {
+		String text =
+				"=item WSITEM-900001\n"
+				+ "short-description: 1.5in cube, test\n"
+				+ "coat: Minwax Cherrywood gel stain (2 coats, wiped)\n"
+				+ "sanded: 220 grit with palm sander (2018-11-28)\n"
+				+ "created: 2018-11-28\n"
+				+ "\n"
+				+ "=coat-application WSEVENT-300010\n"
+				+ "substance-ref: WSTYPE-7001\n"
+				+ "applied: 2023-06-07\n"
+				+ "applied-using: foam brush\n"
+				+ "applied-to: WSITEM-900001\n"
+				+ "\n"
+				+ "=itwm WSITEM-900002\n"
+				+ "title: typo probe\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"staineditems", MappingTable.load("staineditems"));
+		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String item = Namespaces.WSITEM_NS + "900001";
+		String event = Namespaces.WSITEM_NS + "300010";
+		
+		check(has(statements, item, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "StainedItem").toString()),
+				"item typed work:StainedItem");
+		// structured coat-application -> PROV activity
+		check(has(statements, event, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "CoatApplication").toString()),
+				"coat-application typed");
+		check(has(statements, event, Namespaces.PROV_USED, Namespaces.WSITEM_NS + "7001"),
+				"substance-ref -> prov:used");
+		check(has(statements, event, Namespaces.PROV_AT_TIME,
+				Literal.of("2023-06-07", Namespaces.XSD_DATE).toString()),
+				"applied -> prov:atTime");
+		check(has(statements, event,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "appliedTo"), item),
+				"applied-to links the event to the item");
+		// legacy coat: -> synthetic activity, literal substance, asWritten
+		String synthetic = Identifiers.mint("activities", Identifiers.shortSha256(
+				(item + "\n" + "Minwax Cherrywood gel stain (2 coats, wiped)")
+						.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		check(has(statements, synthetic, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "CoatApplication").toString()),
+				"legacy coat mints a synthetic activity");
+		check(has(statements, synthetic,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "substanceName"),
+				Literal.of("Minwax Cherrywood gel stain").toString()),
+				"substance extracted as literal, never a guessed OID");
+		check(has(statements, synthetic, Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("Minwax Cherrywood gel stain (2 coats, wiped)").toString()),
+				"raw coat string preserved");
+		// lifecycle verb reified like coat (round 14): item ->operation-> activity
+		String sandedAct = Identifiers.mint("activities", Identifiers.shortSha256(
+				(item + "\n" + Namespaces.WORK_NS + "SandingOperation\n"
+						+ "220 grit with palm sander (2018-11-28)")
+						.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		check(has(statements, item,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "sanded"), sandedAct),
+				"sanded links item to reified operation");
+		check(has(statements, sandedAct, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "SandingOperation").toString()),
+				"sanding activity typed");
+		check(has(statements, sandedAct, Namespaces.PROV_AT_TIME,
+				Literal.of("2018-11-28", Namespaces.XSD_DATE).toString()),
+				"sanding date extracted to prov:atTime");
+		check(has(statements, sandedAct, Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("220 grit with palm sander (2018-11-28)").toString()),
+				"sanding raw preserved on the activity");
+		// entry-type typo
+		check(has(statements, Namespaces.WSITEM_NS + "900002", Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("itwm").toString()),
+				"=itwm typo recorded");
+		check(reportHas(report, "as-written-entry", "itwm", ""),
+				"=itwm reported");
+	}
+	
+	private static void testOrdersMapping() throws Exception {
+		String text =
+				"=order WSORDER-200908\n"
+				+ "short-description: demel cutting wheels\n"
+				+ "placed: 2023-06-27T15:33\n"
+				+ "cost: 102.00 USD\n"
+				+ "amazon-order-id: 111-1111111-1111111\n"
+				+ "amazon-order-id: 112-2222222-2222222\n"
+				+ "ebay-order-numbre: 21-0000-1111\n"
+				+ "pi-hut-oder-id: PH-9\n"
+				+ "ship-to: farmhouse\n"
+				+ "shipped-to: Farmhouse\n"
+				+ "received: 2023-07-05T18ish\n"
+				+ "suborder-of: WSORDER-200909\n"
+				+ "note/2025-11-26T13: arrived wet\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"orders", MappingTable.load("orders"));
+		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String order = Namespaces.WSITEM_NS + "200908";
+		
+		check(has(statements, order, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Order").toString()),
+				"order typed");
+		// multiple amazon ids coexist without conflict, each dual-emits
+		check(countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
+				Literal.of("111-1111111-1111111").toString()) == 1
+				&& countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
+						Literal.of("112-2222222-2222222").toString()) == 1,
+				"both amazon ids reach dcterms:identifier, no conflict");
+		check(reportHas(report, "as-written-field", "order", "ebay-order-numbre"),
+				"id typo nudged");
+		check(reportHas(report, "as-written-field", "order", "pi-hut-oder-id"),
+				"single-use vendor id keeps its spelling via asWritten");
+		check(has(statements, order,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "cost"),
+				Literal.of("102.00 USD", Namespaces.TOGETL_QUANTITY).toString()),
+				"cost is a quantity literal with currency as written");
+		check(has(statements, order,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "shipTo"),
+				Literal.of("Farmhouse").toString()),
+				"shipped-to synonym folds into work:shipTo");
+		check(has(statements, order,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "received"),
+				Literal.of("2023-07-05T18", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
+				"hedge trimmed: 18ish -> T18 at its own precision (was lying xsd:dateTime)");
+		check(has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
+				Namespaces.WSITEM_NS + "200909"),
+				"suborder-of dual-emits isPartOf");
+		String noteObs = Identifiers.observationIri(order, Namespaces.WORK_NS + "note",
+				"2025-11-26T13", "arrived wet");
+		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2025-11-26T13", Namespaces.XSD_DATE_TIME).toString()),
+				"note/DATE reifies with hour-precision resultTime");
+		check(!reportHas(report, "conflict", "order", "amazon-order-id"),
+				"multi ids are legit, not conflicts");
+	}
+	
+	private static void testProjectsMapping() throws Exception {
+		String text =
+				"=project WSPROJECT-100550\n"
+				+ "title: frame for king mattress in Madison\n"
+				+ "created: 2022-03-19\n"
+				+ "status: done\n"
+				+ "status/2024-10-05: done\n"
+				+ "satus/2023-11: in-progress\n"
+				+ "result: WSITEM-100874\n"
+				+ "ideated: 2022-06-03 (work on parts started sooner)\n"
+				+ "context: Marvin House\n"
+				+ "todo: link to photos\n"
+				+ "related-to: WSPROJECT-200365\n"
+				+ "tags: bed, madison\n"
+				+ "\n"
+				+ "=task WSTASK-200251\n"
+				+ "subtask-of: WSPROJECT-100550\n"
+				+ "\n"
+				+ "=project WSPROJECT-100551 - Inline Title Thing\n"
+				+ "\nbody after headers\n"
+				+ "\n"
+				+ "=available-ids\n"
+				+ "oid-prefix: urn:oid:1.3.6.1.4.1.44868.260.\n"
+				+ "reserved-for: extra board\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"projects", MappingTable.load("projects"));
+		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, report);
+		String proj = Namespaces.WSITEM_NS + "100550";
+		String task = Namespaces.WSITEM_NS + "200251";
+		
+		check(has(statements, proj, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Project").toString()),
+				"project typed");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
+				Literal.of("2022-03-19", Namespaces.XSD_DATE).toString()),
+				"created -> dcterms:created typed");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
+				Literal.of("done").toString()),
+				"bare status is a direct assertion");
+		// status/2024-10-05 -> dated observation
+		String obs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2024-10-05", "done");
+		check(has(statements, proj,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"), obs),
+				"subject links to its dated observation (no orphan nodes)");
+		check(has(statements, obs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2024-10-05", Namespaces.XSD_DATE).toString()),
+				"status/DATE mints observation with resultTime");
+		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
+				Namespaces.WORK_NS + "status"), "status observable");
+		// typo base warns but still observes
+		String typoObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2023-11", "in-progress");
+		check(has(statements, typoObs, Namespaces.RDF_TYPE,
+				Namespaces.SOSA_OBSERVATION.toString()),
+				"satus/ typo still mints observation");
+		check(has(statements, typoObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2023-11", Namespaces.XSD_GYEAR_MONTH).toString()),
+				"year-month qualifier types as gYearMonth, not date");
+		check(!has(statements, typoObs, Namespaces.SOSA_USED_PROCEDURE,
+				Namespaces.THINGIES_NS + "procedure:2023-11"),
+				"pure-numeric qualifier is never a procedure");
+		check(reportHas(report, "as-written-field", "project", "satus/2023-11"),
+				"satus typo reported");
+		// result: refOrPlain resolves a short name to an IRI quietly
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "result"),
+				Namespaces.WSITEM_NS + "100874"),
+				"refOrPlain resolved WSITEM result");
+		check(!reportHas(report, "unparsed-value", "project", "result"),
+				"prose-shaped result would NOT be a defect either (no report here)");
+		// related-to dual-emits seeAlso parent
+		check(has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
+				"related-to parent=general:seeAlso");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "relatedTo"),
+				Namespaces.WSITEM_NS + "200365"),
+				"related-to keeps its own predicate");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
+				Literal.of("bed").toString()),
+				"tags -> schema:keywords");
+		// subtask-of: child isPartOf parent (dual) + own predicate
+		check(has(statements, task, Namespaces.DCTERMS_IS_PART_OF, proj),
+				"subtask child dcterms:isPartOf parent");
+		// inline-title idiom: subject derives from leading id, tail becomes title
+		String inline = Namespaces.WSITEM_NS + "100551";
+		check(has(statements, inline, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Project").toString()),
+				"inline-title project got its subject via id split");
+		check(has(statements, inline,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
+				Literal.of("Inline Title Thing").toString()),
+				"inline title emitted as dcterms:title");
+		// available-ids skipped silently
+		check(!reportHas(report, "unmapped-entry-type", "available-ids", ""),
+				"available-ids not reported as unmapped");
+		check(!reportHas(report, "unmapped-field", "available-ids", "oid-prefix"),
+				"available-ids fields not reported");
+		// owner field calls: ideated == status/DATE:conceived; context literal;
+		// todo silently ignored (no statements, no report rows)
+		String ideatedObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"", "2022-06-03 (work on parts started sooner)");
+		check(has(statements, ideatedObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Literal.of("conceived").toString()),
+				"ideated becomes status observation with value=conceived");
+		check(has(statements, ideatedObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2022-06-03", Namespaces.XSD_DATE).toString()),
+				"ideated date-from-value becomes resultTime");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "context"),
+				Literal.of("Marvin House").toString()),
+				"context is a free-form literal field");
+		check(!reportHas(report, "unmapped-field", "project", "todo"),
+				"todo ignored silently");
+		for (Statement statement : statements) {
+			check(!statement.getPredicate().equals(Namespaces.togetl("ignored")),
+					"togetl:ignored never appears in output");
+		}
+	}
+	
+	private static void testBintypesMapping() throws Exception {
+		String text =
+				"=type WSTYPE-4001\n"
+				+ "title: Large Menards Bin / Tough Box\n"
+				+ "volume: 27 gallon\n"
+				+ "listed-volume: 28 gallon\n"
+				+ "photo-ref: urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
+				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY\n"
+				+ "upc: 0 73140 64268 4\n"
+				+ "similar-to: WSTYPE-4016\n"
+				+ "stacks-on: WSTYPE-4007 lid\n"
+				+ "height/without-lid: 13 in\n"
+				+ "note/2025-11-13: cement lid seen at Depot\n"
+				+ "\n"
+				+ "=type WSTYPE-40221\n"
+				+ "family: WSTYPE-4022\n"
+				+ "lid: WSTYPE-40222\n"
+				+ "\nInset is 15+1/2 wide.\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
+		ImportReport report = new ImportReport();
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"bintypes", MappingTable.load("bintypes"));
+		List<Statement> statements = collect(dialect, bytes, source, report);
+		String bin = Namespaces.WSITEM_NS + "4001";
+		String photo = "urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
+				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY";
+		
+		check(has(statements, bin, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "BinType").toString()),
+				"bin typed work:BinType");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
+				Literal.of("Large Menards Bin / Tough Box").toString()),
+				"title via borrowed dcterms:title");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"volume is a compact quantity literal");
+		// parent= dual emission: listed-volume is BOTH work:listedVolume and
+		// (broader) work:volume, so "all volumes" matches without a reasoner.
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "advertisedVolume"),
+				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"listed-volume canonicalized to work:advertisedVolume");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"advertised-volume dual-emits as parent work:volume");
+		check(reportHas(report, "as-written-field", "type", "listed-volume"),
+				"listed-volume nudged (advertised-volume is canonical)");
+		check(!has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "alternative"),
+				Literal.of("Large Menards Bin / Tough Box").toString()),
+				"dcterms:alternative not reused for title");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"), photo),
+				"photo-ref dual-emits as parent foaf:depiction");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "photo"), photo),
+				"photo-ref keeps its own work:photo");
+		check(has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
+				Literal.of("0 73140 64268 4").toString()),
+				"upc dual-emits as parent dcterms:identifier");
+		check(has(statements, bin, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "4016"),
+				"similar-to dual-emits as parent general:seeAlso");
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"),
+				Namespaces.WSITEM_NS + "4016"),
+				"similar-to keeps its own predicate");
+		// Trailing-annotation tolerance: "WSTYPE-4007 lid" resolves the leading
+		// reference, keeps the full string as asWritten, and reports.
+		check(has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "stacksOnLidOf"),
+				Namespaces.WSITEM_NS + "4007"),
+				"stacks-on reference resolves past trailing 'lid'");
+		check(has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
+				Literal.of("WSTYPE-4007 lid").toString()),
+				"trailing annotation preserved as asWritten");
+		check(reportHas(report, "reference-annotation", "type", "stacks-on"),
+				"trailing annotation softly reported (not a defect)");
+
+		// photo-ref is now a parent= synonym, not an asWritten merge.
+		check(!reportHas(report, "as-written-field", "type", "photo-ref"),
+				"photo-ref no longer flagged as a spelling variant");
+		
+		// slice 2: qualified measurement header -> reified sosa:Observation
+		String obs = Identifiers.observationIri(bin, Namespaces.WORK_NS + "height",
+				"without-lid", "13 in");
+		check(has(statements, obs, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION.toString()),
+				"qualified header mints an observation node");
+		check(has(statements, obs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, bin),
+				"observation links to the bin");
+		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
+				Namespaces.WORK_NS + "height"),
+				"observedProperty is the (pun) property IRI");
+		check(has(statements, obs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Literal.of("13 in", Namespaces.TOGETL_QUANTITY).toString()),
+				"result keeps the quantity datatype");
+		check(has(statements, obs, Namespaces.SOSA_USED_PROCEDURE,
+				Namespaces.THINGIES_NS + "procedure:without-lid"),
+				"state qualifier -> reusable procedure individual");
+		check(has(statements, Namespaces.THINGIES_NS + "procedure:without-lid",
+				Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE.toString()),
+				"procedure individual is typed");
+		// dated note header -> observation with resultTime
+		String noteObs = Identifiers.observationIri(bin, Namespaces.WORK_NS + "note",
+				"2025-11-13", "cement lid seen at Depot");
+		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2025-11-13", Namespaces.XSD_DATE).toString()),
+				"date qualifier -> sosa:resultTime");
+		String box = Namespaces.WSITEM_NS + "40221";
+		check(has(statements, box,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "variantOf"),
+				Namespaces.WSITEM_NS + "4022"),
+				"child box links back to family (round 13 flat-entry model)");
+		check(has(statements, box,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "hasLid"),
+				Namespaces.WSITEM_NS + "40222"),
+				"box links forward to its lid id");
+		check(!reportHas(report, "unmapped-field", "type", "height/without-lid"),
+				"qualified dimension header no longer unmapped");
+	}
+	
+	private static void testBintypesSimilarToNoInherit() throws Exception {
+		// similar-to means "pretend this entry has ~the same headers as that
+		// one" (author shorthand). We record the POINTER but must NOT copy the
+		// target's headers onto the referrer (owner decision 2026-12-02).
+		String text =
+				"=type WSTYPE-4016\n"
+				+ "title: Target Bin\n"
+				+ "volume: 27 gallon\n"
+				+ "\n"
+				+ "=type WSTYPE-4017\n"
+				+ "similar-to: WSTYPE-4016\n"
+				+ "\n";
+		MappingTEFDialect dialect = new MappingTEFDialect(
+				"bintypes", MappingTable.load("bintypes"));
+		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
+		List<Statement> statements = collect(dialect,
+				text.getBytes(StandardCharsets.UTF_8), source, new ImportReport());
+		String referrer = Namespaces.WSITEM_NS + "4017";
+		String target = Namespaces.WSITEM_NS + "4016";
+		
+		check(has(statements, referrer,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"), target),
+				"similar-to recorded as a pointer");
+		check(!has(statements, referrer,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
+				Literal.of("Target Bin").toString()),
+				"referrer does NOT inherit target title");
+		check(!has(statements, referrer,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
+				"referrer does NOT inherit target volume");
 	}
 	
 	private static void testPartsMapping() throws Exception {
@@ -1322,17 +2319,17 @@ public final class TestMain {
 		
 		// Sections: a sourced report must round-trip its source attribution.
 		ImportReport sourced = new ImportReport();
-		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-import:cafe0000");
+		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000");
 		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.at(4, 1));
 		StringWriter sourcedOut = new StringWriter();
 		sourced.writeTsv(sourcedOut);
 		check(sourcedOut.toString().contains(ImportReport.SECTION_PREFIX
-					+ "tag:nuke24.net,2026-11:togetl:document-import:cafe0000"),
+					+ "tag:nuke24.net,2026-11:togetl:document-imports:cafe0000"),
 				"sourced report writes a section marker");
 		List<ImportReport.Row> sourcedBack = ImportReport.readTsv(
 				new StringReader(sourcedOut.toString()), "sourced.tsv");
 		assertEquals(1, sourcedBack.size(), "sourced row count");
-		assertEquals("tag:nuke24.net,2026-11:togetl:document-import:cafe0000",
+		assertEquals("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000",
 				sourcedBack.get(0).getSource(), "section marker round-trips onto the row");
 		List<ImportReport.Row> expected = report.getRows();
 		List<ImportReport.Row> actual = ImportReport.readTsv(
@@ -1893,8 +2890,8 @@ public final class TestMain {
 		// Declared alias plus header-declared dialect, no --dialect flag.
 		Path aliasFile = dir.resolve("anything.tef");
 		Path aliasOut = dir.resolve("alias.togetltsv");
-		Files.write(aliasFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:3DPrintingData.tef\n"
-				+ "togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialect:parts\n"
+		Files.write(aliasFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData.tef\n"
+				+ "togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts\n"
 				+ "\n"
 				+ "=part p1\n"
 				+ "name: Alias\n").getBytes(StandardCharsets.UTF_8));
@@ -1902,7 +2899,7 @@ public final class TestMain {
 				"--derive-source-uri=bitprint", "--output", aliasOut.toString(), aliasFile.toString()
 		}), "file-header dialect selection needs no flag");
 		String aliasText = new String(Files.readAllBytes(aliasOut), StandardCharsets.UTF_8);
-		check(aliasText.contains("togetl:sourceFile togetl:source:3DPrintingData\n"),
+		check(aliasText.contains("togetl:sourceFile togetl:sources:3DPrintingData\n"),
 				"alias canonicalized in the sourceFile edge");
 		check(aliasText.contains("togetl:sourceFilename data:,anything.tef"),
 				"source filename recorded as identity evidence");
@@ -1913,7 +2910,7 @@ public final class TestMain {
 		Path unknown = dir.resolve("unknown.tef");
 		Path unknownOut = dir.resolve("unknown.togetltsv");
 		Path unknownReport = dir.resolve("unknown.report.tsv");
-		Files.write(unknown, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:NoSuchThing\n"
+		Files.write(unknown, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:NoSuchThing\n"
 				+ "weird-file-header: x\n"
 				+ "\n"
 				+ "=part p1\n"
@@ -1924,7 +2921,7 @@ public final class TestMain {
 				unknown.toString()
 		}), "unknown identity is a warning, not a failure");
 		String unknownText = new String(Files.readAllBytes(unknownOut), StandardCharsets.UTF_8);
-		check(unknownText.contains("togetl:sourceFile togetl:source:NoSuchThing\n"),
+		check(unknownText.contains("togetl:sourceFile togetl:sources:NoSuchThing\n"),
 				"unregistered URI used as declared");
 		String unknownReportText = new String(Files.readAllBytes(unknownReport), StandardCharsets.UTF_8);
 		check(unknownReportText.contains("unknown-source-file")
@@ -1943,28 +2940,28 @@ public final class TestMain {
 				"--output", plainOut.toString(), plain.toString()
 		}), "plain import exit code");
 		check(new String(Files.readAllBytes(plainOut), StandardCharsets.UTF_8)
-						.contains("togetl:sourceFile togetl:source:xyzzy7\n"),
+						.contains("togetl:sourceFile togetl:sources:xyzzy7\n"),
 				"identity derived from filename with extension stripped");
 		
 		// The --source-file-id flag outranks the file's own declaration...
 		Path flagFile = dir.resolve("flagged.tef");
 		Path flagOut = dir.resolve("flagged.togetltsv");
-		Files.write(flagFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:3DPrintingData\n"
+		Files.write(flagFile, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:3DPrintingData\n"
 				+ "\n"
 				+ "=part p1\n"
 				+ "name: F\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--dialect", "parts", "--derive-source-uri=bitprint",
-				"--source-file-id", "tag:nuke24.net,2026-11:togetl:source:Namespaces",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:Namespaces",
 				"--output", flagOut.toString(), flagFile.toString()
 		}), "flag override import exit code");
 		check(new String(Files.readAllBytes(flagOut), StandardCharsets.UTF_8)
-						.contains("togetl:sourceFile togetl:source:Namespaces\n"),
+						.contains("togetl:sourceFile togetl:sources:Namespaces\n"),
 				"--source-file-id outranks the header declaration");
 		// ...and names one document, so multiple inputs are refused.
 		assertEquals(1, ImportCommand.run(new String[] {
 				"--derive-source-uri=bitprint",
-				"--source-file-id", "tag:nuke24.net,2026-11:togetl:source:Anything",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:Anything",
 				"--output", dir.resolve("never.togetltsv").toString(),
 				flagFile.toString(), aliasFile.toString()
 		}), "--source-file-id with multiple inputs is a usage error");
@@ -1973,7 +2970,7 @@ public final class TestMain {
 		// Registered file-host overrides the suffix heuristics outright.
 		Path music = dir.resolve("musicy.tef");
 		Path musicOut = dir.resolve("music.togetltsv");
-		Files.write(music, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:source:TOGoSMusicMetadata\n"
+		Files.write(music, ("togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:TOGoSMusicMetadata\n"
 				+ "\n"
 				+ "=part p1\n"
 				+ "stl-file: cover.stl\turn:bitprint:ABC\n"
