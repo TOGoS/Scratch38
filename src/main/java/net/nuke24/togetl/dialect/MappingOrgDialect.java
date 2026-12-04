@@ -101,6 +101,20 @@ public final class MappingOrgDialect implements OrgDialect {
 							customId.substring(dash + 1),
 							net.nuke24.togetl.rdf.Location.at(heading.getLine(), 1));
 				}
+			} else if (customId != null && Identifiers.idKind(customId) != null) {
+				// Round 17 (owner): a CUSTOM_ID shaped like a known registry id
+				// is not an anchor - the heading is ABOUT that entity, and its
+				// drawer properties attach to it directly (like print slugs).
+				String idKind = Identifiers.idKind(customId);
+				if ("gcode".equals(idKind)) {
+					entryType = "slicing"; // shares the table-slicing entries
+				} else if ("slicer-config".equals(idKind)) {
+					entryType = "slicer_config";
+				} else if ("wsregistry".equals(idKind)) {
+					entryType = "item";
+				} else {
+					entryType = idKind; // item, batch, task, part
+				}
 			} else if (customId != null && Identifiers.parseDatedSlug(customId) != null) {
 				entryType = "note";
 			} else if (customId != null) {

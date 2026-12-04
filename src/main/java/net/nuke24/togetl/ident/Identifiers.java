@@ -101,8 +101,12 @@ public final class Identifiers {
 	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");
 	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d+)$");
 	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d+)$");
-	// p1215a style: base part number + lowercase variant letter.
-	static final Pattern GCODE_VARIANT_PATTERN = Pattern.compile("^p\\d+[a-z]$");
+	// p1215a / bt008a / p2186a8c / TGC211b style: letter prefix + digits +
+	// open variant tail. Checked AFTER the exact part-base patterns, so
+	// bare p1150/gfm008/bt008 stay parts (round 17).
+	static final Pattern GCODE_VARIANT_PATTERN = Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
+	static final Pattern SLICER_CONFIG_PATTERN = Pattern.compile("^S\\d+$");
+	static final Pattern PART_BASE_PATTERN = Pattern.compile("^(?:p|gfm|bt)\\d+$");
 	
 	/** The canonical WS prefix when a shortName uses an alias spelling
 	 *  (WSTYLE-42 -> "WSTYPE"), else null. URI minting is unaffected: all
@@ -128,6 +132,39 @@ public final class Identifiers {
 		return iri.startsWith(legacy)
 				? "urn:oid:1.3.6.1.4.1.44868." + iri.substring(legacy.length())
 				: iri;
+	}
+	
+	/**
+	 * Recognizes the ID FORM of a heading key (round 17: org CUSTOM_IDs in
+	 * the author's logs are sometimes not prose slugs but real entity ids -
+	 * "if the custom ID matches the format for a print/item/part/slicing,
+	 * the note is about that thing"). Returns a kind token (item, batch,
+	 * task, part, gcode, slicer-config, wsregistry) or null when the shape
+	 * is not a recognizable id (prose anchor, dated slug, compound).
+	 */
+	public static String idKind(String key) {
+		if( key == null ) {
+			return null;
+		}
+		String k = key.trim();
+		Matcher m;
+		if( (m = WSWHATEVER_PATTERN.matcher(k)).matches() ) {
+			String registry = k.substring(2, k.indexOf('-')).toLowerCase(java.util.Locale.ROOT);
+			if( "type".equals(registry) || "event".equals(registry) ) {
+				return "wsregistry";
+			}
+			return registry; // item, batch, task, ...
+		}
+		if( SLICER_CONFIG_PATTERN.matcher(k).matches() ) {
+			return "slicer-config";
+		}
+		if( PART_BASE_PATTERN.matcher(k).matches() ) {
+			return "part";
+		}
+		if( GCODE_VARIANT_PATTERN.matcher(k).matches() ) {
+			return "gcode";
+		}
+		return null;
 	}
 	
 	/**
@@ -158,8 +195,14 @@ public final class Identifiers {
 		if( (m =   P_PARTNAME_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
 		}
-		// Variant gcode ids (p1610t) name a slicing output of part p1610:
-		// staged as gcode entities until the owner rules a real arc.
+		// Slicer profiles (S0675) stage in the same thingies:slicer:print:
+		// space the table rows and slicerRef parser emit (round 5 grammar).
+		if( (m = SLICER_CONFIG_PATTERN.matcher(shortName)).matches() ) {
+			return Namespaces.THINGIES_NS + "slicer:print:" + shortName;
+		}
+		// Variant gcode ids (p1610t, bt008a, p2186a8c, TGC211b, TGPA550e)
+		// name a slicing output of a base part; staged as gcode entities
+		// until the owner rules a real arc (round 17: shape generalized).
 		if( (m = GCODE_VARIANT_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "gcode:" + shortName;
 		}

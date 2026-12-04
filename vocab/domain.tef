@@ -592,6 +592,9 @@ short-description: a physical printer machine; 3DPrintingLog printer_N tables ke
 =type tag:nuke24.net,2026-11:work:SlicerConfig
 short-description: a slicer settings profile (S####), staged in thingies:slicer:print: (round 5 four-slot grammar)
 
+=attribute tag:nuke24.net,2026-11:work:slicedAt
+short-description: when the slicing that produced a gcode file was run (heading drawer timestamp)
+
 =attribute tag:nuke24.net,2026-11:work:slicedFromPart
 short-description: the part whose STL a gcode file was sliced from
 

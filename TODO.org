@@ -264,7 +264,11 @@ itself; parse org natively to TOGETLTSV.
   hourDateTime for T14-precision log times; orphaned-observation main-link
   bug fixed across ALL dialects (736 Projects nodes were disconnected).
   Real log: 37438 statements, 111 report rows.
-- PHASE 2d TODO: material/color/filament registries (await substance
+- PHASE 2d DONE 2026-12-03 (round 17): entity-shaped CUSTOM_IDs (item/
+  batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
+  S#### resolves in shortNameToUri; heading/table IRIs co-define.
+  OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+- PHASE 2e TODO: material/color/filament registries (await substance
   decisions); 20241111_threads2_performance_testing; prunt_item dimension
   columns (owner: ignore now, may return; they report as unmapped-field).
 - SOURCE FIXES pending (owner): duplicate CUSTOM_IDs now 2023-11-09T12:17-KM

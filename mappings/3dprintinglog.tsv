@@ -30,6 +30,10 @@ print_filament	${printsIri}	work:PrintEvent
 print_batch	${fullUri}	work:ItemBatch
 printer	${fullUri}	work:Printer
 slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig
+item	${fullUri}		
+batch	${fullUri}		
+task	${fullUri}		
+part	${fullUri}		
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
@@ -70,6 +74,10 @@ field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
 
 #field slicing
 field	slicing	part_stl_number	work:slicedFromPart	partRef	*
+field	slicing	SLICED	work:slicedAt	timestamp	?
+field	slicing	slicer_xy_compensation	work:xyCompensation	quantity	*
+field	*	STL_ID	work:printedFromPart	partRef	*	asWritten=STL_ID
+field	*	PRODUCT_REF	foaf:page	iri	?
 field	slicing	ss	work:slicerSettings	slicerRef	*
 field	slicing	ss_mat	work:materialName	plain	*
 field	slicing	mat	work:materialName	plain	*
@@ -125,3 +133,12 @@ field	slicing	config	work:slicerSettings	slicerRef	*
 field	slicing	filament_length	work:filamentLength	quantity	*
 field	slicing	filament_volume	work:filamentVolume	quantity	*
 field	slicing	cost	work:costUsd	quantity	*
+
+# Round 17 (owner): headings whose CUSTOM_ID IS a recognized entity id
+# (WSITEM-/WSBATCH-/WSTASK-N, p####/gfm####/bt#### parts, variant gcode
+# ids, S#### profiles) stop staging as anchors: the drawer attaches to the
+# entity itself. Types are intentionally left blank - the table-derived
+# entries and the parts/bintypes dialects already type these IRIs, and a
+# log heading proves nothing about the kind of thing beyond its id shape.
+# Ambiguities kept honest (see ONTOLOGY-BRAINSTORM round 17): Z_OFFSET on a
+# PART heading lands on the part as a "typical settings" claim.

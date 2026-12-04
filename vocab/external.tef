@@ -236,6 +236,9 @@ short-description: a document whose primary topic is this entity
 =attribute http://xmlns.com/foaf/0.1/primaryTopic
 short-description: the main subject of the given document
 
+=attribute http://xmlns.com/foaf/0.1/page
+short-description: a page that describes the resource; from the FOAF core vocabulary
+
 =attribute http://xmlns.com/foaf/0.1/depiction
 short-description: a depiction of the subject (image resource reference)
 

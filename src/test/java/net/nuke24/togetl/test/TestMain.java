@@ -817,6 +817,29 @@ public final class TestMain {
 				+ ":CUSTOM_ID: whatever-anchor\n"
 				+ ":END:\n"
 				+ "anchor body\n"
+				+ "* Item heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: WSITEM-200718\n"
+				+ ":Z_OFFSET: 0.05mm\n"
+				+ ":END:\n"
+				+ "item prose\n"
+				+ "* Part heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: p1150\n"
+				+ ":END:\n"
+				+ "part prose\n"
+				+ "* Gcode heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: bt008a\n"
+				+ ":SLICED: 2026-02-17T23:34\n"
+				+ ":slicer_xy_compensation: -0.15\n"
+				+ ":END:\n"
+				+ "gcode prose\n"
+				+ "* Config heading\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: S0675\n"
+				+ ":END:\n"
+				+ "config prose\n"
 				+ "#+NAME: print_1\n"
 				+ "| Print | GCode    | Print    |  . |\n"
 				+ "| ID    | number   | duration |  . |\n"
@@ -901,6 +924,31 @@ public final class TestMain {
 		check(has(statements, anchor, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
 				"undated anchor staged in thingies:");
+		// Round 17: entity-shaped CUSTOM_IDs stop being anchors.
+		check(has(statements, Namespaces.WSITEM_NS + "200718",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+				Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString()),
+				"WSITEM heading: drawer attaches to the item itself");
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "1150", Namespaces.RDFS_COMMENT,
+				Literal.of("part prose\n", null, "text/org").toString()),
+				"p#### heading: body lands on the part entity (cross-doc join)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a", Namespaces.RDFS_COMMENT,
+				Literal.of("gcode prose\n", null, "text/org").toString()),
+				"bt008a heading joins the slicing gcode entity (not the part)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedAt"),
+						Literal.of("2026-02-17T23:34", Namespaces.XSD_DATE_TIME).toString())
+				&& has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "xyCompensation"),
+						Literal.of("-0.15", Namespaces.TOGETL_QUANTITY).toString()),
+				"gcode heading drawer keys land on the slicing entity");
+		check(has(statements, Namespaces.THINGIES_NS + "slicer:print:S0675",
+				Namespaces.RDFS_COMMENT,
+				Literal.of("config prose\n", null, "text/org").toString()),
+				"S0675 heading joins the staged slicer profile");
+		check(!statements.toString().contains("anchor:WSITEM-200718")
+				&& !statements.toString().contains("anchor:p1150"),
+				"entity-shaped ids are no longer staged in thingies:anchor:");
 		check(!reportHas(report, "unmapped-field", "anchor", "tef:content-type"),
 				"synthetic content-type header is consumed, not reported");
 		// Registry tables (S36CR-42 phase 2b): route A print->gcode->part,

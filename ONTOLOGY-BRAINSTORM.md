@@ -946,3 +946,44 @@ Landed:
 
 Still deferred: material/color/filament registries (substance OIDs?),
 20241111_threads2_performance_testing, placement reification.
+# Round 17 (2026-12-03): entity-shaped CUSTOM_IDs are not anchors
+
+Owner ruling: "If the custom ID matches the format for a print, an item, a
+part, a slicing... we can assume the note is about that thing. Z offset on a
+print entry? That's the Z offset of the print." Asked for parts and slicings
+too (print/item already suspected done - item actually WASN'T yet: WSITEM
+headings were still staging in thingies:anchor:).
+
+Landed:
+- Identifiers.idKind(key) recognizes registry ID shapes: WS{ITEM,BATCH,TASK}-N,
+  part bases (p|gfm|bt)####, variant gcode ids (shape generalized: bt008a,
+  p2186a8c, TGC211b, TGPA550e), and S#### profiles. shortNameToUri gained
+  S#### -> thingies:slicer:print:S#### (matching the four-slot grammar and
+  what table rows emit) so ALL routes to one profile share one node.
+- MappingOrgDialect heading chain is now print-slug -> idKind -> dated-slug
+  -> anchor. Recognized ids become entries with the ENTITY as subject
+  (item/batch/task/part via ${fullUri}; gcode reuses the `slicing` kind,
+  S#### reuses `slicer_config`, so headings and registry tables co-define
+  the same IRIs). Types stay blank on purpose: the id shape proves nothing
+  beyond identity; other dialects/tables already type what they know.
+- On the real log anchors collapse ~50 -> 7, and the 7 survivors are the
+  genuinely odd ones: prose slugs, `p1934a-et-al`, `WSITEM-200745+200746`
+  (compound), `2025-01-26T00:578-E3` (minute typo), `2025-10-10=nozzle-...`
+  (equals sign). All now doc-fix candidates rather than staged entities.
+- 7 of 7 part-heading IRIs already exist in 3DPrintingData parts output ->
+  cross-document joins with zero danglers (the whole point).
+- Drawer keys found under entity headings, mapped: SLICED -> work:slicedAt
+  (timestamp), slicer_xy_compensation -> work:xyCompensation, STL_ID ->
+  work:printedFromPart (asWritten nudge), PRODUCT_REF -> foaf:page (no new
+  -Ref predicate minted; AGENTS rule: reference-ness lives in the value).
+  extra_width_at_corners stays UNMAPPED (dimension family, owner deferred).
+
+Open questions for owner (ambiguities this model papers over):
+1. Config keys on PART headings would now land on the part directly
+   ("typical settings"?). None exist in the file today; if they appear,
+   attach, reword as an observation, or route via a notes: entity?
+2. Compound ids (`WSITEM-200745+200746`, `p1934a-et-al`): expand to
+   per-entity primaryTopic links from a notes: entity, or stay anchors until
+   the docs split them?
+3. `2023-05-06-p1008a`-style dated slugs: mint foaf:isPrimaryTopicOf from
+   the note to the trailing id's entity automatically?
