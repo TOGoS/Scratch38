@@ -14,6 +14,8 @@ import net.nuke24.togetl.mapping.MappingTEFDialect;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
 import net.nuke24.togetl.org.OrgProperty;
+import net.nuke24.togetl.org.OrgTable;
+import net.nuke24.togetl.org.OrgTableRow;
 import net.nuke24.togetl.tef.TEFEntry;
 import net.nuke24.togetl.tef.TEFSpan;
 import net.nuke24.togetl.tef.TEFHeader;
@@ -43,8 +45,10 @@ import net.nuke24.togetl.rdf.StatementConsumer;
  * types the data: URI media slot.</p>
  */
 public final class MappingOrgDialect implements OrgDialect {
+	private static final Pattern ORG_LINK_CELL =
+			Pattern.compile("^\\[\\[#?([^\\]][^\\]]*)\\]\\[([^\\]]*)\\]\\]$");
 	private static final Pattern PRINT_SLUG =
-			Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z]{2})?$");
+			Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z][A-Z0-9])?$");
 	
 	private final String name;
 	private final MappingTable table;
@@ -69,12 +73,34 @@ public final class MappingOrgDialect implements OrgDialect {
 	) throws IOException {
 		MappingTEFDialect inner = new MappingTEFDialect(name, table);
 		TEFDocumentSink sink = inner.begin(source, out, report);
+		java.util.Set<String> printerCodes = collectPrinterCodes(document);
+		int mapped = mapHeadings(document, sink, report, printerCodes);
+		int registryRows = mapRegistryTables(document, sink, report, printerCodes);
+		sink.finish(provenance);
+		return mapped + registryRows;
+	}
+	
+	private int mapHeadings(
+			OrgDocument document,
+			TEFDocumentSink sink,
+			ImportReport report,
+			java.util.Set<String> printerCodes
+	) throws IOException {
 		int withoutId = 0;
 		for (OrgHeading heading : document.getHeadings()) {
 			String customId = heading.getCustomId();
 			String entryType;
 			if (customId != null && PRINT_SLUG.matcher(customId).matches()) {
 				entryType = "print";
+				int dash = customId.lastIndexOf('-');
+				if (dash > 10 && !printerCodes.isEmpty()
+						&& !printerCodes.contains(customId.substring(dash + 1))) {
+					// print slug references a machine the printer_N registry
+					// tables do not know: fix the docs (or the table)
+					report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print",
+							customId.substring(dash + 1),
+							net.nuke24.togetl.rdf.Location.at(heading.getLine(), 1));
+				}
 			} else if (customId != null && Identifiers.parseDatedSlug(customId) != null) {
 				entryType = "note";
 			} else if (customId != null) {
@@ -107,11 +133,318 @@ public final class MappingOrgDialect implements OrgDialect {
 			sink.entry(entry);
 		}
 		for (int i = 0; i < withoutId; i++) {
-			// aggregated into one report row whose count column shows how many
+			// aggregated report rows: counts show how many were skipped
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "heading-without-id", "",
 					net.nuke24.togetl.rdf.Location.none());
 		}
-		sink.finish(provenance);
 		return document.getHeadings().size() - withoutId;
 	}
+	
+	/**
+	 * Registry tables whose #+NAME matches a known shape become synthetic
+	 * entries (S36CR-42 phase 2b): the row cell under the kind's id column
+	 * becomes the entry value, and the stacked column header rows are merged
+	 * and slugified into header keys ("GCode"+"number" -> gcode_number).
+	 * Owner ruling (round 15): the #+NAME table names and the column names
+	 * were chosen to be vaguely machine-readable precisely so a parser can
+	 * take them as structure hints; lone "." cells and trailing dots are
+	 * Org column-width padding and carry no meaning.
+	 *
+	 * <p>This is the owner-blessed punt of table semantics to mapping-table
+	 * rows - no column-mapping DSL. Unrecognized columns flow through as
+	 * unmapped-field report rows (the report is the doc-fix to-do list).</p>
+	 */
+	private int mapRegistryTables(
+			OrgDocument document,
+			TEFDocumentSink sink,
+			ImportReport report,
+			java.util.Set<String> printerCodes
+	) throws IOException {
+		int rows = 0;
+		for (OrgTable t : document.getTables()) {
+			String kind = registryKind(t.getName());
+			if (kind == null) {
+				continue;
+			}
+			List<OrgTableRow> tableRows = t.getRows();
+			int sep = separatorIndex(tableRows);
+			if (sep < 1) {
+				continue;
+			}
+			String[] headers = mergeColumnHeaders(tableRows.subList(0, sep));
+			int idCol = findIdColumn(kind, headers);
+			for (int r = sep + 1; r < tableRows.size(); r++) {
+				OrgTableRow row = tableRows.get(r);
+				if (row.isSeparator()) {
+					continue;
+				}
+				String rawId = idCol >= 0 && idCol < row.getCellCount()
+						? row.getCell(idCol).trim() : "";
+				List<String> candidates = linkCandidates(rawId);
+				String id = null;
+				boolean rescued = false;
+				for (int c = 0; c < candidates.size(); c++) {
+					if (idPattern(kind).matcher(candidates.get(c)).matches()) {
+						id = candidates.get(c);
+						rescued = c > 0;
+						break;
+					}
+				}
+				if (candidates.isEmpty()) {
+					continue;
+				}
+				if (id == null) {
+					report.record(ImportReport.TABLE_ROW_SKIPPED,
+							kind + ":" + t.getName(), candidates.get(0),
+							net.nuke24.togetl.rdf.Location.at(row.getLine(), 1));
+					continue;
+				}
+				if (rescued) {
+					// the link target disagreed with the cell text (e.g. a print
+					// slug displayed under a WSITEM anchor); text wins, flagged
+					report.record(ImportReport.REFERENCE_ANNOTATION,
+							kind + ":" + t.getName(), rawId,
+							net.nuke24.togetl.rdf.Location.at(row.getLine(), 1));
+				}
+				if ("print_item".equals(kind)) {
+					// bare WSITEM numbers in these tables; the full form is the
+					// shortNameToUri key (owner doc convention, round 15).
+					id = "WSITEM-" + id;
+				}
+
+				List<TEFHeader> entryHeaders = new ArrayList<TEFHeader>();
+				for (int c = 0; c < row.getCellCount(); c++) {
+					if (c == idCol) {
+						continue;
+					}
+					String cell = normalizeCell(row.getCell(c));
+					if (cell == null || cell.isEmpty()) {
+						continue;
+					}
+					String key = c < headers.length && !headers[c].isEmpty()
+							? headers[c] : "col" + c;
+					entryHeaders.add(new TEFHeader(key, cell,
+							TEFSpan.point(0, row.getLine(), 1)));
+				}
+				checkPrinterCode(kind, id, entryHeaders, t, row.getLine(), report, printerCodes);
+				sink.entry(new TEFEntry(kind, id, TEFSpan.point(0, row.getLine(), 1),
+						entryHeaders, "",
+						new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
+						new ArrayList<net.nuke24.togetl.tef.TEFDirective>()));
+				rows++;
+			}
+		}
+		return rows;
+	}
+	
+	/** Flags print ids whose machine code is not in the printer registries. */
+	private static void checkPrinterCode(
+			String kind,
+			String id,
+			List<TEFHeader> rowHeaders,
+			OrgTable table,
+			int line,
+			ImportReport report,
+			java.util.Set<String> printerCodes
+	) throws IOException {
+		String slug = null;
+		if ("print".equals(kind)) {
+			slug = id;
+		} else if ("print_item".equals(kind)) {
+			// the slug lives in the print_id column (already validated there
+			// for shape, now for registry membership)
+			for (TEFHeader h : rowHeaders) {
+				if ("print_id".equals(h.getKey())) {
+					slug = h.getValue();
+					break;
+				}
+			}
+		}
+		if (slug == null || printerCodes.isEmpty()) {
+			return;
+		}
+		int dash = slug.lastIndexOf('-');
+		if (dash > 10 && !printerCodes.contains(slug.substring(dash + 1))) {
+			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
+					slug.substring(dash + 1), net.nuke24.togetl.rdf.Location.at(line, 1));
+		}
+	}
+	
+	/** Two-letter/digit printer codes registered in printer_* tables. */
+	private static java.util.Set<String> collectPrinterCodes(OrgDocument document) {
+		java.util.Set<String> codes = new java.util.HashSet<String>();
+		for (OrgTable t : document.getTables()) {
+			if (t.getName() == null
+					|| !t.getName().toLowerCase(java.util.Locale.ROOT).matches("printer_\\d+")) {
+				continue;
+			}
+			List<OrgTableRow> tableRows = t.getRows();
+			int sep = separatorIndex(tableRows);
+			if (sep < 1) {
+				continue;
+			}
+			int codeCol = findIdColumn("printer-code-marker", mergeColumnHeaders(tableRows.subList(0, sep)));
+			for (int r = sep + 1; r < tableRows.size(); r++) {
+				OrgTableRow row = tableRows.get(r);
+				if (row.isSeparator() || row.getCellCount() == 0) {
+					continue;
+				}
+				if (codeCol < 0 && r == sep + 1) {
+					codeCol = 0; // printer tables lead with the code
+				}
+				if (codeCol >= 0 && codeCol < row.getCellCount()) {
+					String code = normalizeCell(row.getCell(codeCol));
+					if (code.matches("[A-Z][A-Z0-9]")) {
+						codes.add(code);
+					}
+				}
+			}
+		}
+		return codes;
+	}
+	
+	/** Index of the first separator row, or -1 when the table has none. */
+	private static int separatorIndex(List<OrgTableRow> tableRows) {
+		for (int i = 0; i < tableRows.size(); i++) {
+			if (tableRows.get(i).isSeparator()) {
+				return i;
+			}
+			}
+		return -1;
+	}
+	
+	/** #+NAME -> mapped entry kind, or null to leave the table to harvest. */
+	private static String registryKind(String tableName) {
+		if (tableName == null) {
+			return null;
+		}
+		String name = tableName.toLowerCase(java.util.Locale.ROOT);
+		if (name.matches("slicing(_\\d+)?(_part)?")) {
+			return "slicing";
+		}
+		if (name.matches("print_\\d+")) {
+			return "print";
+		}
+		if (name.matches("(prunt|print)_item_\\d+")
+				|| name.matches("item_\\d{6}(_et_al)?")) {
+			return "print_item";
+		}
+		if (name.matches("printer_\\d+")) {
+			return "printer";
+		}
+		if (name.matches("slicer_config_\\d+")) {
+			return "slicer_config";
+		}
+		return null;
+	}
+	
+	/** Header key (among merged columns) whose cell is the row's id. */
+	private static int findIdColumn(String kind, String[] headers) {
+		String[] preferred;
+		if ("slicing".equals(kind)) {
+			preferred = new String[] {"gcode_number"};
+		} else if ("print".equals(kind)) {
+			preferred = new String[] {"print_id"};
+		} else if ("print_item".equals(kind)) {
+			preferred = new String[] {"wsitem_number"};
+		} else if ("printer".equals(kind)) {
+			preferred = new String[] {"item_id"};
+		} else if ("slicer_config".equals(kind)) {
+			preferred = new String[] {"name"};
+		} else {
+			preferred = new String[0];
+		}
+		for (String want : preferred) {
+			for (int c = 0; c < headers.length; c++) {
+				if (want.equals(headers[c])) {
+					return c;
+				}
+			}
+		}
+		return -1;
+	}
+	
+	private static Pattern idPattern(String kind) {
+		if ("slicing".equals(kind)) {
+			// p1215a, p2654e4a, TGC211b: letters+digits with an open variant
+			// tail (round 15: the naming scheme is the author's, not ours).
+			return Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
+		}
+		if ("print".equals(kind)) {
+			return PRINT_SLUG;
+		}
+		if ("print_item".equals(kind)) {
+			return Pattern.compile("^\\d{4,7}$");
+		}
+		if ("printer".equals(kind)) {
+			return Pattern.compile("^WS[A-Z]+-\\d+$");
+		}
+		return Pattern.compile("^S\\d+$"); // slicer_config
+	}
+	
+	/** Strips Org links ([[#target][text]] -> target) and width-padding. */
+	private static String normalizeCell(String cell) {
+		List<String> candidates = linkCandidates(cell);
+		return candidates.isEmpty() ? "" : candidates.get(0);
+	}
+	
+	/**
+	 * Meaningful readings of a cell: for `[[target][text]]` links, the target
+	 * first, then the display text (some rows are linked through mismatched
+	 * anchors); lone "." runs are Org column padding and yield nothing.
+	 */
+	private static List<String> linkCandidates(String cell) {
+		String s = cell == null ? "" : cell.trim();
+		List<String> out = new ArrayList<String>();
+		java.util.regex.Matcher m = ORG_LINK_CELL.matcher(s);
+		if (m.matches()) {
+			addPaddingFree(out, m.group(1));
+			addPaddingFree(out, m.group(2));
+		} else {
+			addPaddingFree(out, s);
+		}
+		return out;
+	}
+	
+	private static void addPaddingFree(List<String> out, String value) {
+		if (value != null && !value.isEmpty() && !value.matches("^\\.+$")
+				&& !out.contains(value)) {
+			out.add(value);
+		}
+	}
+	
+	/**
+	 * Org tables here stack up to three header rows before the separator
+	 * ("GCode"+"number", "Part"+"CX"+"(cm)"); merge the non-trivial cells
+	 * ("." padding and "(unit)" suffixes are dropped) and slugify.
+	 */
+	private static String[] mergeColumnHeaders(List<OrgTableRow> headerRows) {
+		int width = 0;
+		for (OrgTableRow row : headerRows) {
+			width = Math.max(width, row.getCellCount());
+		}
+		String[] merged = new String[width];
+		java.util.Arrays.fill(merged, "");
+		for (int c = 0; c < width; c++) {
+			StringBuilder sb = new StringBuilder();
+			for (OrgTableRow row : headerRows) {
+				if (c >= row.getCellCount()) {
+					continue;
+				}
+				String cell = normalizeCell(row.getCell(c));
+				if (cell.isEmpty() || cell.matches("^\\(.*\\)$")) {
+					continue;
+				}
+				if (sb.length() > 0) {
+					sb.append(' ');
+				}
+				sb.append(cell);
+			}
+			merged[c] = sb.toString().toLowerCase(java.util.Locale.ROOT)
+					.replaceAll("[^a-z0-9]+", "_")
+					.replaceAll("^_+|_+$", "");
+		}
+		return merged;
+	}
+	
 }

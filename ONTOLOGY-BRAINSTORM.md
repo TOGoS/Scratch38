@@ -859,3 +859,53 @@ routes to thingies:procedure:<slug> usedProcedure individuals; `variant/*`
 recognized as meaningful (kept as asWritten, NOT a defect flag). Owner's
 plural-directories rationale confirmed independently (types vs individuals;
 RDB tables are not namespaces).
+
+# Registry-table joins (round 15, 2026-12-03): 3DPrintingLog tables -> entries
+
+Owner input (verbatim intent): "Are we processing the slicing/part tables and
+the item tables from 3DPrintingLog? Theoretically we should be able to use
+those to link a print to the slicing and the part that the slicing was made
+from, and also to the items created by the print (if logged) and the part
+(so: two different routes to the parts)." Plus the design facts: table names
+are there partly so a future parser can take them as structure hints; column
+names were chosen vaguely machine-readable for the same reason; stray `.`
+cells only force Org column widths and can be stripped for meaning analysis.
+
+Landed design (S36CR-42 phase 2b):
+- MappingOrgDialect turns known-shape `#+NAME` tables into synthetic entries
+  fed to the same MappingTEFDialect machinery: stacked header rows merge and
+  slugify ("GCode"+"number" -> gcode_number), "(unit)"/"." cells are padding,
+  the kind's id column becomes the entry value. No column-mapping DSL - the
+  semantics live in 3dprintinglog.tsv rows like everything else.
+- Kinds: print_N -> `print` (joins heading prints); slicing_N(_part) ->
+  `slicing` (subject ${thingiesIri:gcode}); prunt_item_N/item_NNNNNN ->
+  `print_item` (subject = wsitem:, bare numbers get the WSITEM- key prefix);
+  printer_N -> `printer`; slicer_config_N -> `slicer_config`
+  (${thingiesIri:slicer:print}, same space slicerRef emits).
+- Two routes to parts, now actually joined:
+  A: print ->work:gcodeRef thingies:gcode:x ->work:slicedFromPart part;
+  B: item ->prov:wasGeneratedBy print, item ->work:printedFromPart part.
+  On the real log: 1215 A-pairs (1105 prints), 927 B-pairs (858 prints),
+  624 pairs corroborated by both routes.
+- p####x variant gcode ids stage as thingies:gcode: entities (round 15
+  supersedes the literal-hold open question); the id shape is open
+  ([A-Za-z]+\d+ tail) because the author's scheme includes p2654e4a and
+  TGC211b families, not just one-letter suffixes.
+- Slug suffixes are machine codes: the printer_N registries bind
+  code->WSITEM, closing the "printer-code -> machine registry" open question
+  (item gets work:printerCode; linking print events to that item still needs
+  an owner-rued predicate).
+- Id-column links may disagree with their own anchors
+  ([[#WSITEM-201318][2025-03-03T08:15-E3]]): target first, display text
+  rescues when it validates and the target does not, always flagged as
+  reference-annotation for doc fixing (51 in the real log).
+
+Bug found on the way: the print-slug regex required a two-letter machine
+code, so every -E3 heading/table row was silently misclassified (487 E3
+prints previously invisible). Print-code shape is [A-Z][A-Z0-9].
+
+Deferred (in TODO): part-placement reification (part+bed-position pairing
+lost when both hang flat on the gcode - open question); actualPrintDuration
+as read-off values (time-of-reading unknown, not SOSA yet); filament/
+print_filament/wsbatch_*_item and material/color registries; slicer_config
+composition columns (Print conf etc.) partially mapped.

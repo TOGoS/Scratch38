@@ -101,6 +101,8 @@ public final class Identifiers {
 	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");
 	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d+)$");
 	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d+)$");
+	// p1215a style: base part number + lowercase variant letter.
+	static final Pattern GCODE_VARIANT_PATTERN = Pattern.compile("^p\\d+[a-z]$");
 	
 	/** The canonical WS prefix when a shortName uses an alias spelling
 	 *  (WSTYLE-42 -> "WSTYPE"), else null. URI minting is unaffected: all
@@ -155,6 +157,11 @@ public final class Identifiers {
 		}
 		if( (m =   P_PARTNAME_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
+		}
+		// Variant gcode ids (p1610t) name a slicing output of part p1610:
+		// staged as gcode entities until the owner rules a real arc.
+		if( (m = GCODE_VARIANT_PATTERN.matcher(shortName)).matches() ) {
+			return Namespaces.THINGIES_NS + "gcode:" + shortName;
 		}
 		throw new IllegalArgumentException("Don't know how to URN-ify '"+shortName+"'");
 	}

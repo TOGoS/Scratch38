@@ -816,7 +816,26 @@ public final class TestMain {
 				+ ":PROPERTIES:\n"
 				+ ":CUSTOM_ID: whatever-anchor\n"
 				+ ":END:\n"
-				+ "anchor body\n";
+				+ "anchor body\n"
+				+ "#+NAME: print_1\n"
+				+ "| Print | GCode    | Print    |  . |\n"
+				+ "| ID    | number   | duration |  . |\n"
+				+ "|-------+----------+----------+----|\n"
+				+ "| [[#2025-01-01T10:00-KM][2025-01-01T10:00-KM]] | p1404a | 3:22 | . |\n"
+				+ "| [[#WSITEM-201318][2025-03-03T08:15-E3]] | p1404a | 2:05 | . |\n"
+				+ "\n"
+				+ "#+NAME: slicing_1\n"
+				+ "| GCode  | Part STL | SS    |\n"
+				+ "| number | Number   |       |\n"
+				+ "|--------+----------+-------|\n"
+				+ "| p1404a | p1404    | S0612 |\n"
+				+ "| p2654e4a | p2654  | S0612 |\n"
+				+ "\n"
+				+ "#+NAME: item_123456\n"
+				+ "| WSITEM | STL    | Print                 |\n"
+				+ "| number | number | ID                    |\n"
+				+ "|--------+--------+-----------------------|\n"
+				+ "| 123456 | p1404  | 2025-01-01T10:00-KM   |\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
 		net.nuke24.togetl.etl.SourceProvenance provenance =
@@ -860,8 +879,8 @@ public final class TestMain {
 				"mid-print Z_OFFSET changes both kept, no conflict");
 		check(has(statements, print,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
-				Literal.of("p1404a").toString()),
-				"p####a gcode ids stay literal until minting is ruled");
+				Namespaces.THINGIES_NS + "gcode:p1404a"),
+				"variant gcode ids stage as thingies:gcode: IRIs (joinable)");
 		check(has(statements, print, Namespaces.RDFS_COMMENT,
 				Literal.of("print body\n", null, "text/org").toString()),
 				"body -> text/org comment");
@@ -873,6 +892,52 @@ public final class TestMain {
 				"undated anchor staged in thingies:");
 		check(!reportHas(report, "unmapped-field", "anchor", "tef:content-type"),
 				"synthetic content-type header is consumed, not reported");
+		// Registry tables (S36CR-42 phase 2b): route A print->gcode->part,
+		// route B print<-item->part, all joins through real IRIs.
+		String gcode = Namespaces.THINGIES_NS + "gcode:p1404a";
+		String item = Namespaces.WSITEM_NS + "123456";
+		check(has(statements, gcode, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "GcodeFile").toString()),
+				"slicing table rows mint work:GcodeFile staging entities");
+		check(has(statements, gcode,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
+				Namespaces.PARTS3D_PARTS_NS + "1404"),
+				"slicing row links gcode to its part (route A second hop)");
+		check(has(statements, gcode,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicerSettings"),
+				Namespaces.THINGIES_NS + "slicer:print:S0612"),
+				"SS column stages the slicer profile");
+		check(has(statements, print,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+				Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString()),
+				"print-table duration joins the heading print (link unwrapped)");
+		check(has(statements, item, Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintedItem").toString()),
+				"item table row types the WSITEM as work:PrintedItem");
+		check(has(statements, item,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.PROV_NS + "wasGeneratedBy"),
+				print),
+				"item prov:wasGeneratedBy print (route B first hop)");
+		check(has(statements, item,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
+				Namespaces.PARTS3D_PARTS_NS + "1404"),
+				"item links to its part (route B second hop)");
+		check(!reportHas(report, "table-row-skipped", "print", "2025-01-01T10:00-KM"),
+				"padded/link cells do not trigger row-skip reports");
+		// printer codes include digit suffixes (E3); when a print cell links
+		// through a mismatched anchor, the display text rescues the id
+		String e3 = Identifiers.printsIri("2025-03-03T08:15-E3");
+		check(has(statements, e3,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+				Literal.of("2:05", Namespaces.TOGETL_QUANTITY).toString()),
+				"E3 print codes parse and mismatched link targets fall back to display text");
+		check(reportHas(report, "reference-annotation", "print:print_1",
+						"[[#WSITEM-201318][2025-03-03T08:15-E3]]"),
+				"rescued id is flagged in the report for doc fixing");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:p2654e4a",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
+				Namespaces.PARTS3D_PARTS_NS + "2654"),
+				"multi-char gcode variants (p2654e4a) map like single-letter ones");
 	}
 	
 	private static void testGenericOrgDialect() throws Exception {

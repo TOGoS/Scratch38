@@ -24,6 +24,10 @@ entryType	subjectTemplate	type	note
 print	${printsIri}	work:PrintEvent
 note	${notesIri}	work:LogEntry
 anchor	${anchorIri}	work:Anchor
+slicing	${thingiesIri:gcode}	work:GcodeFile
+print_item	${fullUri}	work:PrintedItem
+printer	${fullUri}	work:Printer
+slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
@@ -54,3 +58,48 @@ field	*	TIME_TO_PRINT	work:printTime	quantity	*	asWritten=TIME_TO_PRINT
 field	*	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
 field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
 field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
+
+# Registry tables (S36CR-42 phase 2b, round 15): MappingOrgDialect turns
+# known-shape #+NAME tables into the synthetic entry types above; column
+# headers arrive slugified ("GCode"+"number" -> gcode_number). The id
+# column becomes the entry value and is not re-emitted as a header.
+# Route A print->part: print.gcodeRef -> gcode.slicedFromPart.
+# Route B print<-item: item.prov:wasGeneratedBy print, item.work:printedFromPart.
+
+#field slicing
+field	slicing	part_stl_number	work:slicedFromPart	partRef	*
+field	slicing	ss	work:slicerSettings	slicerRef	*
+field	slicing	ss_mat	work:materialName	plain	*
+field	slicing	mat	work:materialName	plain	*
+field	slicing	part_pos	work:bedPosition	plain	*
+field	slicing	x_y_scale	work:slicerXyScale	quantity	*
+field	slicing	x_y_comp	work:xyCompensation	quantity	*
+field	slicing	part_x_y_scale	work:partXyScale	quantity	*
+field	slicing	part_z_scale	work:partZScale	quantity	*
+field	slicing	part_cx	work:bedPositionX	quantity	*
+field	slicing	part_cy	work:bedPositionY	quantity	*
+field	slicing	min_layer_height	work:minLayerHeight	quantity	*
+
+#field print_item
+field	print_item	print_id	prov:wasGeneratedBy	refOrPlain	*
+field	print_item	stl_number	work:printedFromPart	partRef	*
+field	print_item	slice_id	work:gcodeRef	refOrPlain	*	asWritten=slice_id
+field	print_item	slice_scale	work:slicerXyScale	quantity	*
+field	print_item	slice_x_y_scale	work:slicerXyScale	quantity	*
+field	print_item	slice_z_scale	work:slicerZScale	quantity	*
+
+#field print (table rows reinforce the same prints: subjects)
+field	print	gcode_number	work:gcodeRef	refOrPlain	*
+field	print	print_duration	work:actualPrintDuration	quantity	*
+field	print	print_time	work:actualPrintDuration	quantity	*
+field	print	mat	work:materialName	plain	*
+field	print	col	work:colorCode	plain	*
+field	print	note	rdfs:comment	plain	*
+
+#field printer / slicer_config registries
+field	printer	printer_code	work:printerCode	plain	?
+field	printer	description	rdfs:comment	plain	?
+field	slicer_config	target_filament	work:targetMaterial	plain	?
+field	slicer_config	print_conf	work:slicerIncludes	slicerRef	*
+field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
+field	slicer_config	ptr_conf	work:slicerIncludes	slicerRef	*

@@ -542,7 +542,7 @@ short-description: print speed setting (config input)
 short-description: extrusion multiplier setting (config input)
 
 =attribute tag:nuke24.net,2026-11:work:gcodeRef
-short-description: the gcode file a print ran from (p1404a-style base+variant ids stay literal until the minting scheme is ruled)
+short-description: the gcode file a print ran from; p####x variant ids stage as thingies:gcode: entities (round 15)
 
 =attribute tag:nuke24.net,2026-11:work:relatedItem
 short-description: an item associated with this print/log entry that is not its main topic
@@ -573,3 +573,75 @@ short-description: expected/planned print duration as written (quantity)
 
 =attribute tag:nuke24.net,2026-11:work:gcodeNumber
 short-description: numeric portion of a gcode file id, as written
+
+# --- Registry-table joins (S36CR-42 phase 2b, round 15) --------------
+# 3DPrintingLog.org keeps machine-readable #+NAME tables whose rows become
+# synthetic entries: print_N (print -> gcode), slicing_N(_part) (gcode ->
+# part/profile), prunt_item_N/item_NNNNNN (item -> print/part), printer_N
+# and slicer_config_N registries.
+
+=type tag:nuke24.net,2026-11:work:GcodeFile
+short-description: a slicer output file (p####x), staged in thingies:gcode: until a minting scheme is ruled (round 15)
+
+=type tag:nuke24.net,2026-11:work:PrintedItem
+short-description: a physical Workspool item recorded as produced by a print (3DPrintingLog item tables); identity lives in the wsitem: space
+
+=type tag:nuke24.net,2026-11:work:Printer
+short-description: a physical printer machine; 3DPrintingLog printer_N tables key codes onto WSITEM items
+
+=type tag:nuke24.net,2026-11:work:SlicerConfig
+short-description: a slicer settings profile (S####), staged in thingies:slicer:print: (round 5 four-slot grammar)
+
+=attribute tag:nuke24.net,2026-11:work:slicedFromPart
+short-description: the part whose STL a gcode file was sliced from
+
+=attribute tag:nuke24.net,2026-11:work:printedFromPart
+short-description: the part whose STL a printed item was made from
+
+=attribute tag:nuke24.net,2026-11:work:slicerSettings
+short-description: slicer profile(s) a gcode was produced with
+
+=attribute tag:nuke24.net,2026-11:work:slicerIncludes
+short-description: a profile composed into this slicer config
+
+=attribute tag:nuke24.net,2026-11:work:targetMaterial
+short-description: filament material a slicer config targets, as written (substance without OID stays literal)
+
+=attribute tag:nuke24.net,2026-11:work:bedPosition
+short-description: build-plate position label of a part in a slice job, as written (pairing with the part needs reification - open question)
+
+=attribute tag:nuke24.net,2026-11:work:bedPositionX
+short-description: build-plate X center of a part, as written (cm)
+
+=attribute tag:nuke24.net,2026-11:work:bedPositionY
+short-description: build-plate Y center of a part, as written (cm)
+
+=attribute tag:nuke24.net,2026-11:work:slicerXyScale
+short-description: plate-level X/Y scale told to the slicer (config, not observation)
+
+=attribute tag:nuke24.net,2026-11:work:slicerZScale
+short-description: plate-level Z scale told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:partXyScale
+short-description: per-part X/Y scale told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:partZScale
+short-description: per-part Z scale told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:xyCompensation
+short-description: plate-level X/Y compensation told to the slicer
+
+=attribute tag:nuke24.net,2026-11:work:minLayerHeight
+short-description: minimum layer height used in a slice, as written
+
+=attribute tag:nuke24.net,2026-11:work:actualPrintDuration
+short-description: print duration read off the printer after the fact; time-of-reading unknown, so not a sosa:Observation yet (open question)
+
+=attribute tag:nuke24.net,2026-11:work:materialName
+short-description: material named as written (PLA etc.) where no substance OID exists
+
+=attribute tag:nuke24.net,2026-11:work:colorCode
+short-description: filament color code as written in a print table
+
+=attribute tag:nuke24.net,2026-11:work:printerCode
+short-description: two-letter printer code used in print slugs, registered per machine

@@ -126,6 +126,16 @@ public final class EntryRule {
 				return null;
 			}
 		}
+		if (result.contains("${thingiesIri:")) {
+			if (value.isEmpty()) {
+				return null;
+			}
+			int open = result.indexOf("${thingiesIri:") + "${thingiesIri:".length();
+			int close = result.indexOf('}', open);
+			String kind = result.substring(open, close);
+			result = result.replace("${thingiesIri:" + kind + "}",
+					Namespaces.THINGIES_NS + kind + ":" + Identifiers.encodeKey(value));
+		}
 		if (result.contains("${anchorIri}")) {
 			// Arbitrary org CUSTOM_ID anchors: staged in thingies:, pending
 			// placement decisions (S36CR-34 round 7 instance-staging rule).

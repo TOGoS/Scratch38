@@ -250,11 +250,21 @@ itself; parse org natively to TOGETLTSV.
   cells/planning/links/timestamps/checkboxes/directives -> togetl:org:),
   #+TOGETL-FILE-ID/SOURCE-DIALECT header scan, org-diagnostic report kind.
   Real 3DPrintingLog.org: 759 entries -> 260335 statements.
-- PHASE 2 NEXT: the 3DPrintingLog MAPPING dialect (drawers->prints: ids via
-  printsIri, Z_OFFSET-style keys as config-input predicates vs measured->
-  sosa:Observation, S#### -> thingies:slicer:*, p#### part refs -> wsitem:,
-  table-of-contents drawers). Source has 3 duplicate CUSTOM_IDs to fix
-  first: 2026-08-19T17:00-DB, 2026-08-24T17:01-DB, WSITEM-200844.
+- PHASE 2 DONE 2026-12-03: mapping dialect over drawers (print/note/anchor
+  classification, config predicates, 492 entities, 1576 statements).
+- PHASE 2b DONE 2026-12-03 (round 15): registry tables -> synthetic entries
+  (slicing/print/print_item/printer/slicer_config kinds); two routes to
+  parts joined (1215 + 927 print-part pairs, 624 corroborated by both);
+  print-slug regex fixed for digit machine codes (-E3 was silently
+  misclassified); unknown-printer-code + table-row-skipped +
+  reference-annotation report kinds. Real log now 26257 statements.
+- PHASE 2c TODO: the remaining table families: print_filament_*,
+  prunt_batch, wsbatch_*_item, item_0/item_2 (legacy Desc-shape),
+  p1467a_et_al_filament_usage, material/color/filament registries.
+- SOURCE FIXES pending (owner): duplicate CUSTOM_IDs now 2023-11-09T12:17-KM
+  and 2026-02-28T17:07-KM (the DB pair and WSITEM-200844 were fixed);
+  51 reference-annotation cells where [[#target]] disagrees with the
+  displayed print/item id; 3 table rows with header text in data position.
 - (done) Registered 3DPrintingLog in sources.tef.
 - TODO: register dialect individual Dialects.INDIVIDUALS 3dprintinglog->
   "3DPrintingLog" when the mapping table lands; decide whether out/ builds

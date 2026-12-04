@@ -45,6 +45,10 @@ public final class ImportReport {
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
+	/** Print slug carries a machine code absent from the printer registries. */
+	public static final String UNKNOWN_PRINTER_CODE = "unknown-printer-code";
+	/** Registry-table row whose id cell does not fit the kind's id shape. */
+	public static final String TABLE_ROW_SKIPPED = "table-row-skipped";
 	
 	// Kinds meaning a source *value* was malformed but parseable past, as
 	// opposed to a structural parse failure (which gives up on the document)

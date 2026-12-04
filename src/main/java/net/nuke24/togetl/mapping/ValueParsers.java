@@ -56,6 +56,7 @@ public final class ValueParsers {
 		PARSERS.put("quantity", new QuantityParser());
 		PARSERS.put("observation", new ObservationParser());
 		PARSERS.put("refOrPlain", new RefOrPlainParser());
+		PARSERS.put("slicerRef", new SlicerRefParser());
 		PARSERS.put("ignore", new IgnoreParser());
 		PARSERS.put("coat", new CoatParser());
 		PARSERS.put("operation", new OperationParser());
@@ -499,6 +500,24 @@ public final class ValueParsers {
 		}
 	}
 	
+	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
+	 *  (round 5 four-slot grammar; the print-settings slot is what these
+	 *  registry columns and GCODE drawer notes reference). */
+	private static final class SlicerRefParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
+				String token = value.trim();
+				if (token.matches("S\\d+")) {
+					context.emit(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + token));
+				} else {
+					context.report(ImportReport.UNPARSED_VALUE);
+					context.emit(Literal.of(token));
+				}
+			}
+		}
+	}
+	
 	/**
 	 * A value that is EITHER a resolvable reference (short name / absolute
 	 * IRI) OR prose (`result: WSITEM-100874` vs `result: taped the seam and
@@ -530,7 +549,7 @@ public final class ValueParsers {
 			return Literal.of(value);
 		}
 		// print-event slugs (2024-02-19T22:00-E3) resolve into prints:
-		if (fixed.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z]{2})?")) {
+		if (fixed.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z][A-Z0-9])?")) {
 			try {
 				return IRI.of(Identifiers.printsIri(fixed));
 			} catch (IllegalArgumentException notASlug) {
