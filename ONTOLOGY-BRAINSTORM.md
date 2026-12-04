@@ -987,3 +987,26 @@ Open questions for owner (ambiguities this model papers over):
    the docs split them?
 3. `2023-05-06-p1008a`-style dated slugs: mint foaf:isPrimaryTopicOf from
    the note to the trailing id's entity automatically?
+# Round 18 (2026-12-03): printer-instruction settings are print-only
+
+Owner answers to the round-17 questions:
+1. "Z_OFFSET on a part makes no sense... 'only emit RDF statements about
+   Z_OFFSET when it's on a print' is reasonable" - the dialect bakes in the
+   domain knowledge. The temperatures/offsets/speeds/glue/result/preparation/
+   planned-time rows moved from entryType * to entryType print ONLY.
+   Relational keys (GCODE_ID, ITEM_ID, FILAMENT_ID, SUBJECT_ID, PROJECT_ID,
+   PHOTO_REF, STL_ID, PRODUCT_REF) stay wildcards - meaningful on any
+   heading (verified: real log puts GCODE_ID on an item heading).
+   Suppressed keys fall through to unmapped-field report rows, which keeps
+   "never silently drop" intact: the two settings that lived on the
+   2025-01-26T00:578-E3 typo-anchor now report as doc-fix items instead of
+   emitting onto a staged anchor. Fix the typo -> reclassifies as print ->
+   statements come back.
+2. Compound CUSTOM_IDs (WSITEM-200745+200746, p1934a-et-al - minted by the
+   owner 2026-12-03 during CUSTOM_ID cleanup): the entry is its OWN thing,
+   separate from the components. thingies:anchor: staging stands; no
+   auto-primaryTopic fan-out.
+3. Dated slugs with embedded ids (2023-05-06-p1008a): do NOT read that much
+   into the id shape - aboutness links stay EXPLICIT via the TEF-borrowed
+   subject notion, org form :SUBJECT_ID: p1008a (already mapped, csvPartRef,
+   so p1008a resolves to the gcode entity).

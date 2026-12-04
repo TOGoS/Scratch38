@@ -268,6 +268,11 @@ itself; parse org natively to TOGETLTSV.
   batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
   S#### resolves in shortNameToUri; heading/table IRIs co-define.
   OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+- ROUND 18 DONE 2026-12-03: settings rows print-only (owner: Z_OFFSET on a
+  part makes no sense); relational keys stay wildcards; suppressed strays
+  surface as unmapped-field report rows (typo-anchor 2025-01-26T00:578-E3
+  now reports instead of staging settings onto an anchor). Compound ids =
+  their own thing (anchor stays); aboutness explicit via :SUBJECT_ID: only.
 - PHASE 2e TODO: material/color/filament registries (await substance
   decisions); 20241111_threads2_performance_testing; prunt_item dimension
   columns (owner: ignore now, may return; they report as unmapped-field).

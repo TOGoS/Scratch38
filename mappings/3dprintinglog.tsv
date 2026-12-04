@@ -1,9 +1,14 @@
 # 3DPrintingLog dialect for ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
 # (S36CR-42 phase 2) - the first ORG mapping dialect.
 #
-# Drawer settings are shared by print and note headings (owner convention:
-# entries named for whatever the main topic is), so setting rows are
-# entryType * wildcards. PHOTO_REf / Z_OFFSEt are real case-typos in the
+# Round 18 (owner): "Z_OFFSET on a part makes no sense" - the
+# PRINTER-INSTRUCTION settings (temps, offsets, speeds, glue, result,
+# preparation, planned time) are print-only rows, not wildcards. A stray
+# :Z_OFFSET: under an item/part/anchor heading then reports as
+# unmapped-field (the report is the doc-fix list; e.g. the
+# 2025-01-26T00:578-E3 typo-anchor loses its settings until fixed).
+# Relational keys (GCODE_ID, ITEM_ID, PHOTO_REF, SUBJECT_ID, ...) stay
+# entryType * wildcards: they are meaningful on any heading. PHOTO_REf / Z_OFFSEt are real case-typos in the
 # source; they map canonically with asWritten nudges.
 #
 # Classification comes from MappingOrgDialect: print-slug CUSTOM_IDs become
@@ -38,12 +43,12 @@ part	${fullUri}
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	?
-field	*	Z_OFFSET	work:zOffset	quantity	*
-field	*	NOZZLE_TEMP	work:nozzleTemp	quantity	*
-field	*	BED_TEMP	work:bedTemp	quantity	*
-field	*	XY_OFFSET	work:xyOffset	quantity	*
-field	*	PRINT_SPEED	work:printSpeed	quantity	*
-field	*	EXTRUSION_MULTIPLIER	work:extrusionMultiplier	quantity	*
+field	print	Z_OFFSET	work:zOffset	quantity	*
+field	print	NOZZLE_TEMP	work:nozzleTemp	quantity	*
+field	print	BED_TEMP	work:bedTemp	quantity	*
+field	print	XY_OFFSET	work:xyOffset	quantity	*
+field	print	PRINT_SPEED	work:printSpeed	quantity	*
+field	print	EXTRUSION_MULTIPLIER	work:extrusionMultiplier	quantity	*
 field	*	GCODE_ID	work:gcodeRef	refOrPlain	*
 field	*	ITEM_ID	work:relatedItem	csvPartRef	*
 field	*	ITEM_IDS	work:relatedItem	csvPartRef	*	asWritten=ITEM_IDS
@@ -51,17 +56,17 @@ field	*	FILAMENT_ID	work:filamentRef	csvPartRef	*
 field	*	BATCH_ID	work:batchRef	csvPartRef	*
 field	*	SUBJECT_ID	foaf:primaryTopic	csvPartRef	*
 field	*	PHOTO_REF	foaf:depiction	iri	*
-field	*	USING_GLUE	work:usedGlue	bool	*
-field	*	FEEDING_FROM_DRYER	work:fedFromDryer	bool	*
-field	*	RESULT	work:result	refOrPlain	*
-field	*	PREPARATION	work:preparation	plain	*
+field	print	USING_GLUE	work:usedGlue	bool	*
+field	print	FEEDING_FROM_DRYER	work:fedFromDryer	bool	*
+field	print	RESULT	work:result	refOrPlain	*
+field	print	PREPARATION	work:preparation	plain	*
 field	note	subject	foaf:primaryTopic	csvPartRef	*
 field	*	PHOTO_REf	foaf:depiction	iri	*	asWritten=PHOTO_REf
-field	*	Z_OFFSEt	work:zOffset	quantity	*	asWritten=Z_OFFSEt
+field	print	Z_OFFSEt	work:zOffset	quantity	*	asWritten=Z_OFFSEt
 field	*	PROJECT_ID	work:forProject	csvPartRef	*
-field	*	PRINT_TIME	work:printTime	quantity	*
-field	*	TIME_TO_PRINT	work:printTime	quantity	*	asWritten=TIME_TO_PRINT
-field	*	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
+field	print	PRINT_TIME	work:printTime	quantity	*
+field	print	TIME_TO_PRINT	work:printTime	quantity	*	asWritten=TIME_TO_PRINT
+field	print	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
 field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
 field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
 

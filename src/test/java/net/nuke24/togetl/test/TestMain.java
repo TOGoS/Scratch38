@@ -821,6 +821,7 @@ public final class TestMain {
 				+ ":PROPERTIES:\n"
 				+ ":CUSTOM_ID: WSITEM-200718\n"
 				+ ":Z_OFFSET: 0.05mm\n"
+				+ ":GCODE_ID: p1404a\n"
 				+ ":END:\n"
 				+ "item prose\n"
 				+ "* Part heading\n"
@@ -925,10 +926,18 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
 				"undated anchor staged in thingies:");
 		// Round 17: entity-shaped CUSTOM_IDs stop being anchors.
-		check(has(statements, Namespaces.WSITEM_NS + "200718",
+		// Round 18 (owner): printer-instruction settings are PRINT-ONLY.
+		// On an item heading they suppress to unmapped-field report rows...
+		check(!has(statements, Namespaces.WSITEM_NS + "200718",
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
-				Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString()),
-				"WSITEM heading: drawer attaches to the item itself");
+				Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString())
+				&& reportHas(report, "unmapped-field", "item", "Z_OFFSET"),
+				"Z_OFFSET on an item heading reports instead of emitting");
+		// ...but relational keys stay wildcard: item -> gcode is meaningful.
+		check(has(statements, Namespaces.WSITEM_NS + "200718",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
+				Namespaces.THINGIES_NS + "gcode:p1404a"),
+				"GCODE_ID stays meaningful on non-print headings");
 		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "1150", Namespaces.RDFS_COMMENT,
 				Literal.of("part prose\n", null, "text/org").toString()),
 				"p#### heading: body lands on the part entity (cross-doc join)");
