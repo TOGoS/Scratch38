@@ -258,9 +258,15 @@ itself; parse org natively to TOGETLTSV.
   print-slug regex fixed for digit machine codes (-E3 was silently
   misclassified); unknown-printer-code + table-row-skipped +
   reference-annotation report kinds. Real log now 26257 statements.
-- PHASE 2c TODO: the remaining table families: print_filament_*,
-  prunt_batch, wsbatch_*_item, item_0/item_2 (legacy Desc-shape),
-  p1467a_et_al_filament_usage, material/color/filament registries.
+- PHASE 2c DONE 2026-12-03 (round 16): durations -> sosa:Observation
+  (result=quantity, no resultTime); item_0 + wsbatch_*_item -> print_item;
+  print_filament_* / prunt_batch / *_filament_usage mapped; togetl:
+  hourDateTime for T14-precision log times; orphaned-observation main-link
+  bug fixed across ALL dialects (736 Projects nodes were disconnected).
+  Real log: 37438 statements, 111 report rows.
+- PHASE 2d TODO: material/color/filament registries (await substance
+  decisions); 20241111_threads2_performance_testing; prunt_item dimension
+  columns (owner: ignore now, may return; they report as unmapped-field).
 - SOURCE FIXES pending (owner): duplicate CUSTOM_IDs now 2023-11-09T12:17-KM
   and 2026-02-28T17:07-KM (the DB pair and WSITEM-200844 were fixed);
   51 reference-annotation cells where [[#target]] disagrees with the

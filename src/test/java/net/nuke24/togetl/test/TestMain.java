@@ -835,7 +835,18 @@ public final class TestMain {
 				+ "| WSITEM | STL    | Print                 |\n"
 				+ "| number | number | ID                    |\n"
 				+ "|--------+--------+-----------------------|\n"
-				+ "| 123456 | p1404  | 2025-01-01T10:00-KM   |\n";
+				+ "| 123456 | p1404  | 2025-01-01T10:00-KM   |\n"
+				+ "\n"
+				+ "#+NAME: item_0\n"
+				+ "| Desc           | STL   | GCode  | Material  | Print started    | PD | Item # |\n"
+				+ "|----------------+-------+--------+-----------+------------------+----+--------|\n"
+				+ "| Caliper holder | p1003 | p1003a | Green PLA | 2023-05-08T14    |    | 200501 |\n"
+				+ "\n"
+				+ "#+NAME: p1404a_et_al_filament_usage\n"
+				+ "| GCode  | Config | Filament | Filament | Cost  |\n"
+				+ "| number |        |   length |   volume | (USD) |\n"
+				+ "|--------+--------+----------+----------+-------|\n"
+				+ "| p1404a | S0612  |    12077 |      290 |  7.59 |\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
 		net.nuke24.togetl.etl.SourceProvenance provenance =
@@ -907,10 +918,15 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicerSettings"),
 				Namespaces.THINGIES_NS + "slicer:print:S0612"),
 				"SS column stages the slicer profile");
+		String durObs = Identifiers.observationIri(
+				print, Namespaces.WORK_NS + "actualPrintDuration", "", "3:22");
 		check(has(statements, print,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
-				Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString()),
-				"print-table duration joins the heading print (link unwrapped)");
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+						durObs)
+				&& has(statements, durObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+						Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString())
+				&& has(statements, durObs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, print),
+				"table duration is a sosa:Observation of the heading print (round 16)");
 		check(has(statements, item, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintedItem").toString()),
 				"item table row types the WSITEM as work:PrintedItem");
@@ -927,10 +943,27 @@ public final class TestMain {
 		// printer codes include digit suffixes (E3); when a print cell links
 		// through a mismatched anchor, the display text rescues the id
 		String e3 = Identifiers.printsIri("2025-03-03T08:15-E3");
+		String e3Obs = Identifiers.observationIri(
+				e3, Namespaces.WORK_NS + "actualPrintDuration", "", "2:05");
 		check(has(statements, e3,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
-				Literal.of("2:05", Namespaces.TOGETL_QUANTITY).toString()),
+				e3Obs),
 				"E3 print codes parse and mismatched link targets fall back to display text");
+		String legacy = Namespaces.WSITEM_NS + "200501";
+		check(has(statements, legacy,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
+						Namespaces.PARTS3D_PARTS_NS + "1003")
+				&& has(statements, legacy, Namespaces.RDFS_COMMENT,
+						Literal.of("Caliper holder").toString()),
+				"legacy item_0 survives: part -> item derivable despite quirks");
+		check(has(statements, legacy,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printStarted"),
+						Literal.of("2023-05-08T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
+				"hour-precision Print started keeps its own datatype (round 16)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:p1404a",
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "costUsd"),
+						Literal.of("7.59", Namespaces.TOGETL_QUANTITY).toString()),
+				"filament_usage tables attach cost to the gcode entity");
 		check(reportHas(report, "reference-annotation", "print:print_1",
 						"[[#WSITEM-201318][2025-03-03T08:15-E3]]"),
 				"rescued id is flagged in the report for doc fixing");
@@ -1715,8 +1748,8 @@ public final class TestMain {
 				"shipped-to synonym folds into work:shipTo");
 		check(has(statements, order,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "received"),
-				Literal.of("2023-07-05T18", Namespaces.XSD_DATE_TIME).toString()),
-				"hedge trimmed: 18ish -> T18 typed + asWritten");
+				Literal.of("2023-07-05T18", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
+				"hedge trimmed: 18ish -> T18 at its own precision (was lying xsd:dateTime)");
 		check(has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
 				Namespaces.WSITEM_NS + "200909"),
 				"suborder-of dual-emits isPartOf");
@@ -1777,6 +1810,9 @@ public final class TestMain {
 		// status/2024-10-05 -> dated observation
 		String obs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
 				"2024-10-05", "done");
+		check(has(statements, proj,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"), obs),
+				"subject links to its dated observation (no orphan nodes)");
 		check(has(statements, obs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2024-10-05", Namespaces.XSD_DATE).toString()),
 				"status/DATE mints observation with resultTime");

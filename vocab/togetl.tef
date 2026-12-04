@@ -103,3 +103,6 @@ short-description: reserved sink predicate for ignore-parser rows; never actuall
 
 =datatype tag:nuke24.net,2026-11:togetl:quarter
 short-description: a year-quarter date ("2024Q2"), normalized form yyyyQn; xsd lacks this precision
+
+=datatype tag:nuke24.net,2026-11:togetl:hourDateTime
+short-description: a date-time known only to whole hours ("2023-05-08T14"), normalized form yyyy-MM-ddTHH; xsd:dateTime would fabricate minute precision

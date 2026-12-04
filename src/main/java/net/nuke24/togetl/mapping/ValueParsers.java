@@ -57,6 +57,7 @@ public final class ValueParsers {
 		PARSERS.put("observation", new ObservationParser());
 		PARSERS.put("refOrPlain", new RefOrPlainParser());
 		PARSERS.put("slicerRef", new SlicerRefParser());
+		PARSERS.put("bareItemRef", new BareItemRefParser());
 		PARSERS.put("ignore", new IgnoreParser());
 		PARSERS.put("coat", new CoatParser());
 		PARSERS.put("operation", new OperationParser());
@@ -525,6 +526,22 @@ public final class ValueParsers {
 	 * plain literal with NO defect report, since prose is a legitimate form
 	 * (owner: result is "the output", either shape).
 	 */
+	/** Bare Workspool numbers (spool ids, batch item numbers in tables) ->
+	 *  wsitem: IRIs; anything else falls back to refOrPlain behavior. */
+	private static final class BareItemRefParser implements ValueParser {
+		@Override
+		public void parse(ValueParserContext context) throws IOException {
+			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
+				String token = value.trim();
+				if (token.matches("\\d{4,8}")) {
+					context.emit(IRI.of(Namespaces.WSITEM_NS + token));
+				} else {
+					context.emit(resolveRefOrPlain(context, token));
+				}
+			}
+		}
+	}
+	
 	private static final class RefOrPlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -590,6 +607,10 @@ public final class ValueParsers {
 			String subject = context.getSubject().toString();
 			String obs = Identifiers.observationIri(subject, property, qualifier, value);
 			IRI obsIri = IRI.of(obs);
+			// The entry subject OBSERVES this node - without emitting the
+			// main predicate link the whole observation cluster floats
+			// unconnected (round 16: Projects had 736 orphaned nodes).
+			context.emit(obsIri);
 			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
 			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
 			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
@@ -660,6 +681,10 @@ public final class ValueParsers {
 			}
 			if (value.matches("\\d{4}") && Integer.parseInt(value) >= 1) {
 				context.emit(Literal.of(value, Namespaces.XSD_GYEAR));
+			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}")
+					&& Identifiers.isIsoTypedValueValid(value.substring(0, 10) + "T00:00")) {
+				// hour-precision log entries (legacy item_0 "Print started")
+				context.emit(Literal.of(value, Namespaces.TOGETL_HOUR_DATE_TIME));
 			} else if (Identifiers.isIsoTypedValueValid(value)) {
 				IRI datatype = value.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME
 						: value.length() == 7 ? Namespaces.XSD_GYEAR_MONTH

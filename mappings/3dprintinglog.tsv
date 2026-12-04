@@ -26,6 +26,8 @@ note	${notesIri}	work:LogEntry
 anchor	${anchorIri}	work:Anchor
 slicing	${thingiesIri:gcode}	work:GcodeFile
 print_item	${fullUri}	work:PrintedItem
+print_filament	${printsIri}	work:PrintEvent
+print_batch	${fullUri}	work:ItemBatch
 printer	${fullUri}	work:Printer
 slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig
 
@@ -90,8 +92,11 @@ field	print_item	slice_z_scale	work:slicerZScale	quantity	*
 
 #field print (table rows reinforce the same prints: subjects)
 field	print	gcode_number	work:gcodeRef	refOrPlain	*
-field	print	print_duration	work:actualPrintDuration	quantity	*
-field	print	print_time	work:actualPrintDuration	quantity	*
+# duration is MEASURED: printer clock minus owner's warm-up estimate, so it
+# is a sosa:Observation of the print (round 16); no resultTime (the reading
+# moment is not recorded).
+field	print	print_duration	work:actualPrintDuration	observation	*	result=quantity
+field	print	print_time	work:actualPrintDuration	observation	*	result=quantity
 field	print	mat	work:materialName	plain	*
 field	print	col	work:colorCode	plain	*
 field	print	note	rdfs:comment	plain	*
@@ -103,3 +108,20 @@ field	slicer_config	target_filament	work:targetMaterial	plain	?
 field	slicer_config	print_conf	work:slicerIncludes	slicerRef	*
 field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
 field	slicer_config	ptr_conf	work:slicerIncludes	slicerRef	*
+
+#field legacy/older tables (round 16)
+field	print_item	desc	rdfs:comment	plain	*
+field	print_item	stl	work:printedFromPart	partRef	*	asWritten=stl
+field	print_item	gcode	work:gcodeRef	refOrPlain	*	asWritten=gcode
+field	print_item	material	work:materialName	plain	*
+field	print_item	print_started	work:printStarted	timestamp	*
+field	print_item	pd	work:actualPrintDuration	observation	*	result=quantity
+field	print_filament	filament_id	work:filamentRef	bareItemRef	*
+field	print_filament	filament_id?	work:filamentRef	bareItemRef	*	asWritten=filament_id?
+field	print_batch	print_id	prov:wasGeneratedBy	refOrPlain	*
+field	print_batch	stl_number	work:printedFromPart	partRef	*
+field	print_batch	item_count	work:itemCount	quantity	?
+field	slicing	config	work:slicerSettings	slicerRef	*
+field	slicing	filament_length	work:filamentLength	quantity	*
+field	slicing	filament_volume	work:filamentVolume	quantity	*
+field	slicing	cost	work:costUsd	quantity	*

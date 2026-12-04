@@ -909,3 +909,40 @@ lost when both hang flat on the gcode - open question); actualPrintDuration
 as read-off values (time-of-reading unknown, not SOSA yet); filament/
 print_filament/wsbatch_*_item and material/color registries; slicer_config
 composition columns (Print conf etc.) partially mapped.
+
+# Round 16 (2026-12-03): duration is measured; older tables in; orphan fix
+
+Owner rulings: "Actual print duration can be considered a measurement.
+Measured by the printer itself and then me subtracting however much time I
+estimate that it took to warm up." The usable older tables: item_0 "just
+barely" (part -> item derivable, quirks = never normalized), prunt_item_1
+("item_1") fine for print/part/item mapping, imprecisely measured dimension
+columns ignorable for now (owner may want them someday - kept as
+unmapped-field report rows, not silently dropped).
+
+Landed:
+- work:actualPrintDuration rows use the observation parser (result=quantity):
+  print/item ->work:actualPrintDuration-> togetl:observations:<hash>,
+  sosa:hasFeatureOfInterest backlink, quantity result; NO resultTime (the
+  reading moment is unrecorded; the value is also owner-corrected for warmup
+  - the procedure nuance stays in this file until the owner rules otherwise).
+  1549 such observations on the real log.
+- Legacy/older table families: item_0 + wsbatch_*_item -> print_item kind
+  (Item# id column; Desc->comment, stl/gcode/material/print_started/PD rows);
+  print_filament_N -> print-subject rows (bare spool numbers -> wsitem: via
+  new bareItemRef parser); prunt_batch_N -> print_batch kind
+  (wsbatch: < -prov:wasGeneratedBy- print, work:itemCount);
+  *_filament_usage -> slicing rows (config/filamentLength/filamentVolume/
+  costUsd on the gcode entity). Real log: 26257 -> 37438 statements.
+- togetl:hourDateTime (like togetl:quarter): xsd cannot express
+  "2023-05-08T14" honestly - zero-padding to dateTime fabricates minute
+  precision. Also fixes a latent lie: Orders `received: <date>T18ish` was
+  being typed xsd:dateTime; now hourDateTime with the hedge asWritten.
+- CRITICAL BUG FOUND (was about to ship in 2b): ObservationParser never
+  emitted the main subject->predicate->observation arc; all 736 Projects
+  status observations (and every plants/orders one) floated as orphan
+  islands. Fixed; anchored by a test ("subject links to its dated
+  observation"); the table-join work is what surfaced it.
+
+Still deferred: material/color/filament registries (substance OIDs?),
+20241111_threads2_performance_testing, placement reification.

@@ -210,6 +210,8 @@ public final class MappingOrgDialect implements OrgDialect {
 					// bare WSITEM numbers in these tables; the full form is the
 					// shortNameToUri key (owner doc convention, round 15).
 					id = "WSITEM-" + id;
+				} else if ("print_batch".equals(kind)) {
+					id = "WSBATCH-" + id;
 				}
 
 				List<TEFHeader> entryHeaders = new ArrayList<TEFHeader>();
@@ -326,7 +328,11 @@ public final class MappingOrgDialect implements OrgDialect {
 			return "print";
 		}
 		if (name.matches("(prunt|print)_item_\\d+")
-				|| name.matches("item_\\d{6}(_et_al)?")) {
+				|| name.matches("item_\\d{6}(_et_al)?")
+				|| name.matches("item_0")
+				|| name.matches("wsbatch_\\d+_item")) {
+			// includes the legacy item_0: quirky (Desc prose, Item# column),
+			// but part -> item derivations survive it (owner, round 16)
 			return "print_item";
 		}
 		if (name.matches("printer_\\d+")) {
@@ -334,6 +340,15 @@ public final class MappingOrgDialect implements OrgDialect {
 		}
 		if (name.matches("slicer_config_\\d+")) {
 			return "slicer_config";
+		}
+		if (name.matches("print_filament(_\\d+)?")) {
+			return "print_filament";
+		}
+		if (name.matches("(prunt|print)_batch(_\\d+)?")) {
+			return "print_batch";
+		}
+		if (name.endsWith("_filament_usage")) {
+			return "slicing"; // usage rows are facts about the gcode
 		}
 		return null;
 	}
@@ -346,7 +361,11 @@ public final class MappingOrgDialect implements OrgDialect {
 		} else if ("print".equals(kind)) {
 			preferred = new String[] {"print_id"};
 		} else if ("print_item".equals(kind)) {
-			preferred = new String[] {"wsitem_number"};
+			preferred = new String[] {"wsitem_number", "item"}; // Item# in item_0
+		} else if ("print_filament".equals(kind)) {
+			preferred = new String[] {"print_id"};
+		} else if ("print_batch".equals(kind)) {
+			preferred = new String[] {"wsbatch_number"};
 		} else if ("printer".equals(kind)) {
 			preferred = new String[] {"item_id"};
 		} else if ("slicer_config".equals(kind)) {
@@ -375,6 +394,12 @@ public final class MappingOrgDialect implements OrgDialect {
 		}
 		if ("print_item".equals(kind)) {
 			return Pattern.compile("^\\d{4,7}$");
+		}
+		if ("print_batch".equals(kind)) {
+			return Pattern.compile("^\\d{4,7}$");
+		}
+		if ("print_filament".equals(kind)) {
+			return PRINT_SLUG;
 		}
 		if ("printer".equals(kind)) {
 			return Pattern.compile("^WS[A-Z]+-\\d+$");

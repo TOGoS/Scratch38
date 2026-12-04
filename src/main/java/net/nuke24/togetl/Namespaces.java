@@ -113,6 +113,7 @@ public final class Namespaces {
 	// Quarter-precision date ("2024Q2") - xsd has no gYearQuarter; corpus
 	// (Plants.tef) records quarters explicitly.
 	public static final IRI TOGETL_QUARTER = togetl("quarter");
+	public static final IRI TOGETL_HOUR_DATE_TIME = togetl("hourDateTime");
 	public static final IRI TOGETL_DOCUMENT_LINK = togetl("document");
 	public static final IRI TOGETL_PARSE_ISSUE_LINK = togetl("parseIssue");
 	public static final IRI GENERAL_SHA256 = general("sha256");

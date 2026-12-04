@@ -635,13 +635,31 @@ short-description: plate-level X/Y compensation told to the slicer
 short-description: minimum layer height used in a slice, as written
 
 =attribute tag:nuke24.net,2026-11:work:actualPrintDuration
-short-description: print duration read off the printer after the fact; time-of-reading unknown, so not a sosa:Observation yet (open question)
+short-description: measured print duration - printer clock minus the owner's warm-up estimate (round 16); used as sosa:observedProperty, resultTime not recorded
 
 =attribute tag:nuke24.net,2026-11:work:materialName
 short-description: material named as written (PLA etc.) where no substance OID exists
 
 =attribute tag:nuke24.net,2026-11:work:colorCode
 short-description: filament color code as written in a print table
+
+=type tag:nuke24.net,2026-11:work:ItemBatch
+short-description: a batch of identical printed items with its own WSBATCH number
+
+=attribute tag:nuke24.net,2026-11:work:itemCount
+short-description: number of items produced in a batch (as written)
+
+=attribute tag:nuke24.net,2026-11:work:filamentLength
+short-description: filament length consumed, as written (tables carry cm)
+
+=attribute tag:nuke24.net,2026-11:work:filamentVolume
+short-description: filament volume consumed, as written (tables carry cm3)
+
+=attribute tag:nuke24.net,2026-11:work:costUsd
+short-description: filament cost in USD, as written
+
+=attribute tag:nuke24.net,2026-11:work:printStarted
+short-description: print start time as written in the legacy item_0 table (partial dates kept at their own xsd precision)
 
 =attribute tag:nuke24.net,2026-11:work:printerCode
 short-description: two-letter printer code used in print slugs, registered per machine
