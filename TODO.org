@@ -273,6 +273,15 @@ itself; parse org natively to TOGETLTSV.
   surface as unmapped-field report rows (typo-anchor 2025-01-26T00:578-E3
   now reports instead of staging settings onto an anchor). Compound ids =
   their own thing (anchor stays); aboutness explicit via :SUBJECT_ID: only.
+- REPORT UX (owner confession 2026-12-03: never reads the report file;
+  agents should treat surfacing it as part of the job). Future D8-era UI:
+  yellow warning markers next to an import display in the browser, click
+  -> the fix list for that spot. NOT NOW - backlog only.
+- FIX TOOLING direction (owner): once conventions settle, build tooling to
+  semi-automatically fix SOURCE DOCS from report rows (duplicate CUSTOM_IDs,
+  link-target mismatches, 00:578-style typos) rather than baking more
+  repair-smarts into the parser. Parser stays honest+strict; docs get
+  scrubbed out-of-band.
 - PHASE 2e TODO: material/color/filament registries (await substance
   decisions); 20241111_threads2_performance_testing; prunt_item dimension
   columns (owner: ignore now, may return; they report as unmapped-field).
