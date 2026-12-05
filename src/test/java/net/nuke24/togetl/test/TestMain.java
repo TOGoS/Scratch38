@@ -1042,12 +1042,13 @@ public final class TestMain {
 				+ "urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\tdata:,Hello,%20world!\n"
 				+ "urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\t: bz:fileLength @ 13\n"
 				+ "hello%20world.txt\tdata:,Hello,%20world!\t: bz:fileLength @ 13 : dc:modified @ 1646098188\n"
-				+ "broken/metadata.png\turn:bitprint:X.Y\t: dangling @\n";
+				+ "broken/metadata.png\turn:bitprint:X.Y\t: dangling @\n"
+				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n";
 		net.nuke24.togetl.manifest.ManifestDocument doc =
 				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(
 						text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		java.util.List<net.nuke24.togetl.manifest.ManifestEntry> entries = doc.getEntries();
-		check(entries.size() == 5, "blank/comment lines skipped, all data lines kept: " + entries.size());
+		check(entries.size() == 6, "blank/comment lines skipped, all data lines kept: " + entries.size());
 		net.nuke24.togetl.manifest.ManifestEntry first = entries.get(0);
 		assertEquals("foo/bar/helloworld.txt", first.getPath(), "path token");
 		check(first.getContentUri() != null && first.getContentUri().startsWith("urn:bitprint:SQ5"),
@@ -1065,6 +1066,10 @@ public final class TestMain {
 		assertEquals("hello%20world.txt", entries.get(3).getRawPath(), "raw path preserved");
 		check(entries.get(3).getMetadata().size() == 2, "two colon-separated metadata pairs");
 		check(!doc.getDiagnostics().isEmpty(), "dangling metadata value diagnosed, not guessed");
+		net.nuke24.togetl.manifest.ManifestEntry abs = entries.get(5);
+		check("file://couch/root/abs/p1.png".equals(abs.getLocationUri())
+				&& abs.getContentUri() != null && abs.getContentUri().startsWith("urn:bitprint:QQQQ"),
+				"absolute URI column names the entry, hash URN stays the blob identity");
 		check(net.nuke24.togetl.manifest.ManifestReader.looksLikeManifest(
 				text.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
 				"#format signature sniffed");
@@ -1079,7 +1084,8 @@ public final class TestMain {
 				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"
 				+ "alemencase/back-panel/p1485.png\turn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A\t: dc:modified @ 1721143409000 : bz:fileLength @ 5651\n"
 				+ "togridpile/p1840-v2.23.6-v3.png\turn:bitprint:AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNN\t: bz:fileLength @ 123\n"
-				+ "misc/oneandaquarter-v3-fn32-render.png\turn:bitprint:ZZZZYYYYXXXXWWWWVVVVUUUUTTTTSSSSRRRRQQQQPPPOOOONNNN\t\n";
+				+ "misc/oneandaquarter-v3-fn32-render.png\turn:bitprint:ZZZZYYYYXXXXWWWWVVVVUUUUTTTTSSSSRRRRQQQQPPPOOOONNNN\t\n"
+				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n";
 		byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		net.nuke24.togetl.manifest.ManifestDocument doc =
 				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(bytes));
@@ -1099,22 +1105,29 @@ public final class TestMain {
 						generic.add(statement);
 					}
 				}, genericReport);
+		// Round 20 identity rules: blobs get only derivable claims, and
+		// relative paths grant no entry identity (warn + drop, no invention).
 		String urn1 = "urn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A";
 		check(has(generic, urn1, Namespaces.RDF_TYPE, Namespaces.manifest("Content").toString()),
 				"generic manifest types content URIs");
-		check(has(generic, urn1, Namespaces.DCTERMS_MODIFIED,
-				Literal.of("1721143409000", Namespaces.XSD_INTEGER).toString()),
-				"dc:modified expands to dcterms (value kept as written)");
 		check(has(generic, urn1, Namespaces.BZ_FILE_LENGTH,
 				Literal.of("5651", Namespaces.XSD_INTEGER).toString()),
-				"bz:fileLength expands to the Bitzi namespace");
-		boolean anyPath = false;
-		for (Statement st : generic) {
-			if (st.getPredicate().equals(Namespaces.manifest("path"))) {
-				anyPath = true;
-			}
-		}
-		check(anyPath, "paths harvested (nothing silently dropped)");
+				"bz:fileLength is intrinsic to the blob, so it lands on the URN");
+		check(!has(generic, urn1, Namespaces.DCTERMS_MODIFIED,
+				Literal.of("1721143409000", Namespaces.XSD_INTEGER).toString()),
+				"dc:modified is about the file entry, NEVER the blob (round 20)");
+		check(!generic.toString().contains("alemencase/back-panel/p1485.png"),
+				"relative-path rows emit no entry claims (nothing half-attributed)");
+		check(reportHas(genericReport, "manifest-entry-unattributed", "generic-manifest", "relative-path"),
+				"relative-path rows warn instead of being invented an identity");
+		// an absolute file:// line DOES get entry-scoped claims
+		String fileEntry = "file://couch/root/abs/p1.png";
+		String absUrn = "urn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP";
+		check(has(generic, fileEntry, Namespaces.RDF_TYPE, Namespaces.manifest("Entry").toString())
+				&& has(generic, fileEntry, Namespaces.manifest("contentUri"), absUrn)
+				&& has(generic, fileEntry, Namespaces.DCTERMS_MODIFIED,
+						Literal.of("1700000000000", Namespaces.XSD_INTEGER).toString()),
+				"absolute file: URI names the entry; mtime lands on the entry");
 		
 		// parts-rendering scan: p####* files feed the existing parts mapping
 		final List<Statement> renderings = new ArrayList<Statement>();

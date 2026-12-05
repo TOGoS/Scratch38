@@ -17,7 +17,8 @@ public final class ManifestEntry {
 	private final int line;
 	private String rawPath; // percent-encoded as written; null when absent
 	private String path; // percent-decoded; null when absent
-	private String contentUri; // first URI token (urn:bitprint:..., data:, ...)
+	private String contentUri; // content-addressed URI (urn:bitprint:/urn:sha1:)
+	private String locationUri; // an absolute non-hash URI (file://..., http://...) naming the filesystem entry
 	private String inlineUri; // a data: URI, kept separate from identity
 	private final List<Meta> metadata = new ArrayList<Meta>();
 	
@@ -61,6 +62,14 @@ public final class ManifestEntry {
 	
 	public void setContentUri(String contentUri) {
 		this.contentUri = contentUri;
+	}
+	
+	public String getLocationUri() {
+		return locationUri;
+	}
+	
+	public void setLocationUri(String locationUri) {
+		this.locationUri = locationUri;
 	}
 	
 	public String getInlineUri() {

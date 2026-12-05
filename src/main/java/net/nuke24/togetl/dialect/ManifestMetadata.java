@@ -14,6 +14,22 @@ final class ManifestMetadata {
 	private ManifestMetadata() {
 	}
 	
+	/** What a metadata pair is really about. */
+	enum Target {
+		/** derivable from the blob itself (length of those bytes) */
+		BLOB,
+		/** an observation about the filesystem entry (mtime, inode) */
+		ENTRY
+	}
+	
+	static Target targetFor(String property) {
+		if ("bz:fileLength".equals(property)) {
+			// the content's byte count is intrinsic to the content
+			return Target.BLOB;
+		}
+		return Target.ENTRY;
+	}
+	
 	static IRI expandPredicate(String property) {
 		if ("dc:modified".equals(property)) {
 			return Namespaces.DCTERMS_MODIFIED;

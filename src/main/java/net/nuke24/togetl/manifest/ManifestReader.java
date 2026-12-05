@@ -10,6 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import net.nuke24.togetl.hash.BitprintScheme;
+import net.nuke24.togetl.hash.SHA1Scheme;
+
 /**
  * TSVFileManifestV1 reader (the line format described at
  * http://www.nuke24.net/docs/2024/TSVFileManifestV1.html).
@@ -58,18 +61,12 @@ public final class ManifestReader {
 				continue;
 			}
 			ManifestEntry entry = new ManifestEntry(i + 1);
-			int start;
 			if (P_URI_TOKEN.matcher(first).matches()) {
-				if (first.startsWith("data:")) {
-					entry.setInlineUri(first);
-				} else {
-					entry.setContentUri(first);
-				}
+				classifyUri(entry, first, i + 1, doc);
 			} else {
 				entry.setPath(first, decodePath(first, i + 1, doc));
 			}
-			start = 1;
-			for (int t = start; t < tokens.length; t++) {
+			for (int t = 1; t < tokens.length; t++) {
 				String token = tokens[t].trim();
 				if (token.isEmpty()) {
 					continue;
@@ -77,13 +74,7 @@ public final class ManifestReader {
 				if (token.startsWith(":")) {
 					entry.addMetadata(parseMetadata(token, i + 1, doc));
 				} else if (P_URI_TOKEN.matcher(token).matches()) {
-					if (token.startsWith("data:")) {
-						entry.setInlineUri(token);
-					} else if (entry.getContentUri() == null) {
-						entry.setContentUri(token);
-					} else {
-						doc.diagnose("L" + (i + 1) + ": extra URI token ignored: " + token);
-					}
+					classifyUri(entry, token, i + 1, doc);
 				} else {
 					doc.diagnose("L" + (i + 1) + ": unclassified token ignored: " + token);
 				}
@@ -92,6 +83,30 @@ public final class ManifestReader {
 			pending = entry;
 		}
 		return doc;
+	}
+	
+	/**
+	 * Routes a URI token by scheme, per the spec's naming rules (round 20):
+	 * hash URNs identify the blob; an absolute non-hash URI (file://, http://)
+	 * names the filesystem ENTRY; data: carries bytes inline.
+	 */
+	private static void classifyUri(ManifestEntry entry, String uri, int line, ManifestDocument doc) {
+		if (uri.startsWith("data:")) {
+			entry.setInlineUri(uri);
+		} else if (uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
+				|| uri.startsWith(SHA1Scheme.SHA1URNPREFIX)) {
+			if (entry.getContentUri() == null) {
+				entry.setContentUri(uri);
+			} else {
+				doc.diagnose("L" + line + ": extra content URI ignored: " + uri);
+			}
+		} else {
+			if (entry.getLocationUri() == null) {
+				entry.setLocationUri(uri);
+			} else {
+				doc.diagnose("L" + line + ": extra location URI ignored: " + uri);
+			}
+		}
 	}
 	
 	/**
