@@ -18,6 +18,8 @@ public final class Namespaces {
 	public static final String TOGETL_NS = "tag:nuke24.net,2026-11:togetl:";
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
 	public static final String ORG_NS = "tag:nuke24.net,2026-11:togetl:org:";
+	public static final String MANIFEST_NS = "tag:nuke24.net,2026-11:togetl:manifest:";
+	public static final String BITZI_NS = "http://bitzi.com/xmlns/2002/01/bz-core#";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
 	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
 	public static final String PARTS3D_NS = "tag:nuke24.net,2026-11:3dparts:";
@@ -63,6 +65,11 @@ public final class Namespaces {
 	// the rest by alias-prefix string; full catalog lives in vocab files).
 	public static final IRI DCTERMS_IDENTIFIER = IRI.of(DCTERMS_NS + "identifier");
 	public static final IRI DCTERMS_IS_PART_OF = IRI.of(DCTERMS_NS + "isPartOf");
+	// TSVFileManifestV1 conventional metadata names (S36CR-44), meanings per
+	// http://www.nuke24.net/docs/2024/TSVFileManifestV1.html
+	public static final IRI DCTERMS_MODIFIED = IRI.of(DCTERMS_NS + "modified");
+	public static final IRI BZ_FILE_LENGTH = IRI.of(BITZI_NS + "fileLength");
+	public static final IRI CCOUCH_FILE_NODE_ID = IRI.of(CC_NS + "fileNodeId");
 	// SOSA terms emitted by the observation machinery (declared in
 	// vocab/external.tef; constants here because the parser needs IRIs,
 	// unlike table rows which route through the alias table).
@@ -209,6 +216,7 @@ public final class Namespaces {
 		aliases.define("prints:", PRINTS_NS);
 		aliases.define("thingies:", THINGIES_NS);
 		aliases.define("jarsb:", JARSB_NS);
+		aliases.define("manifest:", MANIFEST_NS);
 		return aliases;
 	}
 	
@@ -234,5 +242,9 @@ public final class Namespaces {
 	
 	public static IRI org(String localName) {
 		return IRI.of(ORG_NS + localName);
+	}
+	
+	public static IRI manifest(String localName) {
+		return IRI.of(MANIFEST_NS + localName);
 	}
 }

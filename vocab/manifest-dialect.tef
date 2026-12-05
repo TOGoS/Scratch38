@@ -1,0 +1,33 @@
+#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
+
+=namespace tag:nuke24.net,2026-11:togetl:manifest:
+short-description: structural terms for parsed TSVFileManifestV1 documents (S36CR-44)
+
+The generic manifest dialect maps file-manifest lines (relative path,
+content URI, SchemaSchema metadata - see
+http://www.nuke24.net/docs/2024/TSVFileManifestV1.html) to these terms,
+mirroring how togetl:org: describes Org structure. The format itself is
+externally specified; these predicate names are ours. Metadata whose
+prefix the spec defines conventions for (dc:modified, bz:fileLength,
+ccouch:fileNodeId) expands to the borrowed vocabulary directly, not here.
+
+=type tag:nuke24.net,2026-11:togetl:manifest:Entry
+short-description: one manifest line (plus any metadata-only continuation lines)
+
+=type tag:nuke24.net,2026-11:togetl:manifest:Content
+short-description: the blob named by a manifest entry's content URI; metadata hangs off this node
+
+=attribute tag:nuke24.net,2026-11:togetl:manifest:path
+short-description: entry's relative path, percent-decoded (a M3U-style line has one)
+
+=attribute tag:nuke24.net,2026-11:togetl:manifest:pathAsWritten
+short-description: the path exactly as encoded in the file, kept whenever decoding changed it
+
+=attribute tag:nuke24.net,2026-11:togetl:manifest:contentUri
+short-description: the entry's content URI (typically urn:bitprint)
+
+=attribute tag:nuke24.net,2026-11:togetl:manifest:inlineUri
+short-description: a data: URI carrying the file's bytes inline (spec example form), kept separate from identity
+
+=attribute tag:nuke24.net,2026-11:togetl:manifest:metadata
+short-description: raw "property @ value" pair for metadata names with no registered expansion (lossless fallback)

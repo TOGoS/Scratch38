@@ -45,6 +45,10 @@ public final class ImportReport {
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
+	/** Malformed line in a TSVFileManifestV1 document (S36CR-44). */
+	public static final String MANIFEST_DIAGNOSTIC = "manifest-diagnostic";
+	/** Manifest metadata prefix with no vocabulary expansion registered. */
+	public static final String MANIFEST_METADATA_UNKNOWN = "manifest-metadata-unknown";
 	/** Print slug carries a machine code absent from the printer registries. */
 	public static final String UNKNOWN_PRINTER_CODE = "unknown-printer-code";
 	/** Registry-table row whose id cell does not fit the kind's id shape. */

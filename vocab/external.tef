@@ -165,6 +165,14 @@ short-description: a point or period of time associated with an event in the lif
 =attribute http://purl.org/dc/terms/created
 short-description: date of creation of the resource
 
+# --- ContentCouch / Bitzi file metadata (TSVFileManifestV1 conventions, S36CR-44)
+
+=attribute http://bitzi.com/xmlns/2002/01/bz-core#fileLength
+short-description: length of the content in bytes (manifest bz:fileLength)
+
+=attribute http://ns.nuke24.net/ContentCouch/fileNodeId
+short-description: filesystem-specific identifier of the node where the file is stored (manifest ccouch:fileNodeId)
+
 =attribute http://purl.org/dc/terms/modified
 short-description: date on which the resource was changed
 
