@@ -226,6 +226,25 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-44 - TSVFileManifestV1 ingestion & rendering joins
+
+DONE (branch openscad-rendering-manifest, 2026-12-05): manifest format
+reader (layered per owner: reusable format lib, not parts-specific),
+generic-manifest dialect (togetl:manifest: space, metadata expansions),
+parts-family adapter synthesizing =part entries so parts.tsv + fileRef
+produce the picture-files gateway URLs (488 edges byte-identical to the
+TEF-derived ones); Makefile imports OpenSCADRenderings.manifest with
+--dialect=parts.
+
+- LATER: dc:modified arrives in milliseconds from walk tools while the
+  spec says seconds; dcterms:modified currently keeps the raw integer
+  (round 19 - decide whether to type as unix-seconds vs epoch-millis
+  property when it matters downstream).
+- LATER: suffix-spelling collision (p1485.png vs p1485-front.png both
+  join part p1485 by design; reify the rendering-as-entity only if
+  per-rendering metadata ever needs a subject).
+- LATER: manifest -> data: URIs inline content (harvested, never
+  dereferenced); M3U single-column support is parse-only.
 ** TODO S36CR-42 - Org-native importer: input format -> RDF without the TEF detour
 
 Owner priority after TEF stopping points. 3DPrintingLog.org is 'porcelain'
