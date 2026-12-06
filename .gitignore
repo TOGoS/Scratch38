@@ -1,5 +1,6 @@
 *~
 /.available-ticket-ids.txt
+/.temp/
 /.worktrees/
 /fixtures/upstream/
 /lib/*.jar
