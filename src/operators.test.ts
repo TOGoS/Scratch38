@@ -1,4 +1,6 @@
 import {
+	assert,
+	assertAlmostEquals,
 	assertEquals,
 	assertRejects,
 	assertStrictEquals,
@@ -6,8 +8,16 @@ import {
 } from "@std/assert";
 import { instantiateOperation, runOperations } from "./operators.ts";
 import { parseOperationSpec } from "./operation-syntax.ts";
-import { makeObject3d } from "./object3d.ts";
-import { Triangle } from "./stl.ts";
+import {
+	boundsOfObject3d,
+	checkManifold,
+	isSdfObject3d,
+	makeObject3d,
+	makeObject3dFromPolygonLoops,
+	polyhedronLeaves,
+} from "./object3d.ts";
+import type { Triangle } from "./stl.ts";
+import { boxPrism } from "./testGeometry.ts";
 
 const TRIANGLES: Triangle[] = [
 	[[0, 0, 0], [1, 0, 0], [0, 1, 0]],
@@ -225,3 +235,162 @@ Deno.test("autofix must follow a format", async () => {
 		"takes stl, stl/bin, stl/text, obj, or obj/text, got no format",
 	);
 });
+
+Deno.test("to-sdf defers the distances of the object it wraps", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
+		.apply([object]);
+	assert(isSdfObject3d(sdf));
+	assertStrictEquals(sdf.from, object);
+	assertEquals(sdf.offset, 0);
+});
+
+Deno.test("to-sdf takes no modifiers", async () => {
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("to-sdf/lazy")),
+		Error,
+		"takes no modifiers",
+	);
+});
+
+Deno.test("expand and shrink need a positive distance", async () => {
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("expand")),
+		Error,
+		"expand needs a distance",
+	);
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("expand:0")),
+		Error,
+		"expand distance must be positive",
+	);
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("expand:not-a-number")),
+		Error,
+		"expand distance must be a number",
+	);
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("shrink:-1")),
+		Error,
+		"shrink distance must be positive",
+	);
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("expand/x:1")),
+		Error,
+		"takes no modifiers",
+	);
+});
+
+Deno.test("expand and shrink accept an object that is not an SDF", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	const expanded = await instantiateOperation(
+		parseOperationSpec("expand:0.5"),
+	)
+		.apply([object]);
+	const shrunk = await instantiateOperation(parseOperationSpec(
+		"shrink;distance=0.25",
+	)).apply([object]);
+	assert(isSdfObject3d(expanded[0]));
+	assert(isSdfObject3d(shrunk[0]));
+	assertEquals(expanded[0].offset, 0.5);
+	assertEquals(shrunk[0].offset, -0.25);
+});
+
+Deno.test("to-polyhedron needs the marching-cubes modifier and a resolution", () => {
+	assertThrows(
+		() => instantiateOperation(parseOperationSpec("to-polyhedron")),
+		Error,
+		"needs the marching-cubes modifier, got none",
+	);
+	assertThrows(
+		() =>
+			instantiateOperation(
+				parseOperationSpec("to-polyhedron/surface-nets"),
+			),
+		Error,
+		"needs the marching-cubes modifier, got surface-nets",
+	);
+	assertThrows(
+		() =>
+			instantiateOperation(
+				parseOperationSpec("to-polyhedron/marching-cubes"),
+			),
+		Error,
+		"to-polyhedron needs a resolution",
+	);
+	assertThrows(
+		() =>
+			instantiateOperation(
+				parseOperationSpec("to-polyhedron/marching-cubes:1"),
+			),
+		Error,
+		"resolution must be at least 2",
+	);
+	assertThrows(
+		() =>
+			instantiateOperation(
+				parseOperationSpec("to-polyhedron/marching-cubes:2.5"),
+			),
+		Error,
+		"resolution must be an integer",
+	);
+});
+
+Deno.test("to-polyhedron leaves polyhedron-based objects alone", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	const [result] = await instantiateOperation(
+		parseOperationSpec("to-polyhedron/marching-cubes:8"),
+	).apply([object]);
+	assertStrictEquals(result, object);
+});
+
+Deno.test("to-polyhedron of an unchanging SDF returns its source", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
+		.apply([object]);
+	const [result] = await instantiateOperation(
+		parseOperationSpec("to-polyhedron/marching-cubes:8"),
+	).apply([sdf]);
+	assertStrictEquals(result, object);
+});
+
+Deno.test("expand, then marching cubes, produces a manifold polyhedron", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	const stack = await runOperationsOnStack([
+		"to-sdf",
+		"expand:0.5",
+		"to-polyhedron/marching-cubes:8",
+	], [object]);
+	assertEquals(stack.length, 1);
+	const result = stack[0];
+	assert(!isSdfObject3d(result));
+	checkManifold(result);
+	const bounds = boundsOfObject3d(result);
+	assert(bounds !== undefined);
+	assertAlmostEquals(bounds.min[0], -0.5, 0.13);
+	assertAlmostEquals(bounds.max[0], 2.5, 0.13);
+});
+
+Deno.test("polyhedron operations ask for a conversion of an SDF", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	const sdf = await instantiateOperation(parseOperationSpec("to-sdf"))
+		.apply([object]);
+	assertThrows(
+		() => polyhedronLeaves(sdf[0]),
+		Error,
+		"to-polyhedron/marching-cubes first",
+	);
+});
+
+/** Applies parsed operations to a given stack; `runOperations` always starts empty. */
+async function runOperationsOnStack(
+	args: string[],
+	stack: readonly ReturnType<typeof makeObject3d>[],
+): Promise<ReturnType<typeof makeObject3d>[]> {
+	let current = stack;
+	for (const arg of args) {
+		current = await instantiateOperation(parseOperationSpec(arg))
+			.apply(current);
+	}
+	return [...current];
+}

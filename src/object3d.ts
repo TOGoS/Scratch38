@@ -53,7 +53,41 @@ export interface UnionObject3D {
 	readonly members: readonly Object3D[];
 }
 
-export type Object3D = Polyhedron3D | UnionObject3D;
+/** Signed distance from a point to a surface: negative inside, positive outside. */
+export type SignedDistance = (point: Vertex) => number;
+
+/**
+ * An object represented by a signed distance function.
+ *
+ * `from` is the object whose surface the distances describe, so bounds and exact distances can
+ * be recovered from it. When `distance` is absent, the conversion engine is to derive distances
+ * from `from` on demand; that is what `to-sdf` leaves behind. An operation that moves the surface
+ * without changing `from` (such as `expand`) stores a `distance` and records the movement in
+ * `offset`.
+ */
+export interface SdfObject3D {
+	readonly classRef: "tag:nuke24.net,2026-11:s38s39:SdfObject3D-v1";
+	readonly from: Object3D;
+	readonly distance?: SignedDistance;
+	/** How far the surface has been moved outward (positive) or inward (negative), for bounds. */
+	readonly offset: number;
+}
+
+export type Object3D = Polyhedron3D | UnionObject3D | SdfObject3D;
+
+export function isUnionObject3d(object: Object3D): object is UnionObject3D {
+	return object.classRef === "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1";
+}
+
+export function isSdfObject3d(object: Object3D): object is SdfObject3D {
+	return object.classRef === "tag:nuke24.net,2026-11:s38s39:SdfObject3D-v1";
+}
+
+/** An axis-aligned bounding box. */
+export interface Bounds {
+	readonly min: Vertex;
+	readonly max: Vertex;
+}
 
 function keyOf(v: Vertex): string {
 	return v.join(",");
@@ -223,7 +257,12 @@ export function makeObject3d(
 
 /** Every `Polyhedron3D` in an object, in order, however its unions are nested. */
 export function polyhedronLeaves(object: Object3D): Polyhedron3D[] {
-	return "members" in object
+	if (isSdfObject3d(object)) {
+		throw new Error(
+			"This operation needs polyhedrons, but the object is a signed distance function; convert it with to-polyhedron/marching-cubes first",
+		);
+	}
+	return isUnionObject3d(object)
 		? object.members.flatMap(polyhedronLeaves)
 		: [object];
 }
@@ -233,12 +272,18 @@ function mapLeaves(
 	object: Object3D,
 	replace: (leaf: Polyhedron3D) => Polyhedron3D,
 ): Object3D {
-	return "members" in object
-		? {
+	if (isUnionObject3d(object)) {
+		return {
 			classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
 			members: object.members.map((m) => mapLeaves(m, replace)),
-		}
-		: replace(object);
+		};
+	}
+	if (isSdfObject3d(object)) {
+		throw new Error(
+			"Cannot rewrite polyhedrons of a signed distance function; convert it with to-polyhedron/marching-cubes first",
+		);
+	}
+	return replace(object);
 }
 
 /** The endpoints of one polygon edge, in the edge's direction. */
@@ -280,6 +325,76 @@ export function loopOfPolyhedron(leaf: Polyhedron3D): Loop[] {
 /** The loops of every polyhedron in an object, one list per polyhedron. */
 export function loopsOfObject3d(object: Object3D): Loop[][] {
 	return polyhedronLeaves(object).map(loopOfPolyhedron);
+}
+
+/**
+ * The axis-aligned bounds of the vertexes that the object's polyhedrons use, or `undefined`
+ * if it has no vertexes. An SDF's bounds are those of the object it was derived from, moved
+ * outward or inward by its offset.
+ */
+export function boundsOfObject3d(object: Object3D): Bounds | undefined {
+	if (isSdfObject3d(object)) {
+		const bounds = boundsOfObject3d(object.from);
+		if (bounds === undefined) return undefined;
+		const { offset } = object;
+		return {
+			min: [
+				bounds.min[0] - offset,
+				bounds.min[1] - offset,
+				bounds.min[2] - offset,
+			],
+			max: [
+				bounds.max[0] + offset,
+				bounds.max[1] + offset,
+				bounds.max[2] + offset,
+			],
+		};
+	}
+	if (isUnionObject3d(object)) {
+		let result: Bounds | undefined;
+		for (const member of object.members) {
+			const bounds = boundsOfObject3d(member);
+			if (bounds === undefined) continue;
+			result = result === undefined ? bounds : {
+				min: [
+					Math.min(result.min[0], bounds.min[0]),
+					Math.min(result.min[1], bounds.min[1]),
+					Math.min(result.min[2], bounds.min[2]),
+				],
+				max: [
+					Math.max(result.max[0], bounds.max[0]),
+					Math.max(result.max[1], bounds.max[1]),
+					Math.max(result.max[2], bounds.max[2]),
+				],
+			};
+		}
+		return result;
+	}
+	
+	const { data } = object;
+	let min: [number, number, number] | undefined;
+	let max: [number, number, number] | undefined;
+	const include = (v: Vertex): void => {
+		if (min === undefined || max === undefined) {
+			min = [v[0], v[1], v[2]];
+			max = [v[0], v[1], v[2]];
+			return;
+		}
+		for (let i = 0; i < 3; i++) {
+			if (v[i] < min[i]) min[i] = v[i];
+			if (v[i] > max[i]) max[i] = v[i];
+		}
+	};
+	for (
+		const face of itemAt(data.polyhedrons, object.polyhedron, "polyhedron")
+	) {
+		for (const edge of itemAt(data.polygons, face.polygon, "polygon")) {
+			const [a, b] = itemAt(data.lines, edge.line, "line");
+			include(itemAt(data.vertexes, a, "vertex"));
+			include(itemAt(data.vertexes, b, "vertex"));
+		}
+	}
+	return min === undefined || max === undefined ? undefined : { min, max };
 }
 
 /**

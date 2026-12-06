@@ -486,6 +486,35 @@ Operations that need polyhedrons (`simplify`, `prune`, `validate`,
 `fix-polygons`, `store`, OBJ output) report an SDF and tell the user to convert
 it first, rather than silently sampling.
 
+#### Implementation notes
+
+- `SdfObject3D` lives in `object3d.ts` next to the other representations.  It
+  has `from` (the geometry), optional `distance`, and `offset` (for bounds).
+  `isSdfObject3d` and `isUnionObject3d` replace the `"members" in object`
+  discrimination that no longer narrowed the union.
+- `src/sdf.ts`: `sdfOf` resolves the deferred distances from `from`, caches
+  them, and returns `distance` when present.  `distanceToObject3d` takes the
+  minimum over a union (so overlapping members act as one solid), and computes
+  exact point-to-triangle distances for a polyhedron, with the sign taken from
+  the nearest triangle's outward normal.  `offsetSdfObject3d` wraps that
+  distance with a subtraction and accumulates `offset`.
+- The offset is the true (Minkowski) one: faces move out, convex edges and
+  corners gain round fillets, concave ones round inward.  A mitered (plane
+  offset) variant would be a separate operation.
+- `src/marchingCubes.ts` samples on a cubic grid padded by one cell, using Paul
+  Bourke's triangle table.  Vertexes are welded per grid edge with canonical
+  endpoint order, and triangle winding is fixed by comparing each normal with
+  the SDF gradient, so output follows this project's counter-clockwise
+  convention regardless of the table's original convention.
+- `polyhedronLeaves` now throws for an SDF, which makes every existing
+  polyhedron-based operation reject one with a message naming
+  `to-polyhedron/marching-cubes`.  `to-sdf` followed by `to-polyhedron` returns
+  the original object, since an untouched SDF still has exact geometry.
+- Tests: `src/sdf.test.ts` covers deferral, signs, offsets, bounds, and rounded
+  corners; `src/marchingCubes.test.ts` covers a sphere's radius, manifoldness,
+  signed volume, and empty bounds; `src/operators.test.ts` covers the new
+  operators' parameters and the expand-convert chain.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.
@@ -511,4 +540,10 @@ Keep this section at the end of the devlog until we have a more formal task list
   and decide if it's worth trying to come up with a unified language, lolidk.
 - Consider a shared, append-only list type so appending to a base does not need to copy the backing array.
 - Collections are deferred; see Punted.
+- Add numbers and strings to the stack (README's Internal Model anticipates this), so `expand` and
+  `shrink` can take their distance from the stack instead of an operator parameter.
+- Consider other `to-polyhedron` algorithms, e.g. surface nets or marching tetrahedra, as modifiers.
+  Marching cubes is cubey; the operation name keeps the algorithm visible for a reason.
+- `expand` is a true (Minkowski) offset, which rounds sharp corners.  A mitered offset that keeps
+  planar faces would be a separate operation, with its own clipping problems.
 - Figure out a better system for names that start with digits (for example `Object3D` versus `ThreeDObject`).

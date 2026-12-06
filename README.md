@@ -127,7 +127,7 @@ so `UnionObject3D` is the union-based representation of an `Object3D`.
 The types that play it are listed by the TypeScript type `Object3D`:
 
 ```
-type Object3D = Polyhedron3D | UnionObject3D;
+type Object3D = Polyhedron3D | UnionObject3D | SdfObject3D;
 ```
 
 - `Polyhedron3D`: a reference to one polyhedron within a `Polyhedron3DData`.
@@ -135,6 +135,10 @@ type Object3D = Polyhedron3D | UnionObject3D;
   A union of `Polyhedron3D`s is the way to represent several polyhedrons together.
   (Whether a given operation is possible for every member, given its representation, is a separate question.)
   Its member list is therefore an `Object3D[]`.
+- `SdfObject3D`: an object represented by a signed distance function: negative inside, positive outside.
+  It keeps the object it was derived from, so bounds and exact distances stay available without sampling.
+  `to-sdf` wraps any object this way and leaves the distance function to be derived on demand;
+  operations that move the surface store a distance function of their own.
 
 `Polyhedron3DData` holds the geometry that these refer to:
 - A list of vertexes, each of which is (x, y, z), where x, y, and z are numbers
@@ -186,6 +190,10 @@ Internally, this might lazily represent objects that have been transformed.
 e.g. there could be a `PrunedObject3D` type that simply wraps
 another `Object3D`.  The runtime would not need to calculate
 the pruning until specific data (like what's the actual coordinate of vertex #0) is actually needed.
+
+`SdfObject3D` is one such representation.  `to-sdf` records the source object and defers working out
+distances until an operation needs them.  `expand` and `shrink` then replace the distance function
+without changing the recorded geometry, so repeated offsets do not compound sampling error.
 
 ## Operators
 
@@ -306,6 +314,53 @@ Modifiers (required):
 - `convex` - every polygon is convex. Faces are triangulated, and neighbouring triangles
   are merged while the result stays convex. Convex faces are left alone.
 - `triangles` - every polygon is a triangle, suitable for STL export.
+
+Shape: `(input:Object3D -- output:Object3D)`
+
+### `to-sdf`
+
+Wraps an object in an `SdfObject3D`, without changing it.  If the object is already an SDF, it is
+left alone.  The distances start out unresolved: the conversion engine derives them from the object
+when an operation needs them.
+
+Operations that need polyhedrons (`simplify`, `prune`, `validate`, `fix-polygons`, `store`, and the
+OBJ writer) reject an SDF; convert it with `to-polyhedron` first.
+
+Shape: `(input:Object3D -- output:SdfObject3D)`
+
+### `expand`
+
+Parameters:
+- `distance` (default) - how far to move the surface outward. Must be positive.
+
+Adds `distance` to every point's signed distance, so the faces move outward and convex edges and
+corners gain round fillets.  Accepts any `Object3D`, converting it to an SDF as needed.  The distance
+is an operator parameter because the stack has no numbers yet.
+
+Shape: `(input:Object3D -- output:SdfObject3D)`
+
+### `shrink`
+
+Like `expand`, but subtracts the distance, so the surface moves inward.  Concave edges and corners
+round inward.
+
+Parameters:
+- `distance` (default) - how far to move the surface inward. Must be positive.
+
+Shape: `(input:Object3D -- output:SdfObject3D)`
+
+### `to-polyhedron`
+
+Modifiers (one required):
+- `marching-cubes` - sample the SDF on a cubic grid and connect the samples into triangles.
+
+Parameters:
+- `resolution` (default) - the number of cells along the longest axis of the object's bounds.
+  Must be an integer of at least 2. Sampling cost grows with its cube, and with the number of
+  triangles in the source geometry.
+
+An object that is not an SDF is left alone.  An SDF whose surface has not been moved is also left
+alone: the recorded geometry is still exact, so there is nothing to sample.
 
 Shape: `(input:Object3D -- output:Object3D)`
 
