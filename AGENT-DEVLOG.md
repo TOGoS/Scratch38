@@ -228,6 +228,264 @@ changed loops. The same command now finishes in about a second.
 `splitSharedLines` shares the `edgeKey` helper with the index. A regression test merges a strip of
 400 triangles, where each merge exposes the next pair as partners.
 
+## 2026-12-06 - SDF shapes, and the TScript44 brainstorm - S38S39 Pickle
+
+This entry opens the `subtrees/s0039/sdf-shapes` branch.  It starts with the
+TScript44 brainstorm that motivated the work, copied from
+`Scratch38-S0041/DEVLOG.org` (the section headed "A new language? (TScript44)"),
+then records the plan for this branch.  The brainstorm is kept here because the
+two projects are separate histories: S0041 holds the language discussion, but
+the first vertical slice lands in this project.
+
+### The TScript44 brainstorm (from S0041)
+
+The starting idea was basically this project's language, but with Tcl-style
+nestable curly braces so that operation names may contain spaces:
+
+```
+ns:some-op
+{ns:some-op-constructor arg1 arg2 and so on}
+```
+
+That is a lot of flexibility.  TScript34 programs could be encoded with the
+same syntax: replace lines with curly-brace-delimited tokens.
+Everything-is-at-some-point-a-string is a very easy escape hatch.  Want to
+stick a JSON value in there?  Call your operator `json-value:{"name":"Fred"}`
+and there you go.
+
+TScript34 namespaces the shit out of operations and encourages aliases to make
+programs less unreadable.  That is cumbersome for one-liners (as used by this
+project), but it is a good principle; if needed, define some implied preamble.
+
+Changes proposed for the new language:
+
+- Curly braces instead of lines.
+- Possibly more flexible operator-constructor call syntax.  TScript34 wants all
+  operands to be resource names, which makes pushing a literal string
+  cumbersome: the operator name is a URI and so is the data.  This project's
+  operation names can include `:` followed by free-form text.  Perhaps use
+  `::` as the delimiter so that `;`-separated options do not need to
+  percent-encode single colons, making URIs in options prettier.
+- If nestable curly-brace strings are the bet, that may open a more uniform
+  syntax for free-form values.  `{{literal string here}}` was floated as a
+  shorthand, since `{` is not a valid first character of a URI-like identifier.
+  The closing `}` could carry a datatype, separated by `^` (as in Turtle) or
+  `|` (as in TOGETLTSV) or whitespace (as in TScript34-encoded values).
+  Beginning with special characters is valuable real estate, so do not claim it
+  right away.
+
+#### Bouncer Pickle dialogue, round 1
+
+Bouncer's thesis: TOGoS has been smoking one pipe for 15 years -- "the unified
+value" = expression + content key.  TS34Encoded is its linear form, the active
+URI its tree form, TDAR its evaluator, TOGETL schma the node labels, TScript44
+the notation, stlmod one operator vocabulary, MapTranslator the proof that
+script == value.  The OpenSCAD prereq-list-vs-`use()`-tree fracture is the same
+bug in a different costume.
+
+Load-bearing decision proposed: tree is canonical, stack is surface.  Rebuttal
+noted from FORTH.txt: it rejected a *machine-shaped* Forth, not stack-as-
+notation -- "every system that worked here is stack-flavored" is empirically
+true.
+
+#### Round 2
+
+Conceded by Bouncer: text stays authoring form; one-way elaboration text ->
+graph; graph canonical FOR IDENTITY, not for bytes.  Lossy re-serialization
+fine; lossy elaboration not.  The forever-protocol did not die, it moved into
+the elaborator -- so the elaborator must be versioned and small ("ring's still
+a ring; just make it small").
+
+Identity formula agreed: key = content-key-of(elaborate(term, env)); the bare
+expression is the empty-env case.  Hard corollary for the "implicit preamble"
+idea: the preamble must itself be an explicit term (or a registered default
+whose identity ships with the implementation), because an ambient environment
+is invisible to the key and forgeable-by-alias-change otherwise.
+
+Agreed first vertical slice: retrofit stlmod -- add the ByteBlob + parse/format
+ops already specced in its AGENT-DEVLOG, delete `write`; visible win = pipelines
+pass unwritten artifacts, only the CLI touches disk.
+
+Also confirmed by a TScript34 skim: the symbolic/reference duality already
+exists there as `Op/` (constructors, parse-time) vs `Ops/` (run-time); `alias`
+mutates the global definitions dict at EXECUTION time (known wart; Directive
+namespace proposed 2024); P0023's test corpus already content-addresses
+concatenation (bitprint-URN operands round-trip through concat).
+
+#### Round 3
+
+Three implementable rules fell out, worth adopting as-is:
+
+1. NO BARE TERMS BELOW THE PARSER.  `elaborate(term, envKey, elabVersion)` has
+   no shorter overload; an elided preamble is sugar the parser expands into an
+   explicit `env:<key>` binding BEFORE anything is hashed.  envKey = content
+   key of a published preamble document.  A vocabulary move re-keys everything
+   -- caches break loudly instead of lying.
+2. VERSION OUTSIDE THE GRAPH: the elaborator version is a key derivation prefix
+   (`elab-1:bitprint:...`), not a term -- as a term, rewriters could
+   drop/reorder it and a bump would mutate meaning instead of re-keying.
+3. `;` IS THE ONLY LOAD-BEARING DELIMITER (it never collides with the URIs
+   script-rewriters like `cache-resources.php` swap, which are full of `:` and
+   `/`).  `:` migrates into `{{literal}}` braces; `/` becomes explicit modifier
+   edges in tree form.
+
+#### Rounds 4-5 and synthesis
+
+- SOURCE/IR boundary at the parser.  `stlmod load/stl:x simplify` stays legal
+  source; the parser desugars to (term, envKey, elabVersion) before anything
+  hashes.  Consequence nobody has priced yet: every existing `.ts34` /
+  `.togetltsv` artifact scattered in repos is, under this rule, a DRAFT --
+  cacheable only after it carries an env pin.  The migration story is open.
+- TDAR is the runtime; TScript44 runs on it.  `Interpreter.cs`'s
+  Op/Ops/procedures/marks become vocabulary and graph nodes, not a second
+  machine.  "Extract TDAR first; elaborator is a package on top, not a rival
+  runtime."
+- Sequence: (1) S0039 ByteBlob/parse/format (free: specced in its
+  AGENT-DEVLOG, test suite exists), (2) tdar@0.1 JSR extraction (critical
+  path; tdxml precedent), (3) `use()`-scanner ONLY as content-keyed
+  elaboration -- as an mtime depfile patch it is throwaway ("don't let today's
+  build fix become tomorrow's architecture"), (4) TScript44 elaborator +
+  stlmod vocabulary.  Skip forever: unifying the four interpreter
+  implementations -- "that's TOGVM with extra steps."
+
+Synthesis: the one value everything shares is
+(expression, environment, version) with content key
+`{elabVersion}:{key(elaborate(...))}`.  TS34Encoded = linear lexical form;
+active URI = tree form; TDAR = evaluator; TOGETL schma = node labels;
+concatenative text = the one notation that has ever worked here (TScript34,
+CoolCereal, stlmod, MapTranslator all shipped; the functional-RDF ones did
+not).  FORTH.txt rejected a machine-shaped Forth, not stack-shaped text.
+
+#### Redirects, not environments
+
+`env-pinned` was Bouncer/Qwen coinage, not spec vocabulary.  TOGoS's actual
+model: the language spec contains NO preamble; alias tables are tooling.
+Identity comes from TOGVM's existing "temporary redirects" mechanism: an
+authored name (`OpenSCAD`) resolves through a redirect to its concrete referent
+(`OpenSCAD2021.01, x86-linux`), and it is the RESOLVED form that goes into
+cache keys -- so a term, once defined, behaves in a functionally identical way
+forever.  Stack ops follow the same principle as everything else.
+
+Consequence for the redirect table itself: it must be a published, hashable
+thing, and an artifact should record the table (or its key) that resolved it --
+or two machines with different redirects will compute different keys for one
+source, which is the forgeability Bouncer was worried about, relocated from the
+language into the tooling.
+
+#### "Like in Unison"
+
+TOGoS notes the redirect/identity model is Unison's.  It is, and Unison is the
+closest shipped precedent for both dialogue rulings: term identity = content
+hash, names/aliases = mutable metadata (tooling-side redirects, but WITH a
+recorded resolution story), and its untyped `Term` IR is functionally a small
+concatenative instruction set -- friendly surface text over stack-shaped
+canonical values.
+
+Two lessons to steal: (1) hash the type/shape with the term, so operator-shape
+changes re-key instead of silently invalidating; (2) refactoring-in-hash-space
+(split/compose/inline = new hash, old term persists) is what makes content
+identity livable.
+
+One lesson as warning: the forever-protocol is real -- Unison's 2022 "code
+values" redesign paid a whole-release hash discontinuity because their
+pattern-match lowering was baked into hashes.  Small, auditable, versioned
+elaborators, forever.
+
+#### Why not Unison
+
+Strongest counterarguments evaluated and rejected: Unison's code values give
+exactly "pass programs around" (dependency-closed, verifiable), but (1) its
+content identity lives inside the parser/typechecker lowering, opaque to
+RDF-level tooling, whereas TOGoS's operation identity IS a URI, a first-class
+datum addressable by TOGETL/bitprint/uri-res plumbing; (2) embedding a Haskell
+toolchain conflicts with the single-file polyglot runtime tradition (TScript34.2
+in C#, Java interpreters, PHP emitters, Deno); (3) the global type lattice would
+double-specify what TOGETL's RDF schma already owns.
+
+Worth stealing wholesale: the UCM trust model.  TDAR-style (term, resolved
+table, elabVersion, key) tuples are already dependency manifests; adding
+"receiver re-elaborates and compares" buys verified untrusted exchange without
+adopting the platform.
+
+#### The "resolution receipt"
+
+Named artifact for the dialogue's recurring (term, env, version, key) bundle:
+a receipt = `{term, redirect-table-key, elabVersion, computedKey}`.  The key is
+redundant to its creator; the receipt exists so a RECEIVER (or future self) can
+re-derive and compare -- verify-by-re-elaboration, the UCM trick, the one thing
+a bare bitprint URN cannot attest (it proves bytes-of-serialization, not
+resolution history).
+
+Fits existing practice: `.tef` already pins OUTPUT bits by URN
+(`stl-file: ... urn:bitprint:K`); receipts pin the INPUT story (sources,
+`use()`-resolved libs, tool redirects).  Turns "terms behave identically
+forever" from a promise into a checkable claim, and settles the
+draft-vs-cacheable migration question: term + valid receipt = cacheable.
+
+#### Concrete-key refinement
+
+TOGoS's simplification: cache ONLY fully-resolved (concrete) terms; redirects
+live outside the system entirely.  Consequences:
+
+- elabVersion mostly evaporates: concrete terms need no resolution algorithm,
+  so there is no algorithm to version inside the key.  Receipts shrink to
+  `{concrete-term, key}`.
+- TDAR already implements the core: results keyed by serialized active URI;
+  `validateCached` checks presence, with a TODO ("recurse") where re-derivation
+  would live if shared/untrusted caches ever demand it.
+- One durable loss, cheaply patched: after retargeting a redirect, "which cache
+  entries used the old mapping?" is unanswerable.  Fix is annotation-only:
+  store the table key alongside cache entries.  History queryable, identity
+  untouched.
+- Unison's "sourcification" problem is smaller here: concrete terms are
+  self-describing strings, so human-readable rendering is a table inverse
+  lookup (display layer), not AST-to-syntax machinery.
+
+#### Next steps from the brainstorm
+
+- Preserve the resolutions TDAR already did for SynthGen2100 things back in
+  2021 (done; little data survived).  Back up `~AppData/Local/deno` on Dellie.
+- Revive TDAR: extract it and its dependencies from SynthGen2100/P0019/packages.
+- Seek a unification of TDAR, TScript34-P0023, and TOGVM.  P0023 has simple test
+  cases for concatenation but stopped at having to encode everything in data
+  URIs.
+- Decide how to map the stack language.  Ops are conceptually
+  `Stack ->{effects} Stack`; multi-argument functions map to
+  `ArgumentsStructure ->{effects} returnType` (the active-URI / TDAR model).
+  Unison's `Input ->{Effect} Output` should be the fundamental function type.
+  The stack language is the simplest representation: inputs are the initial
+  stack, outputs what is left at the end.  It carries the same information as a
+  TOGVM expression, and conversion between the two should be possible.
+
+### SDF shapes on this branch
+
+The concrete work here is smaller than the language discussion: add an internal
+signed-distance-function representation to the stack vocabulary, plus the
+operations that need it -- `expand` and `shrink` are the motivating case, since
+exact polyhedral offsetting is hard once faces would intersect.
+
+Design, following the existing one-type-per-role convention:
+
+- `SdfObject3D` joins `Polyhedron3D` and `UnionObject3D` in the `Object3D` role.
+  It holds the object it came from, so bounds and exact distances are still
+  available without sampling, and an optional distance function, set when an
+  operation has moved the surface.
+- `to-sdf` is the root cast: it wraps any `Object3D` in an `SdfObject3D` that
+  has no distance function yet.  Resolution is deferred to the conversion
+  engine, which derives distances from the polyhedra when a consumer first
+  needs them.  This is where explicit resolution versus deferral lives.
+- `expand` and `shrink` take a distance as an operator parameter (the stack
+  has no numbers yet, so it cannot come from the stack).  They accept any
+  `Object3D`, lazily casting it to an SDF if needed, and produce an
+  `SdfObject3D` whose distance is the old distance minus the offset.
+- `to-polyhedron/marching-cubes` turns an `SdfObject3D` back into a
+  polyhedron.  The algorithm is a modifier so a less cubey one can be added
+  later.  `resolution` is a parameter.
+
+Operations that need polyhedrons (`simplify`, `prune`, `validate`,
+`fix-polygons`, `store`, OBJ output) report an SDF and tell the user to convert
+it first, rather than silently sampling.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.
