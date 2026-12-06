@@ -65,22 +65,22 @@ export type SignedDistance = (point: Vertex) => number;
  * without changing `from` (such as `expand`) stores a `distance` and records the movement in
  * `offset`.
  */
-export interface SdfObject3D {
-	readonly classRef: "tag:nuke24.net,2026-11:s38s39:SdfObject3D-v1";
+export interface SDFObject3D {
+	readonly classRef: "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1";
 	readonly from: Object3D;
 	readonly distance?: SignedDistance;
 	/** How far the surface has been moved outward (positive) or inward (negative), for bounds. */
 	readonly offset: number;
 }
 
-export type Object3D = Polyhedron3D | UnionObject3D | SdfObject3D;
+export type Object3D = Polyhedron3D | UnionObject3D | SDFObject3D;
 
 export function isUnionObject3d(object: Object3D): object is UnionObject3D {
 	return object.classRef === "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1";
 }
 
-export function isSdfObject3d(object: Object3D): object is SdfObject3D {
-	return object.classRef === "tag:nuke24.net,2026-11:s38s39:SdfObject3D-v1";
+export function isSDFObject3d(object: Object3D): object is SDFObject3D {
+	return object.classRef === "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1";
 }
 
 /** An axis-aligned bounding box. */
@@ -257,7 +257,7 @@ export function makeObject3d(
 
 /** Every `Polyhedron3D` in an object, in order, however its unions are nested. */
 export function polyhedronLeaves(object: Object3D): Polyhedron3D[] {
-	if (isSdfObject3d(object)) {
+	if (isSDFObject3d(object)) {
 		throw new Error(
 			"This operation needs polyhedrons, but the object is a signed distance function; convert it with to-polyhedron/marching-cubes first",
 		);
@@ -278,7 +278,7 @@ function mapLeaves(
 			members: object.members.map((m) => mapLeaves(m, replace)),
 		};
 	}
-	if (isSdfObject3d(object)) {
+	if (isSDFObject3d(object)) {
 		throw new Error(
 			"Cannot rewrite polyhedrons of a signed distance function; convert it with to-polyhedron/marching-cubes first",
 		);
@@ -333,7 +333,7 @@ export function loopsOfObject3d(object: Object3D): Loop[][] {
  * outward or inward by its offset.
  */
 export function boundsOfObject3d(object: Object3D): Bounds | undefined {
-	if (isSdfObject3d(object)) {
+	if (isSDFObject3d(object)) {
 		const bounds = boundsOfObject3d(object.from);
 		if (bounds === undefined) return undefined;
 		const { offset } = object;

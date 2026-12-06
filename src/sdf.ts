@@ -1,9 +1,9 @@
 import {
-	isSdfObject3d,
+	isSDFObject3d,
 	isUnionObject3d,
 	type Object3D,
 	type Polyhedron3D,
-	type SdfObject3D,
+	type SDFObject3D,
 	trianglesOfObject3d,
 } from "./object3d.ts";
 import { fixPolygons } from "./fixPolygons.ts";
@@ -13,24 +13,24 @@ import type { Triangle, Vertex } from "./stl.ts";
 export { boundsOfObject3d } from "./object3d.ts";
 
 /**
- * Wraps any object in an `SdfObject3D` without working out its distances yet.
+ * Wraps any object in an `SDFObject3D` without working out its distances yet.
  * That is the root of an SDF: the conversion engine resolves it when a consumer needs distances.
  */
-export function makeSdfObject3d(object: Object3D): SdfObject3D {
-	return isSdfObject3d(object) ? object : {
-		classRef: "tag:nuke24.net,2026-11:s38s39:SdfObject3D-v1",
+export function makeSDFObject3d(object: Object3D): SDFObject3D {
+	return isSDFObject3d(object) ? object : {
+		classRef: "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1",
 		from: object,
 		offset: 0,
 	};
 }
 
-const resolvedDistances = new WeakMap<SdfObject3D, (point: Vertex) => number>();
+const resolvedDistances = new WeakMap<SDFObject3D, (point: Vertex) => number>();
 
 /**
  * The distance function of an SDF. Resolves the object it was derived from if no operation has
  * replaced the distances, and caches the result.
  */
-export function sdfOf(object: SdfObject3D): (point: Vertex) => number {
+export function sdfOf(object: SDFObject3D): (point: Vertex) => number {
 	if (object.distance !== undefined) return object.distance;
 	const cached = resolvedDistances.get(object);
 	if (cached !== undefined) return cached;
@@ -43,14 +43,14 @@ export function sdfOf(object: SdfObject3D): (point: Vertex) => number {
  * Moves an object's surface outward by `distance` (negative moves it inward) and returns it as
  * an SDF. The object itself is kept for bounds, so repeated offsets do not compound sampling.
  */
-export function offsetSdfObject3d(
+export function offsetSDFObject3d(
 	object: Object3D,
 	distance: number,
-): SdfObject3D {
-	const sdf = makeSdfObject3d(object);
+): SDFObject3D {
+	const sdf = makeSDFObject3d(object);
 	const inner = sdfOf(sdf);
 	return {
-		classRef: "tag:nuke24.net,2026-11:s38s39:SdfObject3D-v1",
+		classRef: "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1",
 		from: sdf.from,
 		distance: (point) => inner(point) - distance,
 		offset: sdf.offset + distance,
@@ -68,7 +68,7 @@ export function distanceToObject3d(
 ): (point: Vertex) => number {
 	const cached = objectDistances.get(object);
 	if (cached !== undefined) return cached;
-	const distance = isSdfObject3d(object)
+	const distance = isSDFObject3d(object)
 		? sdfOf(object)
 		: isUnionObject3d(object)
 		? unionDistance(object.members)

@@ -11,7 +11,7 @@ import { parseOperationSpec } from "./operation-syntax.ts";
 import {
 	boundsOfObject3d,
 	checkManifold,
-	isSdfObject3d,
+	isSDFObject3d,
 	makeObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
@@ -240,7 +240,7 @@ Deno.test("to-sdf defers the distances of the object it wraps", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
 		.apply([object]);
-	assert(isSdfObject3d(sdf));
+	assert(isSDFObject3d(sdf));
 	assertStrictEquals(sdf.from, object);
 	assertEquals(sdf.offset, 0);
 });
@@ -290,8 +290,8 @@ Deno.test("expand and shrink accept an object that is not an SDF", async () => {
 	const shrunk = await instantiateOperation(parseOperationSpec(
 		"shrink;distance=0.25",
 	)).apply([object]);
-	assert(isSdfObject3d(expanded[0]));
-	assert(isSdfObject3d(shrunk[0]));
+	assert(isSDFObject3d(expanded[0]));
+	assert(isSDFObject3d(shrunk[0]));
 	assertEquals(expanded[0].offset, 0.5);
 	assertEquals(shrunk[0].offset, -0.25);
 });
@@ -363,7 +363,7 @@ Deno.test("expand, then marching cubes, produces a manifold polyhedron", async (
 	], [object]);
 	assertEquals(stack.length, 1);
 	const result = stack[0];
-	assert(!isSdfObject3d(result));
+	assert(!isSDFObject3d(result));
 	checkManifold(result);
 	const bounds = boundsOfObject3d(result);
 	assert(bounds !== undefined);

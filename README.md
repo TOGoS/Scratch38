@@ -127,7 +127,7 @@ so `UnionObject3D` is the union-based representation of an `Object3D`.
 The types that play it are listed by the TypeScript type `Object3D`:
 
 ```
-type Object3D = Polyhedron3D | UnionObject3D | SdfObject3D;
+type Object3D = Polyhedron3D | UnionObject3D | SDFObject3D;
 ```
 
 - `Polyhedron3D`: a reference to one polyhedron within a `Polyhedron3DData`.
@@ -135,7 +135,7 @@ type Object3D = Polyhedron3D | UnionObject3D | SdfObject3D;
   A union of `Polyhedron3D`s is the way to represent several polyhedrons together.
   (Whether a given operation is possible for every member, given its representation, is a separate question.)
   Its member list is therefore an `Object3D[]`.
-- `SdfObject3D`: an object represented by a signed distance function: negative inside, positive outside.
+- `SDFObject3D`: an object represented by a signed distance function: negative inside, positive outside.
   It keeps the object it was derived from, so bounds and exact distances stay available without sampling.
   `to-sdf` wraps any object this way and leaves the distance function to be derived on demand;
   operations that move the surface store a distance function of their own.
@@ -191,7 +191,7 @@ e.g. there could be a `PrunedObject3D` type that simply wraps
 another `Object3D`.  The runtime would not need to calculate
 the pruning until specific data (like what's the actual coordinate of vertex #0) is actually needed.
 
-`SdfObject3D` is one such representation.  `to-sdf` records the source object and defers working out
+`SDFObject3D` is one such representation.  `to-sdf` records the source object and defers working out
 distances until an operation needs them.  `expand` and `shrink` then replace the distance function
 without changing the recorded geometry, so repeated offsets do not compound sampling error.
 
@@ -319,14 +319,14 @@ Shape: `(input:Object3D -- output:Object3D)`
 
 ### `to-sdf`
 
-Wraps an object in an `SdfObject3D`, without changing it.  If the object is already an SDF, it is
+Wraps an object in an `SDFObject3D`, without changing it.  If the object is already an SDF, it is
 left alone.  The distances start out unresolved: the conversion engine derives them from the object
 when an operation needs them.
 
 Operations that need polyhedrons (`simplify`, `prune`, `validate`, `fix-polygons`, `store`, and the
 OBJ writer) reject an SDF; convert it with `to-polyhedron` first.
 
-Shape: `(input:Object3D -- output:SdfObject3D)`
+Shape: `(input:Object3D -- output:SDFObject3D)`
 
 ### `expand`
 
@@ -337,7 +337,7 @@ Adds `distance` to every point's signed distance, so the faces move outward and 
 corners gain round fillets.  Accepts any `Object3D`, converting it to an SDF as needed.  The distance
 is an operator parameter because the stack has no numbers yet.
 
-Shape: `(input:Object3D -- output:SdfObject3D)`
+Shape: `(input:Object3D -- output:SDFObject3D)`
 
 ### `shrink`
 
@@ -347,7 +347,7 @@ round inward.
 Parameters:
 - `distance` (default) - how far to move the surface inward. Must be positive.
 
-Shape: `(input:Object3D -- output:SdfObject3D)`
+Shape: `(input:Object3D -- output:SDFObject3D)`
 
 ### `to-polyhedron`
 

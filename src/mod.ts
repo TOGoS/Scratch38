@@ -3,14 +3,14 @@ export type {
 	Object3D,
 	Polyhedron3D,
 	Polyhedron3DData,
-	SdfObject3D,
+	SDFObject3D,
 	SignedDistance,
 	UnionObject3D,
 } from "./object3d.ts";
 export {
 	boundsOfObject3d,
 	checkManifold,
-	isSdfObject3d,
+	isSDFObject3d,
 	isUnionObject3d,
 	makeObject3d,
 	pruneObject3d,
@@ -18,8 +18,8 @@ export {
 } from "./object3d.ts";
 export {
 	distanceToObject3d,
-	makeSdfObject3d,
-	offsetSdfObject3d,
+	makeSDFObject3d,
+	offsetSDFObject3d,
 	sdfOf,
 } from "./sdf.ts";
 export { marchingCubes } from "./marchingCubes.ts";

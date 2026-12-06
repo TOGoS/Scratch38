@@ -1,6 +1,6 @@
 import type Operation from "./Operation.ts";
 import type { StackValue } from "./Operation.ts";
-import { boundsOfObject3d, isSdfObject3d, makeObject3d } from "../object3d.ts";
+import { boundsOfObject3d, isSDFObject3d, makeObject3d } from "../object3d.ts";
 import { sdfOf } from "../sdf.ts";
 import { marchingCubes } from "../marchingCubes.ts";
 import { popObject } from "./stack.ts";
@@ -14,7 +14,7 @@ export default class ToPolyhedron implements Operation {
 	
 	async apply(stack: readonly StackValue[]): Promise<StackValue[]> {
 		const { rest, object } = popObject("to-polyhedron", stack);
-		if (!isSdfObject3d(object)) {
+		if (!isSDFObject3d(object)) {
 			return [...rest, object];
 		}
 		if (object.distance === undefined) {

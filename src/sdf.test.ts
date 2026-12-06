@@ -8,12 +8,12 @@ import {
 import type { Object3D } from "./object3d.ts";
 import {
 	boundsOfObject3d,
-	isSdfObject3d,
+	isSDFObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
 } from "./object3d.ts";
 import { boxPrism } from "./testGeometry.ts";
-import { makeSdfObject3d, offsetSdfObject3d, sdfOf } from "./sdf.ts";
+import { makeSDFObject3d, offsetSDFObject3d, sdfOf } from "./sdf.ts";
 import type { Vertex } from "./stl.ts";
 
 function box(): Object3D {
@@ -22,20 +22,20 @@ function box(): Object3D {
 
 Deno.test("to-sdf keeps the object and defers its distances", () => {
 	const object = box();
-	const sdf = makeSdfObject3d(object);
-	assert(isSdfObject3d(sdf));
+	const sdf = makeSDFObject3d(object);
+	assert(isSDFObject3d(sdf));
 	assertStrictEquals(sdf.from, object);
 	assertEquals(sdf.distance, undefined);
 	assertEquals(sdf.offset, 0);
 });
 
 Deno.test("to-sdf leaves an SDF alone", () => {
-	const sdf = makeSdfObject3d(box());
-	assertStrictEquals(makeSdfObject3d(sdf), sdf);
+	const sdf = makeSDFObject3d(box());
+	assertStrictEquals(makeSDFObject3d(sdf), sdf);
 });
 
 Deno.test("distances to a box are negative inside and positive outside", () => {
-	const distance = sdfOf(makeSdfObject3d(box()));
+	const distance = sdfOf(makeSDFObject3d(box()));
 	assertEquals(distance([1, 0.5, 0.5]), -0.5);
 	assertEquals(distance([0, 0.5, 0.5]), 0);
 	assertEquals(distance([3, 0.5, 0.5]), 1);
@@ -46,7 +46,7 @@ Deno.test("distances to a box are negative inside and positive outside", () => {
 });
 
 Deno.test("expand moves the surface and its bounds outward", () => {
-	const expanded = offsetSdfObject3d(box(), 0.5);
+	const expanded = offsetSDFObject3d(box(), 0.5);
 	assertEquals(expanded.offset, 0.5);
 	assertEquals(sdfOf(expanded)([1, 0.5, 0.5]), -1);
 	assertEquals(sdfOf(expanded)([2.5, 0.5, 0.5]), 0);
@@ -58,7 +58,7 @@ Deno.test("expand moves the surface and its bounds outward", () => {
 });
 
 Deno.test("shrink moves the surface and its bounds inward", () => {
-	const shrink = offsetSdfObject3d(box(), -0.25);
+	const shrink = offsetSDFObject3d(box(), -0.25);
 	assertEquals(shrink.offset, -0.25);
 	assertEquals(sdfOf(shrink)([1, 0.5, 0.5]), -0.25);
 	assertEquals(boundsOfObject3d(shrink), {
@@ -68,8 +68,8 @@ Deno.test("shrink moves the surface and its bounds inward", () => {
 });
 
 Deno.test("repeated offsets add up", () => {
-	const once = offsetSdfObject3d(box(), 0.5);
-	const twice = offsetSdfObject3d(once, 0.25);
+	const once = offsetSDFObject3d(box(), 0.5);
+	const twice = offsetSDFObject3d(once, 0.25);
 	assertEquals(twice.offset, 0.75);
 	assertEquals(sdfOf(twice)([1, 0.5, 0.5]), -1.25);
 	assertEquals(boundsOfObject3d(twice), {
@@ -79,7 +79,7 @@ Deno.test("repeated offsets add up", () => {
 });
 
 Deno.test("expansion rounds convex corners", () => {
-	const expanded = offsetSdfObject3d(box(), 0.5);
+	const expanded = offsetSDFObject3d(box(), 0.5);
 	// (2.5, 1.5, 1.5) is the expanded box's sharp corner; the offset surface
 	// is a rounded box, so the corner is only the limit of the rounding.
 	assertAlmostEquals(
@@ -95,7 +95,7 @@ Deno.test("expansion rounds convex corners", () => {
 });
 
 Deno.test("polyhedron operations reject SDFs", () => {
-	const sdf = makeSdfObject3d(box());
+	const sdf = makeSDFObject3d(box());
 	assertThrows(
 		() => polyhedronLeaves(sdf),
 		Error,
