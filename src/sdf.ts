@@ -7,7 +7,8 @@ import {
 	trianglesOfObject3d,
 } from "./object3d.ts";
 import { fixPolygons } from "./fixPolygons.ts";
-import type { Triangle, Vertex } from "./stl.ts";
+import { buildPseudonormals } from "./pseudonormals.ts";
+import type { Vertex } from "./stl.ts";
 import { buildTriangleIndex } from "./triangleIndex.ts";
 
 /** The bounds of an object, for sampling. Re-exported so SDF operations need one import. */
@@ -96,27 +97,17 @@ function polyhedronDistance(
 ): (point: Vertex) => number {
 	// Triangulation gives every polygon a plane, including polygons with holes.
 	const triangles = trianglesOfObject3d(fixPolygons(object, "triangles"));
-	const normals = triangles.map(normalOf);
+	const pseudonormals = buildPseudonormals(triangles);
 	const index = buildTriangleIndex(triangles);
 	return (point) => {
 		const nearest = index.nearest(point);
 		const distance = Math.sqrt(nearest.distanceSquared);
 		const outward = dot(
 			subtract(point, nearest.point),
-			normals[nearest.triangle],
+			pseudonormals.at(nearest.triangle, nearest.point),
 		);
 		return outward < 0 ? -distance : distance;
 	};
-}
-
-function normalOf([a, b, c]: Triangle): Vertex {
-	const normal = cross(subtract(b, a), subtract(c, a));
-	const length = Math.sqrt(dot(normal, normal));
-	return length === 0 ? [0, 0, 0] : [
-		normal[0] / length,
-		normal[1] / length,
-		normal[2] / length,
-	];
 }
 
 function subtract(a: Vertex, b: Vertex): Vertex {
@@ -125,12 +116,4 @@ function subtract(a: Vertex, b: Vertex): Vertex {
 
 function dot(a: Vertex, b: Vertex): number {
 	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function cross(a: Vertex, b: Vertex): Vertex {
-	return [
-		a[1] * b[2] - a[2] * b[1],
-		a[2] * b[0] - a[0] * b[2],
-		a[0] * b[1] - a[1] * b[0],
-	];
 }

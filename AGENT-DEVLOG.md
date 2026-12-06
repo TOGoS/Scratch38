@@ -531,6 +531,16 @@ The index is built per polyhedron, not per union.  Flattening a union's members
 would let an interior face of one overlapping member be the nearest one, giving
 the wrong sign; the union stays the minimum of its members' signed distances.
 
+When the closest point falls on an edge or vertex, several triangles tie and the
+nearest one's normal can be the wrong choice for the sign.  `src/pseudonormals.ts`
+now uses the angle-weighted pseudonormal (Bærentzen and Aanæs) instead: a face
+interior uses its normal, an edge the sum of its adjacent face normals, and a
+vertex the sum of incident face normals weighted by the corner angle.  The
+classification comes from the barycentric coordinates of the closest point.
+`src/pseudonormals.test.ts` checks a tetrahedron's face, edge, and angle-weighted
+vertex normals; `src/sdf.test.ts` checks signs near an L prism's concave edge and
+inside a pocketed box.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.

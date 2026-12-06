@@ -16,7 +16,7 @@ import {
 	polyhedronLeaves,
 } from "./object3d.ts";
 import { marchingCubes } from "./marchingCubes.ts";
-import { boxPrism, uvSphere } from "./testGeometry.ts";
+import { boxPrism, lPrism, pocketBox, uvSphere } from "./testGeometry.ts";
 import { makeSDFObject3d, offsetSDFObject3d, sdfOf } from "./sdf.ts";
 import type { Vertex } from "./stl.ts";
 
@@ -115,6 +115,33 @@ Deno.test("a union is as far away as its nearest member", () => {
 	assertEquals(distance([3.5, 0.5, 0.5]), 0.5);
 	assertEquals(distance([0, 0.5, 0.5]), 0);
 	assertEquals(distance([6, 0.5, 0.5]), 0);
+});
+
+Deno.test("signs are right on the concave edges of an L prism", () => {
+	const distance = sdfOf(
+		makeSDFObject3d(makeObject3dFromPolygonLoops([lPrism()])),
+	);
+	// (0.99, 0.99) is inside, with the concave edge at (1, 1) as its nearest feature.
+	assert(distance([0.99, 0.99, 0.5]) < 0);
+	// The same spot in the notch is outside.
+	assert(distance([1.01, 1.01, 0.5]) > 0);
+	// Ordinary inside and outside points.
+	assert(distance([0.5, 0.5, 0.5]) < 0);
+	assert(distance([1.5, 0.5, 0.5]) < 0);
+	assert(distance([0.5, 1.5, 0.5]) < 0);
+	assert(distance([1.5, 1.5, 0.5]) > 0);
+	assert(distance([0.5, 0.5, 1.5]) > 0);
+});
+
+Deno.test("signs are right inside a box with a pocket", () => {
+	const distance = sdfOf(
+		makeSDFObject3d(makeObject3dFromPolygonLoops([pocketBox()])),
+	);
+	assert(distance([0.25, 0.25, 0.75]) < 0); // solid corner
+	assert(distance([1, 1, 0.75]) > 0); // middle of the pocket
+	assert(distance([0.51, 1, 0.75]) > 0); // just inside the pocket wall
+	assert(distance([0.49, 1, 0.75]) < 0); // just outside the pocket wall
+	assert(distance([1, 1, 0.49]) < 0); // material under the pocket floor
 });
 
 Deno.test("a box keeps its inside and outside through an SDF round trip", () => {
