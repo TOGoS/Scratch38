@@ -142,6 +142,8 @@ public final class TestMain {
 		run("rdf exporter", TestMain::testRDFExporter);
 		run("generic org dialect", TestMain::testGenericOrgDialect);
 		run("mapping org dialect", TestMain::testMappingOrgDialect);
+		run("manifest reader", TestMain::testManifestReader);
+		run("manifest dialects", TestMain::testManifestDialects);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
 		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
@@ -1028,6 +1030,131 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
 				Namespaces.PARTS3D_PARTS_NS + "2654"),
 				"multi-char gcode variants (p2654e4a) map like single-letter ones");
+	}
+	
+	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
+	private static void testManifestReader() throws Exception {
+		String text =
+				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"
+				+ "# a comment\n"
+				+ "\n"
+				+ "foo/bar/helloworld.txt\turn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\tdata:,Hello,%20world!\n"
+				+ "urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\tdata:,Hello,%20world!\n"
+				+ "urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\t: bz:fileLength @ 13\n"
+				+ "hello%20world.txt\tdata:,Hello,%20world!\t: bz:fileLength @ 13 : dc:modified @ 1646098188\n"
+				+ "broken/metadata.png\turn:bitprint:X.Y\t: dangling @\n"
+				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n";
+		net.nuke24.togetl.manifest.ManifestDocument doc =
+				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(
+						text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		java.util.List<net.nuke24.togetl.manifest.ManifestEntry> entries = doc.getEntries();
+		check(entries.size() == 6, "blank/comment lines skipped, all data lines kept: " + entries.size());
+		net.nuke24.togetl.manifest.ManifestEntry first = entries.get(0);
+		assertEquals("foo/bar/helloworld.txt", first.getPath(), "path token");
+		check(first.getContentUri() != null && first.getContentUri().startsWith("urn:bitprint:SQ5"),
+				"first URI is content URI");
+		check("data:,Hello,%20world!".equals(first.getInlineUri()),
+				"data: URI kept as inline content, not identity");
+		check(entries.get(1).getPath() == null
+				&& entries.get(1).getContentUri().startsWith("urn:bitprint:"),
+				"nameless line: URI is the entry's content URI");
+		check(!entries.get(2).getMetadata().isEmpty()
+				&& "13".equals(entries.get(2).getMetadata().get(0).value)
+				&& "bz:fileLength".equals(entries.get(2).getMetadata().get(0).property),
+				"metadata pairs parsed");
+		assertEquals("hello world.txt", entries.get(3).getPath(), "percent-decoded path");
+		assertEquals("hello%20world.txt", entries.get(3).getRawPath(), "raw path preserved");
+		check(entries.get(3).getMetadata().size() == 2, "two colon-separated metadata pairs");
+		check(!doc.getDiagnostics().isEmpty(), "dangling metadata value diagnosed, not guessed");
+		net.nuke24.togetl.manifest.ManifestEntry abs = entries.get(5);
+		check("file://couch/root/abs/p1.png".equals(abs.getLocationUri())
+				&& abs.getContentUri() != null && abs.getContentUri().startsWith("urn:bitprint:QQQQ"),
+				"absolute URI column names the entry, hash URN stays the blob identity");
+		check(net.nuke24.togetl.manifest.ManifestReader.looksLikeManifest(
+				text.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+				"#format signature sniffed");
+	}
+	
+	/**
+	 * The two manifest dialects (S36CR-44): generic structural harvest and
+	 * the parts-rendering scan, both over one fixture document.
+	 */
+	private static void testManifestDialects() throws Exception {
+		String text =
+				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"
+				+ "alemencase/back-panel/p1485.png\turn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A\t: dc:modified @ 1721143409000 : bz:fileLength @ 5651\n"
+				+ "togridpile/p1840-v2.23.6-v3.png\turn:bitprint:AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNN\t: bz:fileLength @ 123\n"
+				+ "misc/oneandaquarter-v3-fn32-render.png\turn:bitprint:ZZZZYYYYXXXXWWWWVVVVUUUUTTTTSSSSRRRRQQQQPPPOOOONNNN\t\n"
+				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n";
+		byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		net.nuke24.togetl.manifest.ManifestDocument doc =
+				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(bytes));
+		net.nuke24.togetl.etl.SourceProvenance provenance =
+				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
+		SourceDocument source = SourceDocument.of(
+				provenance.getSha1Uri(), "manifest", net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION,
+				"tag:nuke24.net,2026-11:togetl:sources:TestManifest", "test.manifest", null);
+		
+		// generic dialect: lossless structural harvest
+		final List<Statement> generic = new ArrayList<Statement>();
+		ImportReport genericReport = new ImportReport();
+		net.nuke24.togetl.dialect.Dialects.manifestByName("generic-manifest").map(
+				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						generic.add(statement);
+					}
+				}, genericReport);
+		// Round 20 identity rules: blobs get only derivable claims, and
+		// relative paths grant no entry identity (warn + drop, no invention).
+		String urn1 = "urn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A";
+		check(has(generic, urn1, Namespaces.RDF_TYPE, Namespaces.manifest("Content").toString()),
+				"generic manifest types content URIs");
+		check(has(generic, urn1, Namespaces.BZ_FILE_LENGTH,
+				Literal.of("5651", Namespaces.XSD_INTEGER).toString()),
+				"bz:fileLength is intrinsic to the blob, so it lands on the URN");
+		check(!has(generic, urn1, Namespaces.DCTERMS_MODIFIED,
+				Literal.of("1721143409000", Namespaces.XSD_INTEGER).toString()),
+				"dc:modified is about the file entry, NEVER the blob (round 20)");
+		check(!generic.toString().contains("alemencase/back-panel/p1485.png"),
+				"relative-path rows emit no entry claims (nothing half-attributed)");
+		check(reportHas(genericReport, "manifest-entry-unattributed", "generic-manifest", "relative-path"),
+				"relative-path rows warn instead of being invented an identity");
+		// an absolute file:// line DOES get entry-scoped claims
+		String fileEntry = "file://couch/root/abs/p1.png";
+		String absUrn = "urn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP";
+		check(has(generic, fileEntry, Namespaces.RDF_TYPE, Namespaces.manifest("Entry").toString())
+				&& has(generic, fileEntry, Namespaces.manifest("contentUri"), absUrn)
+				&& has(generic, fileEntry, Namespaces.DCTERMS_MODIFIED,
+						Literal.of("1700000000000", Namespaces.XSD_INTEGER).toString()),
+				"absolute file: URI names the entry; mtime lands on the entry");
+		
+		// parts-rendering scan: p####* files feed the existing parts mapping
+		final List<Statement> renderings = new ArrayList<Statement>();
+		ImportReport report = new ImportReport();
+		net.nuke24.togetl.dialect.Dialects.manifestByName("parts").map(
+				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						renderings.add(statement);
+					}
+				}, report);
+		String part = Namespaces.PARTS3D_PARTS_NS + "1485";
+		String expectedUrl = "http://picture-files.nuke24.net/uri-res/raw/" + urn1 + "/p1485.png";
+		check(has(renderings, part,
+				net.nuke24.togetl.rdf.IRI.of("tag:nuke24.net,2026-11:3dparts:openscadRendering"),
+				expectedUrl),
+				"p1485.png -> <part p1485> 3dparts:openscadRendering <picture-files URL>");
+		check(has(renderings, Namespaces.PARTS3D_PARTS_NS + "1840",
+				net.nuke24.togetl.rdf.IRI.of("tag:nuke24.net,2026-11:3dparts:openscadRendering"),
+				"http://picture-files.nuke24.net/uri-res/raw/"
+				+ "urn:bitprint:AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNN"
+				+ "/p1840-v2.23.6-v3.png"),
+				"suffix-spelling renderings join the base part (p1840-v2.23.6 -> p1840)");
+		check(!renderings.toString().contains("oneandaquarter"),
+				"non-part names skipped by the scan");
+		check(reportHas(report, "unmapped-entry-type", "manifest-entry-unmatched", ""),
+				"skipped non-part entries are counted in the report");
 	}
 	
 	private static void testGenericOrgDialect() throws Exception {

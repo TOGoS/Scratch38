@@ -58,10 +58,14 @@ run-tests: $(BUILD_SENTINEL)
 
 # Import reports are written alongside their TOGETLTSV output.
 # Grouped targets (&:) need GNU Make 4.3 or later.
-out/3DPrintingData.togetltsv out/3DPrintingData.report.tsv &: $(DEMO_FIXTURES)/3DPrintingData.tef $(MAPPINGS) $(BUILD_SENTINEL)
+# The OpenSCADRenderings manifest (TSVFileManifestV1) rides along with the
+# parts TEF: --dialect=parts reads the .manifest input through the part-
+# rendering scan, adding <part> 3dparts:openscadRendering gateway-URL edges
+# to the same stream (S36CR-44).
+out/3DPrintingData.togetltsv out/3DPrintingData.report.tsv &: $(DEMO_FIXTURES)/3DPrintingData.tef $(DEMO_FIXTURES)/OpenSCADRenderings.manifest $(MAPPINGS) $(BUILD_SENTINEL)
 	./togetl import --dialect=parts \
 		--derive-source-uri=bitprint \
-		"$<" \
+		$(DEMO_FIXTURES)/3DPrintingData.tef $(DEMO_FIXTURES)/OpenSCADRenderings.manifest \
 		--output="out/3DPrintingData.togetltsv" \
 		--report="out/3DPrintingData.report.tsv"
 

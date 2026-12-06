@@ -226,6 +226,33 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-44 - TSVFileManifestV1 ingestion & rendering joins
+
+DONE (branch openscad-rendering-manifest, 2026-12-05): manifest format
+reader (layered per owner: reusable format lib, not parts-specific),
+generic-manifest dialect (togetl:manifest: space, metadata expansions),
+parts-family adapter synthesizing =part entries so parts.tsv + fileRef
+produce the picture-files gateway URLs (488 edges byte-identical to the
+TEF-derived ones); Makefile imports OpenSCADRenderings.manifest with
+--dialect=parts.
+
+- ROUND 20 DONE: blob/entry identity discipline (mtime/inode never on
+  content URNs; entry claims need absolute file: URIs; relative rows warn
+  aggregated + no-op; parts adapter unaffected).
+- AUDIT LATER: hunt other blob-claim violations codebase-wide (fileRef
+  gateway URLs embed the filename so are safe; general:sha256 is
+  derivable; but any future predicate onto urn:bitprint:/urn:sha1:
+  subjects must pass the "derivable from the blob alone?" test).
+- LATER: dc:modified arrives in milliseconds from walk tools while the
+  spec says seconds; kept as written on entry nodes - typing decision
+  still open.
+- IDEAS (owner, not built): manifest-lines-as-sosa:Observations dialect;
+  opt-in doc-hash synthetic root for relative paths.
+- LATER: suffix-spelling collision (p1485.png vs p1485-front.png both
+  join part p1485 by design; reify the rendering-as-entity only if
+  per-rendering metadata ever needs a subject).
+- LATER: manifest -> data: URIs inline content (harvested, never
+  dereferenced); M3U single-column support is parse-only.
 ** TODO S36CR-42 - Org-native importer: input format -> RDF without the TEF detour
 
 Owner priority after TEF stopping points. 3DPrintingLog.org is 'porcelain'

@@ -22,6 +22,7 @@ import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.GenericTEFDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
+import net.nuke24.togetl.manifest.ManifestReader;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.hash.BitprintScheme;
@@ -63,7 +64,7 @@ public final class ImportCommand {
 	private String sourceFileId;
 	private SourceURIDerivationMethod sourceUriDm;
 	private String dialect = GenericTEFDialect.NAME;
-	private String format; // null = auto-detect by extension (S36CR-42)
+	private String format; // null = auto-detect by extension/signature (S36CR-42/44)
 	private boolean dialectFromCli;
 	private String reportPath;
 	private SourceRegistry registry = SourceRegistry.empty();
@@ -119,8 +120,8 @@ public final class ImportCommand {
 				sourceUriDm = SourceURIDerivationMethod.named(sourceUriDmName);
 			} else if ("--format".equals(key)) {
 				format = value != null ? value : next(args, ++i, key);
-				if (!"tef".equals(format) && !"org".equals(format)) {
-					throw new UsageException("Unknown --format: " + format + " (expected tef, org)");
+				if (!"tef".equals(format) && !"org".equals(format) && !"manifest".equals(format)) {
+					throw new UsageException("Unknown --format: " + format + " (expected tef, org, manifest)");
 				}
 			} else if ("--dialect".equals(key)) {
 				dialect = value != null ? value : next(args, ++i, key);
@@ -246,10 +247,15 @@ public final class ImportCommand {
 	private int importStaged(Path file, boolean stdinSpec, ImportReport report, OutputStream finalOut) throws IOException {
 		SourceProvenance provenance = digest(file);
 		String effectiveSourceUri = resolveSourceUri(provenance);
-		boolean orgInput = "org".equals(format)
+		byte[] inputBytes = Files.readAllBytes(file);
+		boolean manifestInput = "manifest".equals(format)
+				|| (format == null && (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+						.endsWith(".manifest") || ManifestReader.looksLikeManifest(inputBytes)));
+		boolean orgInput = !manifestInput && ("org".equals(format)
 				|| (format == null && file.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
-						.endsWith(".org"));
-		FileHeaders fileHeaders = orgInput ? scanHeadersOrg(file) : scanHeaders(file);
+						.endsWith(".org")));
+		FileHeaders fileHeaders = (orgInput || manifestInput)
+				? scanHeadersOrg(file) : scanHeaders(file);
 		String dialectName = resolveDialectName(fileHeaders, report);
 		if (orgInput && !Dialects.isKnownOrg(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
@@ -258,7 +264,14 @@ public final class ImportCommand {
 			}
 			dialectName = Dialects.GENERIC_ORG;
 		}
-		TEFDialect selectedDialect = orgInput ? null : Dialects.byName(dialectName);
+		if (manifestInput && !Dialects.isKnownManifest(dialectName)) {
+			if (!GenericTEFDialect.NAME.equals(dialectName)) {
+				System.err.println("togetl import: warning: no manifest dialect \"" + dialectName
+						+ "\" yet; harvesting structurally with generic-manifest");
+			}
+			dialectName = Dialects.GENERIC_MANIFEST;
+		}
+		TEFDialect selectedDialect = (orgInput || manifestInput) ? null : Dialects.byName(dialectName);
 		
 		// Source-file identity (S36CR-026): CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
@@ -285,10 +298,13 @@ public final class ImportCommand {
 		}
 		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
 		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
+		String formatName = manifestInput ? "manifest" : orgInput ? "org" : "tef";
+		String parserVersion = manifestInput ? Version.MANIFEST_PARSER_VERSION
+				: orgInput ? Version.ORG_PARSER_VERSION : Version.TEF_PARSER_VERSION;
 		SourceDocument source = SourceDocument.of(
 				effectiveSourceUri,
-				orgInput ? "org" : "tef",
-				orgInput ? Version.ORG_PARSER_VERSION : Version.TEF_PARSER_VERSION,
+				formatName,
+				parserVersion,
 				sourceFileIri, sourceFilename, fileHost);
 		report.setActiveSource(source.getDocumentImportIri());
 		if (identityUnknown && !registry.isEmpty()) {
@@ -309,9 +325,11 @@ public final class ImportCommand {
 					Files.newOutputStream(stage), StandardCharsets.UTF_8);
 			long entryCount;
 			try {
-				entryCount = orgInput
-						? importOrgInto(dialectName, source, provenance, stageWriter, file, report, counter)
-						: importInto(selectedDialect, source, provenance, stageWriter, file, report, counter);
+				entryCount = manifestInput
+						? importManifestInto(dialectName, source, provenance, stageWriter, inputBytes, report, counter)
+						: orgInput
+								? importOrgInto(dialectName, source, provenance, stageWriter, file, report, counter)
+								: importInto(selectedDialect, source, provenance, stageWriter, file, report, counter);
 			} finally {
 				stageWriter.close();
 			}
@@ -380,6 +398,32 @@ public final class ImportCommand {
 		document.finish(provenance);
 		tsv.flush();
 		return entries.entryCount;
+	}
+	
+	private long importManifestInto(
+			String dialectName,
+			SourceDocument source,
+			SourceProvenance provenance,
+			Writer outputWriter,
+			byte[] inputBytes,
+			ImportReport report,
+			CountingConsumer counter
+	) throws IOException {
+		TOGETLTSVWriter tsv = new TOGETLTSVWriter(outputWriter, Namespaces.newAliasTable());
+		StatementConsumer consumer = new StatementConsumer() {
+			@Override
+			public void accept(Statement statement) throws IOException {
+				tsv.write(statement);
+				counter.accept(statement);
+			}
+		};
+		net.nuke24.togetl.manifest.ManifestDocument document =
+				ManifestReader.read(new java.io.ByteArrayInputStream(inputBytes));
+		net.nuke24.togetl.dialect.ManifestDialect dialect =
+				Dialects.manifestByName(dialectName);
+		// Dialect owns metadata emission (explicitly, or via an inner
+		// MappingTEFDialect), same contract as the org dialects.
+		return dialect.map(document, source, provenance, consumer, report);
 	}
 	
 	private long importOrgInto(
@@ -538,7 +582,7 @@ public final class ImportCommand {
 		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
-		err.println("  --format=<tef|org>     input format (default: .org extension, else tef)");
+		err.println("  --format=<tef|org|manifest>  input format (default: .org/.manifest extension or #format line, else tef)");
 		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
 		err.println("                       a file's togetl:source-dialect header decides if unset)");
 		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");

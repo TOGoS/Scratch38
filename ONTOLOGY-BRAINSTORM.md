@@ -1010,3 +1010,37 @@ Owner answers to the round-17 questions:
    into the id shape - aboutness links stay EXPLICIT via the TEF-borrowed
    subject notion, org form :SUBJECT_ID: p1008a (already mapped, csvPartRef,
    so p1008a resolves to the gcode entity).
+# Round 20 (2026-12-05): blobs vs file entries - identity discipline for manifests
+
+Owner ruling, triggered by generic-manifest emitting `dc:modified` onto
+`urn:bitprint:` URNs: "That blob is an abstract thing... The modification
+time is about the filesystem file entry, not the blob. In general, we
+shouldn't be making statements about blobs that aren't derivable from the
+blob itself." (MIME type likewise - only ever a guess about a blob+algorithm
+pair, never a blob property.)
+
+Applied to the manifest dialect:
+- Metadata pairs now route by TARGET: bz:fileLength is intrinsic to the
+  byte sequence -> blob node; dc:modified / ccouch:fileNodeId / unknown
+  properties -> entry node only.
+- Entry identity requires an ABSOLUTE location URI (file://<root>/<path>
+  in the path column names the entry; the reader gained a locationUri
+  slot, hash URNs keep blob identity independently).
+- Relative paths grant nothing: no unique name exists, so we neither
+  mint one silently nor emit half-attributed claims - the line's
+  entry-scoped content is dropped with an aggregated
+  manifest-entry-unattributed warning ("we shouldn't make un-asked-for
+  decisions; ambiguity is a warning/no-op for an ETL tool eating sloppy
+  input"). Real OpenSCADRenderings.manifest: 600 warnings (count column),
+  0 blob lies, 600 legit fileLength claims.
+- The parts-family adapter never touches entry identity (basename +
+  content URN only), so it keeps working on relative-path manifests
+  exactly as before (552 edges, 488 byte-identical to TEF-derived).
+
+Noted, NOT built:
+- Alternative dialect reading every manifest line as a sosa:Observation
+  made by the manifest-generation tool - then the observations legitimately
+  have their own nodes and the mtime lives on the observation.
+- Opt-in flag to hash the parsed document into a synthetic root
+  (file://<docHash-derived>/<relpath>) so relative rows become usable -
+  explicitly opt-in only.

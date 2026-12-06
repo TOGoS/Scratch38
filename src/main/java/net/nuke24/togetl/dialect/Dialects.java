@@ -23,6 +23,7 @@ public final class Dialects {
 	public static final String STAINEDITEMS = "staineditems";
 	public static final String PLANTS = "plants";
 	public static final String GENERIC_ORG = "generic-org";
+	public static final String GENERIC_MANIFEST = "generic-manifest";
 	public static final String DPRINTINGLOG = "3dprintinglog";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
@@ -69,11 +70,33 @@ public final class Dialects {
 				|| DPRINTINGLOG.equals(name);
 	}
 	
+	/**
+	 * Manifest dialects (S36CR-44): same family-lookup pattern as org. The
+	 * "parts" name double-duty is intentional: --dialect=parts over a
+	 * manifest file reads it through the parts mapping table via the
+	 * part-rendering scan, exactly like over parts TEF.
+	 */
+	public static ManifestDialect manifestByName(String name) {
+		if (GENERIC_MANIFEST.equals(name) || GenericTEFDialect.NAME.equals(name)) {
+			return new GenericManifestDialect();
+		}
+		if (PARTS.equals(name)) {
+			return new PartRenderingsManifestDialect(name, MappingTable.load(name));
+		}
+		throw new IllegalArgumentException("Unknown manifest dialect: " + name);
+	}
+	
+	public static boolean isKnownManifest(String name) {
+		return GENERIC_MANIFEST.equals(name) || GenericTEFDialect.NAME.equals(name)
+				|| PARTS.equals(name);
+	}
+	
 	/** All dialect names across both formats, for URI round-tripping. */
 	public static List<String> allNames() {
 		List<String> all = new ArrayList<String>(NAMES);
 		all.add(GENERIC_ORG);
 		all.add(DPRINTINGLOG);
+		all.add(GENERIC_MANIFEST);
 		return all;
 	}
 	
@@ -114,6 +137,7 @@ public final class Dialects {
 		INDIVIDUALS.put(STAINEDITEMS, "StainedItems");
 		INDIVIDUALS.put(PLANTS, "Plants");
 		INDIVIDUALS.put(GENERIC_ORG, "GenericOrg");
+		INDIVIDUALS.put(GENERIC_MANIFEST, "GenericManifest");
 		INDIVIDUALS.put(DPRINTINGLOG, "3DPrintingLog");
 	}
 	
