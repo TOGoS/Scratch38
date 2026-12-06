@@ -5,19 +5,63 @@ import {
 	assertStrictEquals,
 	assertThrows,
 } from "@std/assert";
-import type { Object3D } from "./object3d.ts";
+import type { Loop, Object3D } from "./object3d.ts";
 import {
 	boundsOfObject3d,
+	checkManifold,
 	isSDFObject3d,
+	isUnionObject3d,
+	makeObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
 } from "./object3d.ts";
-import { boxPrism } from "./testGeometry.ts";
+import { marchingCubes } from "./marchingCubes.ts";
+import { boxPrism, uvSphere } from "./testGeometry.ts";
 import { makeSDFObject3d, offsetSDFObject3d, sdfOf } from "./sdf.ts";
 import type { Vertex } from "./stl.ts";
 
 function box(): Object3D {
 	return makeObject3dFromPolygonLoops([boxPrism()]);
+}
+
+function sphere(): Object3D {
+	return makeObject3dFromPolygonLoops([uvSphere(16, 32)]);
+}
+
+function shiftedLoops(loops: Loop[][], dx: number): Loop[][] {
+	return loops.map((polygon) =>
+		polygon.map((loop) => loop.map(([x, y, z]): Vertex => [x + dx, y, z]))
+	);
+}
+
+/**
+ * Offsets an object, samples its SDF into a polyhedron with marching cubes, and
+ * checks that the new SDF agrees with the old one about what is inside and outside.
+ * Points close to the sampled surface are skipped, since marching cubes only
+ * approximates the surface.
+ */
+function assertRoundTripKeepsSigns(
+	object: Object3D,
+	distance: number,
+	samples: readonly Vertex[],
+): void {
+	const expanded = offsetSDFObject3d(object, distance);
+	const original = sdfOf(expanded);
+	const bounds = boundsOfObject3d(expanded);
+	assert(bounds !== undefined);
+	const roundTripped = makeObject3d([
+		marchingCubes(original, bounds, 16),
+	]);
+	checkManifold(roundTripped);
+	const roundTripDistance = sdfOf(makeSDFObject3d(roundTripped));
+	for (const point of samples) {
+		const expected = original(point);
+		assert(
+			Math.abs(expected) > 0.2,
+			`sample ${point} is too close to the surface`,
+		);
+		assertEquals(Math.sign(roundTripDistance(point)), Math.sign(expected));
+	}
 }
 
 Deno.test("to-sdf keeps the object and defers its distances", () => {
@@ -43,6 +87,56 @@ Deno.test("distances to a box are negative inside and positive outside", () => {
 		distance([3, 2, 2]),
 		Math.sqrt(3),
 	);
+});
+
+Deno.test("distances to an approximate sphere follow its surface", () => {
+	const distance = sdfOf(makeSDFObject3d(sphere()));
+	assert(distance([0, 0, 0]) < -0.9);
+	assert(distance([0.5, 0.5, 0.5]) < 0);
+	assert(distance([1.5, 0, 0]) > 0.3);
+	assert(distance([0, 1.5, 0]) > 0.3);
+	assert(distance([0, 0, 1.5]) > 0.3);
+	// The poles and the first vertex on the equator are exact vertices.
+	assertAlmostEquals(distance([0, 1, 0]), 0);
+	assertAlmostEquals(distance([1, 0, 0]), 0);
+});
+
+Deno.test("a union is as far away as its nearest member", () => {
+	const object = makeObject3dFromPolygonLoops([
+		boxPrism(),
+		shiftedLoops(boxPrism(), 4),
+	]);
+	assert(isUnionObject3d(object));
+	const distance = sdfOf(makeSDFObject3d(object));
+	assertEquals(distance([1, 0.5, 0.5]), -0.5);
+	assertEquals(distance([5, 0.5, 0.5]), -0.5);
+	assertEquals(distance([3, 0.5, 0.5]), 1);
+	assertEquals(distance([2.5, 0.5, 0.5]), 0.5);
+	assertEquals(distance([3.5, 0.5, 0.5]), 0.5);
+	assertEquals(distance([0, 0.5, 0.5]), 0);
+	assertEquals(distance([6, 0.5, 0.5]), 0);
+});
+
+Deno.test("a box keeps its inside and outside through an SDF round trip", () => {
+	assertRoundTripKeepsSigns(box(), 0.25, [
+		[1, 0.5, 0.5],
+		[0.5, 0.5, 0.5],
+		[3, 0.5, 0.5],
+		[2.6, 1.6, 1.6],
+		[-0.5, 0.5, 0.5],
+		[2.5, 0.5, 0.5],
+	]);
+});
+
+Deno.test("a sphere keeps its inside and outside through an SDF round trip", () => {
+	assertRoundTripKeepsSigns(sphere(), 0.2, [
+		[0, 0, 0],
+		[0.5, 0, 0],
+		[0.8, 0, 0],
+		[1.5, 0, 0],
+		[0, 1.5, 0],
+		[1.3, 1.3, 1.3],
+	]);
 });
 
 Deno.test("expand moves the surface and its bounds outward", () => {
