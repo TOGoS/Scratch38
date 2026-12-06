@@ -8,6 +8,7 @@ import {
 } from "./object3d.ts";
 import { fixPolygons } from "./fixPolygons.ts";
 import type { Triangle, Vertex } from "./stl.ts";
+import { buildTriangleIndex } from "./triangleIndex.ts";
 
 /** The bounds of an object, for sampling. Re-exported so SDF operations need one import. */
 export { boundsOfObject3d } from "./object3d.ts";
@@ -95,36 +96,15 @@ function polyhedronDistance(
 ): (point: Vertex) => number {
 	// Triangulation gives every polygon a plane, including polygons with holes.
 	const triangles = trianglesOfObject3d(fixPolygons(object, "triangles"));
-	const planes = triangles.map((triangle) => ({
-		triangle,
-		normal: normalOf(triangle),
-	}));
+	const normals = triangles.map(normalOf);
+	const index = buildTriangleIndex(triangles);
 	return (point) => {
-		let nearestSquared = Infinity;
-		let nearest: Vertex = [0, 0, 0];
-		let nearestNormal: Vertex = [0, 0, 0];
-		for (const { triangle, normal } of planes) {
-			const closest = closestPointOnTriangle(
-				point,
-				triangle[0],
-				triangle[1],
-				triangle[2],
-			);
-			const offset = subtract(point, closest);
-			const squared = dot(offset, offset);
-			if (squared < nearestSquared) {
-				nearestSquared = squared;
-				nearest = closest;
-				nearestNormal = normal;
-			}
-		}
-		if (nearestSquared === Infinity) {
-			throw new Error(
-				"Cannot find the distance to an object with no triangles",
-			);
-		}
-		const distance = Math.sqrt(nearestSquared);
-		const outward = dot(subtract(point, nearest), nearestNormal);
+		const nearest = index.nearest(point);
+		const distance = Math.sqrt(nearest.distanceSquared);
+		const outward = dot(
+			subtract(point, nearest.point),
+			normals[nearest.triangle],
+		);
 		return outward < 0 ? -distance : distance;
 	};
 }
@@ -153,62 +133,4 @@ function cross(a: Vertex, b: Vertex): Vertex {
 		a[2] * b[0] - a[0] * b[2],
 		a[0] * b[1] - a[1] * b[0],
 	];
-}
-
-/**
- * The point of a triangle closest to `point`, after Ericson, *Real-Time Collision Detection*.
- */
-function closestPointOnTriangle(
-	point: Vertex,
-	a: Vertex,
-	b: Vertex,
-	c: Vertex,
-): Vertex {
-	const ab = subtract(b, a);
-	const ac = subtract(c, a);
-	const ap = subtract(point, a);
-	const d1 = dot(ab, ap);
-	const d2 = dot(ac, ap);
-	if (d1 <= 0 && d2 <= 0) return a;
-	
-	const bp = subtract(point, b);
-	const d3 = dot(ab, bp);
-	const d4 = dot(ac, bp);
-	if (d3 >= 0 && d4 <= d3) return b;
-	
-	const vc = d1 * d4 - d3 * d2;
-	if (vc <= 0 && d1 >= 0 && d3 <= 0) {
-		const v = d1 / (d1 - d3);
-		return add(a, scale(ab, v));
-	}
-	
-	const cp = subtract(point, c);
-	const d5 = dot(ab, cp);
-	const d6 = dot(ac, cp);
-	if (d6 >= 0 && d5 <= d6) return c;
-	
-	const vb = d5 * d2 - d1 * d6;
-	if (vb <= 0 && d2 >= 0 && d6 <= 0) {
-		const w = d2 / (d2 - d6);
-		return add(a, scale(ac, w));
-	}
-	
-	const va = d3 * d6 - d5 * d4;
-	if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
-		const w = (d4 - d3) / (d4 - d3 + (d5 - d6));
-		return add(b, scale(subtract(c, b), w));
-	}
-	
-	const denominator = 1 / (va + vb + vc);
-	const v = vb * denominator;
-	const w = vc * denominator;
-	return add(a, add(scale(ab, v), scale(ac, w)));
-}
-
-function add(a: Vertex, b: Vertex): Vertex {
-	return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-}
-
-function scale(a: Vertex, factor: number): Vertex {
-	return [a[0] * factor, a[1] * factor, a[2] * factor];
 }

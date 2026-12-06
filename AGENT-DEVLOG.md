@@ -515,6 +515,22 @@ it first, rather than silently sampling.
   signed volume, and empty bounds; `src/operators.test.ts` covers the new
   operators' parameters and the expand-convert chain.
 
+#### Distance query acceleration
+
+Brute-force distance queries test every triangle.  A 64³ marching-cubes grid
+against a mesh with thousands of triangles then takes minutes.  `src/triangleIndex.ts`
+now builds an AABB tree over the triangles and answers `nearest(point)` with
+nearest-first branch and bound: a node is skipped when the squared distance to
+its box is already at least the best triangle distance found.  Leaves hold up to
+eight triangles.  The index is derived state, cached with the distance function
+for the polyhedron it came from, and never serialized.  Distances are unchanged;
+`src/triangleIndex.test.ts` checks the index against a brute-force point-to-triangle
+distance on a box, a sphere, and a sphere large enough to make a deep tree.
+
+The index is built per polyhedron, not per union.  Flattening a union's members
+would let an interior face of one overlapping member be the nearest one, giving
+the wrong sign; the union stays the minimum of its members' signed distances.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.
