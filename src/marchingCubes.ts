@@ -117,6 +117,7 @@ export function marchingCubes(
 		bounds.max[1] - bounds.min[1],
 		bounds.max[2] - bounds.min[2],
 	];
+	if (extent[0] < 0 || extent[1] < 0 || extent[2] < 0) return [];
 	const longest = Math.max(extent[0], extent[1], extent[2]);
 	if (!(longest > 0)) return [];
 	const step = longest / resolution;

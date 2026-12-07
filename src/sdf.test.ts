@@ -9,15 +9,21 @@ import type { Loop, Object3D } from "./object3d.ts";
 import {
 	boundsOfObject3d,
 	checkManifold,
-	isSDFObject3d,
+	isSdfObject3d,
 	isUnionObject3d,
 	makeObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
 } from "./object3d.ts";
 import { marchingCubes } from "./marchingCubes.ts";
-import { boxPrism, lPrism, pocketBox, uvSphere } from "./testGeometry.ts";
-import { makeSDFObject3d, offsetSDFObject3d, sdfOf } from "./sdf.ts";
+import {
+	boxPrism,
+	lPrism,
+	pocketBox,
+	prism,
+	uvSphere,
+} from "./testGeometry.ts";
+import { makeSdfObject3d, offsetSdfObject3d, sdfOf } from "./sdf.ts";
 import type { Vertex } from "./stl.ts";
 
 function box(): Object3D {
@@ -45,7 +51,7 @@ function assertRoundTripKeepsSigns(
 	distance: number,
 	samples: readonly Vertex[],
 ): void {
-	const expanded = offsetSDFObject3d(object, distance);
+	const expanded = offsetSdfObject3d(object, distance);
 	const original = sdfOf(expanded);
 	const bounds = boundsOfObject3d(expanded);
 	assert(bounds !== undefined);
@@ -53,7 +59,7 @@ function assertRoundTripKeepsSigns(
 		marchingCubes(original, bounds, 16),
 	]);
 	checkManifold(roundTripped);
-	const roundTripDistance = sdfOf(makeSDFObject3d(roundTripped));
+	const roundTripDistance = sdfOf(makeSdfObject3d(roundTripped));
 	for (const point of samples) {
 		const expected = original(point);
 		assert(
@@ -66,20 +72,20 @@ function assertRoundTripKeepsSigns(
 
 Deno.test("to-sdf keeps the object and defers its distances", () => {
 	const object = box();
-	const sdf = makeSDFObject3d(object);
-	assert(isSDFObject3d(sdf));
+	const sdf = makeSdfObject3d(object);
+	assert(isSdfObject3d(sdf));
 	assertStrictEquals(sdf.from, object);
 	assertEquals(sdf.distance, undefined);
 	assertEquals(sdf.offset, 0);
 });
 
 Deno.test("to-sdf leaves an SDF alone", () => {
-	const sdf = makeSDFObject3d(box());
-	assertStrictEquals(makeSDFObject3d(sdf), sdf);
+	const sdf = makeSdfObject3d(box());
+	assertStrictEquals(makeSdfObject3d(sdf), sdf);
 });
 
 Deno.test("distances to a box are negative inside and positive outside", () => {
-	const distance = sdfOf(makeSDFObject3d(box()));
+	const distance = sdfOf(makeSdfObject3d(box()));
 	assertEquals(distance([1, 0.5, 0.5]), -0.5);
 	assertEquals(distance([0, 0.5, 0.5]), 0);
 	assertEquals(distance([3, 0.5, 0.5]), 1);
@@ -90,7 +96,7 @@ Deno.test("distances to a box are negative inside and positive outside", () => {
 });
 
 Deno.test("distances to an approximate sphere follow its surface", () => {
-	const distance = sdfOf(makeSDFObject3d(sphere()));
+	const distance = sdfOf(makeSdfObject3d(sphere()));
 	assert(distance([0, 0, 0]) < -0.9);
 	assert(distance([0.5, 0.5, 0.5]) < 0);
 	assert(distance([1.5, 0, 0]) > 0.3);
@@ -107,7 +113,7 @@ Deno.test("a union is as far away as its nearest member", () => {
 		shiftedLoops(boxPrism(), 4),
 	]);
 	assert(isUnionObject3d(object));
-	const distance = sdfOf(makeSDFObject3d(object));
+	const distance = sdfOf(makeSdfObject3d(object));
 	assertEquals(distance([1, 0.5, 0.5]), -0.5);
 	assertEquals(distance([5, 0.5, 0.5]), -0.5);
 	assertEquals(distance([3, 0.5, 0.5]), 1);
@@ -119,7 +125,7 @@ Deno.test("a union is as far away as its nearest member", () => {
 
 Deno.test("signs are right on the concave edges of an L prism", () => {
 	const distance = sdfOf(
-		makeSDFObject3d(makeObject3dFromPolygonLoops([lPrism()])),
+		makeSdfObject3d(makeObject3dFromPolygonLoops([lPrism()])),
 	);
 	// (0.99, 0.99) is inside, with the concave edge at (1, 1) as its nearest feature.
 	assert(distance([0.99, 0.99, 0.5]) < 0);
@@ -135,7 +141,7 @@ Deno.test("signs are right on the concave edges of an L prism", () => {
 
 Deno.test("signs are right inside a box with a pocket", () => {
 	const distance = sdfOf(
-		makeSDFObject3d(makeObject3dFromPolygonLoops([pocketBox()])),
+		makeSdfObject3d(makeObject3dFromPolygonLoops([pocketBox()])),
 	);
 	assert(distance([0.25, 0.25, 0.75]) < 0); // solid corner
 	assert(distance([1, 1, 0.75]) > 0); // middle of the pocket
@@ -167,7 +173,7 @@ Deno.test("a sphere keeps its inside and outside through an SDF round trip", () 
 });
 
 Deno.test("expand moves the surface and its bounds outward", () => {
-	const expanded = offsetSDFObject3d(box(), 0.5);
+	const expanded = offsetSdfObject3d(box(), 0.5);
 	assertEquals(expanded.offset, 0.5);
 	assertEquals(sdfOf(expanded)([1, 0.5, 0.5]), -1);
 	assertEquals(sdfOf(expanded)([2.5, 0.5, 0.5]), 0);
@@ -179,7 +185,7 @@ Deno.test("expand moves the surface and its bounds outward", () => {
 });
 
 Deno.test("shrink moves the surface and its bounds inward", () => {
-	const shrink = offsetSDFObject3d(box(), -0.25);
+	const shrink = offsetSdfObject3d(box(), -0.25);
 	assertEquals(shrink.offset, -0.25);
 	assertEquals(sdfOf(shrink)([1, 0.5, 0.5]), -0.25);
 	assertEquals(boundsOfObject3d(shrink), {
@@ -188,9 +194,17 @@ Deno.test("shrink moves the surface and its bounds inward", () => {
 	});
 });
 
+Deno.test("shrinking past an object's thinnest axis leaves no bounds", () => {
+	const plate = makeObject3dFromPolygonLoops([
+		prism([[0, 0], [4, 0], [4, 4], [0, 4]], 0.2),
+	]);
+	const shrunk = offsetSdfObject3d(plate, -1);
+	assertEquals(boundsOfObject3d(shrunk), undefined);
+});
+
 Deno.test("repeated offsets add up", () => {
-	const once = offsetSDFObject3d(box(), 0.5);
-	const twice = offsetSDFObject3d(once, 0.25);
+	const once = offsetSdfObject3d(box(), 0.5);
+	const twice = offsetSdfObject3d(once, 0.25);
 	assertEquals(twice.offset, 0.75);
 	assertEquals(sdfOf(twice)([1, 0.5, 0.5]), -1.25);
 	assertEquals(boundsOfObject3d(twice), {
@@ -200,7 +214,7 @@ Deno.test("repeated offsets add up", () => {
 });
 
 Deno.test("expansion rounds convex corners", () => {
-	const expanded = offsetSDFObject3d(box(), 0.5);
+	const expanded = offsetSdfObject3d(box(), 0.5);
 	// (2.5, 1.5, 1.5) is the expanded box's sharp corner; the offset surface
 	// is a rounded box, so the corner is only the limit of the rounding.
 	assertAlmostEquals(
@@ -216,10 +230,10 @@ Deno.test("expansion rounds convex corners", () => {
 });
 
 Deno.test("polyhedron operations reject SDFs", () => {
-	const sdf = makeSDFObject3d(box());
+	const sdf = makeSdfObject3d(box());
 	assertThrows(
 		() => polyhedronLeaves(sdf),
 		Error,
-		"to-polyhedron/marching-cubes first",
+		"to-polyhedron/exact-or-marching-cubes::<resolution> first",
 	);
 });

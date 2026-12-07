@@ -1,5 +1,5 @@
 import {
-	isSDFObject3d,
+	isSdfObject3d,
 	isUnionObject3d,
 	type Object3D,
 	type Polyhedron3D,
@@ -11,15 +11,12 @@ import { buildPseudonormals } from "./pseudonormals.ts";
 import type { Vertex } from "./stl.ts";
 import { buildTriangleIndex } from "./triangleIndex.ts";
 
-/** The bounds of an object, for sampling. Re-exported so SDF operations need one import. */
-export { boundsOfObject3d } from "./object3d.ts";
-
 /**
  * Wraps any object in an `SDFObject3D` without working out its distances yet.
  * That is the root of an SDF: the conversion engine resolves it when a consumer needs distances.
  */
-export function makeSDFObject3d(object: Object3D): SDFObject3D {
-	return isSDFObject3d(object) ? object : {
+export function makeSdfObject3d(object: Object3D): SDFObject3D {
+	return isSdfObject3d(object) ? object : {
 		classRef: "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1",
 		from: object,
 		offset: 0,
@@ -45,11 +42,11 @@ export function sdfOf(object: SDFObject3D): (point: Vertex) => number {
  * Moves an object's surface outward by `distance` (negative moves it inward) and returns it as
  * an SDF. The object itself is kept for bounds, so repeated offsets do not compound sampling.
  */
-export function offsetSDFObject3d(
+export function offsetSdfObject3d(
 	object: Object3D,
 	distance: number,
 ): SDFObject3D {
-	const sdf = makeSDFObject3d(object);
+	const sdf = makeSdfObject3d(object);
 	const inner = sdfOf(sdf);
 	return {
 		classRef: "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1",
@@ -70,7 +67,7 @@ export function distanceToObject3d(
 ): (point: Vertex) => number {
 	const cached = objectDistances.get(object);
 	if (cached !== undefined) return cached;
-	const distance = isSDFObject3d(object)
+	const distance = isSdfObject3d(object)
 		? sdfOf(object)
 		: isUnionObject3d(object)
 		? unionDistance(object.members)

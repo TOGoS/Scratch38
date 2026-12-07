@@ -247,7 +247,8 @@ Without `autofix`, storing an object that the format cannot express is an error.
 STL only accepts triangles, and rejects a union rather than flattening its members.
 `autofix` does not make an exception for unions: the members may overlap, and this tool
 cannot yet prove that flattening them would produce one valid solid. To merge a union,
-convert it with `to-polyhedron/marching-cubes` or `to-polyhedron/exact-or-marching-cubes`.
+convert it with `to-polyhedron/marching-cubes::<resolution>` or
+`to-polyhedron/exact-or-marching-cubes::<resolution>`.
 An `SDFObject3D` still needs an explicit `to-polyhedron` conversion, because sampling requires a resolution.
 OBJ writes each polyhedron as an unnamed object (`o` line), since the object has no names,
 and writes each polygon's single boundary as one `f` line.
@@ -340,15 +341,15 @@ Shape: `(input:Object3D -- output:SDFObject3D)`
 Parameters:
 - `distance` (default) - how far to move the surface outward. Must be positive.
 
-Adds `distance` to every point's signed distance, so the faces move outward and convex edges and
-corners gain round fillets.  Accepts any `Object3D`, converting it to an SDF as needed.  The distance
-is an operator parameter because the stack has no numbers yet.
+Subtracts `distance` from every point's signed distance, so the faces move outward and convex edges
+and corners gain round fillets.  Accepts any `Object3D`, converting it to an SDF as needed.  The
+distance is an operator parameter because the stack has no numbers yet.
 
 Shape: `(input:Object3D -- output:SDFObject3D)`
 
 ### `shrink`
 
-Like `expand`, but subtracts the distance, so the surface moves inward.  Concave edges and corners
+Like `expand`, but adds the distance, so the surface moves inward.  Concave edges and corners
 round inward.
 
 Parameters:

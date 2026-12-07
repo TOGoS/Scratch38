@@ -59,11 +59,11 @@ export type SignedDistance = (point: Vertex) => number;
 /**
  * An object represented by a signed distance function.
  *
- * `from` is the object whose surface the distances describe, so bounds and exact distances can
- * be recovered from it. When `distance` is absent, the conversion engine is to derive distances
- * from `from` on demand; that is what `to-sdf` leaves behind. An operation that moves the surface
- * without changing `from` (such as `expand`) stores a `distance` and records the movement in
- * `offset`.
+ * `from` is the object the distances are derived from, so bounds and exact distances can be
+ * recovered from it plus `offset`. When `distance` is absent, the conversion engine is to derive
+ * distances from `from` on demand; that is what `to-sdf` leaves behind. An operation that moves the
+ * surface without changing `from` (such as `expand`) stores a `distance` and records the movement
+ * in `offset`.
  */
 export interface SDFObject3D {
 	readonly classRef: "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1";
@@ -79,7 +79,7 @@ export function isUnionObject3d(object: Object3D): object is UnionObject3D {
 	return object.classRef === "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1";
 }
 
-export function isSDFObject3d(object: Object3D): object is SDFObject3D {
+export function isSdfObject3d(object: Object3D): object is SDFObject3D {
 	return object.classRef === "tag:nuke24.net,2026-11:s38s39:SDFObject3D-v1";
 }
 
@@ -255,11 +255,14 @@ export function makeObject3d(
 	);
 }
 
+const CONVERT_SDF_TO_POLYHEDRON =
+	"convert it with to-polyhedron/exact-or-marching-cubes::<resolution> first";
+	
 /** Every `Polyhedron3D` in an object, in order, however its unions are nested. */
 export function polyhedronLeaves(object: Object3D): Polyhedron3D[] {
-	if (isSDFObject3d(object)) {
+	if (isSdfObject3d(object)) {
 		throw new Error(
-			"This operation needs polyhedrons, but the object is a signed distance function; convert it with to-polyhedron/marching-cubes first",
+			`This operation needs polyhedrons, but the object is a signed distance function; ${CONVERT_SDF_TO_POLYHEDRON}`,
 		);
 	}
 	return isUnionObject3d(object)
@@ -278,9 +281,9 @@ function mapLeaves(
 			members: object.members.map((m) => mapLeaves(m, replace)),
 		};
 	}
-	if (isSDFObject3d(object)) {
+	if (isSdfObject3d(object)) {
 		throw new Error(
-			"Cannot rewrite polyhedrons of a signed distance function; convert it with to-polyhedron/marching-cubes first",
+			`Cannot rewrite polyhedrons of a signed distance function; ${CONVERT_SDF_TO_POLYHEDRON}`,
 		);
 	}
 	return replace(object);
@@ -329,26 +332,29 @@ export function loopsOfObject3d(object: Object3D): Loop[][] {
 
 /**
  * The axis-aligned bounds of the vertexes that the object's polyhedrons use, or `undefined`
- * if it has no vertexes. An SDF's bounds are those of the object it was derived from, moved
- * outward or inward by its offset.
+ * if it has no vertexes or an inward offset leaves no space. An SDF's bounds are those of the
+ * object it was derived from, moved outward or inward by its offset.
  */
 export function boundsOfObject3d(object: Object3D): Bounds | undefined {
-	if (isSDFObject3d(object)) {
+	if (isSdfObject3d(object)) {
 		const bounds = boundsOfObject3d(object.from);
 		if (bounds === undefined) return undefined;
 		const { offset } = object;
-		return {
-			min: [
-				bounds.min[0] - offset,
-				bounds.min[1] - offset,
-				bounds.min[2] - offset,
-			],
-			max: [
-				bounds.max[0] + offset,
-				bounds.max[1] + offset,
-				bounds.max[2] + offset,
-			],
-		};
+		const min: Vertex = [
+			bounds.min[0] - offset,
+			bounds.min[1] - offset,
+			bounds.min[2] - offset,
+		];
+		const max: Vertex = [
+			bounds.max[0] + offset,
+			bounds.max[1] + offset,
+			bounds.max[2] + offset,
+		];
+		// Eroding by more than half an axis's width leaves nothing on that axis.
+		if (min[0] > max[0] || min[1] > max[1] || min[2] > max[2]) {
+			return undefined;
+		}
+		return { min, max };
 	}
 	if (isUnionObject3d(object)) {
 		let result: Bounds | undefined;

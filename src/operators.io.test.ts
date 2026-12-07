@@ -14,6 +14,7 @@ import {
 	trianglesOfObject3d,
 } from "./object3d.ts";
 import { formatObj, parseObj } from "./obj.ts";
+import { makeSdfObject3d } from "./sdf.ts";
 import { boxPrism, pocketBox } from "./testGeometry.ts";
 import type { Vertex } from "./stl.ts";
 import { formatStlBinary, formatStlText, parseStl, Triangle } from "./stl.ts";
@@ -235,6 +236,23 @@ Deno.test("store/stl rejects a union, even with autofix", async () => {
 				"STL can only hold one polyhedron",
 			);
 		}
+	} finally {
+		await Deno.remove(dir, { recursive: true });
+	}
+});
+
+Deno.test("store/stl asks for a conversion of an SDF", async () => {
+	const dir = await Deno.makeTempDir();
+	try {
+		const sdf = makeSdfObject3d(makeObject3dFromPolygonLoops([boxPrism()]));
+		await assertRejects(
+			() =>
+				instantiateOperation(
+					parseOperationSpec(`store/stl/text::${dir}/out.stl`),
+				).apply([sdf]),
+			Error,
+			"to-polyhedron/exact-or-marching-cubes::<resolution> first",
+		);
 	} finally {
 		await Deno.remove(dir, { recursive: true });
 	}

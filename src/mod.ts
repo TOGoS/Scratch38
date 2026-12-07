@@ -10,7 +10,7 @@ export type {
 export {
 	boundsOfObject3d,
 	checkManifold,
-	isSDFObject3d,
+	isSdfObject3d,
 	isUnionObject3d,
 	makeObject3d,
 	pruneObject3d,
@@ -18,8 +18,8 @@ export {
 } from "./object3d.ts";
 export {
 	distanceToObject3d,
-	makeSDFObject3d,
-	offsetSDFObject3d,
+	makeSdfObject3d,
+	offsetSdfObject3d,
 	sdfOf,
 } from "./sdf.ts";
 export { marchingCubes } from "./marchingCubes.ts";

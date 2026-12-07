@@ -11,14 +11,15 @@ import { parseOperationSpec } from "./operation-syntax.ts";
 import {
 	boundsOfObject3d,
 	checkManifold,
-	isSDFObject3d,
+	isSdfObject3d,
 	isUnionObject3d,
 	makeObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
+	trianglesOfObject3d,
 } from "./object3d.ts";
 import type { Triangle } from "./stl.ts";
-import { boxPrism } from "./testGeometry.ts";
+import { boxPrism, prism } from "./testGeometry.ts";
 
 const TRIANGLES: Triangle[] = [
 	[[0, 0, 0], [1, 0, 0], [0, 1, 0]],
@@ -250,7 +251,7 @@ Deno.test("to-sdf defers the distances of the object it wraps", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
 		.apply([object]);
-	assert(isSDFObject3d(sdf));
+	assert(isSdfObject3d(sdf));
 	assertStrictEquals(sdf.from, object);
 	assertEquals(sdf.offset, 0);
 });
@@ -300,8 +301,8 @@ Deno.test("expand and shrink accept an object that is not an SDF", async () => {
 	const shrunk = await instantiateOperation(parseOperationSpec(
 		"shrink;distance=0.25",
 	)).apply([object]);
-	assert(isSDFObject3d(expanded[0]));
-	assert(isSDFObject3d(shrunk[0]));
+	assert(isSdfObject3d(expanded[0]));
+	assert(isSdfObject3d(shrunk[0]));
 	assertEquals(expanded[0].offset, 0.5);
 	assertEquals(shrunk[0].offset, -0.25);
 });
@@ -378,7 +379,7 @@ Deno.test("to-polyhedron/marching-cubes samples even an exact polyhedron", async
 	const [result] = await instantiateOperation(
 		parseOperationSpec("to-polyhedron/marching-cubes::8"),
 	).apply([object]);
-	assert(!isSDFObject3d(result));
+	assert(!isSdfObject3d(result));
 	assert(!isUnionObject3d(result));
 	assert(result !== object);
 	checkManifold(result);
@@ -434,7 +435,7 @@ Deno.test("to-polyhedron merges a union into one polyhedron", async () => {
 		const [result] = await instantiateOperation(
 			parseOperationSpec(operation),
 		).apply([union]);
-		assert(!isSDFObject3d(result));
+		assert(!isSdfObject3d(result));
 		assert(!isUnionObject3d(result));
 		checkManifold(result);
 	}
@@ -447,7 +448,7 @@ Deno.test("to-polyhedron samples an SDF that wraps a union", async () => {
 	const [result] = await instantiateOperation(
 		parseOperationSpec("to-polyhedron/exact-or-marching-cubes::8"),
 	).apply([sdf]);
-	assert(!isSDFObject3d(result));
+	assert(!isSdfObject3d(result));
 	assert(!isUnionObject3d(result));
 	checkManifold(result);
 });
@@ -461,12 +462,26 @@ Deno.test("expand, then marching cubes, produces a manifold polyhedron", async (
 	], [object]);
 	assertEquals(stack.length, 1);
 	const result = stack[0];
-	assert(!isSDFObject3d(result));
+	assert(!isSdfObject3d(result));
 	checkManifold(result);
 	const bounds = boundsOfObject3d(result);
 	assert(bounds !== undefined);
 	assertAlmostEquals(bounds.min[0], -0.5, 0.13);
 	assertAlmostEquals(bounds.max[0], 2.5, 0.13);
+});
+
+Deno.test("shrinking a slender object to nothing converts to an empty polyhedron", async () => {
+	const plate = makeObject3dFromPolygonLoops([
+		prism([[0, 0], [4, 0], [4, 4], [0, 4]], 0.2),
+	]);
+	const stack = await runOperationsOnStack([
+		"shrink::1",
+		"to-polyhedron/exact-or-marching-cubes::8",
+	], [plate]);
+	const result = stack[0];
+	assert(!isSdfObject3d(result));
+	assert(!isUnionObject3d(result));
+	assertEquals(trianglesOfObject3d(result), []);
 });
 
 Deno.test("polyhedron operations ask for a conversion of an SDF", async () => {
@@ -476,7 +491,7 @@ Deno.test("polyhedron operations ask for a conversion of an SDF", async () => {
 	assertThrows(
 		() => polyhedronLeaves(sdf[0]),
 		Error,
-		"to-polyhedron/marching-cubes first",
+		"to-polyhedron/exact-or-marching-cubes::<resolution> first",
 	);
 });
 

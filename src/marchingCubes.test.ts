@@ -55,3 +55,13 @@ Deno.test("marching cubes returns nothing for empty bounds", () => {
 		[],
 	);
 });
+
+Deno.test("marching cubes returns nothing for inverted bounds", () => {
+	assertEquals(
+		marchingCubes(sphereDistance, {
+			min: [0, 0, 0],
+			max: [1, 1, -1],
+		}, 8),
+		[],
+	);
+});

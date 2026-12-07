@@ -31,10 +31,11 @@ Kept out of README.md, which describes the tool and its spec.
 - Code style: tabs, LF, blank lines indented to the depth of the line before them.
   `tools/fix-blank-lines.ts` does that after `deno fmt`. It does not handle blank lines
   inside multi-line template strings, and there are none in this codebase.
-- Operation syntax is parsed by splitting on the first unencoded `:` (default value, literal),
+- Operation syntax is parsed by splitting on the first `::` (default value, literal),
   then on `;` (named params, percent-decoded), then on `/` (name and modifiers).
-  A default value may contain `;`, because the colon split happens first; the named-parameter form of the
-  same value must be percent-encoded.
+  A default value may contain `;`, because the delimiter split happens first; a named-parameter
+  value may contain single colons but must percent-encode `::`.
+  (The delimiter changed from `:` to `::` on 2026-12-06; see below.)
 - Operations declare their accepted named parameters and default parameter, so unknown names are errors.
 - All operation arguments are parsed and checked before any runs, so a bad argument late on the
   command line cannot leave partial side effects.
@@ -467,18 +468,18 @@ exact polyhedral offsetting is hard once faces would intersect.
 
 Design, following the existing one-type-per-role convention:
 
-- `SdfObject3D` joins `Polyhedron3D` and `UnionObject3D` in the `Object3D` role.
+- `SDFObject3D` joins `Polyhedron3D` and `UnionObject3D` in the `Object3D` role.
   It holds the object it came from, so bounds and exact distances are still
   available without sampling, and an optional distance function, set when an
   operation has moved the surface.
-- `to-sdf` is the root cast: it wraps any `Object3D` in an `SdfObject3D` that
+- `to-sdf` is the root cast: it wraps any `Object3D` in an `SDFObject3D` that
   has no distance function yet.  Resolution is deferred to the conversion
   engine, which derives distances from the polyhedra when a consumer first
   needs them.  This is where explicit resolution versus deferral lives.
 - `expand` and `shrink` take a distance as an operator parameter (the stack
   has no numbers yet, so it cannot come from the stack).  They accept any
   `Object3D`, lazily casting it to an SDF if needed, and produce an
-  `SdfObject3D` whose distance is the old distance minus the offset.
+  `SDFObject3D` whose distance is the old distance minus the offset.
 - `to-polyhedron` turns any `Object3D` into one `Polyhedron3D`, and its
   modifier says how: `exact` returns existing geometry and fails when the
   object is a union or a moved SDF; `marching-cubes` always samples;
@@ -493,7 +494,7 @@ it first, rather than silently sampling.
 
 #### Implementation notes
 
-- `SdfObject3D` lives in `object3d.ts` next to the other representations.  It
+- `SDFObject3D` lives in `object3d.ts` next to the other representations.  It
   has `from` (the geometry), optional `distance`, and `offset` (for bounds).
   `isSdfObject3d` and `isUnionObject3d` replace the `"members" in object`
   discrimination that no longer narrowed the union.
@@ -510,10 +511,12 @@ it first, rather than silently sampling.
   Bourke's triangle table.  Vertexes are welded per grid edge with canonical
   endpoint order, and triangle winding is fixed by comparing each normal with
   the SDF gradient, so output follows this project's counter-clockwise
-  convention regardless of the table's original convention.
+  convention regardless of the table's original convention.  Bounds become
+  undefined when a shrink erodes an axis to nothing, and `marchingCubes`
+  rejects inverted bounds instead of trying to allocate a negative grid.
 - `polyhedronLeaves` now throws for an SDF, which makes every existing
   polyhedron-based operation reject one with a message naming
-  `to-polyhedron/marching-cubes`.  `to-polyhedron/exact` and
+  `to-polyhedron/exact-or-marching-cubes`.  `to-polyhedron/exact` and
   `to-polyhedron/exact-or-marching-cubes` return the original polyhedron for an
   untouched SDF, since its recorded geometry is still exact.  A union has no
   single exact polyhedron, so `exact-or-marching-cubes` samples it instead of

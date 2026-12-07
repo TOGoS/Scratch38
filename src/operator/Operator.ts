@@ -11,7 +11,7 @@ export default interface Operator {
 	name: string;
 	/** Named parameters the operator accepts. */
 	params: string[];
-	/** Parameter set by the `:value` form, if the operator has one. */
+	/** Parameter set by the `::value` form, if the operator has one. */
 	defaultParam?: string;
 	instantiate(args: OperatorArguments): Operation;
 }
