@@ -1,4 +1,5 @@
 import {
+	assert,
 	assertEquals,
 	assertRejects,
 	assertStrictEquals,
@@ -7,12 +8,13 @@ import {
 import { instantiateOperation, runOperations } from "./operators.ts";
 import { parseOperationSpec } from "./operation-syntax.ts";
 import {
+	isUnionObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
 	trianglesOfObject3d,
 } from "./object3d.ts";
 import { formatObj, parseObj } from "./obj.ts";
-import { pocketBox } from "./testGeometry.ts";
+import { boxPrism, pocketBox } from "./testGeometry.ts";
 import type { Vertex } from "./stl.ts";
 import { formatStlBinary, formatStlText, parseStl, Triangle } from "./stl.ts";
 
@@ -31,6 +33,15 @@ const TETRAHEDRON: Triangle[] = [
 ];
 
 const POCKET_OUTPUT = "store/obj/autofix";
+
+/** A second box that overlaps the one from `boxPrism`. */
+function shiftedBox(): ReturnType<typeof boxPrism> {
+	return boxPrism().map((polygon) =>
+		polygon.map((loop) =>
+			loop.map(([x, y, z]): [number, number, number] => [x + 1, y, z])
+		)
+	);
+}
 
 Deno.test("dup leaves two references to the top object", async () => {
 	const dir = await Deno.makeTempDir();
@@ -198,6 +209,23 @@ Deno.test("store refuses non-triangular polygons in STL", async () => {
 		);
 	} finally {
 		await Deno.remove(dir, { recursive: true });
+	}
+});
+
+Deno.test("store/stl rejects a union and says how to merge it", async () => {
+	const union = makeObject3dFromPolygonLoops([boxPrism(), shiftedBox()]);
+	assert(isUnionObject3d(union));
+	for (
+		const spec of [
+			"store/stl:text.stl",
+			"store/stl/autofix:text.stl",
+		]
+	) {
+		await assertRejects(
+			() => instantiateOperation(parseOperationSpec(spec)).apply([union]),
+			Error,
+			"STL can only hold one polyhedron",
+		);
 	}
 });
 

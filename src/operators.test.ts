@@ -12,6 +12,7 @@ import {
 	boundsOfObject3d,
 	checkManifold,
 	isSDFObject3d,
+	isUnionObject3d,
 	makeObject3d,
 	makeObject3dFromPolygonLoops,
 	polyhedronLeaves,
@@ -34,6 +35,15 @@ const TETRAHEDRON: Triangle[] = [
 ];
 
 const POCKET_OUTPUT = "store/obj/autofix";
+
+/** A second box that overlaps the one from `boxPrism`. */
+function shiftedBox(): ReturnType<typeof boxPrism> {
+	return boxPrism().map((polygon) =>
+		polygon.map((loop) =>
+			loop.map(([x, y, z]): [number, number, number] => [x + 1, y, z])
+		)
+	);
+}
 
 Deno.test("crash throws with its message", async () => {
 	await assertRejects(() => runOperations(["crash:boom"]), Error, "boom");
@@ -296,11 +306,11 @@ Deno.test("expand and shrink accept an object that is not an SDF", async () => {
 	assertEquals(shrunk[0].offset, -0.25);
 });
 
-Deno.test("to-polyhedron needs the marching-cubes modifier and a resolution", () => {
+Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 	assertThrows(
 		() => instantiateOperation(parseOperationSpec("to-polyhedron")),
 		Error,
-		"needs the marching-cubes modifier, got none",
+		"needs an exact, marching-cubes, or exact-or-marching-cubes modifier, got none",
 	);
 	assertThrows(
 		() =>
@@ -308,50 +318,138 @@ Deno.test("to-polyhedron needs the marching-cubes modifier and a resolution", ()
 				parseOperationSpec("to-polyhedron/surface-nets"),
 			),
 		Error,
-		"needs the marching-cubes modifier, got surface-nets",
+		"needs an exact, marching-cubes, or exact-or-marching-cubes modifier, got surface-nets",
 	);
+	for (
+		const modifier of ["marching-cubes", "exact-or-marching-cubes"]
+	) {
+		assertThrows(
+			() =>
+				instantiateOperation(
+					parseOperationSpec(`to-polyhedron/${modifier}`),
+				),
+			Error,
+			"to-polyhedron needs a resolution",
+		);
+		assertThrows(
+			() =>
+				instantiateOperation(
+					parseOperationSpec(`to-polyhedron/${modifier}:1`),
+				),
+			Error,
+			"resolution must be at least 2",
+		);
+		assertThrows(
+			() =>
+				instantiateOperation(
+					parseOperationSpec(`to-polyhedron/${modifier}:2.5`),
+				),
+			Error,
+			"resolution must be an integer",
+		);
+	}
 	assertThrows(
 		() =>
 			instantiateOperation(
-				parseOperationSpec("to-polyhedron/marching-cubes"),
+				parseOperationSpec("to-polyhedron/exact:8"),
 			),
 		Error,
-		"to-polyhedron needs a resolution",
-	);
-	assertThrows(
-		() =>
-			instantiateOperation(
-				parseOperationSpec("to-polyhedron/marching-cubes:1"),
-			),
-		Error,
-		"resolution must be at least 2",
-	);
-	assertThrows(
-		() =>
-			instantiateOperation(
-				parseOperationSpec("to-polyhedron/marching-cubes:2.5"),
-			),
-		Error,
-		"resolution must be an integer",
+		"to-polyhedron/exact takes no resolution",
 	);
 });
 
-Deno.test("to-polyhedron leaves polyhedron-based objects alone", async () => {
+Deno.test("to-polyhedron/exact and exact-or-marching-cubes leave one polyhedron alone", async () => {
+	const object = makeObject3dFromPolygonLoops([boxPrism()]);
+	for (
+		const operation of [
+			"to-polyhedron/exact",
+			"to-polyhedron/exact-or-marching-cubes:8",
+		]
+	) {
+		const [result] = await instantiateOperation(
+			parseOperationSpec(operation),
+		).apply([object]);
+		assertStrictEquals(result, object);
+	}
+});
+
+Deno.test("to-polyhedron/marching-cubes samples even an exact polyhedron", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const [result] = await instantiateOperation(
 		parseOperationSpec("to-polyhedron/marching-cubes:8"),
 	).apply([object]);
-	assertStrictEquals(result, object);
+	assert(!isSDFObject3d(result));
+	assert(!isUnionObject3d(result));
+	assert(result !== object);
+	checkManifold(result);
 });
 
-Deno.test("to-polyhedron of an unchanging SDF returns its source", async () => {
+Deno.test("to-polyhedron of an unchanging SDF returns its source when asked to be exact", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
 		.apply([object]);
+	for (
+		const operation of [
+			"to-polyhedron/exact",
+			"to-polyhedron/exact-or-marching-cubes:8",
+		]
+	) {
+		const [result] = await instantiateOperation(
+			parseOperationSpec(operation),
+		).apply([sdf]);
+		assertStrictEquals(result, object);
+	}
+});
+
+Deno.test("to-polyhedron/exact refuses a union or a moved SDF", async () => {
+	const union = makeObject3dFromPolygonLoops([boxPrism(), shiftedBox()]);
+	await assertRejects(
+		() =>
+			instantiateOperation(parseOperationSpec("to-polyhedron/exact"))
+				.apply([union]),
+		Error,
+		"needs the object's current surface to already be one polyhedron",
+	);
+	const [expanded] = await instantiateOperation(
+		parseOperationSpec("expand:0.1"),
+	).apply([union]);
+	await assertRejects(
+		() =>
+			instantiateOperation(parseOperationSpec("to-polyhedron/exact"))
+				.apply([expanded]),
+		Error,
+		"needs the object's current surface to already be one polyhedron",
+	);
+});
+
+Deno.test("to-polyhedron merges a union into one polyhedron", async () => {
+	const union = makeObject3dFromPolygonLoops([boxPrism(), shiftedBox()]);
+	assert(isUnionObject3d(union));
+	for (
+		const operation of [
+			"to-polyhedron/marching-cubes:8",
+			"to-polyhedron/exact-or-marching-cubes:8",
+		]
+	) {
+		const [result] = await instantiateOperation(
+			parseOperationSpec(operation),
+		).apply([union]);
+		assert(!isSDFObject3d(result));
+		assert(!isUnionObject3d(result));
+		checkManifold(result);
+	}
+});
+
+Deno.test("to-polyhedron samples an SDF that wraps a union", async () => {
+	const union = makeObject3dFromPolygonLoops([boxPrism(), shiftedBox()]);
+	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
+		.apply([union]);
 	const [result] = await instantiateOperation(
-		parseOperationSpec("to-polyhedron/marching-cubes:8"),
+		parseOperationSpec("to-polyhedron/exact-or-marching-cubes:8"),
 	).apply([sdf]);
-	assertStrictEquals(result, object);
+	assert(!isSDFObject3d(result));
+	assert(!isUnionObject3d(result));
+	checkManifold(result);
 });
 
 Deno.test("expand, then marching cubes, produces a manifold polyhedron", async () => {

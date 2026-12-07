@@ -100,7 +100,7 @@ Kept out of README.md, which describes the tool and its spec.
 - OBJ: `load/obj` produces one `UnionObject3D` of `Polyhedron3D`s, one per `o` section, plus one for
   faces before the first `o`. Object names are not kept, since names only matter once there are dictionaries.
 - OBJ: `store/obj` writes each polyhedron as an unnamed object (a bare `o` line).
-  STL: `store/stl` writes every polyhedron of the object as one solid.
+  STL: `store/stl` writes one polyhedron, and rejects a union with instructions to merge it first.
 - Storing a collection is not part of this work (see Punted).
 - `obj/bin` remains unsupported; free-form curves/surfaces, `l`, and `p` in OBJ are errors.
 - Coplanar merging: `mergeAcross` takes the longest run of consecutive shared lines (reverse-traversed) and drops only that run.
@@ -153,7 +153,7 @@ Implemented in `src/object3d.ts`, which replaces `vector3d-object.ts`:
 - `dup` (`(a -- a a)`) is new.
 - OBJ: each `o` starts a new polyhedron, and object names are dropped. The writer emits a bare `o` before each
   polyhedron. The model has no names, so this is a lossy but consistent round trip.
-- STL: `store/stl` writes all leaves as one solid, and fails on non-triangular polygons.
+- STL: `store/stl` writes one polyhedron and fails on non-triangular polygons.  It also rejects a union, since flattening its members would write interior surfaces and merging them is a separate operation.  OBJ still writes each union member as its own object.
 
 The old `default`, `namedGroups`, `polyhedronGroups`, `prune;main-object-name`, and `simplify/keep-unused` are gone.
 
@@ -478,9 +478,13 @@ Design, following the existing one-type-per-role convention:
   has no numbers yet, so it cannot come from the stack).  They accept any
   `Object3D`, lazily casting it to an SDF if needed, and produce an
   `SdfObject3D` whose distance is the old distance minus the offset.
-- `to-polyhedron/marching-cubes` turns an `SdfObject3D` back into a
-  polyhedron.  The algorithm is a modifier so a less cubey one can be added
-  later.  `resolution` is a parameter.
+- `to-polyhedron` turns any `Object3D` into one `Polyhedron3D`, and its
+  modifier says how: `exact` returns existing geometry and fails when the
+  object is a union or a moved SDF; `marching-cubes` always samples;
+  `exact-or-marching-cubes` samples only when no exact single polyhedron is
+  available.  `resolution` is a parameter of the sampling variants.  The
+  variants are explicit so a program's success does not depend on whether an
+  optimization happens to apply.
 
 Operations that need polyhedrons (`simplify`, `prune`, `validate`,
 `fix-polygons`, `store`, OBJ output) report an SDF and tell the user to convert
@@ -508,8 +512,11 @@ it first, rather than silently sampling.
   convention regardless of the table's original convention.
 - `polyhedronLeaves` now throws for an SDF, which makes every existing
   polyhedron-based operation reject one with a message naming
-  `to-polyhedron/marching-cubes`.  `to-sdf` followed by `to-polyhedron` returns
-  the original object, since an untouched SDF still has exact geometry.
+  `to-polyhedron/marching-cubes`.  `to-polyhedron/exact` and
+  `to-polyhedron/exact-or-marching-cubes` return the original polyhedron for an
+  untouched SDF, since its recorded geometry is still exact.  A union has no
+  single exact polyhedron, so `exact-or-marching-cubes` samples it instead of
+  returning the union unchanged.
 - Tests: `src/sdf.test.ts` covers deferral, signs, offsets, bounds, and rounded
   corners; `src/marchingCubes.test.ts` covers a sphere's radius, manifoldness,
   signed volume, and empty bounds; `src/operators.test.ts` covers the new

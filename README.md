@@ -241,7 +241,9 @@ It applies the changes needed for the format, without changing the object on the
 - STL: `fix-polygons/triangles`, so every polygon is a triangle.
 
 Without `autofix`, storing an object that the format cannot express is an error.
-STL writes every polyhedron of the object as one solid, and only accepts triangles.
+STL writes one polyhedron as one solid and only accepts triangles.
+It rejects a union, because deciding whether the members overlap and merging them is a separate
+operation; convert the union with `to-polyhedron` first.
 OBJ writes each polyhedron as an unnamed object (`o` line), since the object has no names,
 and writes each polygon's single boundary as one `f` line.
 OBJ faces cannot express holes, so storing a polygon with holes fails.
@@ -352,17 +354,25 @@ Shape: `(input:Object3D -- output:SDFObject3D)`
 ### `to-polyhedron`
 
 Modifiers (one required):
-- `marching-cubes` - sample the SDF on a cubic grid and connect the samples into triangles.
+- `exact` - return the object's current geometry unchanged.
+  Fails unless it is already one polyhedron, possibly an SDF whose surface has not moved.
+  A union is never one polyhedron.
+- `marching-cubes` - sample the object's signed distance function on a cubic grid and connect the
+  samples into one triangle mesh.  It always samples, even when the geometry is already exact.
+- `exact-or-marching-cubes` - return the exact geometry when it is already one polyhedron,
+  otherwise sample as `marching-cubes` does.
 
 Parameters:
 - `resolution` (default) - the number of cells along the longest axis of the object's bounds.
   Must be an integer of at least 2. Sampling cost grows with its cube, and with the number of
-  triangles in the source geometry.
+  triangles in the source geometry.  Required by `marching-cubes` and `exact-or-marching-cubes`,
+  and not accepted by `exact`.
 
-An object that is not an SDF is left alone.  An SDF whose surface has not been moved is also left
-alone: the recorded geometry is still exact, so there is nothing to sample.
+Every variant produces one `Polyhedron3D` or fails, never a union, so a program's result type does
+not depend on an object's current representation.  The exact paths return the existing polyhedron
+unchanged instead of copying it; that is an optimization, not a different result.
 
-Shape: `(input:Object3D -- output:Object3D)`
+Shape: `(input:Object3D -- output:Polyhedron3D)`
 
 ### `crash`
 

@@ -3,7 +3,7 @@ import type { StackValue } from "./Operation.ts";
 import type { FileFormat } from "./fileFormat.ts";
 import { openResource } from "../resource.ts";
 import { formatObj } from "../obj.ts";
-import { trianglesOfObject3d } from "../object3d.ts";
+import { isUnionObject3d, trianglesOfObject3d } from "../object3d.ts";
 import { fixPolygons } from "../fixPolygons.ts";
 import { formatStlBinary, formatStlText } from "../stl.ts";
 import { popObject } from "./stack.ts";
@@ -29,6 +29,11 @@ export default class Store implements Operation {
 				: object;
 			bytes = new TextEncoder().encode(formatObj(writable));
 		} else {
+			if (isUnionObject3d(object)) {
+				throw new Error(
+					"STL can only hold one polyhedron, but this object is a union. Convert it first with to-polyhedron/marching-cubes:<resolution> or to-polyhedron/exact-or-marching-cubes:<resolution>, which merge the members by their signed distance function. (to-polyhedron/exact does not merge a union; merging non-overlapping members exactly is not implemented yet.)",
+				);
+			}
 			// STL only holds triangles, so autofix triangulates everything.
 			const writable = this.autofix
 				? fixPolygons(object, "triangles")
