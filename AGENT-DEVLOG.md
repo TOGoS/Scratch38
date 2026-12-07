@@ -263,9 +263,9 @@ Changes proposed for the new language:
 - Possibly more flexible operator-constructor call syntax.  TScript34 wants all
   operands to be resource names, which makes pushing a literal string
   cumbersome: the operator name is a URI and so is the data.  This project's
-  operation names can include `:` followed by free-form text.  Perhaps use
-  `::` as the delimiter so that `;`-separated options do not need to
-  percent-encode single colons, making URIs in options prettier.
+  operation names can include `:` followed by free-form text.  `::` is now the
+  delimiter, so `;`-separated options do not need to percent-encode single
+  colons, making URIs in options prettier.
 - If nestable curly-brace strings are the bet, that may open a more uniform
   syntax for free-form values.  `{{literal string here}}` was floated as a
   shorthand, since `{` is not a valid first character of a URI-like identifier.
@@ -331,7 +331,7 @@ Three implementable rules fell out, worth adopting as-is:
 
 #### Rounds 4-5 and synthesis
 
-- SOURCE/IR boundary at the parser.  `stlmod load/stl:x simplify` stays legal
+- SOURCE/IR boundary at the parser.  `stlmod load/stl::x simplify` stays legal
   source; the parser desugars to (term, envKey, elabVersion) before anything
   hashes.  Consequence nobody has priced yet: every existing `.ts34` /
   `.togetltsv` artifact scattered in repos is, under this rule, a DRAFT --

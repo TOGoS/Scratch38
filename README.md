@@ -7,19 +7,19 @@ Loading and saving are just more operations.
 It's a 'concatenative' language.
 
 ```sh
-./stlmod load/stl:<URI, filename, or "-" for stdin> some-op:params some-other-op:more-params store/stl/bin:<output filename or "-" for stdout> 
+./stlmod load/stl::<URI, filename, or "-" for stdin> some-op::params some-other-op::more-params store/stl/bin::<output filename or "-" for stdout> 
 ```
 
 To run straight from JSR:
 
 ```sh
-deno run jsr:@togos/s38s39@0.1.2/cli
+deno run jsr:@togos/s38s39@0.2.0/cli
 ```
 
 For example, to load an STL, simplify the polygons, and write the result as a `.obj`:
 
 ```sh
-deno run jsr:@togos/s38s39@0.1.2/cli load/stl:http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:XU6BP2VS22D3ZLQA3O5HFV5JBN7TW6VA.MDAM4QMA5GWYFLDGHVA4IDF6DCO5BRWAGAEHXTI/p2652.stl simplify prune store/obj/autofix:p2652-simplified.obj
+deno run jsr:@togos/s38s39@0.2.0/cli load/stl::http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:XU6BP2VS22D3ZLQA3O5HFV5JBN7TW6VA.MDAM4QMA5GWYFLDGHVA4IDF6DCO5BRWAGAEHXTI/p2652.stl simplify prune store/obj/autofix::p2652-simplified.obj
 ```
 
 Exit status is 0 if every operation succeeds.
@@ -70,12 +70,15 @@ Operation names can be any string of text, but for now let's have them all
 follow the format:
 
 ```
-<op name> ("/" <modifier>) (";" <percent-encoded parameter name> ("=" <percent-encoded parameter value>)?)* (":" <value of default parameter>)?
+<op name> ("/" <modifier>) (";" <percent-encoded parameter name> ("=" <percent-encoded parameter value>)?)* ("::" <value of default parameter>)?
 ```
 
-The `":" <xyz>` form at the end is equivalent to specifying `<default parameter name> "=" <xyz, but percent-encoded>`
+The `"::" <xyz>` form at the end is equivalent to specifying `<default parameter name> "=" <xyz, but percent-encoded>`
 in the named parameter values section.  This way any literal string can be supplied for that
 default parameter (whatever the operator calls it) without having to percent-encode it.
+Only the first `::` is the delimiter, so the default value itself may contain further colons.
+Single colons in `;`-delimited parameter values are also literal; percent-encode them as `%3A`
+only when two adjacent colons would form the delimiter.
 
 ## Resource Names
 

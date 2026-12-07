@@ -46,7 +46,7 @@ function shiftedBox(): ReturnType<typeof boxPrism> {
 }
 
 Deno.test("crash throws with its message", async () => {
-	await assertRejects(() => runOperations(["crash:boom"]), Error, "boom");
+	await assertRejects(() => runOperations(["crash::boom"]), Error, "boom");
 });
 
 Deno.test("crash without a message uses the default", async () => {
@@ -88,7 +88,7 @@ Deno.test("rejects unknown parameters and default values that have no target", a
 		"does not take parameter nope",
 	);
 	await assertRejects(
-		() => runOperations(["crash;message=1:2"]),
+		() => runOperations(["crash;message=1::2"]),
 		Error,
 		"given both",
 	);
@@ -96,7 +96,7 @@ Deno.test("rejects unknown parameters and default values that have no target", a
 
 Deno.test("checks all operations before running any", async () => {
 	await assertRejects(
-		() => runOperations(["crash:first", "bogus"]),
+		() => runOperations(["crash::first", "bogus"]),
 		Error,
 		"Unknown operation: bogus",
 	);
@@ -112,7 +112,7 @@ Deno.test("dup needs an object on the stack", async () => {
 
 Deno.test("load requires a format modifier", async () => {
 	await assertRejects(
-		() => runOperations(["load:x.stl"]),
+		() => runOperations(["load::x.stl"]),
 		Error,
 		"takes stl, stl/bin, stl/text, obj, or obj/text",
 	);
@@ -120,7 +120,7 @@ Deno.test("load requires a format modifier", async () => {
 
 Deno.test("unknown formats are rejected", async () => {
 	await assertRejects(
-		() => runOperations(["load/xyz:x"]),
+		() => runOperations(["load/xyz::x"]),
 		Error,
 		"takes stl, stl/bin, stl/text, obj, or obj/text, got xyz",
 	);
@@ -128,7 +128,7 @@ Deno.test("unknown formats are rejected", async () => {
 
 Deno.test("binary OBJ is rejected", async () => {
 	await assertRejects(
-		() => runOperations(["load/obj/bin:x.mod"]),
+		() => runOperations(["load/obj/bin::x.mod"]),
 		Error,
 		"does not support binary OBJ",
 	);
@@ -176,7 +176,7 @@ Deno.test("prune takes no modifiers", async () => {
 
 Deno.test("store needs an object on the stack", async () => {
 	await assertRejects(
-		() => runOperations(["store/stl/bin:x.stl"]),
+		() => runOperations(["store/stl/bin::x.stl"]),
 		Error,
 		"stack is empty",
 	);
@@ -240,7 +240,7 @@ Deno.test("simplify/single-loop-polygons is accepted, and other modifiers are no
 
 Deno.test("autofix must follow a format", async () => {
 	assertThrows(
-		() => instantiateOperation(parseOperationSpec("store/autofix:x.obj")),
+		() => instantiateOperation(parseOperationSpec("store/autofix::x.obj")),
 		Error,
 		"takes stl, stl/bin, stl/text, obj, or obj/text, got no format",
 	);
@@ -270,22 +270,22 @@ Deno.test("expand and shrink need a positive distance", async () => {
 		"expand needs a distance",
 	);
 	assertThrows(
-		() => instantiateOperation(parseOperationSpec("expand:0")),
+		() => instantiateOperation(parseOperationSpec("expand::0")),
 		Error,
 		"expand distance must be positive",
 	);
 	assertThrows(
-		() => instantiateOperation(parseOperationSpec("expand:not-a-number")),
+		() => instantiateOperation(parseOperationSpec("expand::not-a-number")),
 		Error,
 		"expand distance must be a number",
 	);
 	assertThrows(
-		() => instantiateOperation(parseOperationSpec("shrink:-1")),
+		() => instantiateOperation(parseOperationSpec("shrink::-1")),
 		Error,
 		"shrink distance must be positive",
 	);
 	assertThrows(
-		() => instantiateOperation(parseOperationSpec("expand/x:1")),
+		() => instantiateOperation(parseOperationSpec("expand/x::1")),
 		Error,
 		"takes no modifiers",
 	);
@@ -294,7 +294,7 @@ Deno.test("expand and shrink need a positive distance", async () => {
 Deno.test("expand and shrink accept an object that is not an SDF", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const expanded = await instantiateOperation(
-		parseOperationSpec("expand:0.5"),
+		parseOperationSpec("expand::0.5"),
 	)
 		.apply([object]);
 	const shrunk = await instantiateOperation(parseOperationSpec(
@@ -334,7 +334,7 @@ Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 		assertThrows(
 			() =>
 				instantiateOperation(
-					parseOperationSpec(`to-polyhedron/${modifier}:1`),
+					parseOperationSpec(`to-polyhedron/${modifier}::1`),
 				),
 			Error,
 			"resolution must be at least 2",
@@ -342,7 +342,7 @@ Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 		assertThrows(
 			() =>
 				instantiateOperation(
-					parseOperationSpec(`to-polyhedron/${modifier}:2.5`),
+					parseOperationSpec(`to-polyhedron/${modifier}::2.5`),
 				),
 			Error,
 			"resolution must be an integer",
@@ -351,7 +351,7 @@ Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 	assertThrows(
 		() =>
 			instantiateOperation(
-				parseOperationSpec("to-polyhedron/exact:8"),
+				parseOperationSpec("to-polyhedron/exact::8"),
 			),
 		Error,
 		"to-polyhedron/exact takes no resolution",
@@ -363,7 +363,7 @@ Deno.test("to-polyhedron/exact and exact-or-marching-cubes leave one polyhedron 
 	for (
 		const operation of [
 			"to-polyhedron/exact",
-			"to-polyhedron/exact-or-marching-cubes:8",
+			"to-polyhedron/exact-or-marching-cubes::8",
 		]
 	) {
 		const [result] = await instantiateOperation(
@@ -376,7 +376,7 @@ Deno.test("to-polyhedron/exact and exact-or-marching-cubes leave one polyhedron 
 Deno.test("to-polyhedron/marching-cubes samples even an exact polyhedron", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const [result] = await instantiateOperation(
-		parseOperationSpec("to-polyhedron/marching-cubes:8"),
+		parseOperationSpec("to-polyhedron/marching-cubes::8"),
 	).apply([object]);
 	assert(!isSDFObject3d(result));
 	assert(!isUnionObject3d(result));
@@ -391,7 +391,7 @@ Deno.test("to-polyhedron of an unchanging SDF returns its source when asked to b
 	for (
 		const operation of [
 			"to-polyhedron/exact",
-			"to-polyhedron/exact-or-marching-cubes:8",
+			"to-polyhedron/exact-or-marching-cubes::8",
 		]
 	) {
 		const [result] = await instantiateOperation(
@@ -411,7 +411,7 @@ Deno.test("to-polyhedron/exact refuses a union or a moved SDF", async () => {
 		"needs the object's current surface to already be one polyhedron",
 	);
 	const [expanded] = await instantiateOperation(
-		parseOperationSpec("expand:0.1"),
+		parseOperationSpec("expand::0.1"),
 	).apply([union]);
 	await assertRejects(
 		() =>
@@ -427,8 +427,8 @@ Deno.test("to-polyhedron merges a union into one polyhedron", async () => {
 	assert(isUnionObject3d(union));
 	for (
 		const operation of [
-			"to-polyhedron/marching-cubes:8",
-			"to-polyhedron/exact-or-marching-cubes:8",
+			"to-polyhedron/marching-cubes::8",
+			"to-polyhedron/exact-or-marching-cubes::8",
 		]
 	) {
 		const [result] = await instantiateOperation(
@@ -445,7 +445,7 @@ Deno.test("to-polyhedron samples an SDF that wraps a union", async () => {
 	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
 		.apply([union]);
 	const [result] = await instantiateOperation(
-		parseOperationSpec("to-polyhedron/exact-or-marching-cubes:8"),
+		parseOperationSpec("to-polyhedron/exact-or-marching-cubes::8"),
 	).apply([sdf]);
 	assert(!isSDFObject3d(result));
 	assert(!isUnionObject3d(result));
@@ -456,8 +456,8 @@ Deno.test("expand, then marching cubes, produces a manifold polyhedron", async (
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	const stack = await runOperationsOnStack([
 		"to-sdf",
-		"expand:0.5",
-		"to-polyhedron/marching-cubes:8",
+		"expand::0.5",
+		"to-polyhedron/marching-cubes::8",
 	], [object]);
 	assertEquals(stack.length, 1);
 	const result = stack[0];

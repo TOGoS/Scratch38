@@ -31,7 +31,7 @@ export default class Store implements Operation {
 		} else {
 			if (isUnionObject3d(object)) {
 				throw new Error(
-					"STL can only hold one polyhedron, but this object is a union. Convert it first with to-polyhedron/marching-cubes:<resolution> or to-polyhedron/exact-or-marching-cubes:<resolution>, which merge the members by their signed distance function. (to-polyhedron/exact does not merge a union; merging non-overlapping members exactly is not implemented yet.)",
+					"STL can only hold one polyhedron, but this object is a union. Convert it first with to-polyhedron/marching-cubes::<resolution> or to-polyhedron/exact-or-marching-cubes::<resolution>, which merge the members by their signed distance function. (to-polyhedron/exact does not merge a union; merging non-overlapping members exactly is not implemented yet.)",
 				);
 			}
 			// STL only holds triangles, so autofix triangulates everything.

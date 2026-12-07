@@ -42,7 +42,7 @@ endsolid t
 `);
 
 Deno.test("crash writes its message to stderr and exits with status 1", async () => {
-	const result = await runStlmod(["crash:boom"]);
+	const result = await runStlmod(["crash::boom"]);
 	assertEquals(result.code, 1);
 	assertStringIncludes(decoder.decode(result.stderr), "stlmod: boom");
 	assertEquals(result.stdout.length, 0);
@@ -67,8 +67,8 @@ Deno.test("reads STL from stdin and writes binary STL to a file", async () => {
 	try {
 		const output = `${dir}/out.stl`;
 		const result = await runStlmod([
-			"load/stl:-",
-			`store/stl/bin:${output}`,
+			"load/stl::-",
+			`store/stl/bin::${output}`,
 		], ASCII_TRIANGLE);
 		assertEquals(result.code, 0, decoder.decode(result.stderr));
 		const bytes = await Deno.readFile(output);
@@ -84,9 +84,9 @@ Deno.test("writes ASCII STL to stdout", async () => {
 		const input = `${dir}/in.stl`;
 		await Deno.writeFile(input, ASCII_TRIANGLE);
 		const result = await runStlmod([
-			`load/stl:${input}`,
+			`load/stl::${input}`,
 			"prune",
-			"store/stl:-",
+			"store/stl::-",
 		]);
 		assertEquals(result.code, 0, decoder.decode(result.stderr));
 		assertStringIncludes(decoder.decode(result.stdout), "endsolid ");

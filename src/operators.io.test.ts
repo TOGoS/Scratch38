@@ -48,7 +48,7 @@ Deno.test("dup leaves two references to the top object", async () => {
 	try {
 		const input = `${dir}/in.stl`;
 		await Deno.writeTextFile(input, formatStlText(TRIANGLES));
-		const stack = await runOperations([`load/stl:${input}`, "dup"]);
+		const stack = await runOperations([`load/stl::${input}`, "dup"]);
 		assertEquals(stack.length, 2);
 		assertStrictEquals(stack[0], stack[1]);
 	} finally {
@@ -63,8 +63,8 @@ Deno.test("load then store round-trips a file within one run", async () => {
 		const output = `${dir}/out.stl`;
 		await Deno.writeTextFile(input, formatStlText(TRIANGLES));
 		const stack = await runOperations([
-			`load/stl:${input}`,
-			`store/stl/bin:${output}`,
+			`load/stl::${input}`,
+			`store/stl/bin::${output}`,
 		]);
 		assertEquals(stack.length, 0);
 		assertEquals(
@@ -81,7 +81,7 @@ Deno.test("load leaves the object on the stack", async () => {
 	try {
 		const input = `${dir}/in.stl`;
 		await Deno.writeTextFile(input, formatStlText(TRIANGLES));
-		const stack = await runOperations([`load/stl:${input}`]);
+		const stack = await runOperations([`load/stl::${input}`]);
 		assertEquals(stack.length, 1);
 		assertEquals(polyhedronLeaves(stack[0]).length, 1);
 	} finally {
@@ -95,7 +95,7 @@ Deno.test("store/stl writes ASCII", async () => {
 		const input = `${dir}/in.stl`;
 		const output = `${dir}/out.stl`;
 		await Deno.writeTextFile(input, formatStlText(TRIANGLES));
-		await runOperations([`load/stl:${input}`, `store/stl:${output}`]);
+		await runOperations([`load/stl::${input}`, `store/stl::${output}`]);
 		assertEquals(await Deno.readTextFile(output), formatStlText(TRIANGLES));
 	} finally {
 		await Deno.remove(dir, { recursive: true });
@@ -108,7 +108,10 @@ Deno.test("load/stl detects binary input", async () => {
 		const input = `${dir}/in.stl`;
 		const output = `${dir}/out.stl`;
 		await Deno.writeFile(input, formatStlBinary(TRIANGLES));
-		await runOperations([`load/stl:${input}`, `store/stl/text:${output}`]);
+		await runOperations([
+			`load/stl::${input}`,
+			`store/stl/text::${output}`,
+		]);
 		assertEquals(
 			parseStl(
 				new TextEncoder().encode(await Deno.readTextFile(output)),
@@ -128,10 +131,10 @@ Deno.test("load, simplify, prune, and store round-trips a file", async () => {
 		const output = `${dir}/out.stl`;
 		await Deno.writeTextFile(input, formatStlText(TETRAHEDRON));
 		await runOperations([
-			`load/stl:${input}`,
+			`load/stl::${input}`,
 			"simplify",
 			"prune",
-			`store/stl/text:${output}`,
+			`store/stl/text::${output}`,
 		]);
 		assertEquals(
 			parseStl(
@@ -154,7 +157,7 @@ Deno.test("load and store round-trip OBJ, writing each polyhedron as an unnamed 
 			input,
 			"o tri\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
 		);
-		await runOperations([`load/obj:${input}`, `store/obj:${output}`]);
+		await runOperations([`load/obj::${input}`, `store/obj::${output}`]);
 		const written = await Deno.readTextFile(output);
 		assertStringIncludes(written, "\no\n");
 		assertStringIncludes(written, "f 1 2 3\n");
@@ -168,7 +171,7 @@ Deno.test("validate leaves a manifold object on the stack", async () => {
 	try {
 		const input = `${dir}/tetra.stl`;
 		await Deno.writeTextFile(input, formatStlText(TETRAHEDRON));
-		const stack = await runOperations([`load/stl:${input}`, "validate"]);
+		const stack = await runOperations([`load/stl::${input}`, "validate"]);
 		assertEquals(stack.length, 1);
 	} finally {
 		await Deno.remove(dir, { recursive: true });
@@ -181,7 +184,7 @@ Deno.test("validate fails on an open surface", async () => {
 		const input = `${dir}/open.stl`;
 		await Deno.writeTextFile(input, formatStlText(TRIANGLES));
 		await assertRejects(
-			() => runOperations([`load/stl:${input}`, "validate"]),
+			() => runOperations([`load/stl::${input}`, "validate"]),
 			Error,
 			"not manifold",
 		);
@@ -201,8 +204,8 @@ Deno.test("store refuses non-triangular polygons in STL", async () => {
 		await assertRejects(
 			() =>
 				runOperations([
-					`load/obj:${input}`,
-					`store/stl:${dir}/out.stl`,
+					`load/obj::${input}`,
+					`store/stl::${dir}/out.stl`,
 				]),
 			Error,
 			"only triangles",
@@ -217,8 +220,8 @@ Deno.test("store/stl rejects a union and says how to merge it", async () => {
 	assert(isUnionObject3d(union));
 	for (
 		const spec of [
-			"store/stl:text.stl",
-			"store/stl/autofix:text.stl",
+			"store/stl::text.stl",
+			"store/stl/autofix::text.stl",
 		]
 	) {
 		await assertRejects(
@@ -234,7 +237,7 @@ Deno.test("trianglesOfObject3d is used for the loaded data", async () => {
 	try {
 		const input = `${dir}/in.stl`;
 		await Deno.writeTextFile(input, formatStlText(TRIANGLES));
-		const [object] = await runOperations([`load/stl:${input}`]);
+		const [object] = await runOperations([`load/stl::${input}`]);
 		assertEquals(trianglesOfObject3d(object), TRIANGLES);
 	} finally {
 		await Deno.remove(dir, { recursive: true });
@@ -265,9 +268,9 @@ Deno.test("fix-polygons/triangles, then store/stl, writes only triangles", async
 			formatObj(makeObject3dFromPolygonLoops([polygons])),
 		);
 		await runOperations([
-			`load/obj:${input}`,
+			`load/obj::${input}`,
 			"fix-polygons/triangles",
-			`store/stl/text:${output}`,
+			`store/stl/text::${output}`,
 		]);
 		const triangles = parseStl(
 			new TextEncoder().encode(await Deno.readTextFile(output)),
@@ -286,13 +289,13 @@ Deno.test("store/obj writes a polygon with holes only with autofix", async () =>
 		await assertRejects(
 			() =>
 				instantiateOperation(
-					parseOperationSpec(`store/obj:${dir}/plain.obj`),
+					parseOperationSpec(`store/obj::${dir}/plain.obj`),
 				).apply([object]),
 			Error,
 			"cannot write a polygon with holes",
 		);
 		await instantiateOperation(
-			parseOperationSpec(`${POCKET_OUTPUT}:${dir}/fixed.obj`),
+			parseOperationSpec(`${POCKET_OUTPUT}::${dir}/fixed.obj`),
 		).apply([object]);
 		const text = await Deno.readTextFile(`${dir}/fixed.obj`);
 		assertEquals(
@@ -311,13 +314,13 @@ Deno.test("store/stl writes only triangles with autofix", async () => {
 		await assertRejects(
 			() =>
 				instantiateOperation(
-					parseOperationSpec(`store/stl/text:${dir}/plain.stl`),
+					parseOperationSpec(`store/stl/text::${dir}/plain.stl`),
 				).apply([object]),
 			Error,
 			"only triangles",
 		);
 		await instantiateOperation(
-			parseOperationSpec(`store/stl/text/autofix:${dir}/fixed.stl`),
+			parseOperationSpec(`store/stl/text/autofix::${dir}/fixed.stl`),
 		).apply([object]);
 		const triangles = parseStl(
 			new TextEncoder().encode(
