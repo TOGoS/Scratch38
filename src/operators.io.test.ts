@@ -215,29 +215,26 @@ Deno.test("store refuses non-triangular polygons in STL", async () => {
 	}
 });
 
-Deno.test("store/stl rejects a union unless autofix flattens it", async () => {
+Deno.test("store/stl rejects a union, even with autofix", async () => {
 	const dir = await Deno.makeTempDir();
 	try {
 		const union = makeObject3dFromPolygonLoops([boxPrism(), shiftedBox()]);
 		assert(isUnionObject3d(union));
-		await assertRejects(
-			() =>
-				instantiateOperation(
-					parseOperationSpec(`store/stl/text::${dir}/plain.stl`),
-				).apply([union]),
-			Error,
-			"STL can only hold one polyhedron",
-		);
-		await instantiateOperation(
-			parseOperationSpec(`store/stl/text/autofix::${dir}/fixed.stl`),
-		).apply([union]);
-		const triangles = parseStl(
-			new TextEncoder().encode(
-				await Deno.readTextFile(`${dir}/fixed.stl`),
-			),
-			"text",
-		);
-		assertEquals(triangles.length, 24);
+		for (
+			const spec of [
+				`store/stl/text::${dir}/plain.stl`,
+				`store/stl/text/autofix::${dir}/fixed.stl`,
+			]
+		) {
+			await assertRejects(
+				() =>
+					instantiateOperation(parseOperationSpec(spec)).apply([
+						union,
+					]),
+				Error,
+				"STL can only hold one polyhedron",
+			);
+		}
 	} finally {
 		await Deno.remove(dir, { recursive: true });
 	}

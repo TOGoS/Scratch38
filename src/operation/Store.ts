@@ -29,13 +29,15 @@ export default class Store implements Operation {
 				: object;
 			bytes = new TextEncoder().encode(formatObj(writable));
 		} else {
-			if (isUnionObject3d(object) && !this.autofix) {
+			if (isUnionObject3d(object)) {
+				const autofixNote = this.autofix
+					? " STL autofix will not flatten a union because the members may overlap and this tool cannot yet prove they do not."
+					: "";
 				throw new Error(
-					"STL can only hold one polyhedron, but this object is a union. Add /autofix to write all members' triangles into one file, or merge them into one surface first with to-polyhedron/marching-cubes::<resolution> or to-polyhedron/exact-or-marching-cubes::<resolution>. (to-polyhedron/exact does not merge a union; merging non-overlapping members exactly is not implemented yet.)",
+					`STL can only hold one polyhedron, but this object is a union.${autofixNote} Convert it to one surface first with to-polyhedron/marching-cubes::<resolution> or to-polyhedron/exact-or-marching-cubes::<resolution>, which merge the members by their signed distance function. (to-polyhedron/exact does not merge a union; merging non-overlapping members exactly is not implemented yet.)`,
 				);
 			}
 			// STL only holds triangles, so autofix triangulates everything.
-			// For a union, that also flattens the members' triangles into one file.
 			const writable = this.autofix
 				? fixPolygons(object, "triangles")
 				: object;
