@@ -241,12 +241,15 @@ Removes the object from the stack.
 Modifiers may end with `autofix`, e.g. `store/obj/autofix` or `store/stl/bin/autofix`.
 It applies the changes needed for the format, without changing the object on the stack:
 - OBJ: `fix-polygons/single-loop`, so no polygon has a hole.
-- STL: `fix-polygons/triangles`, so every polygon is a triangle.
+- STL: `fix-polygons/triangles`, so every polygon is a triangle. A union's members are all
+  flattened into the same file.
 
 Without `autofix`, storing an object that the format cannot express is an error.
-STL writes one polyhedron as one solid and only accepts triangles.
-It rejects a union, because deciding whether the members overlap and merging them is a separate
-operation; convert the union with `to-polyhedron` first.
+STL only accepts triangles, and rejects a union rather than silently flattening it.
+With `autofix`, a union is flattened by writing every member's triangles; overlapping surfaces
+are kept as they are. To merge the members into one solid surface instead, convert the union
+with `to-polyhedron/marching-cubes` or `to-polyhedron/exact-or-marching-cubes` first.
+An `SDFObject3D` still needs an explicit `to-polyhedron` conversion, because sampling requires a resolution.
 OBJ writes each polyhedron as an unnamed object (`o` line), since the object has no names,
 and writes each polygon's single boundary as one `f` line.
 OBJ faces cannot express holes, so storing a polygon with holes fails.

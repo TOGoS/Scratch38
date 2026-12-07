@@ -100,7 +100,8 @@ Kept out of README.md, which describes the tool and its spec.
 - OBJ: `load/obj` produces one `UnionObject3D` of `Polyhedron3D`s, one per `o` section, plus one for
   faces before the first `o`. Object names are not kept, since names only matter once there are dictionaries.
 - OBJ: `store/obj` writes each polyhedron as an unnamed object (a bare `o` line).
-  STL: `store/stl` writes one polyhedron, and rejects a union with instructions to merge it first.
+  STL: `store/stl` writes one polyhedron. It rejects a union unless `autofix` is given,
+  in which case all members' triangles are written without merging overlapping surfaces.
 - Storing a collection is not part of this work (see Punted).
 - `obj/bin` remains unsupported; free-form curves/surfaces, `l`, and `p` in OBJ are errors.
 - Coplanar merging: `mergeAcross` takes the longest run of consecutive shared lines (reverse-traversed) and drops only that run.
@@ -153,7 +154,7 @@ Implemented in `src/object3d.ts`, which replaces `vector3d-object.ts`:
 - `dup` (`(a -- a a)`) is new.
 - OBJ: each `o` starts a new polyhedron, and object names are dropped. The writer emits a bare `o` before each
   polyhedron. The model has no names, so this is a lossy but consistent round trip.
-- STL: `store/stl` writes one polyhedron and fails on non-triangular polygons.  It also rejects a union, since flattening its members would write interior surfaces and merging them is a separate operation.  OBJ still writes each union member as its own object.
+- STL: `store/stl` writes one polyhedron and fails on non-triangular polygons.  It also rejects a union unless `autofix` is given; `autofix` writes all members' triangles and does not merge them.  OBJ still writes each union member as its own object.
 
 The old `default`, `namedGroups`, `polyhedronGroups`, `prune;main-object-name`, and `simplify/keep-unused` are gone.
 
@@ -547,6 +548,17 @@ classification comes from the barycentric coordinates of the closest point.
 `src/pseudonormals.test.ts` checks a tetrahedron's face, edge, and angle-weighted
 vertex normals; `src/sdf.test.ts` checks signs near an L prism's concave edge and
 inside a pocketed box.
+
+## 2026-12-06 - STL autofix flattens unions - S38S39 Pickle
+
+Retracted the earlier decision that `store/stl/autofix` should still reject a union.
+`autofix` is the explicit request to mash the shape into what the format can hold,
+so for STL it now applies `fix-polygons/triangles` to every union member and writes
+all their triangles into one file. It does not detect overlap or remove interior
+surfaces; merging a union into one solid still requires `to-polyhedron` sampling.
+Without `autofix`, STL still rejects a union and points to either `autofix` or
+`to-polyhedron`. `SDFObject3D`s still require an explicit conversion because
+sampling needs a resolution.
 
 ## To-do
 
