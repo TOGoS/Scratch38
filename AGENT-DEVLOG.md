@@ -564,6 +564,23 @@ guarantee that union members do not overlap, autofix could accept those cases.
 `SDFObject3D`s still require an explicit conversion because sampling needs a
 resolution.
 
+## 2026-12-07 - Empty objects, bounds, and union collapsing - S38S39 Pickle
+
+`undefined` is reserved for "did not compute", "not applicable", or "don't know"; it is not a
+way to spell an empty object.  An empty object is a union of nothing, which is a normal result.
+
+- `boundsOfObject3d` now always returns a `Bounds`.  An empty object's bounds are the inverted
+  infinite box `{min:[+infinity,...], max:[-infinity,...]}`, frozen at runtime.  That is the
+  identity for union bounds, so folding members is a plain elementwise min/max and an empty
+  member cannot widen the result.  An SDF eroded past an axis's width is empty, so its bounds
+  collapse to the same value.  `isEmptyBounds` checks any inverted axis, with an identity fast
+  path for the shared constant.
+- `collapseUnions` flattens nested unions and reduces unions of zero or one member.  An empty
+  union becomes an empty polyhedron.  `to-polyhedron` collapses before choosing exact or sampled
+  geometry, so `to-polyhedron/exact` handles empty and singleton unions.  `store` does the same,
+  so STL accepts a union of zero or one polyhedron and still rejects larger unions, which are
+  the only ones whose members might overlap.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.

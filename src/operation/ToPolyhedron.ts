@@ -2,6 +2,7 @@ import type Operation from "./Operation.ts";
 import type { StackValue } from "./Operation.ts";
 import {
 	boundsOfObject3d,
+	collapseUnions,
 	isSdfObject3d,
 	isUnionObject3d,
 	makeObject3d,
@@ -27,7 +28,8 @@ export default class ToPolyhedron implements Operation {
 	
 	async apply(stack: readonly StackValue[]): Promise<StackValue[]> {
 		const { rest, object } = popObject("to-polyhedron", stack);
-		const exact = exactPolyhedron(object);
+		const target = collapseUnions(object);
+		const exact = exactPolyhedron(target);
 		if (this.strategy.kind !== "marching-cubes" && exact !== undefined) {
 			return [...rest, exact];
 		}
@@ -38,7 +40,7 @@ export default class ToPolyhedron implements Operation {
 		}
 		return [
 			...rest,
-			samplePolyhedron(object, this.strategy.resolution),
+			samplePolyhedron(target, this.strategy.resolution),
 		];
 	}
 }
@@ -47,20 +49,17 @@ export default class ToPolyhedron implements Operation {
 function exactPolyhedron(object: Object3D): Polyhedron3D | undefined {
 	if (isSdfObject3d(object)) {
 		return object.distance === undefined && object.offset === 0
-			? exactPolyhedron(object.from)
+			? exactPolyhedron(collapseUnions(object.from))
 			: undefined;
 	}
 	if (isUnionObject3d(object)) return undefined;
 	return object;
 }
 
-/** Samples the object's SDF into one polyhedron. */
+/** Samples the object's SDF into one polyhedron. An empty object produces an empty polyhedron. */
 function samplePolyhedron(object: Object3D, resolution: number): Object3D {
 	const sdf = makeSdfObject3d(object);
-	const bounds = boundsOfObject3d(sdf);
-	if (bounds === undefined) {
-		// An empty Polyhedron3D rather than an empty union.
-		return makeObject3d([[]]);
-	}
-	return makeObject3d([marchingCubes(sdfOf(sdf), bounds, resolution)]);
+	return makeObject3d([
+		marchingCubes(sdfOf(sdf), boundsOfObject3d(sdf), resolution),
+	]);
 }

@@ -15,6 +15,7 @@ import {
 	isUnionObject3d,
 	makeObject3d,
 	makeObject3dFromPolygonLoops,
+	type Object3D,
 	polyhedronLeaves,
 	trianglesOfObject3d,
 } from "./object3d.ts";
@@ -441,6 +442,37 @@ Deno.test("to-polyhedron merges a union into one polyhedron", async () => {
 	}
 });
 
+Deno.test("to-polyhedron/exact collapses unions of zero or one member", async () => {
+	const box = makeObject3d([TETRAHEDRON]);
+	const singleton: Object3D = {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members: [box],
+	};
+	const nested: Object3D = {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members: [
+			{
+				classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+				members: [singleton],
+			},
+		],
+	};
+	const empty: Object3D = {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members: [],
+	};
+	const exact = instantiateOperation(
+		parseOperationSpec("to-polyhedron/exact"),
+	);
+	for (const object of [singleton, nested]) {
+		const [result] = await exact.apply([object]);
+		assertStrictEquals(result, box);
+	}
+	const [emptyResult] = await exact.apply([empty]);
+	assert(!isUnionObject3d(emptyResult));
+	assertEquals(trianglesOfObject3d(emptyResult), []);
+});
+
 Deno.test("to-polyhedron samples an SDF that wraps a union", async () => {
 	const union = makeObject3dFromPolygonLoops([boxPrism(), shiftedBox()]);
 	const [sdf] = await instantiateOperation(parseOperationSpec("to-sdf"))
@@ -465,7 +497,6 @@ Deno.test("expand, then marching cubes, produces a manifold polyhedron", async (
 	assert(!isSdfObject3d(result));
 	checkManifold(result);
 	const bounds = boundsOfObject3d(result);
-	assert(bounds !== undefined);
 	assertAlmostEquals(bounds.min[0], -0.5, 0.13);
 	assertAlmostEquals(bounds.max[0], 2.5, 0.13);
 });

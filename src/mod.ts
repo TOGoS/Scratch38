@@ -10,6 +10,9 @@ export type {
 export {
 	boundsOfObject3d,
 	checkManifold,
+	collapseUnions,
+	EMPTY_BOUNDS,
+	isEmptyBounds,
 	isSdfObject3d,
 	isUnionObject3d,
 	makeObject3d,

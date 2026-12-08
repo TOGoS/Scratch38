@@ -138,10 +138,15 @@ type Object3D = Polyhedron3D | UnionObject3D | SDFObject3D;
   A union of `Polyhedron3D`s is the way to represent several polyhedrons together.
   (Whether a given operation is possible for every member, given its representation, is a separate question.)
   Its member list is therefore an `Object3D[]`.
+  A union with no members is the empty object.
 - `SDFObject3D`: an object represented by a signed distance function: negative inside, positive outside.
   It keeps the object it was derived from, so bounds and exact distances stay available without sampling.
   `to-sdf` wraps any object this way and leaves the distance function to be derived on demand;
   operations that move the surface store a distance function of their own.
+
+The bounds of an empty object are an inverted infinite region: `min` is +infinity on every axis
+and `max` is -infinity.  That is the identity for union bounds, so adding an empty member never
+widens the result.
 
 `Polyhedron3DData` holds the geometry that these refer to:
 - A list of vertexes, each of which is (x, y, z), where x, y, and z are numbers
@@ -244,7 +249,9 @@ It applies the changes needed for the format, without changing the object on the
 - STL: `fix-polygons/triangles`, so every polygon is a triangle.
 
 Without `autofix`, storing an object that the format cannot express is an error.
-STL only accepts triangles, and rejects a union rather than flattening its members.
+STL only accepts triangles, and rejects a union of more than one polyhedron rather than
+flattening its members.  A union of zero or one is collapsed first, so an empty object writes
+as an empty mesh and a lone member writes as that polyhedron.
 `autofix` does not make an exception for unions: the members may overlap, and this tool
 cannot yet prove that flattening them would produce one valid solid. To merge a union,
 convert it with `to-polyhedron/marching-cubes::<resolution>` or
@@ -361,8 +368,9 @@ Shape: `(input:Object3D -- output:SDFObject3D)`
 
 Modifiers (one required):
 - `exact` - return the object's current geometry unchanged.
-  Fails unless it is already one polyhedron, possibly an SDF whose surface has not moved.
-  A union is never one polyhedron.
+  Nested unions are flattened and unions of zero or one member are collapsed first, so an
+  empty union becomes the empty polyhedron and a one-member union becomes that member.
+  Fails if the result is still a union or a moved SDF.
 - `marching-cubes` - sample the object's signed distance function on a cubic grid and connect the
   samples into one triangle mesh.  It always samples, even when the geometry is already exact.
 - `exact-or-marching-cubes` - return the exact geometry when it is already one polyhedron,
@@ -374,9 +382,9 @@ Parameters:
   triangles in the source geometry.  Required by `marching-cubes` and `exact-or-marching-cubes`,
   and not accepted by `exact`.
 
-Every variant produces one `Polyhedron3D` or fails, never a union, so a program's result type does
-not depend on an object's current representation.  The exact paths return the existing polyhedron
-unchanged instead of copying it; that is an optimization, not a different result.
+Every variant produces one `Polyhedron3D`, possibly empty, or fails, never a union, so a program's
+result type does not depend on an object's current representation.  The exact paths return the
+existing polyhedron unchanged instead of copying it; that is an optimization, not a different result.
 
 Shape: `(input:Object3D -- output:Polyhedron3D)`
 

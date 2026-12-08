@@ -9,6 +9,7 @@ import type { Loop, Object3D } from "./object3d.ts";
 import {
 	boundsOfObject3d,
 	checkManifold,
+	EMPTY_BOUNDS,
 	isSdfObject3d,
 	isUnionObject3d,
 	makeObject3d,
@@ -194,12 +195,12 @@ Deno.test("shrink moves the surface and its bounds inward", () => {
 	});
 });
 
-Deno.test("shrinking past an object's thinnest axis leaves no bounds", () => {
+Deno.test("shrinking past an object's thinnest axis leaves empty bounds", () => {
 	const plate = makeObject3dFromPolygonLoops([
 		prism([[0, 0], [4, 0], [4, 4], [0, 4]], 0.2),
 	]);
 	const shrunk = offsetSdfObject3d(plate, -1);
-	assertEquals(boundsOfObject3d(shrunk), undefined);
+	assertStrictEquals(boundsOfObject3d(shrunk), EMPTY_BOUNDS);
 });
 
 Deno.test("repeated offsets add up", () => {

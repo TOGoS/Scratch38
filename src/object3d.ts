@@ -89,6 +89,27 @@ export interface Bounds {
 	readonly max: Vertex;
 }
 
+/**
+ * The bounds of an empty object: an inverted infinite region. This is the identity for union
+ * bounds, so folding members is just an elementwise min/max and an empty member never widens
+ * the result.
+ *
+ * Frozen at runtime as well as read-only in the type, since it is shared and must never be
+ * modified. Mutating it is a bug, and this makes that bug loud.
+ */
+export const EMPTY_BOUNDS: Bounds = Object.freeze({
+	min: Object.freeze([Infinity, Infinity, Infinity]) as Vertex,
+	max: Object.freeze([-Infinity, -Infinity, -Infinity]) as Vertex,
+});
+
+/** Whether a box contains no points. Any inverted axis makes it empty. */
+export function isEmptyBounds(bounds: Bounds): boolean {
+	return bounds === EMPTY_BOUNDS ||
+		bounds.min[0] > bounds.max[0] ||
+		bounds.min[1] > bounds.max[1] ||
+		bounds.min[2] > bounds.max[2];
+}
+
 function keyOf(v: Vertex): string {
 	return v.join(",");
 }
@@ -255,6 +276,30 @@ export function makeObject3d(
 	);
 }
 
+/**
+ * Rewrites nested unions as flat ones and collapses unions of zero or one member. An empty
+ * union becomes an empty polyhedron, since emptiness is a property of the geometry rather
+ * than a reason to keep a union wrapper.
+ */
+export function collapseUnions(object: Object3D): Object3D {
+	if (!isUnionObject3d(object)) return object;
+	const members: Object3D[] = [];
+	for (const member of object.members) {
+		const collapsed = collapseUnions(member);
+		if (isUnionObject3d(collapsed)) {
+			members.push(...collapsed.members);
+		} else {
+			members.push(collapsed);
+		}
+	}
+	if (members.length === 0) return makeObject3d([[]]);
+	if (members.length === 1) return members[0];
+	return {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members,
+	};
+}
+
 const CONVERT_SDF_TO_POLYHEDRON =
 	"convert it with to-polyhedron/exact-or-marching-cubes::<resolution> first";
 	
@@ -331,37 +376,33 @@ export function loopsOfObject3d(object: Object3D): Loop[][] {
 }
 
 /**
- * The axis-aligned bounds of the vertexes that the object's polyhedrons use, or `undefined`
- * if it has no vertexes or an inward offset leaves no space. An SDF's bounds are those of the
- * object it was derived from, moved outward or inward by its offset.
+ * The axis-aligned bounds of the vertexes that the object's polyhedrons use. An empty object
+ * has `EMPTY_BOUNDS`, an inverted infinite region. An SDF's bounds are those of the object it
+ * was derived from, moved outward or inward by its offset.
  */
-export function boundsOfObject3d(object: Object3D): Bounds | undefined {
+export function boundsOfObject3d(object: Object3D): Bounds {
 	if (isSdfObject3d(object)) {
 		const bounds = boundsOfObject3d(object.from);
-		if (bounds === undefined) return undefined;
 		const { offset } = object;
-		const min: Vertex = [
-			bounds.min[0] - offset,
-			bounds.min[1] - offset,
-			bounds.min[2] - offset,
-		];
-		const max: Vertex = [
-			bounds.max[0] + offset,
-			bounds.max[1] + offset,
-			bounds.max[2] + offset,
-		];
-		// Eroding by more than half an axis's width leaves nothing on that axis.
-		if (min[0] > max[0] || min[1] > max[1] || min[2] > max[2]) {
-			return undefined;
-		}
-		return { min, max };
+		const moved: Bounds = {
+			min: [
+				bounds.min[0] - offset,
+				bounds.min[1] - offset,
+				bounds.min[2] - offset,
+			],
+			max: [
+				bounds.max[0] + offset,
+				bounds.max[1] + offset,
+				bounds.max[2] + offset,
+			],
+		};
+		return isEmptyBounds(moved) ? EMPTY_BOUNDS : moved;
 	}
 	if (isUnionObject3d(object)) {
-		let result: Bounds | undefined;
+		let result = EMPTY_BOUNDS;
 		for (const member of object.members) {
 			const bounds = boundsOfObject3d(member);
-			if (bounds === undefined) continue;
-			result = result === undefined ? bounds : {
+			result = {
 				min: [
 					Math.min(result.min[0], bounds.min[0]),
 					Math.min(result.min[1], bounds.min[1]),
@@ -374,18 +415,13 @@ export function boundsOfObject3d(object: Object3D): Bounds | undefined {
 				],
 			};
 		}
-		return result;
+		return isEmptyBounds(result) ? EMPTY_BOUNDS : result;
 	}
 	
 	const { data } = object;
-	let min: [number, number, number] | undefined;
-	let max: [number, number, number] | undefined;
+	const min: Vertex = [Infinity, Infinity, Infinity];
+	const max: Vertex = [-Infinity, -Infinity, -Infinity];
 	const include = (v: Vertex): void => {
-		if (min === undefined || max === undefined) {
-			min = [v[0], v[1], v[2]];
-			max = [v[0], v[1], v[2]];
-			return;
-		}
 		for (let i = 0; i < 3; i++) {
 			if (v[i] < min[i]) min[i] = v[i];
 			if (v[i] > max[i]) max[i] = v[i];
@@ -400,7 +436,7 @@ export function boundsOfObject3d(object: Object3D): Bounds | undefined {
 			include(itemAt(data.vertexes, b, "vertex"));
 		}
 	}
-	return min === undefined || max === undefined ? undefined : { min, max };
+	return isEmptyBounds({ min, max }) ? EMPTY_BOUNDS : { min, max };
 }
 
 /**

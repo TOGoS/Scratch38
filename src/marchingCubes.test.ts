@@ -1,6 +1,6 @@
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import type { Bounds } from "./object3d.ts";
-import { checkManifold, makeObject3d } from "./object3d.ts";
+import { checkManifold, EMPTY_BOUNDS, makeObject3d } from "./object3d.ts";
 import { marchingCubes } from "./marchingCubes.ts";
 import type { Triangle } from "./stl.ts";
 
@@ -64,4 +64,8 @@ Deno.test("marching cubes returns nothing for inverted bounds", () => {
 		}, 8),
 		[],
 	);
+});
+
+Deno.test("marching cubes returns nothing for EMPTY_BOUNDS", () => {
+	assertEquals(marchingCubes(sphereDistance, EMPTY_BOUNDS, 8), []);
 });

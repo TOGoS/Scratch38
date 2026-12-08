@@ -9,7 +9,9 @@ import { instantiateOperation, runOperations } from "./operators.ts";
 import { parseOperationSpec } from "./operation-syntax.ts";
 import {
 	isUnionObject3d,
+	makeObject3d,
 	makeObject3dFromPolygonLoops,
+	type Object3D,
 	polyhedronLeaves,
 	trianglesOfObject3d,
 } from "./object3d.ts";
@@ -236,6 +238,42 @@ Deno.test("store/stl rejects a union, even with autofix", async () => {
 				"STL can only hold one polyhedron",
 			);
 		}
+	} finally {
+		await Deno.remove(dir, { recursive: true });
+	}
+});
+
+Deno.test("store/stl collapses unions of zero or one polyhedron", async () => {
+	const dir = await Deno.makeTempDir();
+	try {
+		const polyhedron = makeObject3d([TETRAHEDRON]);
+		const singleton: Object3D = {
+			classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+			members: [polyhedron],
+		};
+		const onePath = `${dir}/one.stl`;
+		await instantiateOperation(
+			parseOperationSpec(`store/stl/text::${onePath}`),
+		).apply([singleton]);
+		const one = parseStl(
+			new TextEncoder().encode(await Deno.readTextFile(onePath)),
+			"text",
+		);
+		assert(one.length > 0);
+		
+		const empty: Object3D = {
+			classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+			members: [],
+		};
+		const emptyPath = `${dir}/empty.stl`;
+		await instantiateOperation(
+			parseOperationSpec(`store/stl/text::${emptyPath}`),
+		).apply([empty]);
+		const none = parseStl(
+			new TextEncoder().encode(await Deno.readTextFile(emptyPath)),
+			"text",
+		);
+		assertEquals(none, []);
 	} finally {
 		await Deno.remove(dir, { recursive: true });
 	}
