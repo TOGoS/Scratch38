@@ -1143,7 +1143,31 @@ Consequences we already satisfy:
   * blank-node file refs (filename + type annotations) for the
     not-yet-canonicalized wrapper objects.
 
-Open idea, NOT built: a TOGETLTSV object-column form for by-reference
-typed literals (`<urn>|<datatype-iri>` as a first-class object) - it would
-make "same bytes, read differently" addressable without minting wrapper
-nodes. Park until a consumer needs it.
+Two open ideas, NOT built, kept apart by the editor's distinction above:
+
+- CONVERTIVE (`|` = apply a lexical-to-value mapping; the referent
+  CHANGES): a TOGETLTSV object form `<urn>|<datatype-iri>` generalizes RDF
+  literals to by-reference lexical forms - `data:,12345|xs:decimal` and
+  `urn:bitprint:...|xs:decimal` both denote NUMBERS, and many notations
+  for one value collapse to the same referent (exactly RDF's `^^`
+  semantics, with the lexical part moved to whatever the URI names).
+  This is what the `|` convention means; anything else must not reuse it.
+- ANNOTATIVE (the referent STAYS the resource; the tag says how to
+  render/read it): still unnamed in our syntax. Candidates when a
+  consumer shows up: a different operator (`<urn>~text/html`), or wrapper
+  nodes (`[ a manifest:Entry ; mediaType text/html ; about <urn> ]`) -
+  the gateway-URL scheme is this idea implemented with infrastructure
+  instead of syntax (the filename's suffix IS the annotation).
+  "Same bytes, read differently" belongs HERE, not under `|`.
+
+  (Clarification vs RDF: TOGETLTSV literals have TWO type slots - the
+  media type embedded in data:<contentType>,value and the datatype
+  appended as |<datatype> - and they mean exactly the editor's two
+  readings: annotative (how to render these chars) and convertive (which
+  abstract value the chars lexically denote). Plain RDF has only the
+  datatype slot, so media-typed text literals are NOT representable as
+  ordinary RDF literals without degrading them to plain strings; the
+  current use of text/org values in rdfs:comment/dcterms:description
+  objects only round-trips fully through TOGETLTSV, not through, say,
+  Turtle export. If the convertive form is ever formalized further, the
+  annotative slot should stay distinct rather than absorb into datatypes.)
