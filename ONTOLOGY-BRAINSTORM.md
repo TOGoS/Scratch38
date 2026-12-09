@@ -1119,6 +1119,14 @@ all the way down, spelled out only until annotations run out (avoiding
 infinite recursion). This is RDF's own literal anatomy (lexical form +
 datatype/lang = value + wrapper) generalized to by-reference values.
 
+(Editor's note: the `|` + datatype URI syntax usually means
+'resource as interpreted by the indicated lexical-to-value mapping(s)',
+which can completely change the meaning of the resource.
+e.g. `data:,12345|xs:decimal` references a number -- it is no longer a byte blob at all!
+In contrast, the suggested-but-not-named format-annotating datatype
+doesn't convert the resource to its left into something completely different,
+but just tags it with format metadata.)
+
 Consequences we already satisfy:
 - Log entries vs body text: a book is not its content (FRBR-ish;
   dcterms-family intuition). Entries are slug-minted connectors pointing
