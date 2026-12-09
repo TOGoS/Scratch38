@@ -1044,3 +1044,34 @@ Noted, NOT built:
 - Opt-in flag to hash the parsed document into a synthetic root
   (file://<docHash-derived>/<relpath>) so relative rows become usable -
   explicitly opt-in only.
+# Round 21 (2026-12-09): rdfs:comment vs dcterms:description
+
+Owner principle, from asking when to use which: statements that ACCOUNT
+FOR THE THING the URI names are `dcterms:description` (pairs with
+dcterms:title); `rdfs:comment` stays for text that annotates the NODE or
+the statements themselves - and for entries whose content IS the artifact
+(=log/=note bodies: the text is the note, not a description of it).
+
+Landed:
+- New mapping-table entry note: `content=description` (default comment).
+  MappingTEFDialect routes entry body text to dcterms:description (media
+  type preserved on the literal) for object/event-shaped entryTypes across
+  all tables: parts (part/category/set/standard...), bintypes (type),
+  orders (order), staineditems (item/substance/color/...), plants
+  (organism/terrarium/...), projects (project/task), 3dprintinglog
+  (print, part/item/batch, slicing, printer, slicer_config...). Narration
+  and log/note/anchor entries deliberately keep rdfs:comment.
+- general:shortDescription ⊂ dcterms:description (subproperty-of: header
+  in domain.tef), with parent=dcterms:description dual-emission on the
+  parts/namespaces short-description rows - "descriptions that are
+  intentionally shortish so they can serve as descriptive names, while not
+  quite being titles" (owner).
+- printer-table `description` column -> dcterms:description (it describes
+  the machine; that was a round-15 "obvious case" miss).
+- Kept as rdfs:comment (valid metadata-about-the-graph uses): pipeline
+  conflict annotations in MappingTEFDialect, generic-harvest prose is
+  unaffected (it uses togetl:tef:/org: structural terms, not comment).
+
+Note: dcterms:alternative rows (other dialects' short-description) untouched
+by this round - they read as "alternate name", a different (if arguable)
+claim; revisit if the owner wants uniformity.

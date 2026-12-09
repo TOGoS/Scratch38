@@ -44,6 +44,7 @@ short-description: a human-readable title
 
 =attribute tag:nuke24.net,2026-11:general:shortDescription
 short-description: a one-line description
+subproperty-of: dcterms:description
 
 =attribute tag:nuke24.net,2026-11:general:tag
 short-description: a tag or label

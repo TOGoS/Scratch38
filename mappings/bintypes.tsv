@@ -25,7 +25,7 @@
 
 #entry
 entryType	subjectTemplate	type	note
-type	${fullUri}	work:BinType
+type	${fullUri}	work:BinType	content=description
 log	${notesIri}	work:LogEntry
 
 #field

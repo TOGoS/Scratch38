@@ -155,7 +155,11 @@ public final class MappingTEFDialect implements TEFDialect {
 			}
 			
 			if (!entry.getContent().isEmpty()) {
-				conflicts.emit(source, out, report, subject, Namespaces.RDFS_COMMENT,
+				// round 21: object-ish entries describe; text artifacts comment
+				IRI contentPredicate = entryRule != null && entryRule.getContentPredicate() != null
+						? IRI.of(entryRule.getContentPredicate())
+						: Namespaces.RDFS_COMMENT;
+				conflicts.emit(source, out, report, subject, contentPredicate,
 						Literal.of(entry.getContent(), null, bodyContentType(entry, report)), "1",
 						entry.getType(), "content", entryLocation);
 			}

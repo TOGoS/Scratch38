@@ -7,18 +7,18 @@
 
 #entry
 entryType	subjectTemplate	type	note
-part	${fullUri}	3dparts:Part
-part-category	${fullUri}	3dparts:PartCategory
-part-set	${fullUri}	3dparts:PartSet
-category	${fullUri}	general:Category
-p1rt	${fullUri}	3dparts:Part	asWritten=p1rt
-standard	tag:nuke24.net,2026-11:3dparts:standard:${valueEncoded}	general:Standard
+part	${fullUri}	3dparts:Part	content=description
+part-category	${fullUri}	3dparts:PartCategory	content=description
+part-set	${fullUri}	3dparts:PartSet	content=description
+category	${fullUri}	general:Category	content=description
+p1rt	${fullUri}	3dparts:Part	asWritten=p1rt content=description
+standard	tag:nuke24.net,2026-11:3dparts:standard:${valueEncoded}	general:Standard	content=description
 narration	tag:nuke24.net,2026-11:3dparts:narration:${valueEncoded}	togetl:Narration
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
 field	*	name	general:name	plain	1
-field	*	short-description	general:shortDescription	plain	1
+field	*	short-description	general:shortDescription	plain	1	parent=dcterms:description
 field	*	short-descripiton	general:shortDescription	plain	1	asWritten=short-descripiton
 field	*	title	general:title	plain	1
 field	*	doc-ref	general:isDocumentedBy	iri	*

@@ -188,6 +188,16 @@ public final class MappingTable {
 		if (!skip && subjectTemplate.isEmpty()) {
 			throw new IllegalArgumentException("entry row has an empty subjectTemplate (unless skip=)");
 		}
+		String contentMode = parseNoteValue(note, "content=");
+		String contentPredicate = null;
+		if ("description".equals(contentMode)) {
+			contentPredicate = net.nuke24.togetl.Namespaces.DCTERMS_NS + "description";
+		} else if ("comment".equals(contentMode) || contentMode == null) {
+			contentPredicate = null; // rdfs:comment default
+		} else {
+			throw new IllegalArgumentException(
+					"entry row content= note expects description|comment, got: " + contentMode);
+		}
 		table.entryRules.put(
 				entryType,
 				new EntryRule(
@@ -195,7 +205,8 @@ public final class MappingTable {
 						subjectTemplate,
 						type.isEmpty() ? null : aliases.expand(type),
 						parseNoteValue(note, "asWritten="),
-						skip));
+						skip,
+						contentPredicate));
 	}
 	
 	private static void parseField(MappingTable table, AliasTable aliases, String[] parts) {

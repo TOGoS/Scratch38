@@ -18,8 +18,8 @@
 
 #entry
 entryType	subjectTemplate	type	note
-project	${fullUri}	work:Project
-task	${fullUri}	work:Task
+project	${fullUri}	work:Project	content=description
+task	${fullUri}	work:Task	content=description
 log	${notesIri}	work:LogEntry
 note	${notesIri}	work:LogEntry
 available-ids			skip=true

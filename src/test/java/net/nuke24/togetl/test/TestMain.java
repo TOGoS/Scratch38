@@ -918,9 +918,13 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
 				Namespaces.THINGIES_NS + "gcode:p1404a"),
 				"variant gcode ids stage as thingies:gcode: IRIs (joinable)");
-		check(has(statements, print, Namespaces.RDFS_COMMENT,
+		check(has(statements, print,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("print body\n", null, "text/org").toString()),
-				"body -> text/org comment");
+				"print body describes the event (round 21)");
+		check(has(statements, note, Namespaces.RDFS_COMMENT,
+				Literal.of("note body\n", null, "text/org").toString()),
+				"note body stays a comment (the entry IS the text)");
 		check(has(statements, note, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "LogEntry").toString()),
 				"dated anchor becomes notes: LogEntry");
@@ -940,10 +944,12 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
 				Namespaces.THINGIES_NS + "gcode:p1404a"),
 				"GCODE_ID stays meaningful on non-print headings");
-		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "1150", Namespaces.RDFS_COMMENT,
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "1150",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("part prose\n", null, "text/org").toString()),
-				"p#### heading: body lands on the part entity (cross-doc join)");
-		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a", Namespaces.RDFS_COMMENT,
+				"p#### heading: body describes the part entity (cross-doc join)");
+		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("gcode prose\n", null, "text/org").toString()),
 				"bt008a heading joins the slicing gcode entity (not the part)");
 		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
@@ -954,7 +960,7 @@ public final class TestMain {
 						Literal.of("-0.15", Namespaces.TOGETL_QUANTITY).toString()),
 				"gcode heading drawer keys land on the slicing entity");
 		check(has(statements, Namespaces.THINGIES_NS + "slicer:print:S0675",
-				Namespaces.RDFS_COMMENT,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("config prose\n", null, "text/org").toString()),
 				"S0675 heading joins the staged slicer profile");
 		check(!statements.toString().contains("anchor:WSITEM-200718")
@@ -2294,9 +2300,10 @@ public final class TestMain {
 		check(has(statements, part, Namespaces.PARTS3D_OPENSCAD_RENDERING,
 				"http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:DEF/p2700-render.png"),
 				"image fileRef URL goes to picture-files");
-		check(has(statements, part, Namespaces.RDFS_COMMENT,
+		check(has(statements, part,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("A part.\n", null, "text/org").toString()),
-				"content becomes a comment carrying the declared media type");
+				"object entry content becomes a description carrying the media type (round 21)");
 		check(!has(statements, part, Namespaces.GENERAL_CONTENT_TYPE, "data:,text/org"),
 				"mapped subject gets no separate togetl:contentType statement");
 		check(!reportHas(report, "unmapped-field", "part", "tef:content-type"),
@@ -2333,17 +2340,20 @@ public final class TestMain {
 				"parts", MappingTable.load("parts"));
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
-		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2701", Namespaces.RDFS_COMMENT,
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2701",
+					net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("No type for this.\n").toString()),
 				"invalid media type is dropped from the literal");
 		check(reportHas(report, "unparsed-value", "part", "tef:content-type"),
 				"invalid media type is reported");
-		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2702", Namespaces.RDFS_COMMENT,
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2702",
+					net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("Conflicting types; first wins.\n", null, "text/markdown").toString()),
 				"first valid media type wins on conflict");
 		check(reportHas(report, "conflict", "part", "tef:content-type"),
 				"differing media types are reported as a conflict");
-		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2703", Namespaces.RDFS_COMMENT,
+		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2703",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("Parameters ride along.\n", null, "text/plain;charset=utf-8").toString()),
 				"media type parameters are preserved");
 	}

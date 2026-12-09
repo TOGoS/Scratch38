@@ -10,12 +10,12 @@
 
 #entry
 entryType	subjectTemplate	type	note
-item	${fullUri}	work:Organism
-terrarium	${fullUri}	work:Terrarium
+item	${fullUri}	work:Organism	content=description
+terrarium	${fullUri}	work:Terrarium	content=description
 log	${notesIri}	work:LogEntry
-task	${notesIri}	work:Task
-project	${fullUri}	work:Project
-batch	${fullUri}	work:Batch
+task	${notesIri}	work:Task	content=description
+project	${fullUri}	work:Project	content=description
+batch	${fullUri}	work:Batch	content=description
 narration			skip=true
 info			skip=true
 

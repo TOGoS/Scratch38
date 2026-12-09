@@ -26,19 +26,19 @@
 
 #entry
 entryType	subjectTemplate	type	note
-print	${printsIri}	work:PrintEvent
+print	${printsIri}	work:PrintEvent	content=description
 note	${notesIri}	work:LogEntry
 anchor	${anchorIri}	work:Anchor
-slicing	${thingiesIri:gcode}	work:GcodeFile
-print_item	${fullUri}	work:PrintedItem
+slicing	${thingiesIri:gcode}	work:GcodeFile	content=description
+print_item	${fullUri}	work:PrintedItem	content=description
 print_filament	${printsIri}	work:PrintEvent
-print_batch	${fullUri}	work:ItemBatch
-printer	${fullUri}	work:Printer
-slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig
-item	${fullUri}		
-batch	${fullUri}		
-task	${fullUri}		
-part	${fullUri}		
+print_batch	${fullUri}	work:ItemBatch	content=description
+printer	${fullUri}	work:Printer	content=description
+slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig	content=description
+item	${fullUri}		content=description
+batch	${fullUri}		content=description
+task	${fullUri}		content=description
+part	${fullUri}		content=description
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
@@ -116,7 +116,7 @@ field	print	note	rdfs:comment	plain	*
 
 #field printer / slicer_config registries
 field	printer	printer_code	work:printerCode	plain	?
-field	printer	description	rdfs:comment	plain	?
+field	printer	description	dcterms:description	plain	?
 field	slicer_config	target_filament	work:targetMaterial	plain	?
 field	slicer_config	print_conf	work:slicerIncludes	slicerRef	*
 field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
