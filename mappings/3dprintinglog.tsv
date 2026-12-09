@@ -27,8 +27,8 @@
 #entry
 entryType	subjectTemplate	type	note
 print	${printsIri}	work:PrintEvent	content=description
-note	${notesIri}	work:LogEntry
-anchor	${anchorIri}	work:Anchor
+note	${notesIri}	work:LogEntry	content=sioc:content
+anchor	${anchorIri}	work:Anchor	content=sioc:content
 slicing	${thingiesIri:gcode}	work:GcodeFile	content=description
 print_item	${fullUri}	work:PrintedItem	content=description
 print_filament	${printsIri}	work:PrintEvent
@@ -123,7 +123,7 @@ field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
 field	slicer_config	ptr_conf	work:slicerIncludes	slicerRef	*
 
 #field legacy/older tables (round 16)
-field	print_item	desc	rdfs:comment	plain	*
+field	print_item	desc	dcterms:description	plain	*
 field	print_item	stl	work:printedFromPart	partRef	*	asWritten=stl
 field	print_item	gcode	work:gcodeRef	refOrPlain	*	asWritten=gcode
 field	print_item	material	work:materialName	plain	*
@@ -147,3 +147,8 @@ field	slicing	cost	work:costUsd	quantity	*
 # log heading proves nothing about the kind of thing beyond its id shape.
 # Ambiguities kept honest (see ONTOLOGY-BRAINSTORM round 17): Z_OFFSET on a
 # PART heading lands on the part as a "typical settings" claim.
+
+# Round 22 tail: the legacy item_0 Desc column is author description text
+# (dcterms:description); the print tables' prose `Note` column stays
+# rdfs:comment (a remark on the row, not an account of the printer's art) -
+# owner may want to revisit Note later.

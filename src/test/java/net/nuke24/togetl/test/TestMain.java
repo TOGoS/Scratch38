@@ -922,9 +922,13 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("print body\n", null, "text/org").toString()),
 				"print body describes the event (round 21)");
-		check(has(statements, note, Namespaces.RDFS_COMMENT,
+		check(has(statements, note,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.SIOC_NS + "content"),
 				Literal.of("note body\n", null, "text/org").toString()),
-				"note body stays a comment (the entry IS the text)");
+				"note body is sioc:content - the entry links its text (round 22)");
+		check(!has(statements, note, Namespaces.RDFS_COMMENT,
+				Literal.of("note body\n", null, "text/org").toString()),
+				"identical note texts cannot conflate entries via comment");
 		check(has(statements, note, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "LogEntry").toString()),
 				"dated anchor becomes notes: LogEntry");
@@ -1018,7 +1022,8 @@ public final class TestMain {
 		check(has(statements, legacy,
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
 						Namespaces.PARTS3D_PARTS_NS + "1003")
-				&& has(statements, legacy, Namespaces.RDFS_COMMENT,
+				&& has(statements, legacy,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 						Literal.of("Caliper holder").toString()),
 				"legacy item_0 survives: part -> item derivable despite quirks");
 		check(has(statements, legacy,

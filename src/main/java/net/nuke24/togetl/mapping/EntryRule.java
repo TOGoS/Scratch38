@@ -17,11 +17,12 @@ public final class EntryRule {
 	// report it (S36CR-34 round 13: owner wants `=available-ids` blocks and
 	// similar editing scaffolding ignored entirely, not surfaced as noise).
 	private final boolean skip;
-	// note "content=<predicate>" (round 21, owner): which predicate the
-	// entry's BODY text becomes. Entries about objects/subjects carry
-	// descriptions (dcterms:description); entries that ARE text artifacts
-	// (=log/=note bodies) keep the annotation reading (rdfs:comment,
-	// the default). Litersal media types are unchanged.
+	// note "content=<predicate>" (rounds 21-22, owner): which predicate the
+	// entry's BODY text becomes - dcterms:description for object-shaped
+	// entries, sioc:content (the body of a post-like resource) for log-ish
+	// entries where the entry is a connector of text+fields rather than a
+	// describable thing; the default stays rdfs:comment (pure annotation).
+	// Literal media types are unchanged.
 	private final String contentPredicate;
 	
 	EntryRule(String entryType, String subjectTemplate, String typeIri, String asWritten, boolean skip) {

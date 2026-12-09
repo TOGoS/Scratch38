@@ -1075,3 +1075,28 @@ Landed:
 Note: dcterms:alternative rows (other dialects' short-description) untouched
 by this round - they read as "alternate name", a different (if arguable)
 claim; revisit if the owner wants uniformity.
+# Round 22 (2026-12-09): log entries link their text (sioc:content)
+
+Owner refinement of round 21: don't treat a log entry's body as a comment
+ON the entry - the entry is its own entity (a connector of fields + text),
+so the body gets a dedicated predicate; content-hashing text identities
+would conflate two entries that happen to share "Hello, world!", and even
+literal-valued comments wrongly say "this prose annotates this node" where
+the author meant "this is the body of this record". Borrowed: SIOC's
+sioc:content ("the content of the encoded message or body" of a post-like
+resource, W3C Member Submission 2011) - a log entry is a post. Its range
+is untyped, so upgrading a body to a real text ENTITY node
+(cnt:ContentAsText-style, if per-occurrence text metadata is ever wanted)
+is a value change, not a rename.
+
+content= note now takes any predicate (alias CURIEs, like parent=):
+- object-shaped entries: content=description (dcterms:description)
+- log-ish entries (=log/=note/task-at-notes/narration/org note+anchor):
+  content=sioc:content
+- default rdfs:comment reserved for actual node annotations: the print
+  tables' `Note` column (a remark riding the row), conflict remarks, and
+  the namespaces vocab dump (term documentation - rdfs:comment's classic
+  home, 31 rows).
+
+The entry-as-connector model keeps identically-worded entries distinct:
+subjects are minted from slugs/IDs, never from body text.

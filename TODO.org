@@ -229,6 +229,11 @@ Porting notes from the original doc:
 ** TODO S36CR-46 - Comment vs description audit (round 21 landed)
 
 DONE: content= note + general:shortDescription subproperty + printer column.
+ROUND 22: body-text predicate split - objects describe (dcterms:description),
+log-ish entries LINK their text (sioc:content, SIOC borrowed); comment kept
+only for true node annotations (Note column, conflicts, vocab docs).
+OPEN taste call: print-table `Note` column prose - remark (comment) vs
+account of the print (description)? Currently comment.
 - CHECK: dcterms:alternative rows for `short-description:` in
   bintypes/orders/plants/projects/staineditems - round 21 left them alone
   (name-reading), but the owner now calls short-descriptions "descriptions

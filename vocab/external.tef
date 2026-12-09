@@ -145,6 +145,19 @@ short-description: the starting of an activity
 =attribute http://www.w3.org/ns/prov#endedAtTime
 short-description: the ending of an activity
 
+# --- SIOC (S36CR-46 round 22) ----------------------------------------------
+# SIOC Core ontology (W3C Member Submission 2011), https://www.w3.org/community/sioc/.
+# Adopted narrowly: sioc:content is "the content of the encoded message or body"
+# of a post-like resource - exactly a log entry's body text. Its range is an
+# untyped resource, leaving the door open to point it at a text ENTITY node
+# (cnt:ContentAsText style) later without renaming anything.
+
+=namespace http://rdfs.org/sioc/ns#
+short-description: Semantically-Interlinked Online Communities
+
+=attribute http://rdfs.org/sioc/ns#content
+short-description: the encoded body text of a post-like resource (log entries)
+
 # --- Dublin Core terms (S36CR-34) -----------------------------------------
 # http://purl.org/dc/terms/ (the terms namespace; never the legacy dc: 1.1
 # elements). Recordish metadata; note dcterms:subject is aboutness, and

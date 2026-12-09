@@ -27,7 +27,7 @@ project	${fullUri}	work:Project	content=description
 task	${fullUri}	work:Task	content=description
 part	${fullUri}	work:Component	content=description
 
-log	${notesIri}	work:LogEntry
+log	${notesIri}	work:LogEntry	content=sioc:content
 sanding	${fullUri}	work:SandingOperation
 event	${fullUri}	work:WorkshopActivity
 note	${notesIri}	work:LogEntry

@@ -13,7 +13,7 @@ part-set	${fullUri}	3dparts:PartSet	content=description
 category	${fullUri}	general:Category	content=description
 p1rt	${fullUri}	3dparts:Part	asWritten=p1rt content=description
 standard	tag:nuke24.net,2026-11:3dparts:standard:${valueEncoded}	general:Standard	content=description
-narration	tag:nuke24.net,2026-11:3dparts:narration:${valueEncoded}	togetl:Narration
+narration	tag:nuke24.net,2026-11:3dparts:narration:${valueEncoded}	togetl:Narration	content=sioc:content
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
