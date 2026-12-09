@@ -1100,3 +1100,42 @@ content= note now takes any predicate (alias CURIEs, like parent=):
 
 The entry-as-connector model keeps identically-worded entries distinct:
 subjects are minted from slugs/IDs, never from body text.
+# Round 23 (2026-12-09): literals are by-reference too - the wrapper stack
+
+Owner mental model behind round 22 (worth keeping as design rationale):
+
+`text = "Hello, world!"` and
+`text = urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ`
+are nearly the SAME statement - inline bytes vs the same bytes by
+reference. Format annotations ride along either way: literals get the
+sanctioned datatype slot; a hash reference gets one via a transform
+(`urn:bitprint:...` + a datatype URI = "these bytes, read as this format" -
+the owner's sketch syntax appends `|` + URI). The resolution of the
+resulting layering ambiguity, in the owner's words: "technically, the text
+isn't the blob itself, but an implicit wrapper object that annotates it,
+but that wrapper pretends to be the content if asked for bytes so consumers
+don't have to know the difference." Or: `{value: {value: {value: ...}}}`
+all the way down, spelled out only until annotations run out (avoiding
+infinite recursion). This is RDF's own literal anatomy (lexical form +
+datatype/lang = value + wrapper) generalized to by-reference values.
+
+Consequences we already satisfy:
+- Log entries vs body text: a book is not its content (FRBR-ish;
+  dcterms-family intuition). Entries are slug-minted connectors pointing
+  at their text via sioc:content - literal-valued today, upgradeable to a
+  wrapper/entity node later because sioc:content's range is untyped.
+- Places the wrapper idea ALREADY lives in TOGETL:
+  * `data:` URIs - inline bytes spelled as URIs (manifest reader's
+    inlineUri slot is exactly a value-by-reference-as-reference);
+  * gateway URLs `http://<host>.nuke24.net/uri-res/raw/<urn>/<name>` -
+    ContentCouch's canonical "wrapper that pretends to be content if asked
+    for bytes";
+  * `Literal.of(value, togetl:quantity)` / `data:text/org,...` -
+    annotation-tower literals already two layers deep;
+  * blank-node file refs (filename + type annotations) for the
+    not-yet-canonicalized wrapper objects.
+
+Open idea, NOT built: a TOGETLTSV object-column form for by-reference
+typed literals (`<urn>|<datatype-iri>` as a first-class object) - it would
+make "same bytes, read differently" addressable without minting wrapper
+nodes. Park until a consumer needs it.
