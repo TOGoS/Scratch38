@@ -15,6 +15,18 @@ short-description: a data format
 =type tag:nuke24.net,2026-11:general:ProjectBase
 short-description: a project base record
 
+TODO: Rename to `tag:nuke24.net,2024:projbase:Projbase`,
+with `http://ns.nuke24.net/X-2024/Project/Projbase` and
+`tag:nuke24.net,2026-11:general:ProjectBase` as aliases,
+as per [TSoft40's README[(https://github.com/TOGoS/TSoft40)
+and [namespaces.tef](https://www.nuke24.net/docs/ns/namespaces.tef):
+
+> An RDF+XML file called ".projbase.rdf.xml" in a project directory
+> can hold some metadata about the project.
+> The root element of that file should describe a tag:nuke24.net,2024:projbase:Projbase,
+> and might include attributes like tag:nuke24.net,2024:projbase:projbaseName,
+> http://purl.org/dc/terms/title, and http://purl.org/dc/terms/description
+
 =attribute tag:nuke24.net,2026-11:general:sha256
 short-description: SHA-256 of the resource, which must be or have a canonical representation as a byte sequence
 
