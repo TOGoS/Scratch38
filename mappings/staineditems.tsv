@@ -16,18 +16,18 @@
 
 #entry
 entryType	subjectTemplate	type	note
-item	${fullUri}	work:StainedItem
-itwm	${fullUri}	work:StainedItem	asWritten=itwm
-coat-application	${fullUri}	work:CoatApplication
-substance	${fullUri}	work:Substance
-wood-type	${fullUri}	work:WoodType
-paint-color	${fullUri}	work:PaintColor
-batch	${fullUri}	work:Batch
-project	${fullUri}	work:Project
-task	${fullUri}	work:Task
-part	${fullUri}	work:Component
+item	${fullUri}	work:StainedItem	content=description
+itwm	${fullUri}	work:StainedItem	asWritten=itwm content=description
+coat-application	${fullUri}	work:CoatApplication	content=description
+substance	${fullUri}	work:Substance	content=description
+wood-type	${fullUri}	work:WoodType	content=description
+paint-color	${fullUri}	work:PaintColor	content=description
+batch	${fullUri}	work:Batch	content=description
+project	${fullUri}	work:Project	content=description
+task	${fullUri}	work:Task	content=description
+part	${fullUri}	work:Component	content=description
 
-log	${notesIri}	work:LogEntry
+log	${notesIri}	work:LogEntry	content=sioc:content
 sanding	${fullUri}	work:SandingOperation
 event	${fullUri}	work:WorkshopActivity
 note	${notesIri}	work:LogEntry

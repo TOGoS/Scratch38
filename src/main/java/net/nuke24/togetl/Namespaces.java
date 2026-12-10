@@ -38,6 +38,7 @@ public final class Namespaces {
 	public static final String SKOS_NS = "http://www.w3.org/2004/02/skos/core#";
 	public static final String FOAF_NS = "http://xmlns.com/foaf/0.1/";
 	public static final String SCHEMA_NS = "http://schema.org/";
+	public static final String SIOC_NS = "http://rdfs.org/sioc/ns#";
 	// Instance (entity) namespaces, parallel to the term namespaces above.
 	// notes:/prints:/thingies: are the round-4/4b/7/8 rulings: dated log
 	// slugs, printer-log event slugs, and the staging space for instances
@@ -212,6 +213,7 @@ public final class Namespaces {
 		aliases.define("skos:", SKOS_NS);
 		aliases.define("foaf:", FOAF_NS);
 		aliases.define("schema:", SCHEMA_NS);
+		aliases.define("sioc:", SIOC_NS);
 		aliases.define("notes:", NOTES_NS);
 		aliases.define("prints:", PRINTS_NS);
 		aliases.define("thingies:", THINGIES_NS);

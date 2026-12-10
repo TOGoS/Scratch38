@@ -12,7 +12,7 @@
 
 #entry
 entryType	subjectTemplate	type	note
-order	${fullUri}	work:Order
+order	${fullUri}	work:Order	content=description
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note

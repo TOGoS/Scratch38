@@ -1,7 +1,15 @@
-# ProjectNotes2 ontology exploration (S36CR-030 — DRAFT / brainstorm)
+# ProjectNotes2 ontology exploration (S36CR-030 — brainstorm / decision log)
 
-Branch: `subtrees/s0036/s36cr-30`. Exploratory; nothing here is committed to
-`vocab/` or `mappings/` until the owner signs off.
+Branch: `subtrees/s0036/s36cr-30`. This file is the append-only *why*:
+rulings land as dated rounds and never get rewritten, so amendment
+chains stay visible (10→11→12, 21→22→25, 24→25). Where rounds amend
+each other, the LATER round wins. Reference form of the settled rules
+lives in [ONTOLOGY.md](./ONTOLOGY.md); term definitions are canonical in
+`vocab/*.tef` (AGENTS.md).
+
+Gaps in this log: rounds 13, 14 and 19 landed as code+commits without
+their own sections (see EntryRule/ValueParsers comments, the manifest
+branch commits, and `git log --format=%s | grep -i round`).
 
 ## Goal
 
@@ -1044,3 +1052,198 @@ Noted, NOT built:
 - Opt-in flag to hash the parsed document into a synthetic root
   (file://<docHash-derived>/<relpath>) so relative rows become usable -
   explicitly opt-in only.
+# Round 21 (2026-12-09): rdfs:comment vs dcterms:description
+
+Owner principle, from asking when to use which: statements that ACCOUNT
+FOR THE THING the URI names are `dcterms:description` (pairs with
+dcterms:title); `rdfs:comment` stays for text that annotates the NODE or
+the statements themselves - and for entries whose content IS the artifact
+(=log/=note bodies: the text is the note, not a description of it).
+
+Landed:
+- New mapping-table entry note: `content=description` (default comment).
+  MappingTEFDialect routes entry body text to dcterms:description (media
+  type preserved on the literal) for object/event-shaped entryTypes across
+  all tables: parts (part/category/set/standard...), bintypes (type),
+  orders (order), staineditems (item/substance/color/...), plants
+  (organism/terrarium/...), projects (project/task), 3dprintinglog
+  (print, part/item/batch, slicing, printer, slicer_config...). Narration
+  and log/note/anchor entries deliberately keep rdfs:comment.
+- general:shortDescription ⊂ dcterms:description (subproperty-of: header
+  in domain.tef), with parent=dcterms:description dual-emission on the
+  parts/namespaces short-description rows - "descriptions that are
+  intentionally shortish so they can serve as descriptive names, while not
+  quite being titles" (owner).
+- printer-table `description` column -> dcterms:description (it describes
+  the machine; that was a round-15 "obvious case" miss).
+- Kept as rdfs:comment (valid metadata-about-the-graph uses): pipeline
+  conflict annotations in MappingTEFDialect, generic-harvest prose is
+  unaffected (it uses togetl:tef:/org: structural terms, not comment).
+
+Note: dcterms:alternative rows (other dialects' short-description) untouched
+by this round - they read as "alternate name", a different (if arguable)
+claim; revisit if the owner wants uniformity.
+# Round 22 (2026-12-09): log entries link their text (sioc:content)
+
+Owner refinement of round 21: don't treat a log entry's body as a comment
+ON the entry - the entry is its own entity (a connector of fields + text),
+so the body gets a dedicated predicate; content-hashing text identities
+would conflate two entries that happen to share "Hello, world!", and even
+literal-valued comments wrongly say "this prose annotates this node" where
+the author meant "this is the body of this record". Borrowed: SIOC's
+sioc:content ("the content of the encoded message or body" of a post-like
+resource, W3C Member Submission 2011) - a log entry is a post. Its range
+is untyped, so upgrading a body to a real text ENTITY node
+(cnt:ContentAsText-style, if per-occurrence text metadata is ever wanted)
+is a value change, not a rename.
+
+content= note now takes any predicate (alias CURIEs, like parent=):
+- object-shaped entries: content=description (dcterms:description)
+- log-ish entries (=log/=note/task-at-notes/narration/org note+anchor):
+  content=sioc:content
+- default rdfs:comment reserved for actual node annotations: the print
+  tables' `Note` column (a remark riding the row), conflict remarks, and
+  the namespaces vocab dump (term documentation - rdfs:comment's classic
+  home, 31 rows).
+
+The entry-as-connector model keeps identically-worded entries distinct:
+subjects are minted from slugs/IDs, never from body text.
+# Round 23 (2026-12-09): literals are by-reference too - the wrapper stack
+
+Owner mental model behind round 22 (worth keeping as design rationale):
+
+`text = "Hello, world!"` and
+`text = urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ`
+are nearly the SAME statement - inline bytes vs the same bytes by
+reference. Format annotations ride along either way: literals get the
+sanctioned datatype slot; a hash reference gets one via a transform
+(`urn:bitprint:...` + a datatype URI = "these bytes, read as this format" -
+the owner's sketch syntax appends `|` + URI). The resolution of the
+resulting layering ambiguity, in the owner's words: "technically, the text
+isn't the blob itself, but an implicit wrapper object that annotates it,
+but that wrapper pretends to be the content if asked for bytes so consumers
+don't have to know the difference." Or: `{value: {value: {value: ...}}}`
+all the way down, spelled out only until annotations run out (avoiding
+infinite recursion). This is RDF's own literal anatomy (lexical form +
+datatype/lang = value + wrapper) generalized to by-reference values.
+
+(Editor's note: the `|` + datatype URI syntax usually means
+'resource as interpreted by the indicated lexical-to-value mapping(s)',
+which can completely change the meaning of the resource.
+e.g. `data:,12345|xs:decimal` references a number -- it is no longer a byte blob at all!
+In contrast, the suggested-but-not-named format-annotating datatype
+doesn't convert the resource to its left into something completely different,
+but just tags it with format metadata.)
+
+Consequences we already satisfy:
+- Log entries vs body text: a book is not its content (FRBR-ish;
+  dcterms-family intuition). Entries are slug-minted connectors pointing
+  at their text via sioc:content - literal-valued today, upgradeable to a
+  wrapper/entity node later because sioc:content's range is untyped.
+- Places the wrapper idea ALREADY lives in TOGETL:
+  * `data:` URIs - inline bytes spelled as URIs (manifest reader's
+    inlineUri slot is exactly a value-by-reference-as-reference);
+  * gateway URLs `http://<host>.nuke24.net/uri-res/raw/<urn>/<name>` -
+    ContentCouch's canonical "wrapper that pretends to be content if asked
+    for bytes";
+  * `Literal.of(value, togetl:quantity)` / `data:text/org,...` -
+    annotation-tower literals already two layers deep;
+  * blank-node file refs (filename + type annotations) for the
+    not-yet-canonicalized wrapper objects.
+
+Two open ideas, NOT built, kept apart by the editor's distinction above:
+
+- CONVERTIVE (`|` = apply a lexical-to-value mapping; the referent
+  CHANGES): a TOGETLTSV object form `<urn>|<datatype-iri>` generalizes RDF
+  literals to by-reference lexical forms - `data:,12345|xs:decimal` and
+  `urn:bitprint:...|xs:decimal` both denote NUMBERS, and many notations
+  for one value collapse to the same referent (exactly RDF's `^^`
+  semantics, with the lexical part moved to whatever the URI names).
+  This is what the `|` convention means; anything else must not reuse it.
+- ANNOTATIVE (the referent STAYS the resource; the tag says how to
+  render/read it): still unnamed in our syntax. Candidates when a
+  consumer shows up: a different operator (`<urn>~text/html`), or wrapper
+  nodes (`[ a manifest:Entry ; mediaType text/html ; about <urn> ]`) -
+  the gateway-URL scheme is this idea implemented with infrastructure
+  instead of syntax (the filename's suffix IS the annotation).
+  "Same bytes, read differently" belongs HERE, not under `|`.
+
+  (Clarification vs RDF: TOGETLTSV literals have TWO type slots - the
+  media type embedded in data:<contentType>,value and the datatype
+  appended as |<datatype> - and they mean exactly the editor's two
+  readings: annotative (how to render these chars) and convertive (which
+  abstract value the chars lexically denote). Plain RDF has only the
+  datatype slot, so media-typed text literals are NOT representable as
+  ordinary RDF literals without degrading them to plain strings; the
+  current use of text/org values in rdfs:comment/dcterms:description
+  objects only round-trips fully through TOGETLTSV, not through, say,
+  Turtle export. If the convertive form is ever formalized further, the
+  annotative slot should stay distinct rather than absorb into datatypes.)
+# Round 24 (2026-12-09): layered identity and casting - where claims may live
+
+Owner completes the wrapper model (generalizing rounds 20 and 23):
+
+- `data:text/html,abc123` and `data:text/plain,abc123` are TWO DISTINCT
+  RESOURCES - a wrapper's annotations are part of its identity. They are,
+  however, CASTABLY EQUAL: strip ("unsheathe") every metadata layer and
+  both cast to the same raw byte blob - a third resource, content-
+  identified (urn:bitprint), which is where the round-20 rule comes from:
+  a bare blob has, by definition, only the properties derivable from the
+  bytes it is. Casting is a convenience operation, not usually spelled
+  out; where it ever needs spelling out, the link is computable from URI
+  structure (gateway URL -> embedded urn) or could get an explicit
+  `togetl`-namespace "bytes" edge later.
+- Generalized derivability, per layer: a claim belongs on the most
+  specific layer that DETERMINES it.
+  * blob layer: hash, length (bz:fileLength) - functions of the bytes;
+  * gateway-URL layer: filename, serving media type - functions of the
+    URL itself (that's why uri-res/raw/<urn>/<name> is the right home for
+    "what the web server would tell you" annotations);
+  * filesystem-entry layer (round 20): mtime, inode - functions of the
+    entry (path+root), never of the blob;
+  * record layer: "this entry's body reads as text/html" - ours.
+- RETROACTIVE JUSTIFICATION found: the fileRef parser's long-standing
+  "canonical file URL does not duplicate general:filename / rdf:type
+  togetl:File" rule (pinned by tests since round 20's stream) is exactly
+  this principle - those facts are derivable from the gateway URL's own
+  structure, so re-asserting them on it was always redundant, not merely
+  tidy. Blank-node file refs get the claims precisely when the wrapper is
+  NOT expressible as a canonical URL.
+- Consequence for future metadata placement questions: when wondering
+  "where does predicate P go?", ask which layer's identity P is a
+  function of; if none determines it, P needs a new wrapper layer (or is
+  an observation - see round 22's noted alternative dialect).
+# Round 25 (2026-12-09): derivability is a guideline, not a suicide pact
+
+Owner checks round 24's "if no layer determines it, P needs a new wrapper
+layer (or is an observation)" against taking it seriously for everything:
+a `dc:description` of `data:text/plain,Hello%20world!` ("It's a string
+that says hello to the world") is a perfectly reasonable statement, yet
+nothing about that resource DETERMINES it. Follow the rule to its logical
+end and project descriptions become illegal too - all authorial claims
+about all things would be forced into Observation reification.
+
+Restated scope of the derivability guideline:
+- STRICT for fully-determinate resources: content-addressed blobs (their
+  identity IS their bytes - a non-derivable claim on the bare URN isn't
+  just under-sourced, it's about the wrong subject, since any two claims
+  conflict through the shared blob), typed values, and canonical wrapper
+  URIs (their embedded structure determines filename/host).
+- LOOSE for open-identity resources: real-world objects and abstract
+  concepts - parts, projects, printers, people. These resources'
+  identities are narrative, not computational; descriptive predicates
+  CONSTITUTE them rather than violate them. A project without a
+  dcterms:description isn't protected, it's empty.
+- WHEN IN DOUBT, Observations: sosa reification is always available and
+  always correct (the observation node is determined by its own event
+  identity - round 22's noted dialect being the systematic version). Use
+  it when the sourcing/contingency of a claim matters (dated status,
+  measurements, disagreements); don't use it as a tax on ordinary
+  description.
+
+Litmus kept from rounds 20-24: the rule's original violation - mtime on
+urn:bitprint: - fails even the LOOSE test, because the URN's identity is
+closed: two manifest lines would assert conflicting mtimes on ONE subject
+with no way to distinguish them. Where contradiction is impossible to
+localize, plain description is fine; where a single closed identity would
+have to contradict itself, move up a layer or reify.

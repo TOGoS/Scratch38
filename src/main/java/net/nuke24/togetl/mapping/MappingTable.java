@@ -188,6 +188,23 @@ public final class MappingTable {
 		if (!skip && subjectTemplate.isEmpty()) {
 			throw new IllegalArgumentException("entry row has an empty subjectTemplate (unless skip=)");
 		}
+		// content= takes a predicate (alias form, like parent=): the two
+		// keywords are shorthands - description -> dcterms:description,
+		// comment -> the rdfs:comment default (round 21/22).
+		String contentMode = parseNoteValue(note, "content=");
+		String contentPredicate;
+		if (contentMode == null || "comment".equals(contentMode)) {
+			contentPredicate = null; // rdfs:comment default
+		} else if ("description".equals(contentMode)) {
+			contentPredicate = net.nuke24.togetl.Namespaces.DCTERMS_NS + "description";
+		} else {
+			String expanded = aliases.expand(contentMode);
+			if (!MappingTable.isAbsoluteIri(expanded)) {
+				throw new IllegalArgumentException(
+						"entry row content= must be description|comment|an absolute IRI or alias CURIE: " + contentMode);
+			}
+			contentPredicate = expanded;
+		}
 		table.entryRules.put(
 				entryType,
 				new EntryRule(
@@ -195,7 +212,8 @@ public final class MappingTable {
 						subjectTemplate,
 						type.isEmpty() ? null : aliases.expand(type),
 						parseNoteValue(note, "asWritten="),
-						skip));
+						skip,
+						contentPredicate));
 	}
 	
 	private static void parseField(MappingTable table, AliasTable aliases, String[] parts) {

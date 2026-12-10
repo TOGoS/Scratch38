@@ -18,10 +18,10 @@
 
 #entry
 entryType	subjectTemplate	type	note
-project	${fullUri}	work:Project
-task	${fullUri}	work:Task
-log	${notesIri}	work:LogEntry
-note	${notesIri}	work:LogEntry
+project	${fullUri}	work:Project	content=description
+task	${fullUri}	work:Task	content=description
+log	${notesIri}	work:LogEntry	content=sioc:content
+note	${notesIri}	work:LogEntry	content=sioc:content
 available-ids			skip=true
 
 #field
