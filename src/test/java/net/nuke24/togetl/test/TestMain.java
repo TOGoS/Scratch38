@@ -872,7 +872,13 @@ public final class TestMain {
 				+ "| GCode  | Config | Filament | Filament | Cost  |\n"
 				+ "| number |        |   length |   volume | (USD) |\n"
 				+ "|--------+--------+----------+----------+-------|\n"
-				+ "| p1404a | S0612  |    12077 |      290 |  7.59 |\n";
+				+ "| p1404a | S0612  |    12077 |      290 |  7.59 |\n"
+				+ "\n"
+				+ "#+NAME: slicer_config_1\n"
+				+ "| Name  | Print | Filmt |\n"
+				+ "|       | conf  | conf  |\n"
+				+ "|-------+-------+-------|\n"
+				+ "| S0640 | S0640 | S0640 |\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
 		net.nuke24.togetl.etl.SourceProvenance provenance =
@@ -1034,6 +1040,12 @@ public final class TestMain {
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "costUsd"),
 						Literal.of("7.59", Namespaces.TOGETL_QUANTITY).toString()),
 				"filament_usage tables attach cost to the gcode entity");
+		// mapped dialects emit statement SETS: one profile listed in two
+		// columns of its own config row is one slicerIncludes line.
+		check(countObject(statements,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicerIncludes"),
+				Namespaces.THINGIES_NS + "slicer:print:S0640") == 1,
+				"identical triples deduped per document (mapped dialect)");
 		check(reportHas(report, "reference-annotation", "print:print_1",
 						"[[#WSITEM-201318][2025-03-03T08:15-E3]]"),
 				"rescued id is flagged in the report for doc fixing");

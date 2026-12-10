@@ -15,6 +15,7 @@ import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.SourceDocument;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
+import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.Literal;
 import net.nuke24.togetl.rdf.Location;
 import net.nuke24.togetl.rdf.Node;
@@ -62,11 +63,29 @@ public final class MappingTEFDialect implements TEFDialect {
 	
 	@Override
 	public TEFDocumentSink begin(
-			SourceDocument source,
-			StatementConsumer out,
-			ImportReport report
+		SourceDocument source,
+		StatementConsumer out,
+		ImportReport report
 	) throws IOException {
-		return new Session(source, out, report);
+		// Mapped dialects describe the document's claims as a SET: an
+		// identical triple emitted twice by one document (e.g. the same
+		// slicer profile listed in both the Print-conf and Filmt-conf
+		// columns of one config row) is one statement. Positions of every
+		// occurrence survive in the generic dialects, which stay lossless;
+		// cardinality reporting is upstream of this filter and unaffected.
+		final java.util.Set<String> seen = new java.util.HashSet<String>();
+		StatementConsumer dedup = new StatementConsumer() {
+			@Override
+			public void accept(Statement statement) throws IOException {
+				String key = statement.getSubject() + "\0"
+						+ statement.getPredicate() + "\0"
+						+ statement.getObject();
+				if (seen.add(key)) {
+					out.accept(statement);
+				}
+			}
+		};
+		return new Session(source, dedup, report);
 	}
 	
 	private final class Session extends DialectSupport.DocumentSession {
