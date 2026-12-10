@@ -36,6 +36,11 @@ definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
   Compound ids are their own thing; dated-slug id tails mean nothing —
   aboutness is explicit (`:SUBJECT_ID:` → foaf:primaryTopic) only.
   (rounds 17, 18)
+- Unidentified slugs (no date, no id shape): IRI = hash(source-file
+  URI + slug), in the kind's target namespace. Opaque by design -
+  hand-linking to a name nobody gave it is the failure mode; the
+  right fix is naming it in the source. Date+text slugs keep the
+  dated-slug mapping instead. (round 32)
 
 ## Claim taxonomy
 
