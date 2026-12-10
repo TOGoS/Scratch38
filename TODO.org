@@ -238,6 +238,11 @@ Makefile globs now skip Emacs .#* edit locks that matched *.java/*.tef.
 - LATER: Version.VERSION ("0.3.3-SNAPSHOT") duplicates pom.xml by
   comment only ("should match") - either generate it from the pom or
   have --version read the pom resource; owner's call.
+- LATER: materialize the vocab itself as a stream (out/ target importing
+  vocab/*.tef with --dialect=namespaces) so subclass-of/subproperty-of
+  headers reach OWL export automatically; needs source/narration entry
+  rows in namespaces.tsv first (and a file-host predicate). Verified the
+  headers emit rdfs:subClassOf on a manual --dialect=namespaces import.
 - CHECK: mapping tables (mappings/*.tsv) still do NOT affect the import
   hash - a table-only change rotates statements but not IDs.
 VOCAB_VERSION is the manual proxy; consider hashing table contents someday.

@@ -67,6 +67,11 @@ and deliberately not imported; we borrow terms only.
 
 =type http://www.w3.org/ns/sosa/Observation
 short-description: an Act of observing a Property of a FeatureOfInterest at a time
+subclass-of: prov:Activity
+
+=type http://www.w3.org/ns/sosa/Actuation
+short-description: an Act of setting a Property of an ActuableFeature (declared for alignment; unused in current streams)
+subclass-of: prov:Activity
 
 =type http://www.w3.org/ns/sosa/FeatureOfInterest
 short-description: the thing whose property was observed (any resource, including events)

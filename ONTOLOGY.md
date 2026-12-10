@@ -50,6 +50,42 @@ definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
   (coat → CoatApplication, sanded → SandingOperation ⊆ WorkshopActivity).
   (rounds 3, 14)
 
+## Event-shaped records
+
+Observation, actuation, and activity are one skeleton - a reified
+(subject, property, value) claim with its own time/method/agent -
+differing by DIRECTION OF FIT between record and world (rounds 28-29):
+
+| flavor | direction | can it be… | vocabulary |
+|---|---|---|---|
+| sosa:Observation | world -> record | wrong | hasFeatureOfInterest / observedProperty / hasSimpleResult / resultTime / madeBySensor / usedProcedure |
+| sosa:Actuation | record -> world | ineffective | hasFeatureOfInterest / actuatedProperty / hasResult / resultTime / madeByActuator |
+| prov:Activity | agent -> world | just happened (or didn't) | prov:used / prov:wasGeneratedBy / prov:atTime / prov:wasAssociatedWith |
+
+- The type-level unity is real but lives in the OWL layer only: SSN
+  already declares observations/actuations/samplings to be (dul-)events,
+  and dul:Event aligns with prov:Activity; we cite that by
+  `subclass-of: prov:Activity` headers on the sosa types in
+  vocab/external.tef (instance streams stay free of ontology claims,
+  per rounds 2 and 27).
+- The predicate-level families are NOT to be mixed in instance data: each
+  flavor emits its own prescribed properties. Equivalences for consumers:
+  resultTime (sosa) ~ atTime (prov) = "when the event happened";
+  madeBySensor ~ madeByActuator ~ wasAssociatedWith = the agent;
+  observedProperty ~ actuatedProperty = what was read/set.
+- If cross-flavor time queries ever get painful, mint ONE umbrella
+  property declared subproperty-of resultTime AND atTime; do not mint it
+  before that pain exists.
+- Promotion ladder: a bare attribute triple (print work:zOffset 0.1mm)
+  becomes an event-shaped record exactly when the claim grows metadata -
+  a time, a method, an order, a comment. Do not reify preemptively.
+- Identity policy differs by flavor, deliberately: observations are
+  VALUE-identified (deterministic togetl:observations: hash of
+  feature/property/qualifier/value - repeated identical claims merge),
+  activities are OCCURRENCE-identified (two sandings are two nodes).
+  Actuations, when they arrive for mid-print ORDER capture, must choose
+  consciously - ordering needs occurrence identity.
+
 ## Body-text predicates
 
 Declared per entry type in the mapping tables' `content=` note (rounds 21, 22):
