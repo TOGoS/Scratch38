@@ -197,6 +197,7 @@ public final class TestMain {
 		run("file-tests", "import derives sha1 source", TestMain::testImportDerivesSha1);
 		run("file-tests", "import rejects mismatched bitprint", TestMain::testImportRejectsMismatchedBitprint);
 		run("file-tests", "import rejects bad source options", TestMain::testImportRejectsBadSourceOptions);
+		run("file-tests", "import --report=- to stderr", TestMain::testImportReportToStderr);
 		
 		run("memory-tests", "import streams in a small heap", TestMain::testImportStreamsInSmallHeap);
 		
@@ -1178,6 +1179,39 @@ public final class TestMain {
 				"non-part names skipped by the scan");
 		check(reportHas(report, "unmapped-entry-type", "manifest-entry-unmatched", ""),
 				"skipped non-part entries are counted in the report");
+	}
+	
+	private static void testImportReportToStderr() throws Exception {
+		Path dir = tempDir();
+		Path input = dir.resolve("data.tef");
+		Files.write(input, ("=part p1\nname: Widget\nmystery: x\n").getBytes(StandardCharsets.UTF_8));
+		Path out = dir.resolve("o.togetltsv");
+		java.io.ByteArrayOutputStream errBuf = new java.io.ByteArrayOutputStream();
+		java.io.PrintStream originalErr = System.err;
+		try {
+			System.setErr(new java.io.PrintStream(errBuf, true, "UTF-8"));
+			assertEquals(0, ImportCommand.run(new String[] {
+					"--input", input.toString(), "--output", out.toString(),
+					"--source-uri", "file:///data.tef", "--dialect", "parts",
+					"--report", "-",
+			}), "report-to-stderr run exit code");
+		} finally {
+			System.setErr(originalErr);
+		}
+		String err = errBuf.toString("UTF-8");
+		check(err.contains("unmapped-field\tpart\tmystery"), "report TSV reached stderr");
+		check(err.contains("# Imported"), "chatter is '# '-prefixed when the report shares stderr");
+		// the stream file itself must be pure TOGETLTSV (no report contamination)
+		String stream = new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
+		for (String line : stream.split("\n")) {
+			check(line.isEmpty() || line.startsWith("#") || line.split("\t").length >= 1,
+					"stdout stream untouched by the report");
+			if (!line.isEmpty() && !line.startsWith("#")) {
+				check(!line.contains("unmapped-field\t"), "report rows absent from the output stream");
+			}
+		}
+		// regression for the tracked "./-" fluke (Dec 3): no file named "-" may appear
+		check(!new java.io.File("-").exists(), "--report=- must not create a literal '-' file");
 	}
 	
 	private static void testGenericOrgDialect() throws Exception {

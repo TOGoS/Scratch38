@@ -1,5 +1,18 @@
 # TOGETL DevLog
 
+
+## 2026-12-10 - import --report=- (stderr) - Master Qwen
+
+`-` now means "the appropriate standard stream for this option": input
+`-` = stdin (was), `-o -` = stdout (was), and `--report -` = stderr
+(new). Lets a run pipe pure TOGETLTSV to stdout while the report lands
+on stderr: `togetl import - -o - --report=- < in.tef > stream.togetltsv`.
+While the report occupies stderr, run chatter ("Imported ...", warnings)
+is `# `-prefixed per the owner's comment convention, so stderr stays
+parseable by anything that skips `#` lines. The old behavior wrote a
+literal file named `-` (one was committed by accident on Dec 3;
+removed in 99e52b8). Guarded by a file-test.
+
 A space for contributors to dump notes,
 so that we have a place for such things that isn't the README.
 Only rarely should you need to refer to anything in here,

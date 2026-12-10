@@ -67,6 +67,9 @@ public final class ImportCommand {
 	private String format; // null = auto-detect by extension/signature (S36CR-42/44)
 	private boolean dialectFromCli;
 	private String reportPath;
+	// report="-" sends the TSV to stderr; run chatter then gets "# "
+	// prefixes so the stream stays comment-parsable (owner convention).
+	private boolean chatterComments;
 	private SourceRegistry registry = SourceRegistry.empty();
 	
 	private ImportCommand() {
@@ -82,6 +85,7 @@ public final class ImportCommand {
 		ImportCommand command = new ImportCommand();
 		try {
 			command.parse(args);
+			command.chatterComments = "-".equals(command.reportPath);
 			return command.execute();
 		} catch (UsageException e) {
 			System.err.println("togetl import: " + e.getMessage());
@@ -259,14 +263,14 @@ public final class ImportCommand {
 		String dialectName = resolveDialectName(fileHeaders, report);
 		if (orgInput && !Dialects.isKnownOrg(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
-				System.err.println("togetl import: warning: no org dialect \"" + dialectName
+				say("togetl import: warning: no org dialect \"" + dialectName
 						+ "\" yet; harvesting structurally with generic-org");
 			}
 			dialectName = Dialects.GENERIC_ORG;
 		}
 		if (manifestInput && !Dialects.isKnownManifest(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
-				System.err.println("togetl import: warning: no manifest dialect \"" + dialectName
+				say("togetl import: warning: no manifest dialect \"" + dialectName
 						+ "\" yet; harvesting structurally with generic-manifest");
 			}
 			dialectName = Dialects.GENERIC_MANIFEST;
@@ -356,25 +360,25 @@ public final class ImportCommand {
 			} finally {
 				staged.close();
 			}
-			System.err.println("Imported " + effectiveSourceUri + " from " + file);
-			System.err.println("  document " + source.getDocumentIri());
+			say("Imported " + effectiveSourceUri + " from " + file);
+			say("  document " + source.getDocumentIri());
 			if (sourceFileIri != null) {
-				System.err.println("  source-file " + sourceFileIri);
+					say("  source-file " + sourceFileIri);
 			}
-			System.err.println("  document-import " + source.getDocumentImportIri());
-			System.err.println("  entries " + entryCount + ", statements " + counter.count);
-			System.err.println("  unmapped " + (report.getOccurrenceCount() - occurrencesBefore)
+			say("  document-import " + source.getDocumentImportIri());
+			say("  entries " + entryCount + ", statements " + counter.count);
+			say("  unmapped " + (report.getOccurrenceCount() - occurrencesBefore)
 					+ " occurrence(s) in " + (report.getRowCount() - rowsBefore) + " row(s)");
 			int fileSyntaxErrors = report.getSyntaxErrorCount() - syntaxBefore;
 			if (fileSyntaxErrors > 0) {
-				System.err.println("  source syntax errors: " + fileSyntaxErrors
-						+ " (exit code 2; the output was still written)");
+					say("  source syntax errors: " + fileSyntaxErrors
+							+ " (exit code 2; the output was still written)");
 				return 2;
 			}
 			return 0;
 		} catch (TEFReadException e) {
-			System.err.println("togetl import: " + e.getMessage());
-			System.err.println("togetl import: giving up on " + file + "; continuing with remaining inputs");
+			say("togetl import: " + e.getMessage());
+			say("togetl import: giving up on " + file + "; continuing with remaining inputs");
 			return -1;
 		} finally {
 			Files.deleteIfExists(stage);
@@ -499,8 +503,8 @@ public final class ImportCommand {
 					report.record(
 							ImportReport.UNKNOWN_DIALECT, "", declared,
 							line > 0 ? Location.at(line, 1) : Location.none());
-					System.err.println("togetl import: warning: unknown togetl:source-dialect (\""
-							+ declared + "\"); using \"" + dialect + "\"");
+					say("togetl import: warning: unknown togetl:source-dialect (\""
+								+ declared + "\"); using \"" + dialect + "\"");
 				}
 			}
 		}
@@ -535,7 +539,7 @@ public final class ImportCommand {
 						+ provenance.getSha1Uri() + " but got " + sourceUri);
 			}
 		} else {
-			System.err.println("togetl import: warning: source URI is not a recognized "
+			say("togetl import: warning: source URI is not a recognized "
 					+ "content-hash URN (urn:bitprint:/urn:sha1:) ("
 					+ sourceUri + "); this may cause problems downstream");
 		}
@@ -571,13 +575,32 @@ public final class ImportCommand {
 		return digester.result();
 	}
 	
+	private void say(String message) {
+		System.err.println(chatterComments ? "# " + message : message);
+	}
+	
 	private static void writeReport(String path, ImportReport report) throws IOException {
-		Path target = Paths.get(path);
-		Path parent = target.toAbsolutePath().getParent();
-		if (parent != null) {
-			Files.createDirectories(parent);
+		Writer out;
+		boolean toErr = "-".equals(path);
+		if (toErr) {
+			// FilterOutputStream on System.err whose close() only flushes;
+			// stderr must survive the report (and is read late, so tests can
+			// capture it via System.setErr).
+			java.io.OutputStream sink = new java.io.FilterOutputStream(System.err) {
+				@Override
+				public void close() throws IOException {
+					flush();
+				}
+			};
+			out = new OutputStreamWriter(sink, StandardCharsets.UTF_8);
+		} else {
+			Path target = Paths.get(path);
+			Path parent = target.toAbsolutePath().getParent();
+			if (parent != null) {
+				Files.createDirectories(parent);
+			}
+			out = new OutputStreamWriter(Files.newOutputStream(target), StandardCharsets.UTF_8);
 		}
-		Writer out = new OutputStreamWriter(Files.newOutputStream(target), StandardCharsets.UTF_8);
 		try {
 			report.writeTsv(out);
 		} finally {
@@ -597,7 +620,8 @@ public final class ImportCommand {
 		err.println("  --dialect=<name|uri> " + Dialects.names() + " (default: generic;");
 		err.println("                       a file's togetl:source-dialect header decides if unset)");
 		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
-		err.println("  --report=<file>        Write the unmapped-construct report as TSV");
+		err.println("  --report=<file|->      Write the unmapped-construct report as TSV");
+		err.println("                       (- = stderr; run chatter is then '# '-prefixed)");
 		err.println();
 		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
 		err.println("or a document the reader could not parse; for file outputs a");
