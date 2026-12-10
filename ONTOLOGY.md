@@ -52,39 +52,34 @@ definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
 
 ## Event-shaped records
 
-Observation, actuation, and activity are one skeleton - a reified
+Observation, actuation, and activity share one skeleton - a reified
 (subject, property, value) claim with its own time/method/agent -
-differing by DIRECTION OF FIT between record and world (rounds 28-29):
+differing by DIRECTION OF FIT between record and world:
 
-| flavor | direction | can it be… | vocabulary |
+| flavor | direction | can be | predicates |
 |---|---|---|---|
-| sosa:Observation | world -> record | wrong | hasFeatureOfInterest / observedProperty / hasSimpleResult / resultTime / madeBySensor / usedProcedure |
-| sosa:Actuation | record -> world | ineffective | hasFeatureOfInterest / actuatedProperty / hasResult / resultTime / madeByActuator |
-| prov:Activity | agent -> world | just happened (or didn't) | prov:used / prov:wasGeneratedBy / prov:atTime / prov:wasAssociatedWith |
+| sosa:Observation | world -> record | wrong | hasFeatureOfInterest, observedProperty, hasSimpleResult, resultTime, madeBySensor, usedProcedure |
+| sosa:Actuation | record -> world | ineffective | hasFeatureOfInterest, actuatedProperty, hasResult, resultTime, madeByActuator |
+| prov:Activity | agent -> world | unhappened | used, wasGeneratedBy, atTime, wasAssociatedWith |
 
-- The type-level unity is real but lives in the OWL layer only: SSN
-  already declares observations/actuations/samplings to be (dul-)events,
-  and dul:Event aligns with prov:Activity; we cite that by
-  `subclass-of: prov:Activity` headers on the sosa types in
-  vocab/external.tef (instance streams stay free of ontology claims,
-  per rounds 2 and 27).
-- The predicate-level families are NOT to be mixed in instance data: each
-  flavor emits its own prescribed properties. Equivalences for consumers:
-  resultTime (sosa) ~ atTime (prov) = "when the event happened";
-  madeBySensor ~ madeByActuator ~ wasAssociatedWith = the agent;
-  observedProperty ~ actuatedProperty = what was read/set.
-- If cross-flavor time queries ever get painful, mint ONE umbrella
-  property declared subproperty-of resultTime AND atTime; do not mint it
-  before that pain exists.
-- Promotion ladder: a bare attribute triple (print work:zOffset 0.1mm)
-  becomes an event-shaped record exactly when the claim grows metadata -
-  a time, a method, an order, a comment. Do not reify preemptively.
-- Identity policy differs by flavor, deliberately: observations are
-  VALUE-identified (deterministic togetl:observations: hash of
-  feature/property/qualifier/value - repeated identical claims merge),
-  activities are OCCURRENCE-identified (two sandings are two nodes).
-  Actuations, when they arrive for mid-print ORDER capture, must choose
-  consciously - ordering needs occurrence identity.
+- Type-level unity lives in the OWL layer only: sosa types carry
+  `subclass-of: prov:Activity` headers (SSN's event alignment); instance
+  streams stay ontology-free.
+- Instance data keeps the families separate. Consumer equivalences:
+  resultTime ~ atTime; madeBySensor ~ madeByActuator ~
+  wasAssociatedWith; observedProperty ~ actuatedProperty. Mint an
+  umbrella time predicate only if cross-flavor queries hurt.
+- Reify when the claim is ABOUT AN OCCURRENCE: the source names it (a
+  WSEVENT id), its facets need a shared subject, sibling claims of the
+  kind are records (status/*), or metadata needs a subject of its own.
+  Unadorned one-shot facts stay bare triples (print work:zOffset 0.1mm) -
+  a default, not a prohibition.
+- Node identity comes from the claim, never from position: an explicit
+  source id wins; otherwise hash subject + kind + time + value - both
+  togetl:observations: and togetl:activities: mint this way. Positional
+  ids break across edited re-imports and cannot join across documents.
+  If two distinct events collide in one hash, the source failed to
+  discriminate them: that is a doc fix, not a reason to go positional.
 
 ## Value decorations (status asides)
 
