@@ -1814,10 +1814,10 @@ public final class TestMain {
 		// plural family asWritten nudge
 		check(reportHas(report, "as-written-field", "terrarium", "statuses/2022-09-25"),
 				"statuses family nudged");
-		// identifier parent dual-emission
-		check(has(statements, jar, Namespaces.DCTERMS_IDENTIFIER,
+		// parent= dual-emission retired: only the specific predicate remains
+		check(!has(statements, jar, Namespaces.DCTERMS_IDENTIFIER,
 				Literal.of("985123456789012").toString()),
-				"microchip reaches dcterms:identifier");
+				"microchip no longer dual-emits dcterms:identifier");
 		check(has(statements, jar, net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "hasPart"), Namespaces.WSITEM_NS + "800002"),
 				"component -> dcterms:hasPart");
 	}
@@ -1928,12 +1928,13 @@ public final class TestMain {
 		check(has(statements, order, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Order").toString()),
 				"order typed");
-		// multiple amazon ids coexist without conflict, each dual-emits
+		// multiple amazon ids coexist without conflict; no broader
+		// dual-emission since parent= was retired
 		check(countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
-				Literal.of("111-1111111-1111111").toString()) == 1
+				Literal.of("111-1111111-1111111").toString()) == 0
 				&& countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
-						Literal.of("112-2222222-2222222").toString()) == 1,
-				"both amazon ids reach dcterms:identifier, no conflict");
+						Literal.of("112-2222222-2222222").toString()) == 0,
+				"amazon ids stay on their work: predicate only");
 		check(reportHas(report, "as-written-field", "order", "ebay-order-numbre"),
 				"id typo nudged");
 		check(reportHas(report, "as-written-field", "order", "pi-hut-oder-id"),
@@ -1950,9 +1951,9 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "received"),
 				Literal.of("2023-07-05T18", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
 				"hedge trimmed: 18ish -> T18 at its own precision (was lying xsd:dateTime)");
-		check(has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
+		check(!has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
 				Namespaces.WSITEM_NS + "200909"),
-				"suborder-of dual-emits isPartOf");
+				"suborder-of no longer dual-emits isPartOf");
 		String noteObs = Identifiers.observationIri(order, Namespaces.WORK_NS + "note",
 				"2025-11-26T13", "arrived wet");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
@@ -2039,9 +2040,9 @@ public final class TestMain {
 				"refOrPlain resolved WSITEM result");
 		check(!reportHas(report, "unparsed-value", "project", "result"),
 				"prose-shaped result would NOT be a defect either (no report here)");
-		// related-to dual-emits seeAlso parent
-		check(has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
-				"related-to parent=general:seeAlso");
+		// parent= retired: related-to keeps only its own predicate
+		check(!has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
+				"related-to no longer dual-emits seeAlso");
 		check(has(statements, proj,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "relatedTo"),
 				Namespaces.WSITEM_NS + "200365"),
@@ -2050,9 +2051,9 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
 				Literal.of("bed").toString()),
 				"tags -> schema:keywords");
-		// subtask-of: child isPartOf parent (dual) + own predicate
-		check(has(statements, task, Namespaces.DCTERMS_IS_PART_OF, proj),
-				"subtask child dcterms:isPartOf parent");
+		// subtask-of: own predicate only since parent= was retired
+		check(!has(statements, task, Namespaces.DCTERMS_IS_PART_OF, proj),
+				"subtask child no longer dual-emits isPartOf");
 		// inline-title idiom: subject derives from leading id, tail becomes title
 		String inline = Namespaces.WSITEM_NS + "100551";
 		check(has(statements, inline, Namespaces.RDF_TYPE,
@@ -2128,33 +2129,33 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
 				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
 				"volume is a compact quantity literal");
-		// parent= dual emission: listed-volume is BOTH work:listedVolume and
-		// (broader) work:volume, so "all volumes" matches without a reasoner.
+		// parent= retired: work:volume is no longer auto-mirrored; the
+		// subproperty-of header in domain.tef carries the relation.
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "advertisedVolume"),
 				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
 				"listed-volume canonicalized to work:advertisedVolume");
-		check(has(statements, bin,
+		check(!has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
 				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
-				"advertised-volume dual-emits as parent work:volume");
+				"advertised-volume no longer dual-emits work:volume");
 		check(reportHas(report, "as-written-field", "type", "listed-volume"),
 				"listed-volume nudged (advertised-volume is canonical)");
 		check(!has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "alternative"),
 				Literal.of("Large Menards Bin / Tough Box").toString()),
 				"dcterms:alternative not reused for title");
-		check(has(statements, bin,
+		check(!has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"), photo),
-				"photo-ref dual-emits as parent foaf:depiction");
+				"photo-ref no longer dual-emits foaf:depiction");
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "photo"), photo),
 				"photo-ref keeps its own work:photo");
-		check(has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
+		check(!has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
 				Literal.of("0 73140 64268 4").toString()),
-				"upc dual-emits as parent dcterms:identifier");
-		check(has(statements, bin, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "4016"),
-				"similar-to dual-emits as parent general:seeAlso");
+				"upc no longer dual-emits dcterms:identifier");
+		check(!has(statements, bin, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "4016"),
+				"similar-to no longer dual-emits general:seeAlso");
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"),
 				Namespaces.WSITEM_NS + "4016"),

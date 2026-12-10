@@ -40,10 +40,10 @@ field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	?
 field	*	short-description	dcterms:alternative	plain	?
 field	*	created	dcterms:created	timestamp	*
-field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	member-of	work:memberOf	csvPartRef	*
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
-field	*	similar-to	work:similarTo	csvPartRef	*	parent=general:seeAlso
+field	*	photo-ref	work:photo	fileRef	*
+field	*	similar-to	work:similarTo	csvPartRef	*
 field	*	todo	togetl:ignored	ignore	*
 field	*	coat	work:appliedTo	coat	*
 field	*	partial-coat	work:partialCoat	coat	*

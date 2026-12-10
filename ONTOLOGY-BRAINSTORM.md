@@ -1247,3 +1247,32 @@ closed: two manifest lines would assert conflicting mtimes on ONE subject
 with no way to distinguish them. Where contradiction is impossible to
 localize, plain description is fine; where a single closed identity would
 have to contradict itself, move up a layer or reify.
+# Round 27 (2026-12-10): parent= dual-emission retired
+
+Owner: "are we outputting both dcterms:description and
+general:shortDescription for short-descriptions? ... stop duplicating
+statements to less-specific predicates, I never liked that feature much."
+Correct on both counts - the round-26 parent= wiring (and its older
+cousins across bintypes/orders/projects/plants/staineditems: identifiers,
+depictions, isPartOf, seeAlso, volumes, dimensions - 58 rows) made every
+dual value appear twice per stream.
+
+Removed entirely:
+- parent= parsing/validation (MappingTable), FieldRule.parent, the
+  dual-emit block in MappingTEFDialect.
+- All parent= notes from the tables; their header comments now point at
+  the schema-level replacement.
+
+Semantics preserved where they belong: domain.tef gained 16 new
+subproperty-of: headers (orderId/confirmationNumber/trackingNumber/... ->
+dcterms:identifier, memberOf/suborderOf/subtaskOf -> dcterms:isPartOf,
+relatedTo -> general:seeAlso) alongside the 8 it already had, so the
+sub-property relation travels in OWL export and reasoner-equipped
+consumers only - "all identifiers" is no longer a one-pattern query
+without them, which is the honest cost, accepted.
+
+Versions: VOCAB_VERSION 0.3 -> 0.4 (this changes interpretation
+cross-parser, exactly what the slot exists for), VERSION/pom
+0.3.3-SNAPSHOT -> 0.4.0-SNAPSHOT. Out streams regenerated: import IDs
+rotated, dual statements gone (namespaces stream: zero
+dcterms:description beside general:shortDescription).

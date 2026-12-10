@@ -28,13 +28,13 @@ field	*	created	dcterms:created	timestamp	*
 field	*	date	dcterms:date	timestamp	*
 field	*	subject	foaf:primaryTopic	csvPartRef	*
 field	*	species	work:species	plain	*
-field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	member-of	work:memberOf	csvPartRef	*
 field	*	component	dcterms:hasPart	csvPartRef	*
-field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
-field	*	pohoto-ref	work:photo	fileRef	*	parent=foaf:depiction asWritten=pohoto-ref
+field	*	photo-ref	work:photo	fileRef	*
+field	*	pohoto-ref	work:photo	fileRef	*	asWritten=pohoto-ref
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	microchip-number	work:microchipNumber	plain	?	parent=dcterms:identifier
-field	*	spayme-animal-number	work:spaymeAnimalNumber	plain	?	parent=dcterms:identifier
+field	*	microchip-number	work:microchipNumber	plain	?
+field	*	spayme-animal-number	work:spaymeAnimalNumber	plain	?
 field	*	planted	work:planted	plain	*
 field	*	discarded	work:discarded	plain	*
 field	*	cut	work:cut	plain	*

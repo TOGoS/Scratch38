@@ -7,8 +7,9 @@
 # `=available-ids` blocks are editing scaffolding: skip=, invisible. `todo:`
 # is ignored the same way (owner); `ideated: <date>` == `status/<date>: conceived`.
 #
-# subtask-of/member-of point child->parent, so they carry the specific
-# work: predicate AND dual-emit the generic dcterms:isPartOf (parent=).
+# subtask-of/member-of point child->parent, carrying the specific work:
+# predicate, declared subproperty-of dcterms:isPartOf in domain.tef
+# (parent= dual-emission retired 2026-12-10).
 # result is "the output" (owner): either a ref-ish token or prose ->
 # refOrPlain. related-to is "an edge exists, label TBD" -> work:relatedTo
 # child of general:seeAlso. succeeds: means "this replaces that" ->
@@ -39,18 +40,18 @@ field	*	created	dcterms:created	timestamp	?
 field	*	status	work:status	plain	*
 field	*	status/*	work:status	observation	*	result=plain
 field	*	satus/*	work:status	observation	*	result=plain asWritten=satus
-field	*	subtask-of	work:subtaskOf	csvPartRef	*	parent=dcterms:isPartOf
-field	*	member-of	work:memberOf	csvPartRef	*	parent=dcterms:isPartOf
+field	*	subtask-of	work:subtaskOf	csvPartRef	*
+field	*	member-of	work:memberOf	csvPartRef	*
 field	*	depends-on	dcterms:requires	csvPartRef	*
 field	*	succeeds	dcterms:replaces	csvPartRef	?
 field	*	result	work:result	refOrPlain	*
 field	*	result/*	work:result	observation	*	result=refOrPlain
-field	*	related-to	work:relatedTo	csvPartRef	*	parent=general:seeAlso
+field	*	related-to	work:relatedTo	csvPartRef	*
 field	*	see-also	general:seeAlso	csvPartRef	*
 field	*	tags	schema:keywords	csv	*	asWritten=tags
 field	*	keywords	schema:keywords	csv	*
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
+field	*	photo-ref	work:photo	fileRef	*
 field	*	doc-ref	general:isDocumentedBy	iri	*
 field	*	note/*	work:note	observation	*
 field	*	notes/*	work:note	observation	*

@@ -4,11 +4,9 @@
 # hold shop-specific ones. Two note-column mechanisms are in play (S36CR-34):
 #   asWritten=<header>  non-canonical SPELLING of the same concept -> merged,
 #                       warned, provenance kept (like parts.tsv stl-ref).
-#   parent=<iri>        rdfs:subPropertyOf-style broader predicate: each value
-#                       is ALSO emitted under the parent, so "all identifiers"
-#                       / "all depictions" / "all volumes" are plain graph
-#                       patterns without a reasoner.
-# Distinct concepts (short-description vs title, photo vs image, listed vs
+#   (retired 2026-12-10: parent= dual-emission removed; broader
+#                       predicates now live ONLY as rdfs:subPropertyOf schema
+#                       headers in vocab/domain.tef for reasoner/OWL use)
 # actual volume) get their OWN predicates, never asWritten merges.
 #
 # Qualified headers: `base/*` pattern rows reify `key/qualifier` headers as
@@ -33,10 +31,10 @@ field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	1
 field	*	short-description	dcterms:alternative	plain	1
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*	parent=foaf:depiction
+field	*	photo-ref	work:photo	fileRef	*
 field	*	source	work:acquiredFrom	plain	*
 field	*	volume	work:volume	quantity	1
-field	*	listed-volume	work:advertisedVolume	quantity	1	parent=work:volume asWritten=listed-volume
+field	*	listed-volume	work:advertisedVolume	quantity	1	asWritten=listed-volume
 field	*	height/*	work:height	observation	*	result=quantity
 field	*	width/*	work:width	observation	*	result=quantity
 field	*	length/*	work:length	observation	*	result=quantity
@@ -48,7 +46,7 @@ field	*	height	work:height	quantity	*
 field	*	width	work:width	quantity	*
 field	*	length	work:length	quantity	*
 field	*	stacked-unit-height	work:stackedUnitHeight	quantity	1
-field	*	similar-to	work:similarTo	csvPartRef	*	parent=general:seeAlso
+field	*	similar-to	work:similarTo	csvPartRef	*
 field	*	stacks-on	work:stacksOnLidOf	partRef	*	asWritten=stacks-on
 field	*	stacks-on-lid-of	work:stacksOnLidOf	partRef	*
 field	*	nests-inside	work:nestsInside	partRef	*
@@ -57,12 +55,12 @@ field	*	lid	work:hasLid	csvPartRef	?
 field	*	color	work:color	plain	*
 field	*	waterproof	work:waterproof	bool	*
 field	*	discontinued	work:discontinued	plain	1
-field	*	upc	work:upc	plain	1	parent=dcterms:identifier
-field	*	sterilite-product-id	work:steriliteProductId	plain	*	parent=dcterms:identifier
+field	*	upc	work:upc	plain	1
+field	*	sterilite-product-id	work:steriliteProductId	plain	*
 field	*	product-ref	work:productPage	iri	*
 field	*	protuct-ref	work:productPage	iri	*	asWritten=protuct-ref
 field	log	date	dcterms:date	timestamp	?
 field	log	subject	foaf:primaryTopic	partRef	?
-field	*	listed-dimensions	work:advertisedDimensions	plain	*	parent=work:dimensions asWritten=listed-dimensions
-field	*	advertised-dimensions	work:advertisedDimensions	plain	*	parent=work:dimensions
-field	*	measured-dimensions	work:measuredDimensions	plain	*	parent=work:dimensions
+field	*	listed-dimensions	work:advertisedDimensions	plain	*	asWritten=listed-dimensions
+field	*	advertised-dimensions	work:advertisedDimensions	plain	*
+field	*	measured-dimensions	work:measuredDimensions	plain	*

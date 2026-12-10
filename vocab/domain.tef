@@ -292,15 +292,18 @@ short-description: a unit of work under a project (subtask-of links it up via dc
 
 =attribute tag:nuke24.net,2026-11:work:subtaskOf
 short-description: this task is a subtask of the referenced project/task; also dcterms:isPartOf (parent=)
+subproperty-of: dcterms:isPartOf
 
 =attribute tag:nuke24.net,2026-11:work:memberOf
 short-description: this belongs to the referenced collection; also dcterms:isPartOf (parent=)
+subproperty-of: dcterms:isPartOf
 
 =attribute tag:nuke24.net,2026-11:work:result
 short-description: the output of a project/task - a reference OR prose, not a judgment (owner: "would you call 10 the verdict of 2*5?")
 
 =attribute tag:nuke24.net,2026-11:work:relatedTo
 short-description: an edge exists between these; the specific predicate is TBD - "the Object of predicate names"; also general:seeAlso (parent=)
+subproperty-of: general:seeAlso
 
 =attribute tag:nuke24.net,2026-11:work:designFile
 short-description: the design file (drawing/model) backing a project, kept as a file reference
@@ -325,36 +328,46 @@ short-description: free-form delivery destination label ("farmhouse", "4909 tool
 
 =attribute tag:nuke24.net,2026-11:work:suborderOf
 short-description: this order is a component of the referenced order; also dcterms:isPartOf (parent=)
+subproperty-of: dcterms:isPartOf
 
 =attribute tag:nuke24.net,2026-11:work:orderPage
 short-description: archived or live page showing the order (fileRef)
 
 =attribute tag:nuke24.net,2026-11:work:amazonOrderId
 short-description: Amazon's order number; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:ebayOrderNumber
 short-description: eBay's order number; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:aliexpressOrderId
 short-description: AliExpress order id; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:neweggOrderId
 short-description: Newegg order number; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:orderId
 short-description: a vendor order identifier whose vendor is single-use so far; the asWritten note carries the vendor-specific header spelling; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:confirmationNumber
 short-description: a confirmation number/code from a vendor; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:trackingNumber
 short-description: a carrier tracking number (USPS/FedEx/...); the asWritten note carries the carrier; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:caseNumber
 short-description: a support/dispute case number; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:applicationNumber
 short-description: an application reference number; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:estimatedDelivery
 short-description: the estimated/expected delivery date as recorded at ordering time
@@ -376,6 +389,7 @@ short-description: quoted/estimated price before purchase (quantity)
 
 =attribute tag:nuke24.net,2026-11:work:btcTransactionHash
 short-description: Bitcoin transaction hash; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:networkFee
 short-description: blockchain network fee paid (quantity)
@@ -493,9 +507,11 @@ short-description: species as written (literal; no taxonomy guessing)
 
 =attribute tag:nuke24.net,2026-11:work:microchipNumber
 short-description: animal microchip id; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:spaymeAnimalNumber
 short-description: SpayMe clinic animal number; also dcterms:identifier (parent=)
+subproperty-of: dcterms:identifier
 
 =attribute tag:nuke24.net,2026-11:work:planted
 short-description: planting record as written

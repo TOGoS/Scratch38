@@ -250,11 +250,6 @@ public final class MappingTable {
 			throw new IllegalArgumentException(
 					"unknown result= parser: " + resultParser + " (known: " + ValueParsers.names() + ")");
 		}
-		String parent = parseParent(note, aliases);
-		if (parent != null && parent.equals(aliases.expand(predicate))) {
-			throw new IllegalArgumentException(
-					"parent= must differ from the row predicate: " + predicate);
-		}
 		String operation = parseNoteValue(note, "operation=");
 		if (operation != null && !isAbsoluteIri(aliases.expand(operation))) {
 			throw new IllegalArgumentException("operation= must resolve to an absolute IRI: " + operation);
@@ -266,7 +261,6 @@ public final class MappingTable {
 				valueParser,
 				cardinality,
 				parseNoteValue(note, "asWritten="),
-				parent,
 				parseNoteValue(note, "result="),
 				parseNoteValue(note, "value="),
 				operation == null ? null : aliases.expand(operation));
@@ -291,17 +285,6 @@ public final class MappingTable {
 		return null;
 	}
 	
-	private static String parseParent(String note, AliasTable aliases) {
-		String raw = parseNoteValue(note, "parent=");
-		if (raw == null) {
-			return null;
-		}
-		String expanded = aliases.expand(raw);
-		if (!MappingTable.isAbsoluteIri(expanded)) {
-			throw new IllegalArgumentException("parent= must resolve to an absolute IRI: " + raw);
-		}
-		return expanded;
-	}
 	
 	static boolean isAbsoluteIri(String value) {
 		return value.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*");
