@@ -260,6 +260,20 @@ new Org-specific dialect for..." - confirm scope). Bonus: S36CR-NN
 mentions in bodies/bullets become foaf:primaryTopic-ish links or
 general:seeAlso edges (decide).
 
+ID placement ruling (2026-12-10, owner status-aside analogy): accept
+the ticket number from EITHER the heading title ("S36CR-NN - " prefix,
+stripped for the display title via the splitInlineTitle machinery) OR
+:CUSTOM_ID: (2026W50-plan convention) - and when both appear, WARN in
+both flavors: equal-but-duplicated warns as a migration nudge (drop
+the title copy once the anchor exists; W50's own entries keep titles
+clean), differing warns as a real defect (ticket-id-conflict kind).
+CUSTOM_ID wins for the subject IRI when present, because that's what
+org's [[#...]] links resolve against - the anchor is load-bearing, the
+title is display. Namespace already declared in domain.tef:
+.261.38.36.60. with alias 's36cr:' (feec558; note the adjacent
+Agendabot arc .261.46.15009, whose TODO range 70000-80000 may want a
+shape too).
+
 ** TODO S36CR-53 - Test Projects dialect against EarthIT project-tasks.tef
 
 /home/tog/job/EarthIT/timelog/project-tasks.tef: =project/=task with
