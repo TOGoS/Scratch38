@@ -4,7 +4,7 @@ package net.nuke24.togetl;
  * Version strings recorded in provenance statements.
  */
 public final class Version {
-	public static final String VERSION = "0.5.5-SNAPSHOT"; // "Should" match what's in pom.xml
+	public static final String VERSION = "0.5.6"; // "Should" match what's in pom.xml
 
 	// Version to be incremented for changes in how we interpret
 	// things that cross all parsers, which should also be reflected in
