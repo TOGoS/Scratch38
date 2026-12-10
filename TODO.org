@@ -241,12 +241,14 @@ too, and the registry gets a human-readable home.
 Three spellings currently coexist: lowercase/kebab short names
 ("parts", "generic-org", "3dprintinglog") as machine tokens,
 PascalCase individuals in URIs (dialects:Parts), and legacy
-lowercase URIs that nameForUri still resolves. Owner leans to just
-using the full URI + PascalCase everywhere (including --dialect) and
-deleting a layer of complexity. Decide what that does to:
-short-name CLI acceptance, mappings/<name>.tsv filenames, Dialects
-NAMES list, resolve()/nameForUri duplication, and the file-header
-rule already requiring canonical URIs.
+lowercase URIs that nameForUri still resolves. Owner rulings: use the
+full URI + PascalCase everywhere (including --dialect), and mapping
+table filenames take the last URI segment VERBATIM, casing included -
+mappings/Parts.tsv, GenericOrg.tsv, 3DPrintingLog.tsv (git mv the
+lowercase tables). Residual cuts of the same knot: short-name
+tolerance in resolve()/nameForUri (drop, or keep as aliases?), the
+legacy lowercase-URI acceptance for dialect headers, and the Dialects
+NAMES constants becoming the PascalCase individuals.
 
 ** TODO S36CR-52 - Parse TODO.org itself
 
