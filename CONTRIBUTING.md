@@ -27,6 +27,20 @@ so that problems in the source material can be easily identified and corrected
 (this is one reason we go out of our way to track line/column numbers through the entire process)
 or parser rules can be adjusted to accomodate intentional variations.
 
+## Versioning
+
+Only bump versions when something nameable happened; changes that
+affect neither output nor behavior need no bump - `-SNAPSHOT` already
+means "moving target".
+
+When bumping: `-SNAPSHOT` versions end in an ODD patch number. Even
+patch numbers are reserved for tagged commits, so a version's parity
+alone says whether provenance citing it can resolve to exactly one
+commit.
+
+Be sure to bump both in `pom.xml` *and* in `Version.java` (if applicable;
+we may eventually change to derive it from `pom.xml` and remove the duplication).
+
 ## Documentation
 
 Avoid redundant documentation -- it becomes confusing when things change.
