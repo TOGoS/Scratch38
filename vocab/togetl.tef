@@ -87,10 +87,6 @@ short-description: a header that the selected dialect did not map
 short-description: the original spelling or value before normalization
 
 =attribute tag:nuke24.net,2026-11:togetl:contentType
-# TODO: I suspect this should really be 'tef:contentType',
-# which actually identifies _the format of the description of the resource_.
-# e.g. a piece of wood does not have a content type, but it
-# might be described by a text-based resource that does.
 short-description: a content type declaration
 
 For use when talking about the source resource itself (e.g. a file or a

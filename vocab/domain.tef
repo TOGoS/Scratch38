@@ -178,7 +178,9 @@ typo, see the .260 note above), arc .262. In TOGETLTSV streams the alias
 'jarsb:' abbreviates it, so JARSB-4330 renders as jarsb:4330.
 See S36CR-30 ruling 2026-12-02.
 
-# --- work: staging terms (S36CR-34; PascalCase classes, lowerCamel props) --
+=namespace tag:nuke24.net,2026-11:work
+
+Staging terms (S36CR-34; PascalCase classes, lowerCamel props)
 
 =type tag:nuke24.net,2026-11:work:BinType
 short-description: a type (design/spec) of storage bin, catalogued in ProjectNotes2 BinTypes
@@ -571,11 +573,12 @@ short-description: expected/planned print duration as written (quantity)
 =attribute tag:nuke24.net,2026-11:work:gcodeNumber
 short-description: numeric portion of a gcode file id, as written
 
-# --- Registry-table joins (S36CR-42 phase 2b, round 15) --------------
-# 3DPrintingLog.org keeps machine-readable #+NAME tables whose rows become
-# synthetic entries: print_N (print -> gcode), slicing_N(_part) (gcode ->
-# part/profile), prunt_item_N/item_NNNNNN (item -> print/part), printer_N
-# and slicer_config_N registries.
+=narration registry-table-joins
+
+3DPrintingLog.org keeps machine-readable #+NAME tables whose rows become
+synthetic entries: print_N (print -> gcode), slicing_N(_part) (gcode ->
+part/profile), prunt_item_N/item_NNNNNN (item -> print/part), printer_N
+and slicer_config_N registries. (S36CR-42 phase 2b, round 15)
 
 =type tag:nuke24.net,2026-11:work:GcodeFile
 short-description: a slicer output file (p####x), staged in thingies:gcode: until a minting scheme is ruled (round 15)

@@ -1,12 +1,4 @@
 #format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
-# External vocabulary terms used by mappings and the generic dialect.
-#
-# Music: the music importer reuses terms from the historical ontology at
-# http://www.nuke24.net/music/music.rdf.xml. That file uses its terms but does
-# not define them. Its default namespace (gnomoradio: Recording, audiofile,
-# length), rbow (Resource, available, checksum, size), cc (license), and dc
-# terms are the candidates. It binds dcterms to the dc namespace by mistake, so
-# do not copy that. Terms are added here as the importer needs them.
 
 =namespace http://www.w3.org/1999/02/22-rdf-syntax-ns#
 short-description: RDF syntax vocabulary.
@@ -65,14 +57,13 @@ short-description: A partial date with year precision only ("2023").
 =datatype http://www.w3.org/2001/XMLSchema#gYearMonth
 short-description: A partial date with year-month precision ("2023-11").
 
-# --- Sosa/SSN: observation & measurement (S36CR-34) -----------------------
-# W3C/OGC Sensor, Observation, Sample, Actuator core
-# (https://www.w3.org/TR/vocab-ssn/). Adopted for all dated claims,
-# measurements and observations. "Observations are not assertions" style
-# axioms are OWL and deliberately not imported; we borrow terms only.
-
 =namespace http://www.w3.org/ns/sosa/
 short-description: Sosa/SSN observation, measurement and sampling vocabulary
+
+W3C/OGC Sensor, Observation, Sample, Actuator core (https://www.w3.org/TR/vocab-ssn/).
+Adopted for all dated claims, measurements and observations.
+"Observations are not assertions" style axioms are OWL
+and deliberately not imported; we borrow terms only.
 
 =type http://www.w3.org/ns/sosa/Observation
 short-description: an Act of observing a Property of a FeatureOfInterest at a time
@@ -116,13 +107,14 @@ short-description: the sensor (device or person) that produced the observation
 =attribute http://www.w3.org/ns/sosa/madeObservation
 short-description: inverse of madeBySensor: an observation produced by this sensor
 
-# --- Prov-O: deliberate doings (S36CR-34) ---------------------------------
-# https://www.w3.org/TR/prov-o/. Adopted for activities the author performed
-# (coat applications, prints, plant operations), as opposed to sosa for
-# things the author learned.
-
 =namespace http://www.w3.org/ns/prov#
 short-description: PROV provenance ontology
+
+Prov-O: deliberate doings (S36CR-34)
+
+https://www.w3.org/TR/prov-o/. Adopted for activities the author performed
+(coat applications, prints, plant operations), as opposed to sosa for
+things the author learned.
 
 =type http://www.w3.org/ns/prov#Activity
 short-description: something that happened (an activity with participants and time)
@@ -157,23 +149,25 @@ alias: tag:nuke24.net,2026-11:general:ProjectBase
 short-description: path-like project name, e.g. "TOGoS/docs/TSoft40"
 alias: http://ns.nuke24.net/X-2024/Project/projbaseName
 
-# --- SIOC (S36CR-46 round 22) ----------------------------------------------
-# SIOC Core ontology (W3C Member Submission 2011), https://www.w3.org/community/sioc/.
-# Adopted narrowly: sioc:content is "the content of the encoded message or body"
-# of a post-like resource - exactly a log entry's body text. Its range is an
-# untyped resource, leaving the door open to point it at a text ENTITY node
-# (cnt:ContentAsText style) later without renaming anything.
-
 =namespace http://rdfs.org/sioc/ns#
 short-description: Semantically-Interlinked Online Communities
+
+SIOC Core ontology (W3C Member Submission 2011), https://www.w3.org/community/sioc/.
+Adopted narrowly: sioc:content is "the content of the encoded message or body"
+of a post-like resource - exactly a log entry's body text. Its range is an
+untyped resource, leaving the door open to point it at a text ENTITY node
+(cnt:ContentAsText style) later without renaming anything.
+
+(from S36CR-46 round 22)
 
 =attribute http://rdfs.org/sioc/ns#content
 short-description: the encoded body text of a post-like resource (log entries)
 
-# --- Dublin Core terms (S36CR-34) -----------------------------------------
-# http://purl.org/dc/terms/ (the terms namespace; never the legacy dc: 1.1
-# elements). Recordish metadata; note dcterms:subject is aboutness, and
-# plain retrieval keywords go to schema:keywords instead.
+=namespace http://purl.org/dc/terms/
+
+The terms namespace, which we prefer to use over the legacy dc: 1.1 elements.
+Recordish metadata; note dcterms:subject is aboutness, and
+plain retrieval keywords go to schema:keywords instead.
 
 =attribute http://purl.org/dc/terms/title
 short-description: a name given to the resource
@@ -190,7 +184,10 @@ short-description: a point or period of time associated with an event in the lif
 =attribute http://purl.org/dc/terms/created
 short-description: date of creation of the resource
 
-# --- ContentCouch / Bitzi file metadata (TSVFileManifestV1 conventions, S36CR-44)
+
+=narration ccouch-bitzi-metadata
+
+The following terms are from ContentCouch / Bitzi file metadata (TSVFileManifestV1 conventions, S36CR-44).
 
 =attribute http://bitzi.com/xmlns/2002/01/bz-core#fileLength
 short-description: length of the content in bytes (manifest bz:fileLength)
@@ -231,13 +228,14 @@ short-description: a related resource that is included either physically or logi
 =attribute http://purl.org/dc/terms/isPartOf
 short-description: a related resource in which the described resource is physically or logically included
 
-# --- Skos (S36CR-34) -------------------------------------------------------
-# https://www.w3.org/TR/skos-reference/. Classification hierarchy only;
-# retrieval keywords do NOT live here (skos:keyword was never in the
-# Recommendation; use schema:keywords).
-
 =namespace http://www.w3.org/2004/02/skos/core#
 short-description: Simple Knowledge Organization System
+
+https://www.w3.org/TR/skos-reference/. Classification hierarchy only;
+retrieval keywords do NOT live here (skos:keyword was never in the
+Recommendation; use schema:keywords).
+
+(from S36CR-34)
 
 =type http://www.w3.org/2004/02/skos/core#Concept
 short-description: an idea or notion; a unit of thought
@@ -251,11 +249,12 @@ short-description: inverse of broader
 =attribute http://www.w3.org/2004/02/skos/core#notation
 short-description: a string that constitutes the author's symbolic identification of the concept
 
-# --- Foaf (S36CR-34) -------------------------------------------------------
-# http://xmlns.com/foaf/spec/. Aboutness and depiction, plus person names.
-
 =namespace http://xmlns.com/foaf/0.1/
 short-description: Friend of a Friend: people, documents-about, depictions
+
+http://xmlns.com/foaf/spec/. Aboutness and depiction, plus person names.
+
+(from S36CR-34)
 
 =type http://xmlns.com/foaf/0.1/Person
 short-description: a person
@@ -275,14 +274,15 @@ short-description: a page that describes the resource; from the FOAF core vocabu
 =attribute http://xmlns.com/foaf/0.1/depiction
 short-description: a depiction of the subject (image resource reference)
 
-# --- Schema.org pick (S36CR-34) --------------------------------------------
-# http://schema.org/keywords is the standard field for retrieval keyword
-# strings ("keywords used to describe the content so it can be used in
-# full-text search"), matching the owner's `tags:`/`keywords:` headers.
-# Deliberately one-term adoption; schema.org is otherwise enormous.
-
 =namespace http://schema.org/
 short-description: schema.org vocabulary (minimal pick: keywords)
+
+http://schema.org/keywords is the standard field for retrieval keyword
+strings ("keywords used to describe the content so it can be used in
+full-text search"), matching the owner's `tags:`/`keywords:` headers.
+Deliberately one-term adoption; schema.org is otherwise enormous.
+
+(from S36CR-34)
 
 =attribute http://schema.org/keywords
 short-description: keywords used to describe the content, e.g. for full-text search
