@@ -1982,6 +1982,10 @@ public final class TestMain {
 				+ "created: 2022-03-19\n"
 				+ "status: done\n"
 				+ "status/2024-10-05: done\n"
+				+ "status: done (2024-10-05)\n"
+				+ "status: tabled (2023-11-15; parent project is already \u2018done\u2019) ; reconsider later\n"
+				+ "status/2022-01-01: in-progress (2022-05-05)\n"
+				+ "status: blocked (needs glue)\n"
 				+ "satus/2023-11: in-progress\n"
 				+ "result: WSITEM-100874\n"
 				+ "ideated: 2022-06-03 (work on parts started sooner)\n"
@@ -2045,6 +2049,38 @@ public final class TestMain {
 				"pure-numeric qualifier is never a procedure");
 		check(reportHas(report, "as-written-field", "project", "satus/2023-11"),
 				"satus typo reported");
+		// Round 30: value decorations parse into claim structure.
+		net.nuke24.togetl.rdf.IRI statusPred =
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status");
+		String eqObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2024-10-05", "done");
+		check(countObject(statements, statusPred, eqObs) == 1,
+				"status: done (DATE) merges into the status/DATE: node (one line)");
+		String tabledObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2023-11-15", "tabled");
+		check(has(statements, tabledObs, Namespaces.SOSA_RESULT_TIME,
+					Literal.of("2023-11-15", Namespaces.XSD_DATE).toString())
+				&& has(statements, tabledObs, Namespaces.RDFS_COMMENT,
+						Literal.of("parent project is already \u2018done\u2019").toString())
+				&& has(statements, tabledObs, Namespaces.RDFS_COMMENT,
+						Literal.of("reconsider later").toString()),
+				"date+comment in one paren, plus trailing semicolon comment");
+		String conflictObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"2022-01-01", "in-progress");
+		check(has(statements, conflictObs, Namespaces.SOSA_RESULT_TIME,
+					Literal.of("2022-01-01", Namespaces.XSD_DATE).toString())
+				&& has(statements, conflictObs, Namespaces.SOSA_RESULT_TIME,
+						Literal.of("2022-05-05", Namespaces.XSD_DATE).toString())
+				&& countObject(statements, statusPred, conflictObs) == 1,
+				"dates both ways: one record, both accepted, merged node");
+		check(reportHas(report, "aside-date-conflict", "project", "status/*"),
+				"double date warns in the report");
+		String blockedObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				"", "blocked");
+		check(has(statements, proj, statusPred, blockedObs)
+				&& has(statements, blockedObs, Namespaces.RDFS_COMMENT,
+						Literal.of("needs glue").toString()),
+				"comment-only aside promotes to observation (bare status stays direct)");
 		// result: refOrPlain resolves a short name to an IRI quietly
 		check(has(statements, proj,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "result"),
@@ -2083,10 +2119,13 @@ public final class TestMain {
 		// owner field calls: ideated == status/DATE:conceived; context literal;
 		// todo silently ignored (no statements, no report rows)
 		String ideatedObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
-				"", "2022-06-03 (work on parts started sooner)");
+				"", "2022-06-03");
 		check(has(statements, ideatedObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 				Literal.of("conceived").toString()),
 				"ideated becomes status observation with value=conceived");
+		check(has(statements, ideatedObs, Namespaces.RDFS_COMMENT,
+				Literal.of("work on parts started sooner").toString()),
+				"ideated aside becomes rdfs:comment on the observation (round 30)");
 		check(has(statements, ideatedObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2022-06-03", Namespaces.XSD_DATE).toString()),
 				"ideated date-from-value becomes resultTime");

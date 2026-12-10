@@ -86,6 +86,20 @@ differing by DIRECTION OF FIT between record and world (rounds 28-29):
   Actuations, when they arrive for mid-print ORDER capture, must choose
   consciously - ordering needs occurrence identity.
 
+## Value decorations (status asides)
+
+Claim values may carry decorations - `done (2022-12)`,
+`tabled (2023-11-15; parent done) ; reconsider later`. The observation
+parser (round 30) splits every parenthesized group and trailing
+semicolon segment into fragments, classified: date-like -> the
+claim's time (and, for bare headers, the observation identity seed, so
+`status: done (D)` and `status/D: done` mint the SAME node); hedges
+(`ish`, `?`, `~`) -> asWritten echo; everything else -> rdfs:comment
+on the observation. A date given BOTH in the header qualifier and an
+aside is accepted twice with an `aside-date-conflict` report. Bare,
+undecorated `status:` lines on result=plain rows stay direct claims
+(round 2); rows like measured durations reify regardless.
+
 ## Body-text predicates
 
 Declared per entry type in the mapping tables' `content=` note (rounds 21, 22):

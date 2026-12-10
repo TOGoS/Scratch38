@@ -1276,3 +1276,34 @@ cross-parser, exactly what the slot exists for), VERSION/pom
 0.3.3-SNAPSHOT -> 0.4.0-SNAPSHOT. Out streams regenerated: import IDs
 rotated, dual statements gone (namespaces stream: zero
 dcterms:description beside general:shortDescription).
+
+# Round 30 (2026-12-10): status decorations parse into claim structure
+
+Owner ruling (with the event-framework round 29 fresh): `status: done
+(comment)` and `status: done ; comment` paren/semicolon forms are
+"pretty much equivalent"; `status: done (2026-01-01)` means the status
+changed then and MUST equal `status/2026-01-01: done`; dates given both
+ways -> accept both + warn; comments hang off the observation ("the
+status change itself"), not the project. Corpus census: 74 of 105 bare
+status lines in Projects.tef carry decorations - the values were
+literally containing their own prose ("work:status data:,cancelled
+(2023-09-22) (got a smaller printer...)"), worse than reported.
+
+- Shared splitAsides util in ValueParsers: extracts ALL parenthesized
+  groups (any position, split internally on ';') plus trailing
+  semicolon segments; parts classified date/hedge/comment.
+- ObservationParser rebuilt: bare undecorated result=plain rows keep
+  the direct-claim path (round 2 preserved); anything decorated becomes
+  an observation whose identity seeds on the CORE value and the
+  effective qualifier (key slash, else first date aside) - so the two
+  date spellings collapse to one node by construction; comments emit as
+  rdfs:comment (round-22's annotation predicate) on the record node;
+  hedges keep asWritten; aside-date-conflict report kind added.
+- Deliberate deviation from the pre-existing referenceValue()
+  convention there: for claim values, the ` ; tail` is INFORMATION
+  (comment), not the legacy silent drop the ref-parsers do.
+- projects.tsv bare status row moved plain->observation/result=plain;
+  ideated fixed-result path now keeps its aside as a comment too.
+- Real Projects.tef: 68 structured comments, 0 decorated-value leaks;
+  version bumps VOCAB 0.4->0.5 (identity seeds changed for values with
+  asides -> import IDs rotate), 0.5.0-SNAPSHOT tool version.

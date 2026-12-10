@@ -1,6 +1,10 @@
 # Projects dialect for ProjectNotes2/2022/Projects.tef (S36CR-34).
 #
 # 249 =project + 61 =task entries; the canonical sosa:Observation corpus:
+# Bare `status:` lines route through the observation parser since round 30:
+# undecorated values stay direct claims (result=plain passthrough), while
+# decorations - `(2022-12)`, `; note`, `(ish; date)` - promote the line to a
+# sosa:Observation carrying resultTime (dates) and rdfs:comment (notes).
 # 142 `status/DATE:` dated claims (plus a lone `satus/` typo, kept as an
 # asWritten nudge). `stat/...` headers are MQTT topics inside #+begin_src
 # blocks and are intentionally NOT mapped (not a status synonym!).
@@ -37,7 +41,7 @@ field	*	ideated	work:status	observation	*	value=conceived
 field	*	context	work:context	plain	?
 field	*	todo	togetl:ignored	ignore	*
 field	*	created	dcterms:created	timestamp	?
-field	*	status	work:status	plain	*
+field	*	status	work:status	observation	*	result=plain
 field	*	status/*	work:status	observation	*	result=plain
 field	*	satus/*	work:status	observation	*	result=plain asWritten=satus
 field	*	subtask-of	work:subtaskOf	csvPartRef	*

@@ -421,6 +421,82 @@ public final class ValueParsers {
 	 * an empty quantity.
 	 */
 	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
+	/** Core value plus its aside fragments; see splitAsides. */
+	private static final class Asides {
+		String core = "";
+		final java.util.List<String> parts = new java.util.ArrayList<String>();
+		boolean stripped;
+	}
+	
+	/**
+	 * Decomposes decorated claim values (round 30, owner): `done (2022-12)`,
+	 * `done (a; 2023-07-08) ; though more could be done` - every parenthesized
+	 * group and every top-level semicolon segment beyond the first is an
+	 * aside; parts are returned in source order. Asides are classified by
+	 * callers (date -> claim time, hedge -> asWritten, else comment), so
+	 * `status: done (D)` and `status/D: done` mint the SAME observation node.
+	 */
+	private static Asides splitAsides(String raw) {
+		Asides out = new Asides();
+		// NB: raw here, unlike referenceValue()'s legacy drop-the-semicolon-
+		// tail behavior - round 30 says that tail IS information (a comment).
+		String value = raw.trim();
+		out.stripped = !value.equals(raw);
+		java.util.List<String> parenParts = new java.util.ArrayList<String>();
+		java.util.regex.Matcher m = PAREN_GROUP.matcher(value);
+		StringBuffer rest = new StringBuffer();
+		while (m.find()) {
+			for (String part : m.group(1).trim().split("\\s*;\\s*")) {
+				if (!part.trim().isEmpty()) {
+					parenParts.add(part.trim());
+				}
+			}
+			out.stripped = true;
+			m.appendReplacement(rest, "");
+		}
+		m.appendTail(rest);
+		String[] segments = rest.toString().split("\\s*;\\s*");
+		StringBuilder kept = new StringBuilder();
+		for (int i = 0; i < segments.length; i++) {
+			String segment = segments[i].trim();
+			if (segment.isEmpty()) {
+				continue;
+			}
+			if (kept.length() == 0) {
+				kept.append(segment);
+			} else {
+				out.parts.add(segment);
+				out.stripped = true;
+			}
+		}
+		// in-paren fragments keep the position of their group; trailing
+		// semicolon segments follow them
+		java.util.List<String> trailing = new java.util.ArrayList<String>(out.parts);
+		out.parts.clear();
+		out.parts.addAll(parenParts);
+		out.parts.addAll(trailing);
+		out.core = kept.toString().trim();
+		if (out.core.isEmpty()) {
+			out.core = value; // nothing separable survived; keep raw behavior
+			out.parts.clear();
+		}
+		return out;
+	}
+	
+	private static final java.util.regex.Pattern PAREN_GROUP =
+		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
+	
+	/** True when an aside fragment denotes an instant (ISO-ish or quarter). */
+	private static boolean isDateAside(String part) {
+		return Identifiers.isoDateTimeFromQualifier(part) != null
+				|| part.matches("\\d{4}-?[Qq][1-4]");
+	}
+	
+	/** True for hedge tokens ("ish", "~", "?") - asWritten territory, not comment. */
+	private static boolean isHedgeAside(String part) {
+		return part.matches("(?:ish|[?~])");
+	}
+	
 	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
 		String value = referenceValue(raw).trim();
 		boolean cut = !value.equals(raw);
@@ -602,10 +678,54 @@ public final class ValueParsers {
 			String key = context.getHeader().getKey();
 			String value = context.getHeader().getValue().trim();
 			int slash = key.indexOf('/');
-			String qualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
+			String keyQualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
 			String property = context.getRule().getPredicate();
 			String subject = context.getSubject().toString();
-			String obs = Identifiers.observationIri(subject, property, qualifier, value);
+			String fixed = context.getRule().getFixedResult();
+			
+			// Round 30 (owner): value decorations split into dates (claim time),
+			// hedges (asWritten), and comments (rdfs:comment on the record).
+			Asides aside = splitAsides(value);
+			StringBuilder asideDate = new StringBuilder();
+			java.util.List<String> extraDates = new java.util.ArrayList<String>();
+			java.util.List<String> comments = new java.util.ArrayList<String>();
+			boolean hedged = false;
+			for (String part : aside.parts) {
+				if (isDateAside(part)) {
+					if (asideDate.length() == 0) {
+						asideDate.append(part);
+					} else {
+						extraDates.add(part);
+					}
+				} else if (isHedgeAside(part)) {
+					hedged = true;
+				} else {
+					comments.add(part);
+				}
+			}
+			// status: done (2022-12-28) == status/2022-12-28: done (round 22
+			// merge equivalence); a header qualifier keeps precedence for the
+			// identity seed, an aside date only fills an absent one.
+			String qualifier = keyQualifier.isEmpty() ? asideDate.toString() : keyQualifier;
+			// result=plain marks attribute-style rows (bare status): undecorated
+			// values stay direct claims. Rows with result=quantity/refOrPlain
+			// (measured durations) reify even without decorations.
+			String rpGate = context.getRule().getResultParser();
+			boolean bareUndecorated = fixed == null && slash < 0 && qualifier.isEmpty()
+					&& comments.isEmpty() && !hedged && "plain".equals(rpGate);
+			if (bareUndecorated) {
+				// Bare, undecorated status stays a DIRECT claim (round 2).
+				if (value.isEmpty()) {
+					context.report(ImportReport.EMPTY_VALUE);
+					return;
+				}
+				String rp0 = context.getRule().getResultParser();
+				context.emit("refOrPlain".equals(rp0)
+						? resolveRefOrPlain(context, value)
+						: Literal.of(aside.core));
+				return;
+			}
+			String obs = Identifiers.observationIri(subject, property, qualifier, aside.core);
 			IRI obsIri = IRI.of(obs);
 			// The entry subject OBSERVES this node - without emitting the
 			// main predicate link the whole observation cluster floats
@@ -614,12 +734,17 @@ public final class ValueParsers {
 			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
 			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
 			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
-			String fixed = context.getRule().getFixedResult();
+			if (hedged) {
+				context.report(ImportReport.AS_WRITTEN_FIELD);
+				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(value));
+			}
+			for (String comment : comments) {
+				context.emitRaw(obsIri, Namespaces.RDFS_COMMENT, Literal.of(comment));
+			}
 			if (fixed != null) {
 				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
 				// the claim is the row's value= token (status "conceived").
-				String dateValue = stripAsides(context, value);
-				String iso = dateValue == null ? null : Identifiers.isoDateTimeFromQualifier(dateValue);
+				String iso = Identifiers.isoDateTimeFromQualifier(aside.core);
 				if (iso == null) {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
@@ -630,16 +755,34 @@ public final class ValueParsers {
 				}
 				return;
 			}
-			if (value.isEmpty()) {
+			if (aside.core.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 			} else {
 				String rp = context.getRule().getResultParser();
 				Node result = "quantity".equals(rp)
-						? Literal.of(value, Namespaces.TOGETL_QUANTITY)
+						? Literal.of(aside.core, Namespaces.TOGETL_QUANTITY)
 						: "refOrPlain".equals(rp)
-								? resolveRefOrPlain(context, value)
-								: Literal.of(value);
+								? resolveRefOrPlain(context, aside.core)
+								: Literal.of(aside.core);
 				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+			}
+			// A date both in the header and in an aside: accept both, warn
+			// (owner, round 30) - same-ISO duplicates collapse in the set.
+			for (String extra : extraDates) {
+				context.report(ImportReport.ASIDE_DATE_CONFLICT);
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+						Literal.of(Identifiers.isoDateTimeFromQualifier(extra), isoDatatype(extra)));
+			}
+			if (!keyQualifier.isEmpty() && asideDate.length() > 0
+					&& Identifiers.isoDateTimeFromQualifier(keyQualifier) != null) {
+				context.report(ImportReport.ASIDE_DATE_CONFLICT);
+				// the aside date also gets its claim (both accepted)
+				String asideIso = Identifiers.isoDateTimeFromQualifier(asideDate.toString());
+				if (asideIso != null && !asideIso.equals(
+							Identifiers.isoDateTimeFromQualifier(keyQualifier))) {
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+							Literal.of(asideIso, isoDatatype(asideIso)));
+				}
 			}
 			if (qualifier.isEmpty()) {
 				return;
