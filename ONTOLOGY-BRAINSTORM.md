@@ -1171,3 +1171,37 @@ Two open ideas, NOT built, kept apart by the editor's distinction above:
   objects only round-trips fully through TOGETLTSV, not through, say,
   Turtle export. If the convertive form is ever formalized further, the
   annotative slot should stay distinct rather than absorb into datatypes.)
+# Round 24 (2026-12-09): layered identity and casting - where claims may live
+
+Owner completes the wrapper model (generalizing rounds 20 and 23):
+
+- `data:text/html,abc123` and `data:text/plain,abc123` are TWO DISTINCT
+  RESOURCES - a wrapper's annotations are part of its identity. They are,
+  however, CASTABLY EQUAL: strip ("unsheathe") every metadata layer and
+  both cast to the same raw byte blob - a third resource, content-
+  identified (urn:bitprint), which is where the round-20 rule comes from:
+  a bare blob has, by definition, only the properties derivable from the
+  bytes it is. Casting is a convenience operation, not usually spelled
+  out; where it ever needs spelling out, the link is computable from URI
+  structure (gateway URL -> embedded urn) or could get an explicit
+  `togetl`-namespace "bytes" edge later.
+- Generalized derivability, per layer: a claim belongs on the most
+  specific layer that DETERMINES it.
+  * blob layer: hash, length (bz:fileLength) - functions of the bytes;
+  * gateway-URL layer: filename, serving media type - functions of the
+    URL itself (that's why uri-res/raw/<urn>/<name> is the right home for
+    "what the web server would tell you" annotations);
+  * filesystem-entry layer (round 20): mtime, inode - functions of the
+    entry (path+root), never of the blob;
+  * record layer: "this entry's body reads as text/html" - ours.
+- RETROACTIVE JUSTIFICATION found: the fileRef parser's long-standing
+  "canonical file URL does not duplicate general:filename / rdf:type
+  togetl:File" rule (pinned by tests since round 20's stream) is exactly
+  this principle - those facts are derivable from the gateway URL's own
+  structure, so re-asserting them on it was always redundant, not merely
+  tidy. Blank-node file refs get the claims precisely when the wrapper is
+  NOT expressible as a canonical URL.
+- Consequence for future metadata placement questions: when wondering
+  "where does predicate P go?", ask which layer's identity P is a
+  function of; if none determines it, P needs a new wrapper layer (or is
+  an observation - see round 22's noted alternative dialect).
