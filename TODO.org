@@ -264,10 +264,15 @@ general:seeAlso edges (decide).
 
 /home/tog/job/EarthIT/timelog/project-tasks.tef: =project/=task with
 inline-title idiom, subtask-of, status: - shape matches projects.tsv.
-Known snag: task/project ids like M4909T-91 do not resolve through
-shortNameToUri (not WS-prefixed), so ${fullUri} drops subjects; needs
-an id-minting decision (Workspool project-task arcs? urn:oid under
-the employer enterprise? togetl: staging per thingies rules).
+Known snag (now answered): task/project ids like M4909T-91 did not
+resolve through shortNameToUri, so ${fullUri} dropped subjects. Owner
+ruling: M4909T-x = urn:oid:1.3.6.1.4.1.44868.257.x - add the shape to
+Identifiers (literal "M4909T-" prefix ONLY - do not generalize to
+M\d+T-\d+: an unproven prefix must force its own arc ruling rather
+than silently borrowing .257), declare the .257 arc in
+domain.tef alongside its .260/.261/.262/.265 siblings, and pick a
+stream alias prefix: 'm4909t:' (owner ruling), registered per the
+jarsb:.262 precedent.
 
 ** TODO S36CR-54 - Test Projects dialect against music tasks.tef
 
@@ -283,10 +288,12 @@ ontology candidate note (S36CR-46 LATER: music.rdf.xml terms).
 source for Org-native representations not yet exemplified:
 custom `#+TODO:` keyword sets with per-state characters
 (COULDDO/TODO/INPROGRESS/DAILY | TABLED/MOVED/DONE), :COMMENT:
-drawer properties, M4909T-* CUSTOM_IDs (see S36CR-53 ids), proposed
-:ABOUT_PROJECT_ID:/:SUBTASK_OF: keys, and tag grammar. Decide which
-are generic org-dialect features vs this-file conventions; feed
-mappings tables accordingly.
+drawer properties, M4909T-* CUSTOM_IDs (resolved by the S36CR-53
+.257-arc ruling - once Identifiers knows the shape, round-17's
+entity-shaped-CUSTOM_ID classification picks them up automatically),
+proposed :ABOUT_PROJECT_ID:/:SUBTASK_OF: keys, and tag grammar.
+Decide which are generic org-dialect features vs this-file
+conventions; feed mappings tables accordingly.
 
 ** TODO S36CR-48 - Vocabulary version in the document-import identity
 

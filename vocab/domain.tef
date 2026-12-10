@@ -115,6 +115,19 @@ short-description: a rendering of the part produced from an OpenSCAD model
 short-description: the OpenSCAD design source used to generate the part
 
 
+=namespace urn:oid:1.3.6.1.4.1.44868.257.
+short-description: M4909T entities - yet another projects/tasks namespace
+
+Yet another namespace for projects/tasks.
+No hard rule for what goes here vs in the WSTASK/WSPROJECT space,
+but these tend to be less 'workshop'-oriented, whatever that means.
+
+See S36CR-53 ruling 2026-12-10.
+
+Shorthand for parsing/display: `M4909T-`.
+Shorthand for RDF serialization: `m4909t:`.
+
+
 =namespace urn:oid:1.3.6.1.4.1.44868.260.
 short-description: items (physical objects) in TOGoS's Workspool
 
