@@ -53,6 +53,9 @@ short-description: the dialect a document import used
 =attribute tag:nuke24.net,2026-11:togetl:format
 short-description: the detected or declared source format
 
+=attribute tag:nuke24.net,2026-11:togetl:vocabVersion
+short-description: interpretation version of vocab/ and mapping tables in effect, part of the document-import identity (cross-parser changes rotate import IDs via this, S36CR-48)
+
 =attribute tag:nuke24.net,2026-11:togetl:parserVersion
 short-description: version of the parser used by a document import
 

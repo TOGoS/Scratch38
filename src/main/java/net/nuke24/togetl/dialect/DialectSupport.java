@@ -141,6 +141,8 @@ public final class DialectSupport {
 		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_PARSER_VERSION,
 				Literal.of(source.getParserVersion()));
+		emit(source, out, none, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
+				Literal.of(source.getVocabVersion()));
 		emit(source, out, none, documentImport, Namespaces.TOGETL_HAS_BOM,
 				Literal.of(provenance.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
 	}

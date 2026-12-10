@@ -298,21 +298,32 @@ public final class ImportCommand {
 		}
 		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
 		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
-		String formatName = manifestInput ? "manifest" : orgInput ? "org" : "tef";
-		String parserVersion = manifestInput ? Version.MANIFEST_PARSER_VERSION
-				: orgInput ? Version.ORG_PARSER_VERSION : Version.TEF_PARSER_VERSION;
+		String formatName =
+			manifestInput ? "manifest" :
+			orgInput ? "org" :
+			"tef";
+		String parserVersion =
+			manifestInput ? Version.MANIFEST_PARSER_VERSION :
+			orgInput ? Version.ORG_PARSER_VERSION :
+			Version.TEF_PARSER_VERSION;
 		SourceDocument source = SourceDocument.of(
-				effectiveSourceUri,
-				formatName,
-				parserVersion,
-				sourceFileIri, sourceFilename, fileHost);
+			effectiveSourceUri,
+			formatName,
+			parserVersion,
+			Version.VOCAB_VERSION,
+			sourceFileIri,
+			sourceFilename,
+			fileHost
+	        );
 		report.setActiveSource(source.getDocumentImportIri());
 		if (identityUnknown && !registry.isEmpty()) {
 			report.record(
-					ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
-					declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
-			System.err.println("togetl import: warning: " + declaredId
-					+ " is not a registered source file (vocab/sources.tef)");
+				ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
+				declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
+			System.err.println(
+				"togetl import: warning: " + declaredId +
+				" is not a registered source file (vocab/sources.tef)"
+		        );
 		}
 		
 		int rowsBefore = report.getRowCount();

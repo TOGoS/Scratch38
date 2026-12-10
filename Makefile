@@ -32,9 +32,10 @@ env-check:
 # originals (fetched by scripts/fetch-fixtures.sh) are not used here.
 DEMO_FIXTURES := fixtures/demo
 
-MAPPINGS := $(wildcard mappings/*.tsv)
-VOCAB_FILES := $(wildcard vocab/*.tef)
-JAVA_SOURCES := $(shell find src/main/java src/test/java -name '*.java' 2>/dev/null | sort)
+MAPPINGS := $(shell find mappings -maxdepth 1 -name '*.tsv' ! -name '.#*' 2>/dev/null | sort)
+VOCAB_FILES := $(shell find vocab -maxdepth 1 -name '*.tef' ! -name '.#*' 2>/dev/null | sort)
+# '#*' exclusions: Emacs edit locks (.#File.java) match plain *.java globs
+JAVA_SOURCES := $(shell find src/main/java src/test/java -name '*.java' ! -name '.#*' 2>/dev/null | sort)
 
 # Maven keeps its own change tracking inside target/; the sentinel just gives
 # the data-processing rules a file-level dependency to order against.

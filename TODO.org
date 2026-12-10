@@ -226,6 +226,21 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-48 - Vocabulary version in the document-import identity
+
+DONE (2026-12-09): Version.VOCAB_VERSION ("0.3") added, threaded through
+SourceDocument, hashed in Identifiers.documentImportIri alongside the
+parser version, and recorded per-import as togetl:vocabVersion. Rounds
+21-26 changed stream content without rotating import IDs; now any
+cross-parser reinterpretation bump rotates them (out/ regenerated).
+Makefile globs now skip Emacs .#* edit locks that matched *.java/*.tef.
+
+- LATER: Version.VERSION ("0.3.3-SNAPSHOT") duplicates pom.xml by
+  comment only ("should match") - either generate it from the pom or
+  have --version read the pom resource; owner's call.
+- CHECK: mapping tables (mappings/*.tsv) still do NOT affect the import
+  hash - a table-only change rotates statements but not IDs.
+VOCAB_VERSION is the manual proxy; consider hashing table contents someday.
 ** TODO S36CR-46 - Comment vs description audit (round 21 landed)
 
 DONE: content= note + general:shortDescription subproperty + printer column.

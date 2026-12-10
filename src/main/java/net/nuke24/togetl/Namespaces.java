@@ -114,6 +114,7 @@ public final class Namespaces {
 	public static final IRI TOGETL_DIALECT = togetl("dialect");
 	public static final IRI TOGETL_FORMAT = togetl("format");
 	public static final IRI TOGETL_PARSER_VERSION = togetl("parserVersion");
+	public static final IRI TOGETL_VOCAB_VERSION = togetl("vocabVersion");
 	public static final IRI TOGETL_HAS_BOM = togetl("hasBom");
 	// Compact measurement datatype: the literal keeps the author's as-written
 	// value+unit ("4+9/16 in", "27 gallon", "110.0mm"); normalization happens

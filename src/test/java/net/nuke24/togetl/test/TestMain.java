@@ -731,7 +731,7 @@ public final class TestMain {
 		assertEquals("part", document.getEntries().get(1).getType(), "real entry follows");
 		
 		// The generic dialect preserves file-level headers structurally.
-		SourceDocument src = SourceDocument.of(DOC, "tef", "test/1");
+		SourceDocument src = SourceDocument.of(DOC, "tef", "test/1", "vocab/1");
 		ImportReport rep = new ImportReport();
 		List<Statement> statements =
 				collect(new GenericTEFDialect(), text.getBytes(StandardCharsets.UTF_8), src, rep);
@@ -879,7 +879,7 @@ public final class TestMain {
 				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
 		String docIri = provenance.getSha1Uri();
 		SourceDocument source = SourceDocument.of(
-				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
 				"tag:nuke24.net,2026-11:togetl:sources:TestLog", "log.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
@@ -1103,7 +1103,7 @@ public final class TestMain {
 		net.nuke24.togetl.etl.SourceProvenance provenance =
 				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
 		SourceDocument source = SourceDocument.of(
-				provenance.getSha1Uri(), "manifest", net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION,
+				provenance.getSha1Uri(), "manifest", net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION, "vocab/1",
 				"tag:nuke24.net,2026-11:togetl:sources:TestManifest", "test.manifest", null);
 		
 		// generic dialect: lossless structural harvest
@@ -1187,7 +1187,7 @@ public final class TestMain {
 				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
 		String docIri = provenance.getSha1Uri();
 		SourceDocument source = SourceDocument.of(
-				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
 				"tag:nuke24.net,2026-11:togetl:sources:Smoke", "smoke.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
@@ -1411,7 +1411,7 @@ public final class TestMain {
 		assertEquals("quirk", table.entryRule("quirk").getAsWritten(), "entry note parsed");
 		assertEquals("old-key", table.fieldRule("quirk", "old-key").getAsWritten(), "field note parsed");
 		
-		SourceDocument source = SourceDocument.of("https://example.com/dsl.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/dsl.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect("dsl-test", table);
 		List<Statement> statements = collect(dialect,
@@ -1482,7 +1482,7 @@ public final class TestMain {
 			check(!individual.isEmpty() && Character.isUpperCase(individual.charAt(0)),
 					"dialect individual is capitalized: " + uri);
 		}
-		check(Identifiers.documentImportIri("urn:sha1:ABC", "test/1")
+		check(Identifiers.documentImportIri("urn:sha1:ABC", "test/1", "vocab/1")
 						.startsWith(Namespaces.TOGETL_NS + "document-imports:"),
 				"document-imports directory plural per round-12 rule");
 		check(Identifiers.observationIri("urn:x", "tag:y", "", "v")
@@ -1627,13 +1627,15 @@ public final class TestMain {
 	private static void testIdentifiers() throws Exception {
 		String uri = "https://example.com/a b.tef";
 		String documentIri = Identifiers.documentIri(uri);
-		String documentImportIri = Identifiers.documentImportIri(documentIri, "test/1");
+		String documentImportIri = Identifiers.documentImportIri(documentIri, "test/1", "vocab/1");
 		assertEquals(uri, documentIri, "document IRI is the source URI");
 		assertEquals(documentIri, Identifiers.documentIri(uri), "document IRI is deterministic");
-		assertEquals(documentImportIri, Identifiers.documentImportIri(documentIri, "test/1"),
+		assertEquals(documentImportIri, Identifiers.documentImportIri(documentIri, "test/1", "vocab/1"),
 				"document import IRI is deterministic");
-		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/2")),
+		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/2", "vocab/1")),
 				"parser versions produce different document imports");
+		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/1", "vocab/2")),
+				"vocab versions produce different document imports (S36CR-48)");
 		check(!documentIri.equals(Identifiers.documentIri(uri + "x")), "different URIs differ");
 		
 		String entryIri = Identifiers.tefEntryIri(documentIri, 7);
@@ -1706,7 +1708,7 @@ public final class TestMain {
 				+ "content\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1");
+		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		
 		List<Statement> statements = collect(new GenericTEFDialect(), bytes, source, report);
@@ -1725,6 +1727,9 @@ public final class TestMain {
 				"document import links to source document");
 		check(has(statements, documentImport, Namespaces.TOGETL_PARSER_VERSION, Literal.of("test/1").toString()),
 				"document import parser version");
+		check(has(statements, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
+				Literal.of("vocab/1").toString()),
+				"vocabulary version recorded in import provenance (S36CR-48)");
 		check(has(statements, documentImport, Namespaces.TOGETL_HAS_BOM,
 				Literal.of("false", Namespaces.XSD_BOOLEAN).toString()), "document import BOM flag");
 		check(has(statements, entry, Namespaces.TEF_ENTRY_TYPE, Literal.of("part").toString()),
@@ -1752,7 +1757,7 @@ public final class TestMain {
 		String text = "=part p1\nname: Widget\ntag: a\ntag: b\n\ncontent\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1");
+		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		
 		List<Statement> statements = collect(new GenericTEFDialect(), bytes, source, report);
@@ -1786,7 +1791,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"plants", MappingTable.load("plants"));
-		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -1835,7 +1840,7 @@ public final class TestMain {
 				+ "title: typo probe\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"staineditems", MappingTable.load("staineditems"));
-		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -1914,7 +1919,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"orders", MappingTable.load("orders"));
-		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -1984,7 +1989,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"projects", MappingTable.load("projects"));
-		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2103,7 +2108,7 @@ public final class TestMain {
 				+ "lid: WSTYPE-40222\n"
 				+ "\nInset is 15+1/2 wide.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"bintypes", MappingTable.load("bintypes"));
@@ -2222,7 +2227,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"bintypes", MappingTable.load("bintypes"));
-		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, new ImportReport());
 		String referrer = Namespaces.WSITEM_NS + "4017";
@@ -2259,7 +2264,7 @@ public final class TestMain {
 				+ "A part.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1");
+		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"parts", MappingTable.load("parts"));
@@ -2339,7 +2344,7 @@ public final class TestMain {
 				+ "\n"
 				+ "Parameters ride along.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/types.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/types.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"parts", MappingTable.load("parts"));
@@ -2375,7 +2380,7 @@ public final class TestMain {
 				+ "image-ref: http://example.com/p2700.png ; back view\n"
 				+ "\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/annotations.tef", "tef", "test/1");
+		SourceDocument source = SourceDocument.of("https://example.com/annotations.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"parts", MappingTable.load("parts"));
@@ -2418,7 +2423,7 @@ public final class TestMain {
 				+ "short-description: same\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/conflicts.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1");
+		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"parts", MappingTable.load("parts"));
@@ -2552,7 +2557,7 @@ public final class TestMain {
 				+ "title: Project\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/namespaces.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1");
+		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"namespaces", MappingTable.load("namespaces"));
