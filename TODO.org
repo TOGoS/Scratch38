@@ -226,6 +226,66 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-50 - Declare dialect instances in vocab/togetl.tef
+
+The dialects: individuals exist only as the INDIVIDUALS map in
+Dialects.java - no vocab entries declare them. Proposed owner format:
+entry lines like `=togetl-source-dialect
+tag:nuke24.net,2026-11:togetl:dialects:Parts` (short-description or
+content alongside), probably needing a VocabularyLoader kind for the
+new entry type. Then `togetl vocab` can census dialect declarations
+too, and the registry gets a human-readable home.
+
+** TODO S36CR-51 - Canonical dialect spelling: full URI, PascalCase
+
+Three spellings currently coexist: lowercase/kebab short names
+("parts", "generic-org", "3dprintinglog") as machine tokens,
+PascalCase individuals in URIs (dialects:Parts), and legacy
+lowercase URIs that nameForUri still resolves. Owner leans to just
+using the full URI + PascalCase everywhere (including --dialect) and
+deleting a layer of complexity. Decide what that does to:
+short-name CLI acceptance, mappings/<name>.tsv filenames, Dialects
+NAMES list, resolve()/nameForUri duplication, and the file-header
+rule already requiring canonical URIs.
+
+** TODO S36CR-52 - Parse TODO.org itself
+
+S36CR-NN ids become urn:oid:1.3.6.1.4.1.44868.261.38.36.60.NN (owner
+arc; verify against the 261 projbase allocations). Org format here is
+`** TODO S36CR-NN - title` + notes/status lines - probably a new
+org-specific mapping dialect (owner's note trailed off: "possibly a
+new Org-specific dialect for..." - confirm scope). Bonus: S36CR-NN
+mentions in bodies/bullets become foaf:primaryTopic-ish links or
+general:seeAlso edges (decide).
+
+** TODO S36CR-53 - Test Projects dialect against EarthIT project-tasks.tef
+
+/home/tog/job/EarthIT/timelog/project-tasks.tef: =project/=task with
+inline-title idiom, subtask-of, status: - shape matches projects.tsv.
+Known snag: task/project ids like M4909T-91 do not resolve through
+shortNameToUri (not WS-prefixed), so ${fullUri} drops subjects; needs
+an id-minting decision (Workspool project-task arcs? urn:oid under
+the employer enterprise? togetl: staging per thingies rules).
+
+** TODO S36CR-54 - Test Projects dialect against music tasks.tef
+
+/home/tog/music/TOGoSMusicMetadata/tasks.tef: =project with bare
+name values (BC_Arrangement_2021) - no id shape resolves, so all
+subjects drop under ${fullUri}; needs a mint-by-name policy plus
+rows for priority:/status: values. Coordinate with the music
+ontology candidate note (S36CR-46 LATER: music.rdf.xml terms).
+
+** TODO S36CR-55 - Mine 2026W50-plan.org for org-dialect vocabulary
+
+/home/tog/job/EarthIT/timelog/2026/W50/2026W50-plan.org is a design
+source for Org-native representations not yet exemplified:
+custom `#+TODO:` keyword sets with per-state characters
+(COULDDO/TODO/INPROGRESS/DAILY | TABLED/MOVED/DONE), :COMMENT:
+drawer properties, M4909T-* CUSTOM_IDs (see S36CR-53 ids), proposed
+:ABOUT_PROJECT_ID:/:SUBTASK_OF: keys, and tag grammar. Decide which
+are generic org-dialect features vs this-file conventions; feed
+mappings tables accordingly.
+
 ** TODO S36CR-48 - Vocabulary version in the document-import identity
 
 DONE (2026-12-09): Version.VOCAB_VERSION ("0.3") added, threaded through
