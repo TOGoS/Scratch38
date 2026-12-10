@@ -39,6 +39,7 @@ public final class Namespaces {
 	public static final String FOAF_NS = "http://xmlns.com/foaf/0.1/";
 	public static final String SCHEMA_NS = "http://schema.org/";
 	public static final String SIOC_NS = "http://rdfs.org/sioc/ns#";
+	public static final String PROJBASE_NS = "tag:nuke24.net,2024:projbase:";
 	// Instance (entity) namespaces, parallel to the term namespaces above.
 	// notes:/prints:/thingies: are the round-4/4b/7/8 rulings: dated log
 	// slugs, printer-log event slugs, and the staging space for instances
@@ -98,7 +99,7 @@ public final class Namespaces {
 	public static final IRI PARTS3D_PART_SET = parts3d("PartSet");
 	public static final IRI GENERAL_CATEGORY = general("Category");
 	public static final IRI GENERAL_STANDARD = general("Standard");
-	public static final IRI GENERAL_PROJECT_BASE = general("ProjectBase");
+	public static final IRI PROJBASE_PROJBASE = IRI.of(PROJBASE_NS + "Projbase");
 	public static final IRI GENERAL_FORMAT_CLASS = general("Format");
 	public static final IRI TEF_ENTRY = tef("Entry");
 	public static final IRI TEF_HEADER = tef("Header");
@@ -214,6 +215,7 @@ public final class Namespaces {
 		aliases.define("foaf:", FOAF_NS);
 		aliases.define("schema:", SCHEMA_NS);
 		aliases.define("sioc:", SIOC_NS);
+		aliases.define("projbase:", PROJBASE_NS);
 		aliases.define("notes:", NOTES_NS);
 		aliases.define("prints:", PRINTS_NS);
 		aliases.define("thingies:", THINGIES_NS);

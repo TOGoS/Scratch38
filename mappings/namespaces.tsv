@@ -10,7 +10,7 @@ type	${value}	rdfs:Class
 attribute	${value}	rdf:Property
 datatype	${value}	rdfs:Datatype
 format	${value}	general:Format
-projbase	${value}	general:ProjectBase
+projbase	${value}	projbase:Projbase
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note

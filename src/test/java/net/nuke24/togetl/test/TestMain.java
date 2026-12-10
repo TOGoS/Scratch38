@@ -2572,7 +2572,7 @@ public final class TestMain {
 		check(has(statements, "http://example.com/ns/Format", Namespaces.RDF_TYPE,
 				Namespaces.GENERAL_FORMAT_CLASS.toString()), "format is a format");
 		check(has(statements, "urn:oid:1.2.3", Namespaces.RDF_TYPE,
-				Namespaces.GENERAL_PROJECT_BASE.toString()), "project base");
+				Namespaces.PROJBASE_PROJBASE.toString()), "project base");
 		check(has(statements, "urn:oid:1.2.3", Namespaces.GENERAL_TITLE,
 				Literal.of("Project").toString()), "project title");
 	}

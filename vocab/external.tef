@@ -145,6 +145,18 @@ short-description: the starting of an activity
 =attribute http://www.w3.org/ns/prov#endedAtTime
 short-description: the ending of an activity
 
+=namespace tag:nuke24.net,2024:projbase:
+short-description: project-base (codebase) vocabulary, promoted from X-2024/Project
+
+=type tag:nuke24.net,2024:projbase:Projbase
+short-description: a codebase, conceptually distinct from its repositories and snapshots
+alias: http://ns.nuke24.net/X-2024/Project/Projbase
+alias: tag:nuke24.net,2026-11:general:ProjectBase
+
+=attribute tag:nuke24.net,2024:projbase:projbaseName
+short-description: path-like project name, e.g. "TOGoS/docs/TSoft40"
+alias: http://ns.nuke24.net/X-2024/Project/projbaseName
+
 # --- SIOC (S36CR-46 round 22) ----------------------------------------------
 # SIOC Core ontology (W3C Member Submission 2011), https://www.w3.org/community/sioc/.
 # Adopted narrowly: sioc:content is "the content of the encoded message or body"
