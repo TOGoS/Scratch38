@@ -9,6 +9,8 @@ TOGETL converts source documents (mostly TEF today) into TOGETLTSV statement str
 Primary references:
 - [README.md](./README.md) for usage/build
 - [CONTRIBUTING.md](./CONTRIBUTING.md) for conventions
+- [ONTOLOGY.md](./ONTOLOGY.md) for settled modeling rules
+  (provenance log: [ONTOLOGY-BRAINSTORM.md](./ONTOLOGY-BRAINSTORM.md))
 
 ## Local terms (project-specific)
 

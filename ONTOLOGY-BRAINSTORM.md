@@ -1,74 +1,15 @@
-# ProjectNotes2 ontology exploration (S36CR-030 — brainstorm & decision log)
+# ProjectNotes2 ontology exploration (S36CR-030 — brainstorm / decision log)
 
-Branch: `subtrees/s0036/s36cr-30`. Originally exploratory; most rulings below
-ARE now committed to `vocab/` and `mappings/` (the vocab files stay the
-canonical term reference per AGENTS.md - this file is the *why*).
+Branch: `subtrees/s0036/s36cr-30`. This file is the append-only *why*:
+rulings land as dated rounds and never get rewritten, so amendment
+chains stay visible (10→11→12, 21→22→25, 24→25). Where rounds amend
+each other, the LATER round wins. Reference form of the settled rules
+lives in [ONTOLOGY.md](./ONTOLOGY.md); term definitions are canonical in
+`vocab/*.tef` (AGENTS.md).
 
-**How to read this file**: the body is an append-only decision log; where
-rounds amend each other (10→11→12, 21→22→25, 24→25), the LATER round wins.
-The block below is a navigation aid distilled from the log, not a second
-authority - if it ever drifts from the rounds, the rounds are right and this
-block is the bug.
-
-## Current doctrine (distilled 2026-12-09; pointers to provenance)
-
-- **Borrow, don't mint**: dcterms/foaf/skos/sosa/prov + schema:keywords +
-  sioc:content, each registered in vocab/external.tef as used; ontology-
-  level subclass/SUBPROP assertions ride OWL export only (stream stays
-  instance-level). (rounds 2-3; 12)
-- **Naming**: plural individual directories (notes:, prints:, thingies:,
-  sources:, dialects:, document-imports:, observations:); capitalized
-  we-minted individuals; author slugs verbatim; lint-pinned. (round 12,
-  after 11's veto of 10 - read all three before "fixing" this again)
-- **Identity**: single enterprise arc 44868 (44848 = typo; rewriter +
-  oid-enterprise-typo report). (round 9) Entity-shaped CUSTOM_IDs name
-  real entities (item/batch/task/part/gcode/S####), never anchors;
-  compound ids are their OWN thing. (rounds 17, 18-Q2) Dated-slug id
-  tails mean nothing: aboutness is explicit (:SUBJECT_ID: ->
-  foaf:primaryTopic). (round 18-Q3)
-- **Claim taxonomy**: "told the machine" = direct config predicate,
-  PRINT-ONLY domain knowledge (temps/offsets/speeds; strays report as
-  unmapped-field instead of emitting onto wrong entities). "read off the
-  world" = sosa:Observation (dated claims; measured durations). "did by
-  hand" = PROV activity (coat, sanding). (rounds 3, 14, 16, 18)
-- **Body text predicates** (21 was amended by 22; scope by 25): object/
-  event-shaped entries -> content=description (dcterms:description);
-  record-like entries (=log/=note/narration/anchors) -> content=sioc:content,
-  the entry being a connector of text+fields, never identified by its
-  text; rdfs:comment only for true annotations (row-note columns,
-  conflict remarks, vocab term docs). Declarative via the mapping tables'
-  `content=` entry note. (rounds 21, 22)
-- **Metadata placement**: claims belong on the most specific LAYER whose
-  identity determines them - blob URNs get only byte-derivable facts
-  (hash, length); gateway URLs (uri-res/raw/<urn>/<name>) host render
-  metadata (filename, served type); filesystem entries host mtime/inode;
-  records host readings. STRICT for closed identities, LOOSE for open
-  ones (real-world objects need descriptions to exist); when in doubt,
-  Observations; casting between layers is computable, never hashed-away.
-  (rounds 20, 24, 25)
-- **Literal type slots**: TOGETLTSV literals carry TWO - data:<mediaType>,
-  value (annotative: how to render) and |<datatype> (convertive: RDF's
-  ^^, the lexical-to-value mapping; `data:,123|xs:decimal` denotes the
-  NUMBER, not the blob). Do not overload one with the other's meaning.
-  (round 23 + editor note; round 24 wrapper/casting model)
-- **Tables as entries**: #+NAME/#+-header structure in author logs is
-  deliberate; known shapes become synthetic entries via
-  MappingOrgDialect/ManifestDialect and reuse the same mapping tables -
-  no column DSL, scan heuristics hardcoded and documented. (rounds 15,
-  16, S36CR-44)
-- **Parser humility**: never silently drop, never invent identities,
-  never repair source docs - the report IS the doc-fix queue (warning +
-  no-op over guessing); fix tooling belongs outside the parser.
-  (rounds 18, 20; owner report-UX confessions)
-- **Two routes, many-to-one joins**: prints reach parts via gcode
-  (->work:slicedFromPart) and via items (->prov:wasGeneratedBy,
-  ->work:printedFromPart); registry-table convergence (byte-identical
-  URLs from independent docs) is the join's correctness signal.
-  (rounds 15-16; S36CR-44)
-
-Gaps in this log: rounds 13, 14 and 19 were landed as code+commits
-without their own sections (see EntryRule/ValueParsers comments,
-`git log --format=%s | grep round`, and the manifest branch commits).
+Gaps in this log: rounds 13, 14 and 19 landed as code+commits without
+their own sections (see EntryRule/ValueParsers comments, the manifest
+branch commits, and `git log --format=%s | grep -i round`).
 
 ## Goal
 
