@@ -226,6 +226,97 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-50 - Declare dialect instances in vocab/togetl.tef
+
+The dialects: individuals exist only as the INDIVIDUALS map in
+Dialects.java - no vocab entries declare them. Proposed owner format:
+entry lines like `=togetl-source-dialect
+tag:nuke24.net,2026-11:togetl:dialects:Parts` (short-description or
+content alongside), probably needing a VocabularyLoader kind for the
+new entry type. Then `togetl vocab` can census dialect declarations
+too, and the registry gets a human-readable home.
+
+** TODO S36CR-51 - Canonical dialect spelling: full URI, PascalCase
+
+Three spellings currently coexist: lowercase/kebab short names
+("parts", "generic-org", "3dprintinglog") as machine tokens,
+PascalCase individuals in URIs (dialects:Parts), and legacy
+lowercase URIs that nameForUri still resolves. Owner rulings: use the
+full URI + PascalCase everywhere (including --dialect), and mapping
+table filenames take the last URI segment VERBATIM, casing included -
+mappings/Parts.tsv, GenericOrg.tsv, 3DPrintingLog.tsv (git mv the
+lowercase tables). Residual cuts of the same knot: short-name
+tolerance in resolve()/nameForUri (drop, or keep as aliases?), the
+legacy lowercase-URI acceptance for dialect headers, and the Dialects
+NAMES constants becoming the PascalCase individuals.
+
+** TODO S36CR-52 - Parse TODO.org itself
+
+S36CR-NN ids become urn:oid:1.3.6.1.4.1.44868.261.38.36.60.NN (owner
+arc; verify against the 261 projbase allocations). Org format here is
+`** TODO S36CR-NN - title` + notes/status lines - probably a new
+org-specific mapping dialect (owner's note trailed off: "possibly a
+new Org-specific dialect for..." - confirm scope). Bonus: S36CR-NN
+mentions in bodies/bullets become foaf:primaryTopic-ish links or
+general:seeAlso edges (decide).
+
+ID placement ruling (2026-12-10, owner status-aside analogy): accept
+the ticket number from EITHER the heading title ("S36CR-NN - " prefix,
+stripped for the display title via the splitInlineTitle machinery) OR
+:CUSTOM_ID: (2026W50-plan convention) - and when both appear, WARN in
+both flavors: equal-but-duplicated warns as a migration nudge (drop
+the title copy once the anchor exists; W50's own entries keep titles
+clean), differing warns as a real defect (ticket-id-conflict kind).
+CUSTOM_ID wins for the subject IRI when present, because that's what
+org's [[#...]] links resolve against - the anchor is load-bearing, the
+title is display. Namespace already declared in domain.tef:
+.261.38.36.60. with alias 's36cr:' (feec558; note the adjacent
+Agendabot arc .261.46.15009, whose TODO range 70000-80000 may want a
+shape too).
+
+** TODO S36CR-53 - Test Projects dialect against EarthIT project-tasks.tef
+
+/home/tog/job/EarthIT/timelog/project-tasks.tef: =project/=task with
+inline-title idiom, subtask-of, status: - shape matches projects.tsv.
+Known snag (now answered): task/project ids like M4909T-91 did not
+resolve through shortNameToUri, so ${fullUri} dropped subjects. Owner
+ruling: M4909T-x = urn:oid:1.3.6.1.4.1.44868.257.x - add the shape to
+Identifiers (literal "M4909T-" prefix ONLY - do not generalize to
+M\d+T-\d+: an unproven prefix must force its own arc ruling rather
+than silently borrowing .257), declare the .257 arc in
+domain.tef alongside its .260/.261/.262/.265 siblings, and pick a
+stream alias prefix: 'm4909t:' (owner ruling), registered per the
+jarsb:.262 precedent.
+
+** TODO S36CR-54 - Test Projects dialect against music tasks.tef
+
+/home/tog/music/TOGoSMusicMetadata/tasks.tef: =project with bare
+name values (BC_Arrangement_2021) - no id shape resolves, so all
+subjects drop under ${fullUri}. Slug identity ruling (2026-12-10,
+final after one iteration): undated slugs are file-local - mint
+`<SourceName>:<slug>` in the kind's staging space (e.g.
+thingies:anchor:MusicTasks:Make_Nice_Sawtooth_Synth), readable
+fragment-style names, NOT hashes/UUIDs (an opaque hash(sourceFile+
+slug) was proposed the same day and withdrawn: transparent +
+source-scoped dominates - still no cross-file same-name merges, and
+the visible source segment keeps "go add a real id in that file"
+obvious). Dated slugs stay globally unique via the dated-slug
+mapping. Also needed: rows for priority:/status:, and the music
+ontology term candidates (S36CR-46 LATER: music.rdf.xml).
+
+** TODO S36CR-55 - Mine 2026W50-plan.org for org-dialect vocabulary
+
+/home/tog/job/EarthIT/timelog/2026/W50/2026W50-plan.org is a design
+source for Org-native representations not yet exemplified:
+custom `#+TODO:` keyword sets with per-state characters
+(COULDDO/TODO/INPROGRESS/DAILY | TABLED/MOVED/DONE), :COMMENT:
+drawer properties, M4909T-* CUSTOM_IDs (resolved by the S36CR-53
+.257-arc ruling - once Identifiers knows the shape, round-17's
+entity-shaped-CUSTOM_ID classification picks them up automatically),
+proposed :ABOUT_PROJECT_ID:/:SUBTASK_OF: keys, and tag grammar.
+Decide which are generic org-dialect features vs this-file
+conventions; feed mappings tables accordingly.
+
 ** TODO S36CR-48 - Vocabulary version in the document-import identity
 
 DONE (2026-12-09): Version.VOCAB_VERSION ("0.3") added, threaded through
@@ -344,6 +435,12 @@ itself; parse org natively to TOGETLTSV.
   batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
   S#### resolves in shortNameToUri; heading/table IRIs co-define.
   OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+- FOLLOW-UP (2026-12-10): anchor migration per the file-local slug
+  ruling (S36CR-54) - thingies:anchor:<slug> becomes
+  thingies:anchor:<SourceName>:<slug>, fixing the current cross-file
+  same-name merge hazard (qtip-holder in two org files is one node
+  today). Rotates committed IRIs: VOCAB_VERSION bump candidate;
+  decide alongside the S36CR-52/54 implementations.
 - ROUND 18 DONE 2026-12-03: settings rows print-only (owner: Z_OFFSET on a
   part makes no sense); relational keys stay wildcards; suppressed strays
   surface as unmapped-field report rows (typo-anchor 2025-01-26T00:578-E3

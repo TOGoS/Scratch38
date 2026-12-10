@@ -36,6 +36,15 @@ definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
   Compound ids are their own thing; dated-slug id tails mean nothing —
   aboutness is explicit (`:SUBJECT_ID:` → foaf:primaryTopic) only.
   (rounds 17, 18)
+- Unidentified slugs (no date, no id shape) are FILE-LOCAL by
+  assumption: mint as `<SourceName>:<slug>` inside the kind's staging
+  space (e.g. thingies:anchor:3DPrintingLog:qtip-holder). This mirrors
+  URI fragment semantics - `tasks.tef#Make_Nice_Sawtooth_Synth` is the
+  pointer-to-source of `MusicTasks:Make_Nice_Sawtooth_Synth` - so the
+  IRI stays readable and its source-file segment points straight at
+  the document where a real id should be added. Dated slugs are
+  globally unique by design and keep the dated-slug mapping.
+  (rounds 32-33)
 
 ## Claim taxonomy
 
