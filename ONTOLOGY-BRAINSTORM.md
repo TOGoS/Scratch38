@@ -1205,3 +1205,37 @@ Owner completes the wrapper model (generalizing rounds 20 and 23):
   "where does predicate P go?", ask which layer's identity P is a
   function of; if none determines it, P needs a new wrapper layer (or is
   an observation - see round 22's noted alternative dialect).
+# Round 25 (2026-12-09): derivability is a guideline, not a suicide pact
+
+Owner checks round 24's "if no layer determines it, P needs a new wrapper
+layer (or is an observation)" against taking it seriously for everything:
+a `dc:description` of `data:text/plain,Hello%20world!` ("It's a string
+that says hello to the world") is a perfectly reasonable statement, yet
+nothing about that resource DETERMINES it. Follow the rule to its logical
+end and project descriptions become illegal too - all authorial claims
+about all things would be forced into Observation reification.
+
+Restated scope of the derivability guideline:
+- STRICT for fully-determinate resources: content-addressed blobs (their
+  identity IS their bytes - a non-derivable claim on the bare URN isn't
+  just under-sourced, it's about the wrong subject, since any two claims
+  conflict through the shared blob), typed values, and canonical wrapper
+  URIs (their embedded structure determines filename/host).
+- LOOSE for open-identity resources: real-world objects and abstract
+  concepts - parts, projects, printers, people. These resources'
+  identities are narrative, not computational; descriptive predicates
+  CONSTITUTE them rather than violate them. A project without a
+  dcterms:description isn't protected, it's empty.
+- WHEN IN DOUBT, Observations: sosa reification is always available and
+  always correct (the observation node is determined by its own event
+  identity - round 22's noted dialect being the systematic version). Use
+  it when the sourcing/contingency of a claim matters (dated status,
+  measurements, disagreements); don't use it as a tax on ordinary
+  description.
+
+Litmus kept from rounds 20-24: the rule's original violation - mtime on
+urn:bitprint: - fails even the LOOSE test, because the URN's identity is
+closed: two manifest lines would assert conflicting mtimes on ONE subject
+with no way to distinguish them. Where contradiction is impossible to
+localize, plain description is fine; where a single closed identity would
+have to contradict itself, move up a layer or reify.
