@@ -292,9 +292,17 @@ jarsb:.262 precedent.
 
 /home/tog/music/TOGoSMusicMetadata/tasks.tef: =project with bare
 name values (BC_Arrangement_2021) - no id shape resolves, so all
-subjects drop under ${fullUri}; needs a mint-by-name policy plus
-rows for priority:/status: values. Coordinate with the music
-ontology candidate note (S36CR-46 LATER: music.rdf.xml terms).
+subjects drop under ${fullUri}. Slug identity ruling (2026-12-10,
+final after one iteration): undated slugs are file-local - mint
+`<SourceName>:<slug>` in the kind's staging space (e.g.
+thingies:anchor:MusicTasks:Make_Nice_Sawtooth_Synth), readable
+fragment-style names, NOT hashes/UUIDs (an opaque hash(sourceFile+
+slug) was proposed the same day and withdrawn: transparent +
+source-scoped dominates - still no cross-file same-name merges, and
+the visible source segment keeps "go add a real id in that file"
+obvious). Dated slugs stay globally unique via the dated-slug
+mapping. Also needed: rows for priority:/status:, and the music
+ontology term candidates (S36CR-46 LATER: music.rdf.xml).
 
 ** TODO S36CR-55 - Mine 2026W50-plan.org for org-dialect vocabulary
 
@@ -427,6 +435,12 @@ itself; parse org natively to TOGETLTSV.
   batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
   S#### resolves in shortNameToUri; heading/table IRIs co-define.
   OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+- FOLLOW-UP (2026-12-10): anchor migration per the file-local slug
+  ruling (S36CR-54) - thingies:anchor:<slug> becomes
+  thingies:anchor:<SourceName>:<slug>, fixing the current cross-file
+  same-name merge hazard (qtip-holder in two org files is one node
+  today). Rotates committed IRIs: VOCAB_VERSION bump candidate;
+  decide alongside the S36CR-52/54 implementations.
 - ROUND 18 DONE 2026-12-03: settings rows print-only (owner: Z_OFFSET on a
   part makes no sense); relational keys stay wildcards; suppressed strays
   surface as unmapped-field report rows (typo-anchor 2025-01-26T00:578-E3

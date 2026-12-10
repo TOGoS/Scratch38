@@ -1307,3 +1307,22 @@ literally containing their own prose ("work:status data:,cancelled
 - Real Projects.tef: 68 structured comments, 0 decorated-value leaks;
   version bumps VOCAB 0.4->0.5 (identity seeds changed for values with
   asides -> import IDs rotate), 0.5.0-SNAPSHOT tool version.
+
+# Round 33 (2026-12-10): file-local slugs, readable - the hash idea withdrawn
+
+Round 32's hash(sourceFileIri + slug) proposal (same day; also note its
+TODO.org edits never actually landed - python wrote ONTOLOGY.md twice)
+is superseded by the owner's revision: "Generate a UUID :-P" was the
+JAB; the substance is that opaque mints surprise consumers. Undated
+slugs are FILE-LOCAL, exactly like URI fragments:
+`tasks.tef#Make_Nice_Sawtooth_Synth` points at the source of
+`MusicTasks:Make_Nice_Sawtooth_Synth`, so staging names become
+`<kind>:<SourceName>:<slug>` (thingies:anchor:3DPrintingLog:
+qtip-holder). Requirements hash satisfied - cross-file same-name
+things no longer merge - while staying human-derivable and
+self-locating: the file segment IS the fix-it-here sign. Dated slugs
+were already globally unique by construction; unchanged.
+
+Consequence recorded in S36CR-42: current thingies:anchor:<slug>
+predates this and does merge across documents; migration rotates
+IRIs (VOCAB_VERSION candidate), to be timed with S36CR-52/54.
