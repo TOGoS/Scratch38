@@ -122,6 +122,17 @@ public final class MappingTEFDialect implements TEFDialect {
 					DialectSupport.locationOf(header.getSpan()));
 		}
 		
+		/** Last URI segment of the stable source-file entity, for
+		 * file-local staging names (anchor:...); null when unresolved. */
+		private String sourceFileScopeName() {
+			String iri = source.getSourceFileIri();
+			if (iri == null || iri.isEmpty()) {
+				return null;
+			}
+			int colon = iri.lastIndexOf(':');
+			return colon >= 0 && colon + 1 < iri.length() ? iri.substring(colon + 1) : iri;
+		}
+		
 		@Override
 		protected void mapEntry(TEFEntry entry, int entryIndex) throws IOException {
 			EntryRule entryRule = table.entryRule(entry.getType());
@@ -130,9 +141,12 @@ public final class MappingTEFDialect implements TEFDialect {
 				// emit nothing, report nothing (S36CR-34 round 13).
 				return;
 			}
-			String subjectText = entryRule == null
-					? null
-					: entryRule.buildSubject(entry, documentIri, documentHash, entryIndex);
+			String subjectText =
+				entryRule == null ? null :
+				entryRule.buildSubject(
+					entry, documentIri, documentHash, entryIndex,
+					sourceFileScopeName()
+			        );
 					
 			if (subjectText == null) {
 				Location location = DialectSupport.locationOf(entry.getSpan());

@@ -902,7 +902,7 @@ public final class TestMain {
 		}, report);
 		String print = Namespaces.PRINTS_NS + "20250101T1000-KM";
 		String note = Namespaces.NOTES_NS + "20250203-anchor";
-		String anchor = Namespaces.THINGIES_NS + "anchor:whatever-anchor";
+		String anchor = Namespaces.THINGIES_NS + "anchor:TestLog:whatever-anchor";
 		
 		long metadata = 0;
 		for (Statement statement : statements) {

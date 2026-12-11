@@ -1326,3 +1326,14 @@ were already globally unique by construction; unchanged.
 Consequence recorded in S36CR-42: current thingies:anchor:<slug>
 predates this and does merge across documents; migration rotates
 IRIs (VOCAB_VERSION candidate), to be timed with S36CR-52/54.
+
+# Round 34 (2026-12-10): anchors mint source-scoped
+
+Round 33's consequence implemented: `${anchorIri}` now produces
+`thingies:anchor:<SourceName>:<slug>` (source-file entity's final URI
+segment; document-hash fallback when there's no source-file identity,
+e.g. stdin). VOCAB_VERSION 0.5 -> 0.6 for the IRI rotation; VERSION
+0.6.1-SNAPSHOT. No committed-stream fallout: only 3DPrintingLog.org
+anchors exist today, and out/ carries just parts/manifests/namespaces
+streams - the plog harvest regenerates with the new shape (14 lines
+observed on the real file).

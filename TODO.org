@@ -395,8 +395,8 @@ TEF-derived ones); Makefile imports OpenSCADRenderings.manifest with
 
 ** TODO S36CR-42 - Org-native importer: input format -> RDF without the TEF detour
 
-Owner priority after TEF stopping points. 3DPrintingLog.org is 'porcelain'
-itself; parse org natively to TOGETLTSV.
+Owner priority after TEF stopping points.
+3DPrintingLog.org is 'porcelain' itself; parse org natively to TOGETLTSV.
 
 - File-level metadata ALREADY EXISTS in the notes, as org keywords (owner
   added to 3DPrintingLog.org 2026-12-03, this is the spec):
@@ -435,12 +435,12 @@ itself; parse org natively to TOGETLTSV.
   batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
   S#### resolves in shortNameToUri; heading/table IRIs co-define.
   OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
-- FOLLOW-UP (2026-12-10): anchor migration per the file-local slug
-  ruling (S36CR-54) - thingies:anchor:<slug> becomes
-  thingies:anchor:<SourceName>:<slug>, fixing the current cross-file
-  same-name merge hazard (qtip-holder in two org files is one node
-  today). Rotates committed IRIs: VOCAB_VERSION bump candidate;
-  decide alongside the S36CR-52/54 implementations.
+- DONE 2026-12-10 (round 34, VOCAB_VERSION 0.5 -> 0.6): anchors are
+  source-scoped - thingies:anchor:3DPrintingLog:qtip-holder etc.
+  EntryRule ${anchorIri} takes the source-file entity's last URI
+  segment; stdin (no source-file identity) falls back to a
+  doc-<documentHash> scope segment. Real log: 14 anchor lines, all
+  carrying the file segment. 0.6.1-SNAPSHOT.
 - ROUND 18 DONE 2026-12-03: settings rows print-only (owner: Z_OFFSET on a
   part makes no sense); relational keys stay wildcards; suppressed strays
   surface as unmapped-field report rows (typo-anchor 2025-01-26T00:578-E3

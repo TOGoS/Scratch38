@@ -97,10 +97,20 @@ public final class EntryRule {
 	 * @return the subject IRI text, or null when the rule cannot produce one.
 	 */
 	public String buildSubject(
-			TEFEntry entry,
-			String documentIri,
-			String documentHash,
-			int ordinal
+		TEFEntry entry,
+		String documentIri,
+		String documentHash,
+		int ordinal
+	) {
+		return buildSubject(entry, documentIri, documentHash, ordinal, null);
+	}
+	
+	public String buildSubject(
+		TEFEntry entry,
+		String documentIri,
+		String documentHash,
+		int ordinal,
+		String sourceName
 	) {
 		String result = subjectTemplate;
 		String value = entry.getValue() == null ? "" : entry.getValue().trim();
@@ -157,11 +167,22 @@ public final class EntryRule {
 		if (result.contains("${anchorIri}")) {
 			// Arbitrary org CUSTOM_ID anchors: staged in thingies:, pending
 			// placement decisions (S36CR-34 round 7 instance-staging rule).
-			if (value.isEmpty()) {
-				return null;
-			}
-			result = result.replace("${anchorIri}",
-					Namespaces.THINGIES_NS + "anchor:" + Identifiers.encodeKey(value));
+			// Round 34 (owner): the staging name is source-scoped -
+			// anchor:<SourceName>:<slug> - because undated slugs are
+			// file-local (URI-fragment semantics: tasks.tef#Slug names the
+			// thing written MusicTasks:Slug). Same-named anchors in two
+			// documents are two things; without a source-file identity
+			// (stdin) the document hash stands in, staying stable across
+			// re-imports of the same source URI.
+			if (value.isEmpty()) return null;
+			
+			String fileScope =
+				sourceName != null && !sourceName.isEmpty() ? sourceName :
+				"doc-" + documentHash;
+			result = result.replace(
+				"${anchorIri}",
+				Namespaces.THINGIES_NS + "anchor:" + fileScope + ":" + Identifiers.encodeKey(value)
+		        );
 		}
 		if (result.contains("${printsIri}")) {
 			if (value.isEmpty()) {
