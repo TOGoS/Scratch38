@@ -134,6 +134,16 @@ public final class DialectSupport {
 		}
 		emit(source, out, none, documentImport, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT_IMPORT);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_DOCUMENT, doc);
+		// Direct import -> source-file-entity edge (S36CR-56 phase 1): the
+		// blob-hopping path (import ->sourceDocument-> blob ->sourceFile->
+		// entity) stays for backward compatibility, but the entity is the
+		// document in the ordinary sense, so link the import to it
+		// under the predicate that already means exactly that. Phase 2
+		// (deferred to a topic switch) retires the blob node entirely.
+		if (source.getSourceFileIri() != null) {
+			emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_FILE,
+					IRI.of(source.getSourceFileIri()));
+		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_FORMAT, Literal.of(source.getFormat()));
 		if (dialectName != null) {
 			emit(source, out, none, documentImport, Namespaces.TOGETL_DIALECT,

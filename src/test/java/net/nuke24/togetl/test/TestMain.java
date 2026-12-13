@@ -3416,11 +3416,26 @@ public final class TestMain {
 		
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", output.toString(),
-				"--source-uri", "file:///data.tef"
+				"--source-uri", "file:///data.tef",
+				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:TestData"
 		}), "import exit code");
 		String written = new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
 		check(written.contains(Identifiers.sha256(bytes)), "output should record the input's SHA-256");
 		check(written.contains("data:," + bytes.length + "|"), "output should record the input's byte length");
+		boolean importToEntity = false;
+		for (String line : written.split("\n")) {
+			// TOGETLTSV columns are single-space separated (values are
+			// space-free tokens by construction); the REPORT files are the
+			// tab-delimited ones.
+			String[] cols = line.split(" +");
+			if (cols.length >= 5 && cols[0].startsWith("togetl:document-imports:")
+					&& cols[2].equals(cols[0])
+					&& cols[3].equals("togetl:sourceFile")
+					&& cols[4].endsWith("sources:TestData")) {
+				importToEntity = true;
+			}
+		}
+		check(importToEntity, "document import links straight to the source-file entity (S36CR-56 phase 1)");
 	}
 	
 	private static void testImportFromStdin() throws Exception {

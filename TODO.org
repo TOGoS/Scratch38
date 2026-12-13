@@ -226,6 +226,29 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-56 - Retire the blob document node (phase 2)
+
+PHASE 1 DONE 2026-12-13: DocumentImport now links straight to the
+source-file entity (`documentImport togetl:sourceFile sources:X`),
+alongside the legacy import ->sourceDocument-> blob ->sourceFile->
+entity chain. Chose sourceFile over reusing sourceDocument (owner's
+alternative) so each predicate keeps one meaning during the overlap:
+sourceDocument = "bytes parsed", sourceFile = "work imported",
+disambiguation by URI no longer required of consumers.
+
+PHASE 2 (do at the next topic switch): stop emitting the blob-node
+edges (doc type/sourceUri/sha256/byteLength/sourceFile/sourceFilename
+on the doc IRI) - or drop the doc node entirely - moving sha256/
+byteLength/hasBom onto the DocumentImport node as its own evidence.
+Blast radius: any consumer joining statements by document IRI (the
+TSoft1010 browser, cousin's loads) switches to import-node/document-
+file terms; VOCAB_VERSION bump (0.7 -> 0.8) required; --source-uri
+flag semantics then describe the ENTITY a revision is of, not a
+document IRI itself (the AGENTS.md identity bullets rewrite with it).
+Owner reasoning: blob node was "technically we don't need it" once
+imports carry hash+entity; keeping it only to record SHA-256 is not
+worth a whole node layer.
+
 ** TODO S36CR-50 - Declare dialect instances in vocab/togetl.tef
 
 The dialects: individuals exist only as the INDIVIDUALS map in
