@@ -34,7 +34,10 @@ definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
   `WS{ITEM,BATCH,TASK}-N`, part bases, gcode variants, `S####` profiles
   (the latter two staged in `thingies:` until a minting scheme is ruled).
   Compound ids are their own thing; dated-slug id tails mean nothing —
-  aboutness is explicit (`:SUBJECT_ID:` → foaf:primaryTopic) only.
+  aboutness is explicit (`:SUBJECT_ID:`/`:ABOUT_PROJECT_ID:` →
+  foaf:primaryTopic) only, and stays distinct from participation
+  (`:PROJECT_ID:` → work:forProject) and task-tree membership
+  (`:SUBTASK_OF:` → work:subtaskOf) (rounds 17-18, 36).
   (rounds 17, 18)
 - Unidentified slugs (no date, no id shape) are FILE-LOCAL by
   assumption: mint as `<SourceName>:<slug>` inside the kind's staging
