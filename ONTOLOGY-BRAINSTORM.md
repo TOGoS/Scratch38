@@ -1338,6 +1338,51 @@ anchors exist today, and out/ carries just parts/manifests/namespaces
 streams - the plog harvest regenerates with the new shape (14 lines
 observed on the real file).
 
+# Round 35 (2026-12-13): TOGProjectOrg - the unified Org dialect
+
+Owner rulings for ingesting the task/planning org files (2026W50-plan.org
+and family):
+
+- ONE dialect for all Org files: `dialects:TOGProjectOrg`. "Write
+  anything anywhere" and get uniform interpretation; per-file dialects
+  stay a TEF-era artifact (older corpora accumulated divergent
+  conventions). `dialects:3DPrintingLog` remains as an ALIAS - that file
+  does carry extraction candidates (the registry-table rules especially)
+  that may become their own dialect someday.
+- Flat mapping: no synthetic-header vocabulary. Table fields name domain
+  concepts; the engine sources each from whichever Org construct carries
+  it - heading keyword, drawer property, planning cookie, tags, body.
+  E.g. `status` comes from COULDDO/DONE keywords AND any :STATUS:
+  property, same row, one predicate.
+- Status is ALWAYS an observation in org dialects, even undated:
+  week/month/day-scoped files (plans) give their entries a resultTime
+  parsed from the title (2026-W50-style; ISO-week datatype pending,
+  sibling of togetl:quarter); files without time context
+  (3DPrintingLog.org) yield time-less observations read as "current" -
+  possibly contradicted by other entries, an acknowledged separate
+  problem. Consistent shape > fewer nodes. (Open tension: TEF bare
+  `status:` is still a direct claim from round 2; cross-format
+  unification may follow later.)
+- Identity rules for entries: CUSTOM_ID M4909T-N -> the .257 entity
+  (ruling stands, implementation pending S36CR-53); no id -> file-local
+  staging slugs (rounds 33/34); the entry is an entity, only its
+  claims get observation nodes.
+- `:ABOUT_PROJECT_ID:` aliases foaf:primaryTopic directly (not a
+  sub-property) - joins SUBJECT_ID's existing mapping; source header
+  names stay lexically distinct (ABOUT_PROJECT_ID vs PROJECT_ID ->
+  work:forProject vs SUBJECT_ID) so grepping org files can still tell
+  the flavors apart. Owner may migrate older :PROJECT_ID:-style keys to
+  ABOUT_PROJECT_ID in the sources.
+- `:COMMENT:` -> rdfs:comment, consciously chosen default; when the
+  owner means something else, he'll name the property differently
+  rather than the parser guessing context.
+- Files must be identifiable: a #+TOGETL-FILE-ID:/SOURCE-DIALECT: header
+  or a parseable title pattern; neither -> error (per-file refusal,
+  nonzero exit; don't silently misdate/misname a corpus).
+
+DAILY-state semantics deferred to the "ingest lists, make them
+actionable" sub-project, tracked upstream as M4909T-281.
+
 # Round 39 (2026-12-13): import -> source-file entity direct (S36CR-56 phase 1)
 
 Owner: add a predicate linking DocumentImport straight to the document
