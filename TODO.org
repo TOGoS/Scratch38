@@ -248,6 +248,18 @@ document IRI itself (the AGENTS.md identity bullets rewrite with it).
 Owner reasoning: blob node was "technically we don't need it" once
 imports carry hash+entity; keeping it only to record SHA-256 is not
 worth a whole node layer.
+Open naming/shape threads for that later (from the 2026-12-13
+discussion): the statement ->source column-> DocumentImport
+->sourceFile-> file chain matches the first column's intent, fine;
+but `sourceDocument` (import -> blob) lacks a "this exact byte
+sequence, by me" ring - candidates when we hash it out: something
+like dcterms:hasVersion / manifestation-flavored naming for the
+file->content edge (work vs. copy is the same FRBR-shaped relation
+the music tasks noted), and/or recording "this file's content was
+these bytes (hash H, length L)" as a sosa:Observation made by the
+import - which would also finally give us a natural slot for an
+import timestamp, currently absent. Both are phase-2-scale choices;
+decide together.
 
 ** TODO S36CR-50 - Declare dialect instances in vocab/togetl.tef
 
