@@ -11,18 +11,27 @@
 # Rewrites each file via a temp file and rename.
 # Does not care about version string semantics other than
 # using the first two components for VOCAB_VERSION.
-# Does not putz with Git state.
+#
+# Options:
+#   -c   commit the two changed files as "Bump version to <version>"
+#   -t   (with -c) tag the commit "subtrees/s0036/<version>"
 
 use strict;
 use warnings;
+use Getopt::Long qw(:config bundling);
 use File::Basename qw(dirname);
 use File::Spec;
+
+my ($opt_c, $opt_t);
+GetOptions('c' => \$opt_c, 't' => \$opt_t)
+	or die "usage: $0 [-c] [-t] X.Y.Z[-suffix]\n";
+die "$0: -t only makes sense with -c\n" if $opt_t && !$opt_c;
 
 my $root = dirname(dirname(File::Spec->rel2abs($0)));
 my $pom = File::Spec->catfile($root, 'pom.xml');
 my $ver = File::Spec->catfile($root, 'src/main/java/net/nuke24/togetl/Version.java');
 
-my $arg = shift or die "usage: $0 X.Y.Z[-suffix]\n";
+my $arg = shift or die "usage: $0 [-c] [-t] X.Y.Z[-suffix]\n";
 my ($base, $major, $minor) = ($arg, $arg =~ /^(\d+)\.(\d+)/);
 $arg =~ /^\d+\.\d+\.\d+([-.].*)?$/
 	or die "$0: '$arg' doesn't look like X.Y.Z[-suffix]\n";
@@ -68,3 +77,13 @@ rewrite($pom, $out);
 # print "VERSION:        $current -> $full\n";
 # print "VOCAB_VERSION:  $vocab -> $major.$minor\n";
 # print "pom.xml:        <version>$full</version>\n";
+
+if ($opt_c) {
+	system('git', '-C', $root, 'commit', '-m', "Bump version to $full", '--',
+		'pom.xml', 'src/main/java/net/nuke24/togetl/Version.java') == 0
+		or die "$0: git commit failed\n";
+	if ($opt_t) {
+		system('git', '-C', $root, 'tag', "subtrees/s0036/$full") == 0
+			or die "$0: git tag failed\n";
+	}
+}
