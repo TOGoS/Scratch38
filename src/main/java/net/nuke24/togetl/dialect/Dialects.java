@@ -2,9 +2,7 @@ package net.nuke24.togetl.dialect;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
@@ -15,16 +13,16 @@ import net.nuke24.togetl.mapping.MappingTEFDialect;
  * detection is a post-MVP idea.
  */
 public final class Dialects {
-	public static final String PARTS = "parts";
-	public static final String NAMESPACES = "namespaces";
-	public static final String BINTYPES = "bintypes";
-	public static final String PROJECTS = "projects";
-	public static final String ORDERS = "orders";
-	public static final String STAINEDITEMS = "staineditems";
-	public static final String PLANTS = "plants";
-	public static final String GENERIC_ORG = "generic-org";
-	public static final String GENERIC_MANIFEST = "generic-manifest";
-	public static final String DPRINTINGLOG = "3dprintinglog";
+	public static final String PARTS = "Parts";
+	public static final String NAMESPACES = "Namespaces";
+	public static final String BINTYPES = "BinTypes";
+	public static final String PROJECTS = "Projects";
+	public static final String ORDERS = "Orders";
+	public static final String STAINEDITEMS = "StainedItems";
+	public static final String PLANTS = "Plants";
+	public static final String GENERIC_ORG = "GenericOrg";
+	public static final String GENERIC_MANIFEST = "GenericManifest";
+	public static final String DPRINTINGLOG = "3DPrintingLog";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
@@ -38,7 +36,8 @@ public final class Dialects {
 	}
 	
 	public static TEFDialect byName(String name) {
-		// Every registered name other than generic is a mappings/<name>.tsv table.
+		// Every registered name other than Generic is a mappings/<name>.tsv table
+		// (names are the URI last-bit verbatim, S36CR-51).
 		if (GenericTEFDialect.NAME.equals(name)) {
 			return new GenericTEFDialect();
 		}
@@ -127,32 +126,20 @@ public final class Dialects {
 	// names are capitalized (owner habit); lowercase machine tokens (file
 	// names, CLI, short header forms) are unaffected. Sub-key segments
 	// (thingies:procedure:<slug>) are internal key grammar, not directories.
-	private static final Map<String, String> INDIVIDUALS = new LinkedHashMap<String, String>();
-	static {
-		INDIVIDUALS.put(PARTS, "Parts");
-		INDIVIDUALS.put(NAMESPACES, "Namespaces");
-		INDIVIDUALS.put(BINTYPES, "BinTypes");
-		INDIVIDUALS.put(PROJECTS, "Projects");
-		INDIVIDUALS.put(ORDERS, "Orders");
-		INDIVIDUALS.put(STAINEDITEMS, "StainedItems");
-		INDIVIDUALS.put(PLANTS, "Plants");
-		INDIVIDUALS.put(GENERIC_ORG, "GenericOrg");
-		INDIVIDUALS.put(GENERIC_MANIFEST, "GenericManifest");
-		INDIVIDUALS.put(DPRINTINGLOG, "3DPrintingLog");
-	}
+	// S36CR-51: machine names ARE the URI last-bit (PascalCase), so only
+	// two spellings exist per dialect: the full URI and this short name.
+	// The old INDIVIDUALS mapping table is gone with them.
 	
-	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialect:BinTypes}. */
+	/** The canonical IRI for a dialect, e.g. {@code tag:...:togetl:dialects:BinTypes}. */
 	public static String uri(String name) {
-		String individual = INDIVIDUALS.get(name);
-		return Identifiers.mint("dialects", individual != null ? individual : name);
+		return Identifiers.mint("dialects", name);
 	}
 	
-	/** The short name a dialect IRI resolves to (legacy lowercase URIs too). */
+	/** The short name a dialect IRI resolves to. */
 	public static String nameForUri(String uri) {
-		for (String name : allNames()) {
-			if (uri(name).equals(uri)) {
-				return name;
-			}
+		String bit = uri.substring(uri.lastIndexOf(':') + 1);
+		if (allNames().contains(bit)) {
+			return bit;
 		}
 		throw new IllegalArgumentException("Unknown dialect URI: " + uri);
 	}

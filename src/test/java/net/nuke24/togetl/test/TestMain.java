@@ -892,8 +892,8 @@ public final class TestMain {
 		final List<Statement> statements = new ArrayList<Statement>();
 		net.nuke24.togetl.dialect.MappingOrgDialect dialect =
 				new net.nuke24.togetl.dialect.MappingOrgDialect(
-						"3dprintinglog",
-						net.nuke24.togetl.mapping.MappingTable.load("3dprintinglog"));
+						"3DPrintingLog",
+						net.nuke24.togetl.mapping.MappingTable.load("3DPrintingLog"));
 		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
 			@Override
 			public void accept(Statement statement) {
@@ -1122,7 +1122,7 @@ public final class TestMain {
 		// generic dialect: lossless structural harvest
 		final List<Statement> generic = new ArrayList<Statement>();
 		ImportReport genericReport = new ImportReport();
-		net.nuke24.togetl.dialect.Dialects.manifestByName("generic-manifest").map(
+		net.nuke24.togetl.dialect.Dialects.manifestByName("GenericManifest").map(
 				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
@@ -1142,7 +1142,7 @@ public final class TestMain {
 				"dc:modified is about the file entry, NEVER the blob (round 20)");
 		check(!generic.toString().contains("alemencase/back-panel/p1485.png"),
 				"relative-path rows emit no entry claims (nothing half-attributed)");
-		check(reportHas(genericReport, "manifest-entry-unattributed", "generic-manifest", "relative-path"),
+		check(reportHas(genericReport, "manifest-entry-unattributed", "GenericManifest", "relative-path"),
 				"relative-path rows warn instead of being invented an identity");
 		// an absolute file:// line DOES get entry-scoped claims
 		String fileEntry = "file://couch/root/abs/p1.png";
@@ -1156,7 +1156,7 @@ public final class TestMain {
 		// parts-rendering scan: p####* files feed the existing parts mapping
 		final List<Statement> renderings = new ArrayList<Statement>();
 		ImportReport report = new ImportReport();
-		net.nuke24.togetl.dialect.Dialects.manifestByName("parts").map(
+		net.nuke24.togetl.dialect.Dialects.manifestByName("Parts").map(
 				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
@@ -1192,7 +1192,7 @@ public final class TestMain {
 			System.setErr(new java.io.PrintStream(errBuf, true, "UTF-8"));
 			assertEquals(0, ImportCommand.run(new String[] {
 					"--input", input.toString(), "--output", out.toString(),
-					"--source-uri", "file:///data.tef", "--dialect", "parts",
+					"--source-uri", "file:///data.tef", "--dialect", "Parts",
 					"--report", "-",
 			}), "report-to-stderr run exit code");
 		} finally {
@@ -1501,7 +1501,7 @@ public final class TestMain {
 			check(expected.getMessage().contains("numbr"), "unknown parser names the value");
 		}
 		// AGENTS.md: "-ref" representation suffixes must not reach predicates.
-		for (String tableName : Arrays.asList("parts", "namespaces")) {
+		for (String tableName : Arrays.asList("Parts", "Namespaces")) {
 			net.nuke24.togetl.mapping.MappingTable table =
 					net.nuke24.togetl.mapping.MappingTable.load(tableName);
 			for (net.nuke24.togetl.mapping.FieldRule rule : table.getFieldRules()) {
@@ -1519,7 +1519,7 @@ public final class TestMain {
 		// singular; owner-named spaces keep their chosen spelling). This
 		// pins the current surface so any change is intentional.
 		for (String name : net.nuke24.togetl.dialect.Dialects.names()) {
-			if ("generic".equals(name)) continue;
+			if ("Generic".equals(name)) continue;
 			String uri = net.nuke24.togetl.dialect.Dialects.uri(name);
 			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
 							&& nameFor(uri) != null,
@@ -1547,7 +1547,7 @@ public final class TestMain {
 	}
 	
 	private static void testDialectUris() {
-		String uri = net.nuke24.togetl.dialect.Dialects.uri("parts");
+		String uri = net.nuke24.togetl.dialect.Dialects.uri("Parts");
 		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
 		boolean rejected = false;
 		try {
@@ -1557,10 +1557,10 @@ public final class TestMain {
 			rejected = true;
 		}
 		check(rejected, "legacy lowercase singular dialect URI no longer resolves");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("parts"), "resolve accepts a name");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("  " + uri + " "), "resolve trims");
+		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
+		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
+		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.resolve("Parts"), "resolve accepts a name");
+		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.resolve("  " + uri + " "), "resolve trims");
 		try {
 			net.nuke24.togetl.dialect.Dialects.nameForUri("tag:nuke24.net,2026-11:togetl:dialect:nope");
 			check(false, "unknown dialect URI should throw");
@@ -1573,7 +1573,7 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("nope"), "unknown dialect name is reported");
 		}
-		check(net.nuke24.togetl.dialect.Dialects.byName("parts") != null, "byName builds a dialect");
+		check(net.nuke24.togetl.dialect.Dialects.byName("Parts") != null, "byName builds a dialect");
 	}
 	
 	private static void testMultiSinkOrder() throws Exception {
@@ -1836,7 +1836,7 @@ public final class TestMain {
 				+ "date: 2025-10-23\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"plants", MappingTable.load("plants"));
+				"Plants", MappingTable.load("Plants"));
 		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
@@ -1885,7 +1885,7 @@ public final class TestMain {
 				+ "=itwm WSITEM-900002\n"
 				+ "title: typo probe\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"staineditems", MappingTable.load("staineditems"));
+				"Staineditems", MappingTable.load("StainedItems"));
 		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
@@ -1964,7 +1964,7 @@ public final class TestMain {
 				+ "note/2025-11-26T13: arrived wet\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"orders", MappingTable.load("orders"));
+				"Orders", MappingTable.load("Orders"));
 		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
@@ -2039,7 +2039,7 @@ public final class TestMain {
 				+ "reserved-for: extra board\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"projects", MappingTable.load("projects"));
+				"Projects", MappingTable.load("Projects"));
 		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
@@ -2197,7 +2197,7 @@ public final class TestMain {
 		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"bintypes", MappingTable.load("bintypes"));
+				"Bintypes", MappingTable.load("BinTypes"));
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String bin = Namespaces.WSITEM_NS + "4001";
 		String photo = "urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
@@ -2312,7 +2312,7 @@ public final class TestMain {
 				+ "similar-to: WSTYPE-4016\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"bintypes", MappingTable.load("bintypes"));
+				"Bintypes", MappingTable.load("BinTypes"));
 		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, new ImportReport());
@@ -2353,7 +2353,7 @@ public final class TestMain {
 		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 		
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String part = Namespaces.PARTS3D_PARTS_NS + "2700";
@@ -2433,7 +2433,7 @@ public final class TestMain {
 		SourceDocument source = SourceDocument.of("https://example.com/types.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
 		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2701",
@@ -2469,7 +2469,7 @@ public final class TestMain {
 		SourceDocument source = SourceDocument.of("https://example.com/annotations.tef", "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String part = Namespaces.PARTS3D_PARTS_NS + "2700";
@@ -2512,7 +2512,7 @@ public final class TestMain {
 		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 				
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
@@ -2646,7 +2646,7 @@ public final class TestMain {
 		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"namespaces", MappingTable.load("namespaces"));
+				"Namespaces", MappingTable.load("Namespaces"));
 				
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
@@ -3149,7 +3149,7 @@ public final class TestMain {
 				+ "=part p1\n"
 				+ "name: U\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--output", unknownOut.toString(), "--report", unknownReport.toString(),
 				unknown.toString()
 		}), "unknown identity is a warning, not a failure");
@@ -3169,7 +3169,7 @@ public final class TestMain {
 		Path plainOut = dir.resolve("plain.togetltsv");
 		Files.write(plain, "=part p1\nname: P\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--output", plainOut.toString(), plain.toString()
 		}), "plain import exit code");
 		check(new String(Files.readAllBytes(plainOut), StandardCharsets.UTF_8)
@@ -3184,7 +3184,7 @@ public final class TestMain {
 				+ "=part p1\n"
 				+ "name: F\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:Namespaces",
 				"--output", flagOut.toString(), flagFile.toString()
 		}), "flag override import exit code");
@@ -3209,7 +3209,7 @@ public final class TestMain {
 				+ "stl-file: cover.stl\turn:bitprint:ABC\n"
 				+ "csg-file: cover.csg\turn:bitprint:DEF\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--output", musicOut.toString(), music.toString()
 		}), "music-context import exit code");
 		String musicText = new String(Files.readAllBytes(musicOut), StandardCharsets.UTF_8);
@@ -3243,7 +3243,7 @@ public final class TestMain {
 				digest(SHA1Scheme.instance.newDigest(), bytes));
 		
 		assertEquals(0, ImportCommand.run(new String[] {
-					"--dialect", "parts", "--derive-source-uri=sha1",
+					"--dialect", "Parts", "--derive-source-uri=sha1",
 					"--output", out.toString(), input.toString()
 		}), "sha1 derivation exit code");
 		String text = new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
@@ -3254,13 +3254,13 @@ public final class TestMain {
 		// An explicit, correct urn:sha1 --source-uri passes validation...
 		Path out2 = dir.resolve("s2.togetltsv");
 		assertEquals(0, ImportCommand.run(new String[] {
-					"--dialect", "parts", "--source-uri", expected,
+					"--dialect", "Parts", "--source-uri", expected,
 					"--output", out2.toString(), input.toString()
 		}), "matching explicit sha1 URI accepted");
 		// ...and a wrong one is refused like a wrong bitprint.
 		Path out3 = dir.resolve("s3.togetltsv");
 		assertEquals(1, ImportCommand.run(new String[] {
-					"--dialect", "parts", "--source-uri", "urn:sha1:AAAACAAAAAAA",
+					"--dialect", "Parts", "--source-uri", "urn:sha1:AAAACAAAAAAA",
 					"--output", out3.toString(), input.toString()
 		}), "mismatched explicit sha1 URI refused");
 		check(!Files.exists(out3), "refused run leaves no output");
@@ -3297,7 +3297,7 @@ public final class TestMain {
 				+ "project-homepage-url: not a uri\n").getBytes(StandardCharsets.UTF_8));
 		
 		assertEquals(2, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--input", input.toString(),
 				"--output", output.toString(),
 				"--report", report.toString(),
@@ -3319,7 +3319,7 @@ public final class TestMain {
 				+ "short-description: Widget\n"
 				+ "totally-unknown-field: value\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--input", input.toString(),
 				"--output", output.toString(),
 				"--source-uri", "file:///unmapped.tef"
@@ -3336,7 +3336,7 @@ public final class TestMain {
 		Files.write(second, "=part p2\nname: Second\nmystery: b\n".getBytes(StandardCharsets.UTF_8));
 		
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--derive-source-uri=bitprint",
 				"--output", out.toString(),
 				"--report", report.toString(),
@@ -3387,7 +3387,7 @@ public final class TestMain {
 		Files.write(broken, "=part p1\nname: Bob\nno colon here\n".getBytes(StandardCharsets.UTF_8));
 		Files.write(good, "=part p2\nname: Fine\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--derive-source-uri=bitprint",
 				"--output", out.toString(),
 				broken.toString(), good.toString()
@@ -3543,7 +3543,7 @@ public final class TestMain {
 				java, "-Xmx48m",
 				"-cp", System.getProperty("java.class.path"),
 				"net.nuke24.togetl.cli.Main", "import",
-				"--dialect", "generic",
+				"--dialect", "Generic",
 				"--source-uri", "file:///large.tef",
 				"--input", input.toString(),
 				"--output", "-")

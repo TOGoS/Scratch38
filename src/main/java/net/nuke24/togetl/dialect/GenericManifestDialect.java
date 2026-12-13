@@ -41,7 +41,7 @@ import net.nuke24.togetl.rdf.StatementConsumer;
  * unattributed values are legitimately about the observation node.</p>
  */
 public final class GenericManifestDialect implements ManifestDialect {
-	public static final String NAME = "generic-manifest";
+	public static final String NAME = "GenericManifest";
 	
 	@Override
 	public String getName() {
@@ -114,7 +114,7 @@ public final class GenericManifestDialect implements ManifestDialect {
 				if (subject == null) {
 					if (toBlob && blob == null && fileEntry != null) {
 						// derivable fact but no content URI: undirectable
-						report.record(ImportReport.MANIFEST_DIAGNOSTIC, "generic-manifest",
+						report.record(ImportReport.MANIFEST_DIAGNOSTIC, NAME,
 								"metadata without content URI: " + meta.property, metaAt);
 					}
 					// entry-scoped fact about an unnamed entry: dropped, but
@@ -142,7 +142,7 @@ public final class GenericManifestDialect implements ManifestDialect {
 		for (int i = 0; i < unattributed; i++) {
 			// one aggregated row (same kind/entryType/field triple) whose
 			// count column says how many relative-only lines were skipped
-			report.record(ImportReport.MANIFEST_ENTRY_UNATTRIBUTED, "generic-manifest",
+			report.record(ImportReport.MANIFEST_ENTRY_UNATTRIBUTED, NAME,
 					"relative-path", Location.none());
 		}
 		return entries.size();

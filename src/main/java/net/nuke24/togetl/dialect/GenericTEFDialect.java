@@ -17,7 +17,7 @@ import net.nuke24.togetl.tef.TEFHeader;
  * the entry types and header keys that a domain dialect would need to handle.</p>
  */
 public final class GenericTEFDialect implements TEFDialect {
-	public static final String NAME = "generic";
+	public static final String NAME = "Generic";
 	
 	@Override
 	public String getName() {

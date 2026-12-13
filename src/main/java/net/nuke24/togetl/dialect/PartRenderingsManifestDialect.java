@@ -34,10 +34,10 @@ import net.nuke24.togetl.tef.TEFSpan;
  * http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:.../p1485.png}.
  * Suffix spellings join the base part (p1840-v2.23.6-v3.png -> p1840);
  * non-part names are counted and reported, not silently dropped (they
- * remain available to the generic-manifest harvest).</p>
+ * remain available to the GenericManifest harvest).</p>
  */
 public final class PartRenderingsManifestDialect implements ManifestDialect {
-	public static final String NAME = "parts";
+	public static final String NAME = "Parts";
 	
 	// p + digits, optional suffix, .png (case-insensitive suffix)
 	private static final Pattern RENDERING =

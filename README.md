@@ -50,14 +50,14 @@ The commands behind the Makefile rules are:
 ./togetl version
 
 # Parts data with the domain mapping.
-./togetl import --dialect=parts \
+./togetl import --dialect=Parts \
     --derive-source-uri=bitprint \
     fixtures/demo/3DPrintingData.tef \
     --output=out/3DPrintingData.togetltsv \
     --report=out/3DPrintingData.report.tsv
 
 # Shared namespace vocabulary.
-./togetl import --dialect=namespaces \
+./togetl import --dialect=Namespaces \
     --derive-source-uri=bitprint \
     fixtures/demo/namespaces.tef \
     --output=out/namespaces.togetltsv

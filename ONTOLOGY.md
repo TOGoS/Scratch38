@@ -22,9 +22,11 @@ definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
   `togetl:manifest:`) — because a class name is never plural: structural
   type/individual disambiguation without relying on case. We-minted
   individuals are capitalized (`dialects:BinTypes`); author-slug keys
-  stay verbatim. Machine tokens (table file names, CLI) are unaffected.
-  A lint test pins this. (round 12, after 11's veto of 10 — read all
-  three before changing it again)
+  stay verbatim. Machine tokens now equal the individual name verbatim
+  (S36CR-51, round 37): mapping files and --dialect accept the URI
+  last-bit exactly, casing included - no lowercase/kebab third form.
+  A lint test pins the individual-directory rule. (round 12, after 11's
+  veto of 10 - read all three before changing it again)
 
 ## Identity
 

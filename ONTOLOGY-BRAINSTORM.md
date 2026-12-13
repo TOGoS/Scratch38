@@ -1403,6 +1403,19 @@ meanings without inventing predicates now; collapsing them would have
 quietly turned "idea about a project" into "work done for a project"
 whenever a bot annotates an idea dump.
 
+# Round 37 (2026-12-13): two names per dialect, not three
+
+S36CR-51 executed: machine names ARE the URI last-bit. mappings/*.tsv
+git-mv'd to PascalCase (Parts.tsv, StainedItems.tsv, 3DPrintingLog.tsv,
+...), Dialects constants hold PascalCase, the INDIVIDUALS mapping table
+is deleted (uri() is now just mint("dialects", name)), nameForUri is a
+last-bit lookup, and CLI --dialect accepts the same casing as headers.
+GenericTEFDialect.NAME "generic" -> "Generic" - note one value shift:
+imports under the default dialect now record togetl:dialect as
+dialects:Generic (was lowercase); no committed stream used it.
+README/Makefile updated; report entryType literals moved to NAME
+constants so renames can't fork them again.
+
 # Round 39 (2026-12-13): import -> source-file entity direct (S36CR-56 phase 1)
 
 Owner: add a predicate linking DocumentImport straight to the document

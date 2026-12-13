@@ -264,14 +264,14 @@ public final class ImportCommand {
 		if (orgInput && !Dialects.isKnownOrg(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
 				say("togetl import: warning: no org dialect \"" + dialectName
-						+ "\" yet; harvesting structurally with generic-org");
+						+ "\" yet; harvesting structurally with GenericOrg");
 			}
 			dialectName = Dialects.GENERIC_ORG;
 		}
 		if (manifestInput && !Dialects.isKnownManifest(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
 				say("togetl import: warning: no manifest dialect \"" + dialectName
-						+ "\" yet; harvesting structurally with generic-manifest");
+						+ "\" yet; harvesting structurally with GenericManifest");
 			}
 			dialectName = Dialects.GENERIC_MANIFEST;
 		}

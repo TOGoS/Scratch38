@@ -41,7 +41,7 @@ import net.nuke24.togetl.rdf.StatementConsumer;
  * stored parser index.</p>
  */
 public final class GenericOrgDialect implements OrgDialect {
-	public static final String NAME = "generic-org";
+	public static final String NAME = "GenericOrg";
 	
 	@Override
 	public String getName() {
