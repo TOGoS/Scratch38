@@ -261,6 +261,25 @@ import - which would also finally give us a natural slot for an
 import timestamp, currently absent. Both are phase-2-scale choices;
 decide together.
 
+Follow-up musing (owner + analysis, 2026-12-13) on "is the import
+itself the observation":
+- Sharpest fit: the CONTINGENT claim "file X held bytes B when read"
+  is the observation (feature = sources:X, result = the blob URI,
+  resultTime = import time, procedure = hashing). The blob's own
+  sha256/length stay plain attributes - round 24 says they are
+  intrinsic, not witnessed.
+- SOSA cardinality: the recommendation's PROSE is one-property-
+  per-observation (multi-parameter sensors become several
+  observations sharing feature/time/procedure), but there are no
+  formal restrictions; bundled payloads ride sosa:hasResult ->
+  structured sosa:Result nodes.
+- Grouping: no first-class bundle in SOSA proper; options are
+  SSN's sosa:Datastream (time-series flavored) or PROV - since we
+  already declare sosa:Observation subclass-of prov:Activity (round
+  29), treating DocumentImport AS the prov:Activity that generated
+  the per-fact observations groups them with zero new machinery.
+  This variant also makes phase 2 a reparenting, not a renaming.
+
 ** TODO S36CR-50 - Declare dialect instances in vocab/togetl.tef
 
 The dialects: individuals exist only as the INDIVIDUALS map in
