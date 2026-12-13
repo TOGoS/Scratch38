@@ -1416,6 +1416,33 @@ dialects:Generic (was lowercase); no committed stream used it.
 README/Makefile updated; report entryType literals moved to NAME
 constants so renames can't fork them again.
 
+# Round 38 (2026-12-13): TOGProjectOrg lands
+
+Round 35/36 design implemented:
+- `mappings/TOGProjectOrg.tsv` (git mv from 3DPrintingLog.tsv); Dialects
+  keeps `3DPrintingLog` as an alias resolving to the same table - file
+  headers in the wild are untouched.
+- Engine (MappingOrgDialect) sources heading state words and tags flatly:
+  `status` (qualified by the document's scope date) and `tags` arrive as
+  fields with no intermediate framing; `bare=observe` row note forces
+  even undecorated statuses to observations (time-less = "current").
+- Document scope: ISO week > full date > month, searched in #+TITLE then
+  the filename; new `togetl:week` datatype (2026W50) beside quarter.
+- Identifiability error: no #+TOGETL-* keyword AND no readable date ->
+  the file is refused ("unidentifiable org document"), per round 35.
+- M4909T-<n> -> urn:oid:1.3.6.1.4.1.44868.257.<n> (literal prefix only)
+  in shortNameToUri/idKind; alias m4909t: registered. S36CR-53's
+  identity half done; corpus probe still open.
+- Headings without CUSTOM_ID but carrying a keyword or drawer get
+  file-local anchor entities from their titles; pure section headings
+  stay skipped and reported.
+- Dialects.resolve now accepts every family's short name (was TEF-only).
+- VOCAB_VERSION 0.6 -> 0.7 (plog output changes: 29127 -> 29275 lines
+  from keyword statuses, idea anchors, tags; aliases unchanged in output
+  URIs). Real 2026W50-plan.org: 110 lines, 8 week-scoped status
+  observations, 7 file-local anchors, m4909t:280 joins .257, 2 section
+  headings reported. 86 tests green incl. file/memory.
+
 # Round 39 (2026-12-13): import -> source-file entity direct (S36CR-56 phase 1)
 
 Owner: add a predicate linking DocumentImport straight to the document

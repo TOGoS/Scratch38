@@ -20,6 +20,10 @@ public final class FieldRule {
 	// For observation rows: the valueParser applied to the qualified header's
 	// value to build the sosa:hasSimpleResult literal (e.g. quantity for
 	// dimensions, plain for notes). Null defaults to plain.
+	// note "bare=observe": undecorated values still reify as observations
+	// (TOGProjectOrg statuses, round 35); default rows passthrough to a
+	// direct claim when result=plain and nothing decorates the value.
+	private final boolean bareObserve;
 	private final String resultParser;
 	
 	FieldRule(
@@ -29,6 +33,7 @@ public final class FieldRule {
 			String valueParser,
 			String cardinality,
 			String asWritten,
+			boolean bareObserve,
 			String resultParser,
 			String fixedResult,
 			String operationClass
@@ -39,6 +44,7 @@ public final class FieldRule {
 		this.valueParser = valueParser;
 		this.cardinality = cardinality;
 		this.asWritten = asWritten;
+		this.bareObserve = bareObserve;
 		this.resultParser = resultParser;
 		this.fixedResult = fixedResult;
 		this.operationClass = operationClass;
@@ -74,6 +80,11 @@ public final class FieldRule {
 	
 	public String getAsWritten() {
 		return asWritten;
+	}
+	
+	/** true when the row carries the bare=observe note (round 35). */
+	public boolean isBareObserve() {
+		return bareObserve;
 	}
 	
 	public String getResultParser() {

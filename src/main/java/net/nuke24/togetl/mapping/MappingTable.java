@@ -261,6 +261,7 @@ public final class MappingTable {
 				valueParser,
 				cardinality,
 				parseNoteValue(note, "asWritten="),
+				"observe".equals(parseNoteValue(note, "bare=")),
 				parseNoteValue(note, "result="),
 				parseNoteValue(note, "value="),
 				operation == null ? null : aliases.expand(operation));

@@ -73,18 +73,74 @@ public final class MappingOrgDialect implements OrgDialect {
 	) throws IOException {
 		MappingTEFDialect inner = new MappingTEFDialect(name, table);
 		TEFDocumentSink sink = inner.begin(source, out, report);
+		// Round 35 identifiability: a mapped org file must say who it is,
+		// by #+TOGETL-* keyword or by a date readable from title/filename.
+		// Without either, statuses could only be minted as timeless "now"
+		// claims from an unknown snapshot - refuse instead.
+		String scopeDate = documentScopeDate(document, source);
+		if (scopeDate.isEmpty() && !declaresTogetlIdentity(document)) {
+			throw new IllegalArgumentException(
+					"unidentifiable org document: no #+TOGETL- keyword and no"
+					+ " date found in title or filename");
+		}
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
-		int mapped = mapHeadings(document, sink, report, printerCodes);
+		int mapped = mapHeadings(document, sink, report, printerCodes, scopeDate);
 		int registryRows = mapRegistryTables(document, sink, report, printerCodes);
 		sink.finish(provenance);
 		return mapped + registryRows;
+	}
+	
+	/**
+	 * Time scope of the whole document, newest-granularity-wins: an
+	 * ISO week (2026-W50 plan files), else a full date, else a month.
+	 * Searched in the #+TITLE keyword then the source filename.
+	 */
+	private static String documentScopeDate(OrgDocument document, SourceDocument source) {
+		StringBuilder hay = new StringBuilder();
+		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+			if ("TITLE".equalsIgnoreCase(d.getName())) {
+				hay.append(d.getValue()).append(' ');
+				break;
+			}
+		}
+		if (source.getSourceFilename() != null) {
+			hay.append(source.getSourceFilename());
+		}
+		String text = hay.toString();
+		java.util.regex.Matcher m = java.util.regex.Pattern
+				.compile("(\\d{4})-?[Ww](\\d{1,2})(?![0-9])").matcher(text);
+		if (m.find()) {
+			int week = Integer.parseInt(m.group(2));
+			if (week >= 1 && week <= 53) {
+				return m.group(1) + "-W" + (week < 10 ? "0" + week : "" + week);
+			}
+		}
+		m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})(?![0-9])").matcher(text);
+		if (m.find() && Integer.parseInt(m.group(2)) <= 12 && Integer.parseInt(m.group(3)) <= 31) {
+			return m.group(0);
+		}
+		m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})(?![0-9-])").matcher(text);
+		if (m.find() && Integer.parseInt(m.group(2)) >= 1 && Integer.parseInt(m.group(2)) <= 12) {
+			return m.group(0);
+		}
+		return "";
+	}
+	
+	private static boolean declaresTogetlIdentity(OrgDocument document) {
+		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+			if (d.getName().toUpperCase(java.util.Locale.ROOT).startsWith("TOGETL-")) {
+				return true;
+			}
+		}
+		return false;
 	}
 	
 	private int mapHeadings(
 			OrgDocument document,
 			TEFDocumentSink sink,
 			ImportReport report,
-			java.util.Set<String> printerCodes
+			java.util.Set<String> printerCodes,
+			String scopeDate
 	) throws IOException {
 		int withoutId = 0;
 		for (OrgHeading heading : document.getHeadings()) {
@@ -119,6 +175,17 @@ public final class MappingOrgDialect implements OrgDialect {
 				entryType = "note";
 			} else if (customId != null) {
 				entryType = "anchor";
+			} else if (heading.getTodoKeyword() != null || !heading.getProperties().isEmpty()) {
+				// Rounds 33/35: an id-less heading that CARRIES something
+				// (state word or drawer) is still an entity - file-local
+				// staging slug from its title. Pure section headings stay
+				// skipped.
+				entryType = "anchor";
+				customId = heading.getTitle();
+				if (customId == null || customId.isEmpty()) {
+					withoutId++;
+					continue;
+				}
 			} else {
 				withoutId++;
 				continue;
@@ -135,6 +202,20 @@ public final class MappingOrgDialect implements OrgDialect {
 			if (!heading.getContentLines().isEmpty()) {
 				headers.add(new TEFHeader("tef:content-type", "text/org",
 						TEFSpan.point(0, heading.getFirstContentLine(), 1)));
+			}
+			// Flat org->RDF sourcing (round 35): the heading's state word IS
+			// a status claim, qualified by the document's time scope when it
+			// has one; tags are keyword claims. No synthetic-header framing:
+			// table rows name the concepts, the engine gathers values.
+			if (heading.getTodoKeyword() != null) {
+				headers.add(new TEFHeader(
+						scopeDate.isEmpty() ? "status" : "status/" + scopeDate,
+						heading.getTodoKeyword(),
+						TEFSpan.point(0, heading.getLine(), 1)));
+			}
+			for (String tag : heading.getTags()) {
+				headers.add(new TEFHeader("tags", tag,
+						TEFSpan.point(0, heading.getLine(), 1)));
 			}
 			TEFEntry entry = new TEFEntry(
 					entryType,

@@ -1,4 +1,8 @@
-# 3DPrintingLog dialect for ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
+# TOGProjectOrg: the unified Org mapping dialect (round 35). All Org
+# files interpret through this one table - "write anything anywhere".
+# dialects:3DPrintingLog survives as an ALIAS name for the same engine,
+# since this corpus' print/table rules may someday extract onward.
+# Original rows from ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
 # (S36CR-42 phase 2) - the first ORG mapping dialect.
 #
 # Round 18 (owner): "Z_OFFSET on a part makes no sense" - the
@@ -35,6 +39,7 @@ print_filament	${printsIri}	work:PrintEvent
 print_batch	${fullUri}	work:ItemBatch	content=description
 printer	${fullUri}	work:Printer	content=description
 slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig	content=description
+m4909t	${fullUri}		content=sioc:content
 item	${fullUri}		content=description
 batch	${fullUri}		content=description
 task	${fullUri}		content=description
@@ -152,3 +157,19 @@ field	slicing	cost	work:costUsd	quantity	*
 # (dcterms:description); the print tables' prose `Note` column stays
 # rdfs:comment (a remark on the row, not an account of the printer's art) -
 # owner may want to revisit Note later.
+
+# Round 35 (TOGProjectOrg): planning-state and task-file ingestion, flat
+# by construction - the engine sources `status` from the heading TODO
+# keyword (qualified with the document's title/filename date scope when
+# there is one) or a :STATUS: property alike; `tags` from heading tags.
+# bare=observe: an undecorated status still mints a time-less
+# observation (a "current" claim), keeping one shape for all statuses.
+# Round 36: ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
+# from PROJECT_ID's participation (work:forProject) above.
+field	*	status	work:status	observation	*	result=plain	bare=observe
+field	*	status/*	work:status	observation	*	result=plain
+field	*	ABOUT_PROJECT_ID	foaf:primaryTopic	csvPartRef	*
+field	*	SUBTASK_OF	work:subtaskOf	csvPartRef	*
+field	*	SEE_ALSO	general:seeAlso	csvPartRef	*
+field	*	COMMENT	rdfs:comment	plain	*
+field	*	tags	schema:keywords	csv	*

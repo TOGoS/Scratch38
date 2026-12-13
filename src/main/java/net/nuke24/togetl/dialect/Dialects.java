@@ -23,6 +23,10 @@ public final class Dialects {
 	public static final String GENERIC_ORG = "GenericOrg";
 	public static final String GENERIC_MANIFEST = "GenericManifest";
 	public static final String DPRINTINGLOG = "3DPrintingLog";
+	// The unified Org dialect (round 35); 3DPrintingLog is an alias name
+	// sharing its table, kept because that file carries rules
+	// (registry-table scans) that may later extract to their own dialect.
+	public static final String TOG_PROJECT_ORG = "TOGProjectOrg";
 	
 	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
@@ -58,15 +62,15 @@ public final class Dialects {
 		if (GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name)) {
 			return new GenericOrgDialect();
 		}
-		if (DPRINTINGLOG.equals(name)) {
-			return new MappingOrgDialect(name, MappingTable.load(name));
+		if (DPRINTINGLOG.equals(name) || TOG_PROJECT_ORG.equals(name)) {
+			return new MappingOrgDialect(name, MappingTable.load(TOG_PROJECT_ORG));
 		}
 		throw new IllegalArgumentException("Unknown org dialect: " + name);
 	}
 	
 	public static boolean isKnownOrg(String name) {
 		return GENERIC_ORG.equals(name) || GenericTEFDialect.NAME.equals(name)
-				|| DPRINTINGLOG.equals(name);
+				|| DPRINTINGLOG.equals(name) || TOG_PROJECT_ORG.equals(name);
 	}
 	
 	/**
@@ -95,6 +99,7 @@ public final class Dialects {
 		List<String> all = new ArrayList<String>(NAMES);
 		all.add(GENERIC_ORG);
 		all.add(DPRINTINGLOG);
+		all.add(TOG_PROJECT_ORG);
 		all.add(GENERIC_MANIFEST);
 		return all;
 	}
@@ -109,11 +114,11 @@ public final class Dialects {
 		}
 		String value = nameOrUri.trim();
 		if (value.indexOf(':') < 0) {
-			if (NAMES.contains(value)) {
+			if (allNames().contains(value)) {
 				return value;
 			}
 			throw new IllegalArgumentException(
-					"Unknown dialect: " + value + " (expected one of " + NAMES + ")");
+					"Unknown dialect: " + value + " (expected one of " + allNames() + ")");
 		}
 		return nameForUri(value);
 	}

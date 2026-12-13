@@ -712,7 +712,8 @@ public final class ValueParsers {
 			// (measured durations) reify even without decorations.
 			String rpGate = context.getRule().getResultParser();
 			boolean bareUndecorated = fixed == null && slash < 0 && qualifier.isEmpty()
-					&& comments.isEmpty() && !hedged && "plain".equals(rpGate);
+					&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
+					&& !context.getRule().isBareObserve();
 			if (bareUndecorated) {
 				// Bare, undecorated status stays a DIRECT claim (round 2).
 				if (value.isEmpty()) {
@@ -798,6 +799,10 @@ public final class ValueParsers {
 				if (!iso.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
+			} else if (qualifier.matches("\\d{4}-?[Ww](0?[1-9]|[1-4][0-9]|5[0-3])")) {
+				String week = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
+						Literal.of(week, Namespaces.TOGETL_WEEK));
 			} else if (qualifier.matches("\\d{4}-?[Qq][1-4]")) {
 				String quarter = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,

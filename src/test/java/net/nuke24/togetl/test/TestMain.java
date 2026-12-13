@@ -142,6 +142,7 @@ public final class TestMain {
 		run("rdf exporter", TestMain::testRDFExporter);
 		run("generic org dialect", TestMain::testGenericOrgDialect);
 		run("mapping org dialect", TestMain::testMappingOrgDialect);
+		run("TOGProjectOrg ingestion", TestMain::testTogProjectOrg);
 		run("manifest reader", TestMain::testManifestReader);
 		run("manifest dialects", TestMain::testManifestDialects);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
@@ -893,7 +894,7 @@ public final class TestMain {
 		net.nuke24.togetl.dialect.MappingOrgDialect dialect =
 				new net.nuke24.togetl.dialect.MappingOrgDialect(
 						"3DPrintingLog",
-						net.nuke24.togetl.mapping.MappingTable.load("3DPrintingLog"));
+						net.nuke24.togetl.mapping.MappingTable.load("TOGProjectOrg"));
 		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
 			@Override
 			public void accept(Statement statement) {
@@ -1057,6 +1058,96 @@ public final class TestMain {
 	}
 	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
+	/** Round 35/36/38: planning org files via the unified TOGProjectOrg. */
+	private static void testTogProjectOrg() throws Exception {
+		String text =
+				"#+TITLE: Plan for 2026-W50\n"
+				+ "#+TODO: COULDDO(c) TODO(t) INPROGRESS(p) DAILY(i) | TABLED(b) MOVED(m) DONE(d)\n"
+				+ "** Idea Dump\n"
+				+ "*** COULDDO Velcro wire panels :ideadump:\n"
+				+ ":PROPERTIES:\n"
+				+ ":COMMENT: holds nicely\n"
+				+ ":ABOUT_PROJECT_ID: WSPROJECT-100550\n"
+				+ ":CUSTOM_ID: M4909T-280\n"
+				+ ":END:\n"
+				+ "Goal text here.\n"
+				+ "*** COULDDO Unanchored gizmo idea\n"
+				+ "Loose prose.\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.etl.SourceProvenance provenance =
+				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
+		SourceDocument source = SourceDocument.of(
+				provenance.getSha1Uri(), "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				net.nuke24.togetl.Version.VOCAB_VERSION,
+				"tag:nuke24.net,2026-11:togetl:sources:TestPlan",
+				"plan.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
+				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						statements.add(statement);
+					}
+				}, report);
+		
+		String task = Namespaces.M4909T_NS + "280";
+		check(has(statements, task, Namespaces.SIOC_CONTENT, Literal.of("Goal text here.\n", null, "text/org").toString()),
+				"M4909T-280 resolves to the .257 entity and links its body");
+		check(has(statements, task,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"),
+				Namespaces.WSITEM_NS + "100550"),
+				"ABOUT_PROJECT_ID aliases foaf:primaryTopic (round 36)");
+		check(has(statements, task, Namespaces.RDFS_COMMENT,
+				Literal.of("holds nicely").toString()),
+				"COMMENT is rdfs:comment on the entity");
+		check(has(statements, task,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
+				Literal.of("ideadump").toString()),
+				"heading tags map to schema:keywords");
+		String statusObs = Identifiers.observationIri(task, Namespaces.WORK_NS + "status",
+				"2026-W50", "COULDDO");
+		check(has(statements, task,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"), statusObs)
+				&& has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
+						Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString()),
+				"keyword status becomes a week-scoped observation");
+		String anchorIri = Namespaces.THINGIES_NS + "anchor:TestPlan:"
+				+ Identifiers.encodeKey("Unanchored gizmo idea");
+		check(has(statements, anchorIri,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
+				Identifiers.observationIri(anchorIri, Namespaces.WORK_NS + "status",
+						"2026-W50", "COULDDO")),
+				"id-less keyed heading gets a file-local entity (rounds 33/35)");
+		check(!statements.toString().contains("Idea_Dump")
+				&& !statements.toString().contains("Idea%20Dump"),
+				"pure section headings are skipped, not minted");
+		
+		// Identifiability error: no TOGETL keyword, no date anywhere.
+		String nameless = "* COULDDO Undated wander\nprose\n";
+		byte[] nb = nameless.getBytes(StandardCharsets.UTF_8);
+		boolean threw = false;
+		try {
+			net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
+					net.nuke24.togetl.org.OrgReader.read(nb),
+					SourceDocument.of(net.nuke24.togetl.etl.SourceProvenance.of(nb).getSha1Uri(),
+							"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+							net.nuke24.togetl.Version.VOCAB_VERSION,
+							null, "wander.org", null),
+					net.nuke24.togetl.etl.SourceProvenance.of(nb),
+					new net.nuke24.togetl.rdf.StatementConsumer() {
+						@Override
+						public void accept(Statement statement) {
+						}
+					},
+					new ImportReport());
+		} catch (IllegalArgumentException expected) {
+			threw = true;
+		}
+		check(threw, "unidentifiable org documents are refused, not misdated");
+	}
+	
 	private static void testManifestReader() throws Exception {
 		String text =
 				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"

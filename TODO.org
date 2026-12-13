@@ -340,6 +340,8 @@ inline-title idiom, subtask-of, status: - shape matches projects.tsv.
 Known snag (now answered): task/project ids like M4909T-91 did not
 resolve through shortNameToUri, so ${fullUri} dropped subjects. Owner
 ruling: M4909T-x = urn:oid:1.3.6.1.4.1.44868.257.x - add the shape to
+(DONE 2026-12-13 round 38: literal M4909T- pattern in Identifiers,
+m4909t: alias, .257 declared; probe against the real file still open.)
 Identifiers (literal "M4909T-" prefix ONLY - do not generalize to
 M\d+T-\d+: an unproven prefix must force its own arc ruling rather
 than silently borrowing .257), declare the .257 arc in
@@ -373,13 +375,13 @@ drawer properties, M4909T-* CUSTOM_IDs (resolved by the S36CR-53
 .257-arc ruling - once Identifiers knows the shape, round-17's
 entity-shaped-CUSTOM_ID classification picks them up automatically),
 proposed :ABOUT_PROJECT_ID:/:SUBTASK_OF: keys, and tag grammar.
-ROUND 35 (2026-12-13) settled the design: TOGProjectOrg unified
-dialect, flat field sourcing (keyword status -> work:status
-observation, title-parsed week -> resultTime), ABOUT_PROJECT_ID as
-primaryTopic alias, COMMENT -> rdfs:comment, unidentifiable files
-error out. Remaining: implementation (engine status-keyword sourcing,
-ISO-week handling, M4909T identity per S36CR-53, the table rows).
-DAILY/recurring semantics deferred to upstream M4909T-281.
+ROUND 35-36 design + ROUND 38 IMPLEMENTATION landed 2026-12-13:
+TOGProjectOrg table (3DPrintingLog alias), keyword/tags flat sourcing,
+togetl:week + document scope dates, bare=observe, identifiability
+refusal, file-local title anchors. Real W50 file ingests (110 lines,
+8 week observations, 7 anchors). Remaining here: DEADLINE/SCHEDULED
+planning cookies have no rows yet; DAILY/recurring semantics deferred
+to upstream M4909T-281.
 
 ** TODO S36CR-48 - Vocabulary version in the document-import identity
 

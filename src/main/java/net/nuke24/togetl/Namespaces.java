@@ -39,7 +39,9 @@ public final class Namespaces {
 	public static final String FOAF_NS = "http://xmlns.com/foaf/0.1/";
 	public static final String SCHEMA_NS = "http://schema.org/";
 	public static final String SIOC_NS = "http://rdfs.org/sioc/ns#";
+	public static final IRI SIOC_CONTENT = IRI.of(SIOC_NS + "content");
 	public static final String PROJBASE_NS = "tag:nuke24.net,2024:projbase:";
+	public static final String M4909T_NS = "urn:oid:1.3.6.1.4.1.44868.257.";
 	// Instance (entity) namespaces, parallel to the term namespaces above.
 	// notes:/prints:/thingies: are the round-4/4b/7/8 rulings: dated log
 	// slugs, printer-log event slugs, and the staging space for instances
@@ -125,6 +127,7 @@ public final class Namespaces {
 	// (Plants.tef) records quarters explicitly.
 	public static final IRI TOGETL_QUARTER = togetl("quarter");
 	public static final IRI TOGETL_HOUR_DATE_TIME = togetl("hourDateTime");
+	public static final IRI TOGETL_WEEK = togetl("week");
 	public static final IRI TOGETL_DOCUMENT_LINK = togetl("document");
 	public static final IRI TOGETL_PARSE_ISSUE_LINK = togetl("parseIssue");
 	public static final IRI GENERAL_SHA256 = general("sha256");
@@ -218,6 +221,7 @@ public final class Namespaces {
 		aliases.define("schema:", SCHEMA_NS);
 		aliases.define("sioc:", SIOC_NS);
 		aliases.define("projbase:", PROJBASE_NS);
+		aliases.define("m4909t:", M4909T_NS);
 		aliases.define("notes:", NOTES_NS);
 		aliases.define("prints:", PRINTS_NS);
 		aliases.define("thingies:", THINGIES_NS);

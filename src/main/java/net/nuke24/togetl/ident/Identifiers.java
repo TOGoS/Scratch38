@@ -108,6 +108,7 @@ public final class Identifiers {
 	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");
 	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d+)$");
 	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d+)$");
+	static final Pattern    M4909T_PATTERN = Pattern.compile("^M4909T-(\\d+)$");
 	// p1215a / bt008a / p2186a8c / TGC211b style: letter prefix + digits +
 	// open variant tail. Checked AFTER the exact part-base patterns, so
 	// bare p1150/gfm008/bt008 stay parts (round 17).
@@ -162,6 +163,9 @@ public final class Identifiers {
 			}
 			return registry; // item, batch, task, ...
 		}
+		if( M4909T_PATTERN.matcher(k).matches() ) {
+			return "m4909t";
+		}
 		if( SLICER_CONFIG_PATTERN.matcher(k).matches() ) {
 			return "slicer-config";
 		}
@@ -184,6 +188,11 @@ public final class Identifiers {
 		}
 		assert( shortName.equals(shortName.trim()) );
 		Matcher m;
+		// Literal prefix only (S36CR-53 ruling): unseen M####T- prefixes
+		// must force their own arc decision, never borrow .257.
+		if( (m = M4909T_PATTERN.matcher(shortName)).matches() ) {
+			return Namespaces.M4909T_NS + m.group(1);
+		}
 		if( (m = JARSB_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.JARSB_NS + m.group(1);
 		}
