@@ -15,6 +15,10 @@
 # Options:
 #   -c   commit the two changed files as "Bump version to <version>"
 #   -t   (with -c) tag the commit "subtrees/s0036/<version>"
+#   -b   after the first bump [and commit [and tag]],
+#        bump AGAIN from the given even patch to $major.$minor.${patch+1}-SNAPSHOT.
+#        If -c was specified, commit this bump, too.
+#        The second commit is never tagged.
 
 use strict;
 use warnings;
@@ -22,16 +26,16 @@ use Getopt::Long qw(:config bundling);
 use File::Basename qw(dirname);
 use File::Spec;
 
-my ($opt_c, $opt_t);
-GetOptions('c' => \$opt_c, 't' => \$opt_t)
-	or die "usage: $0 [-c] [-t] X.Y.Z[-suffix]\n";
+my ($opt_b, $opt_c, $opt_t);
+GetOptions('b' => \$opt_b, 'c' => \$opt_c, 't' => \$opt_t)
+	or die "usage: $0 [-b] [-c] [-t] X.Y.Z[-suffix]\n";
 die "$0: -t only makes sense with -c\n" if $opt_t && !$opt_c;
 
 my $root = dirname(dirname(File::Spec->rel2abs($0)));
 my $pom = File::Spec->catfile($root, 'pom.xml');
 my $ver = File::Spec->catfile($root, 'src/main/java/net/nuke24/togetl/Version.java');
 
-my $arg = shift or die "usage: $0 [-c] [-t] X.Y.Z[-suffix]\n";
+my $arg = shift or die "usage: $0 [-b] [-c] [-t] X.Y.Z[-suffix]\n";
 my ($base, $major, $minor) = ($arg, $arg =~ /^(\d+)\.(\d+)/);
 $arg =~ /^\d+\.\d+\.\d+([-.].*)?$/
 	or die "$0: '$arg' doesn't look like X.Y.Z[-suffix]\n";
@@ -54,36 +58,54 @@ sub rewrite {
 	rename $tmp, $path or die "$0: rename to $path: $!\n";
 }
 
-# --- Version.java ----------------------------------------------------
-my $java = read_file($ver);
-my ($current) = $java =~ /\bVERSION\s*=\s*"([^"]*)"/
+sub apply_version {
+	my ($target) = @_;
+	my $java = read_file($ver);
+	(my ($n1) = $java =~ s/(\bVERSION\s*=\s*")[^"]*(")/$1$target$2/)
+		or die "$0: VERSION line not replaced\n";
+	(my ($n2) = $java =~ s/(\bVOCAB_VERSION\s*=\s*")[^"]*(")/$1$major.$minor$2/)
+		or die "$0: VOCAB_VERSION line not replaced\n";
+	rewrite($ver, $java);
+
+	my $xml = read_file($pom);
+	my ($n3) = ($xml =~ s{<version>[^<]*</version>}{<version>$target</version>})
+		or die "$0: no <version> found in $pom\n";
+	rewrite($pom, $xml);
+}
+
+my $java_for_summary = read_file($ver);
+my ($current) = $java_for_summary =~ /\bVERSION\s*=\s*"([^"]*)"/
 	or die "$0: no VERSION constant in $ver\n";
-my $full = $arg;
-my ($vocab) = $java =~ /\bVOCAB_VERSION\s*=\s*"([^"]*)"/
+my ($vocab) = $java_for_summary =~ /\bVOCAB_VERSION\s*=\s*"([^"]*)"/
 	or die "$0: no VOCAB_VERSION constant in $ver\n";
-
-my ($n1) = ($java =~ s/(\bVERSION\s*=\s*")[^"]*(")/$1$full$2/) or die "$0: VERSION line not replaced\n";
-my ($n2) = ($java =~ s/(\bVOCAB_VERSION\s*=\s*")[^"]*(")/$1$major.$minor$2/) or die "$0: VOCAB_VERSION line not replaced\n";
-
-# --- pom.xml ----------------------------------------------------------
-my $xml = read_file($pom);
-my $out = $xml;
-my $count = ($out =~ s{<version>[^<]*</version>}{<version>$full</version>})
-	or die "$0: no <version> found in $pom\n";
-
-rewrite($ver, $java);
-rewrite($pom, $out);
+my $full = $arg;
+my $resumed;
+if ($opt_b) {
+	my ($maj, $min, $pat) = $full =~ /^(\d+)\.(\d+)\.(\d+)(?:[-.].*)?$/
+		or die "$0: -b needs a plain X.Y.Z[-suffix], got $full\n";
+	die "$0: -b expects an EVEN patch number, got $pat\n" if $pat % 2;
+	$resumed = "$maj.$min." . ($pat + 1) . "-SNAPSHOT";
+}
+apply_version($full);
 
 # print "VERSION:        $current -> $full\n";
 # print "VOCAB_VERSION:  $vocab -> $major.$minor\n";
 # print "pom.xml:        <version>$full</version>\n";
 
-if ($opt_c) {
-	system('git', '-C', $root, 'commit', '-m', "Bump version to $full", '--',
+sub git_commit {
+	my ($version) = @_;
+	system('git', '-C', $root, 'commit', '-m', "Bump version to $version", '--',
 		'pom.xml', 'src/main/java/net/nuke24/togetl/Version.java') == 0
 		or die "$0: git commit failed\n";
-	if ($opt_t) {
-		system('git', '-C', $root, 'tag', "subtrees/s0036/$full") == 0
-			or die "$0: git tag failed\n";
-	}
+}
+
+git_commit($full) if $opt_c;
+if ($opt_c && $opt_t) {
+	system('git', '-C', $root, 'tag', "subtrees/s0036/$full") == 0
+		or die "$0: git tag failed\n";
+}
+
+if ($opt_b) {
+	apply_version($resumed);
+	git_commit($resumed) if $opt_c;
 }
