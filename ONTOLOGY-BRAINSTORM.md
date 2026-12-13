@@ -1383,6 +1383,26 @@ and family):
 DAILY-state semantics deferred to the "ingest lists, make them
 actionable" sub-project, tracked upstream as M4909T-281.
 
+# Round 36 (2026-12-13): aboutness vs participation - do not conflate the keys
+
+Owner clarification atop round 35: 3DPrintingLog's baked-in
+`:PROJECT_ID: -> work:forProject` carries a connotation the plan files
+never intended - "this print was PART OF / served that project" is
+participation of an activity. `:ABOUT_PROJECT_ID:` (W50/Agendabot
+convention) means "this record is ABOUT that project" - pure aboutness,
+hence foaf:primaryTopic like :SUBJECT_ID:. Same-looking relationship,
+different graphs:
+
+- primaryTopic/ABOUT_PROJECT_ID/SUBJECT_ID -> foaf:primaryTopic
+  (documentation aboutness)
+- PROJECT_ID -> work:forProject (activity serves/participates-in)
+- SUBTASK_OF -> work:subtaskOf (task-tree membership)
+
+Keeping the three source keys lexically distinct preserves all three
+meanings without inventing predicates now; collapsing them would have
+quietly turned "idea about a project" into "work done for a project"
+whenever a bot annotates an idea dump.
+
 # Round 39 (2026-12-13): import -> source-file entity direct (S36CR-56 phase 1)
 
 Owner: add a predicate linking DocumentImport straight to the document
