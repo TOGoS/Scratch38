@@ -226,6 +226,60 @@ Porting notes from the original doc:
   warn either way; notes use .scad, so mostly clear-cut.
 - The 2014 proposal page should get a changelog entry once v2 settles.
 
+** TODO S36CR-56 - Retire the blob document node (phase 2)
+
+PHASE 1 DONE 2026-12-13: DocumentImport now links straight to the
+source-file entity (`documentImport togetl:sourceFile sources:X`),
+alongside the legacy import ->sourceDocument-> blob ->sourceFile->
+entity chain. Chose sourceFile over reusing sourceDocument (owner's
+alternative) so each predicate keeps one meaning during the overlap:
+sourceDocument = "bytes parsed", sourceFile = "work imported",
+disambiguation by URI no longer required of consumers.
+
+PHASE 2 (do at the next topic switch): stop emitting the blob-node
+edges (doc type/sourceUri/sha256/byteLength/sourceFile/sourceFilename
+on the doc IRI) - or drop the doc node entirely - moving sha256/
+byteLength/hasBom onto the DocumentImport node as its own evidence.
+Blast radius: any consumer joining statements by document IRI (the
+TSoft1010 browser, cousin's loads) switches to import-node/document-
+file terms; VOCAB_VERSION bump (0.7 -> 0.8) required; --source-uri
+flag semantics then describe the ENTITY a revision is of, not a
+document IRI itself (the AGENTS.md identity bullets rewrite with it).
+Owner reasoning: blob node was "technically we don't need it" once
+imports carry hash+entity; keeping it only to record SHA-256 is not
+worth a whole node layer.
+Open naming/shape threads for that later (from the 2026-12-13
+discussion): the statement ->source column-> DocumentImport
+->sourceFile-> file chain matches the first column's intent, fine;
+but `sourceDocument` (import -> blob) lacks a "this exact byte
+sequence, by me" ring - candidates when we hash it out: something
+like dcterms:hasVersion / manifestation-flavored naming for the
+file->content edge (work vs. copy is the same FRBR-shaped relation
+the music tasks noted), and/or recording "this file's content was
+these bytes (hash H, length L)" as a sosa:Observation made by the
+import - which would also finally give us a natural slot for an
+import timestamp, currently absent. Both are phase-2-scale choices;
+decide together.
+
+Follow-up musing (owner + analysis, 2026-12-13) on "is the import
+itself the observation":
+- Sharpest fit: the CONTINGENT claim "file X held bytes B when read"
+  is the observation (feature = sources:X, result = the blob URI,
+  resultTime = import time, procedure = hashing). The blob's own
+  sha256/length stay plain attributes - round 24 says they are
+  intrinsic, not witnessed.
+- SOSA cardinality: the recommendation's PROSE is one-property-
+  per-observation (multi-parameter sensors become several
+  observations sharing feature/time/procedure), but there are no
+  formal restrictions; bundled payloads ride sosa:hasResult ->
+  structured sosa:Result nodes.
+- Grouping: no first-class bundle in SOSA proper; options are
+  SSN's sosa:Datastream (time-series flavored) or PROV - since we
+  already declare sosa:Observation subclass-of prov:Activity (round
+  29), treating DocumentImport AS the prov:Activity that generated
+  the per-fact observations groups them with zero new machinery.
+  This variant also makes phase 2 a reparenting, not a renaming.
+
 ** TODO S36CR-50 - Declare dialect instances in vocab/togetl.tef
 
 The dialects: individuals exist only as the INDIVIDUALS map in

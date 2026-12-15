@@ -1337,3 +1337,20 @@ e.g. stdin). VOCAB_VERSION 0.5 -> 0.6 for the IRI rotation; VERSION
 anchors exist today, and out/ carries just parts/manifests/namespaces
 streams - the plog harvest regenerates with the new shape (14 lines
 observed on the real file).
+
+# Round 39 (2026-12-13): import -> source-file entity direct (S36CR-56 phase 1)
+
+Owner: add a predicate linking DocumentImport straight to the document
+entity; considered reusing togetl:sourceDocument (entity-vs-blob being
+"self-evident from the URI" - and yes, multi-object properties are
+semantically legal, so no RDF violation). Pushed back gently on the
+predicate choice: sourceDocument would then mean "the bytes" in one
+statement and "the work" in another, distinguishable only by inspecting
+the object's URI. Reused togetl:sourceFile instead - it already means
+"stable source-file entity", the subject class just grows Document ->
+Document|DocumentImport, and phase 2 (retire the blob node; recorded
+in TODO) removes edges without changing any predicate's meaning.
+Both chains present meanwhile = backward compatible by design.
+Incidental discovery while testing this: TOGETLTSV *statement* streams
+are space-separated columns (the writer literally writes ' '); only
+report files are tab-separated. Tests must not assume \t in streams.

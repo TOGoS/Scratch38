@@ -134,6 +134,14 @@ public final class DialectSupport {
 		}
 		emit(source, out, none, documentImport, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT_IMPORT);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_DOCUMENT, doc);
+		// Direct import -> entity edge (S36CR-56 phase 1): the blob node's
+		// ->sourceFile-> entity chain stays untouched, but the import - a
+		// record about the WORK, not the bytes - speaks with its own
+		// predicate so consumers never type-match their way around a blob.
+		if (source.getSourceFileIri() != null) {
+			emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_ENTITY,
+					IRI.of(source.getSourceFileIri()));
+		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_FORMAT, Literal.of(source.getFormat()));
 		if (dialectName != null) {
 			emit(source, out, none, documentImport, Namespaces.TOGETL_DIALECT,
