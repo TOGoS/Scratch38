@@ -44,6 +44,9 @@ short-description: the source URI of a document: its bitprint, or the URI given 
 =attribute tag:nuke24.net,2026-11:togetl:sourceFile
 short-description: the stable source-file entity a version document is a revision of
 
+=attribute tag:nuke24.net,2026-11:togetl:sourceEntity
+short-description: the stable source-file (work) entity a DocumentImport is an import of
+
 =attribute tag:nuke24.net,2026-11:togetl:sourceFilename
 short-description: the filename a source document was read from, as import-time evidence
 

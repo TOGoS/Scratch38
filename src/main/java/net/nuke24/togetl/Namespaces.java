@@ -110,6 +110,7 @@ public final class Namespaces {
 	public static final IRI TOGETL_SOURCE_DOCUMENT = togetl("sourceDocument");
 	public static final IRI TOGETL_SOURCE_URI = togetl("sourceUri");
 	public static final IRI TOGETL_SOURCE_FILE = togetl("sourceFile");
+	public static final IRI TOGETL_SOURCE_ENTITY = togetl("sourceEntity");
 	public static final IRI TOGETL_SOURCE_FILENAME = togetl("sourceFilename");
 	public static final IRI TOGETL_DIALECT = togetl("dialect");
 	public static final IRI TOGETL_FORMAT = togetl("format");

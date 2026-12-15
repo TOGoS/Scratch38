@@ -3430,7 +3430,7 @@ public final class TestMain {
 			String[] cols = line.split(" +");
 			if (cols.length >= 5 && cols[0].startsWith("togetl:document-imports:")
 					&& cols[2].equals(cols[0])
-					&& cols[3].equals("togetl:sourceFile")
+					&& cols[3].equals("togetl:sourceEntity")
 					&& cols[4].endsWith("sources:TestData")) {
 				importToEntity = true;
 			}
