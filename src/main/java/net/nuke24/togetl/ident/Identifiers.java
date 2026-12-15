@@ -237,7 +237,8 @@ public final class Identifiers {
 	//   <ISO-8601-period>[-<note>]
 	// where the period is an obvious ISO 8601 date, in extended (dashed)
 	// or basic form: YYYY-MM-DD/YYYYMMDD (optionally + Thh[mm[ss]]),
-	// YYYY-Www/YYYYWww, YYYY-MM/YYYYMM, or a bare year. The canonical
+	// YYYY-Www/YYYYWww, YYYY-Qq/YYYYQq, YYYY-MM/YYYYMM, or a bare year.
+	// The canonical
 	// form smashes every period/time separator (basic form only), so the
 	// dashed and undashed spellings of one note are one entity; the note
 	// text after the first '-' is kept verbatim. No repair smarts: hedge
@@ -249,13 +250,15 @@ public final class Identifiers {
 	private static final Pattern DASHED_DATE = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})");
 	private static final Pattern RUNON_DATE = Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})(?!\\d)");
 	private static final Pattern WEEK_PERIOD = Pattern.compile("^(\\d{4})-?[Ww](\\d{1,2})(?!\\d)");
+	private static final Pattern QUARTER_PERIOD = Pattern.compile("^(\\d{4})-?[Qq](\\d)(?!\\d)");
 	private static final Pattern MONTH_PERIOD = Pattern.compile("^(\\d{4})-?(\\d{2})(?!-?\\d)");
 	private static final Pattern BARE_YEAR = Pattern.compile("^(\\d{4})(?!\\d)");
 	private static final Pattern TIME = Pattern.compile("^(\\d{2})(?::?(\\d{2})(?::?(\\d{2}))?)?");
 	
 	/**
 	 * Canonicalizes a date-prefixed log slug to ISO 8601 basic form
-	 * (`(YYYY|YYYYMM|YYYYWww|YYYYMMDD[Thh[mm[ss]]])[-note]`): fixed-width,
+	 * (`(YYYY|YYYYMM|YYYYWww|YYYYQq|YYYYMMDD[Thh[mm[ss]]])[-note]`):
+	 * fixed-width,
 	 * chronologically sortable, and the first '-' after the period
 	 * unambiguous between period and note. Returns null when the input
 	 * does not begin with a recognizable, valid ISO period (callers then
@@ -284,6 +287,9 @@ public final class Identifiers {
 			dayLevel = true;
 		} else if ((dm = WEEK_PERIOD.matcher(s)).find() && validWeek(dm.group(2))) {
 			norm.append(dm.group(1)).append('W').append(pad2(dm.group(2)));
+			s = s.substring(dm.end());
+		} else if ((dm = QUARTER_PERIOD.matcher(s)).find() && validQuarter(dm.group(2))) {
+			norm.append(dm.group(1)).append('Q').append(dm.group(2));
 			s = s.substring(dm.end());
 		} else if ((dm = MONTH_PERIOD.matcher(s)).find() && validMonth(dm.group(2))) {
 			norm.append(dm.group(1)).append(dm.group(2));
@@ -325,6 +331,11 @@ public final class Identifiers {
 	private static boolean validWeek(String ww) {
 		int w = Integer.parseInt(ww);
 		return w >= 1 && w <= 53;
+	}
+	
+	private static boolean validQuarter(String qq) {
+		int q = Integer.parseInt(qq);
+		return q >= 1 && q <= 4;
 	}
 	
 	private static boolean validMonth(String mm) {

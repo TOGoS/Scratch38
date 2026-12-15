@@ -1839,6 +1839,12 @@ public final class TestMain {
 				Identifiers.parseDatedSlug("2026-W50-gridbeam"), "year+week dash smashes");
 		assertEquals("2026W05-pad",
 				Identifiers.parseDatedSlug("2026W5-pad"), "week number zero-padded");
+		assertEquals("2026Q1-roadmap",
+				Identifiers.parseDatedSlug("2026-Q1-roadmap"), "year+quarter dash smashes");
+		assertEquals("2026Q4-basics",
+				Identifiers.parseDatedSlug("2026q4-basics"), "lowercase q uppercases");
+		check(Identifiers.parseDatedSlug("2026Q5-x") == null,
+				"impossible quarter is not a slug");
 		assertEquals("2026-cat-stuff",
 				Identifiers.parseDatedSlug("2026-cat-stuff"), "bare year plus note");
 		assertEquals("20261202T2017-hi-there-note",
