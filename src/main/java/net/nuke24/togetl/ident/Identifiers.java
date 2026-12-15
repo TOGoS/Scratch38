@@ -238,12 +238,11 @@ public final class Identifiers {
 	// where the period is an obvious ISO 8601 date, in extended (dashed)
 	// or basic form: YYYY-MM-DD/YYYYMMDD (optionally + Thh[mm[ss]]),
 	// YYYY-Www/YYYYWww, YYYY-Qq/YYYYQq, YYYY-MM/YYYYMM, or a bare year.
-	// The canonical
-	// form smashes every period/time separator (basic form only), so the
-	// dashed and undashed spellings of one note are one entity; the note
-	// text after the first '-' is kept verbatim. No repair smarts: hedge
-	// markers glued to a date (`2024ish-11-30-poopy-butts`) block
-	// recognition entirely (owner: acceptable simplification casualty),
+	// The canonical form smashes every period/time separator (basic form only),
+	// so the dashed and undashed spellings of one note are one entity;
+	// the note text after the first '-' is kept verbatim.
+	// No repair smarts: hedge markers glued to a date (`2024ish-11-30-poopy-butts`)
+	// block recognition entirely (owner: acceptable simplification casualty),
 	// and times are meaningless on sub-day precisions. Structural parsing
 	// (not one mega-regex) so we can reject impossible month/day and stop
 	// numeric suffixes from being mistaken for date parts.
