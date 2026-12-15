@@ -31,7 +31,8 @@ import net.nuke24.togetl.rdf.StatementConsumer;
  * {@code tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog} convention,
  * #2026-12-03-3pl-drawer-usage):</p>
  * <ul>
- * <li>heading with a print-slug CUSTOM_ID ({@code 2024-09-28T19:52-KM}) ->
+ * <li>heading with a print-slug CUSTOM_ID ({@code 2024-09-28T19:52-KM} or
+ * basic {@code 20240928T1952-KM}) ->
  * entryType {@code print}, value = the slug (subject via ${printsIri});</li>
  * <li>heading with any other CUSTOM_ID -> entryType {@code note}, value =
  * the id (subject via ${notesIri});</li>
@@ -47,8 +48,6 @@ import net.nuke24.togetl.rdf.StatementConsumer;
 public final class MappingOrgDialect implements OrgDialect {
 	private static final Pattern ORG_LINK_CELL =
 			Pattern.compile("^\\[\\[#?([^\\]][^\\]]*)\\]\\[([^\\]]*)\\]\\]$");
-	private static final Pattern PRINT_SLUG =
-			Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z][A-Z0-9])?$");
 	
 	private final String name;
 	private final MappingTable table;
@@ -146,10 +145,10 @@ public final class MappingOrgDialect implements OrgDialect {
 		for (OrgHeading heading : document.getHeadings()) {
 			String customId = heading.getCustomId();
 			String entryType;
-			if (customId != null && PRINT_SLUG.matcher(customId).matches()) {
+			if (customId != null && Identifiers.isPrintSlug(customId)) {
 				entryType = "print";
 				int dash = customId.lastIndexOf('-');
-				if (dash > 10 && !printerCodes.isEmpty()
+				if (dash >= 10 && !printerCodes.isEmpty()
 						&& !printerCodes.contains(customId.substring(dash + 1))) {
 					// print slug references a machine the printer_N registry
 					// tables do not know: fix the docs (or the table)
@@ -279,7 +278,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				String id = null;
 				boolean rescued = false;
 				for (int c = 0; c < candidates.size(); c++) {
-					if (idPattern(kind).matcher(candidates.get(c)).matches()) {
+					if (idMatches(kind, candidates.get(c))) {
 						id = candidates.get(c);
 						rescued = c > 0;
 						break;
@@ -484,22 +483,28 @@ public final class MappingOrgDialect implements OrgDialect {
 			// tail (round 15: the naming scheme is the author's, not ours).
 			return Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
 		}
-		if ("print".equals(kind)) {
-			return PRINT_SLUG;
-		}
 		if ("print_item".equals(kind)) {
 			return Pattern.compile("^\\d{4,7}$");
 		}
 		if ("print_batch".equals(kind)) {
 			return Pattern.compile("^\\d{4,7}$");
 		}
-		if ("print_filament".equals(kind)) {
-			return PRINT_SLUG;
-		}
 		if ("printer".equals(kind)) {
 			return Pattern.compile("^WS[A-Z]+-\\d+$");
 		}
 		return Pattern.compile("^S\\d+$"); // slicer_config
+	}
+	
+	/**
+	 * Whether a candidate cell carries an id of the given kind. Print slugs
+	 * are decided on their canonical form, so basic (`20261206T1430-KM`) and
+	 * extended (`2026-12-06T14:30-KM`) spellings both classify.
+	 */
+	private static boolean idMatches(String kind, String cell) {
+		if ("print".equals(kind) || "print_filament".equals(kind)) {
+			return Identifiers.isPrintSlug(cell);
+		}
+		return idPattern(kind).matcher(cell).matches();
 	}
 	
 	/** Strips Org links ([[#target][text]] -> target) and width-padding. */

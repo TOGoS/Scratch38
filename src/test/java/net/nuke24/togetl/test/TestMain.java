@@ -1071,6 +1071,11 @@ public final class TestMain {
 				+ ":CUSTOM_ID: M4909T-280\n"
 				+ ":END:\n"
 				+ "Goal text here.\n"
+				+ "*** TODO Printed the box\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 20261206T1430-KM\n"
+				+ ":END:\n"
+				+ "Printed fine.\n"
 				+ "*** COULDDO Unanchored gizmo idea\n"
 				+ "Loose prose.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -1113,6 +1118,10 @@ public final class TestMain {
 				&& has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
 						Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString()),
 				"keyword status becomes a week-scoped observation");
+		check(has(statements, Namespaces.PRINTS_NS + "20261206T1430-KM",
+				Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintEvent").toString()),
+				"basic-form print CUSTOM_ID classifies as a print, canonical subject");
 		String anchorIri = Namespaces.THINGIES_NS + "anchor:TestPlan:"
 				+ Identifiers.encodeKey("Unanchored gizmo idea");
 		check(has(statements, anchorIri,
@@ -1812,24 +1821,60 @@ public final class TestMain {
 				Identifiers.shortNameToUri("JARSB-4330"),
 				"jar codes expand to 44868.262");
 		
-		// Rounds 4/4b: dated slugs normalize to ISO 8601 basic form.
+		// Rounds 4/4b (+ owner 2026-12-14): date+note slugs canonicalize to
+		// ISO 8601 basic form; every period/time separator smashes away.
 		assertEquals("20240928T1952-KM",
-				Identifiers.parseDatedSlug("2024-09-28T19:52-KM").normalized, "dash/colon strip");
+				Identifiers.parseDatedSlug("2024-09-28T19:52-KM"), "dash/colon strip");
+		assertEquals("20240928T1952-KM",
+				Identifiers.parseDatedSlug("20240928T1952-KM"), "basic form is idempotent");
 		assertEquals("20260103",
-				Identifiers.parseDatedSlug("2026-01-03").normalized, "date-only slug");
+				Identifiers.parseDatedSlug("2026-01-03"), "date-only slug");
 		assertEquals("20240928T13",
-				Identifiers.parseDatedSlug("2024-09-28T13").normalized, "hour-only precision kept");
-		check(Identifiers.parseDatedSlug("2023ish-recipe").hedged, "hedge flag");
-		assertEquals("2023-recipe",
-				Identifiers.parseDatedSlug("2023ish-recipe").normalized, "hedge never in IRI");
+				Identifiers.parseDatedSlug("2024-09-28T13"), "hour-only precision kept");
+		assertEquals("202508-km-nozzle",
+				Identifiers.parseDatedSlug("2025-08-km-nozzle"), "year+month dashes smash");
+		assertEquals("202508-km-nozzle",
+				Identifiers.parseDatedSlug("202508-km-nozzle"), "basic year+month");
+		assertEquals("2026W50-gridbeam",
+				Identifiers.parseDatedSlug("2026-W50-gridbeam"), "year+week dash smashes");
+		assertEquals("2026W05-pad",
+				Identifiers.parseDatedSlug("2026W5-pad"), "week number zero-padded");
+		assertEquals("2026-cat-stuff",
+				Identifiers.parseDatedSlug("2026-cat-stuff"), "bare year plus note");
 		assertEquals("20261202T2017-hi-there-note",
-				Identifiers.parseDatedSlug("2026-12-02T20:17-hi-there-note.").normalized,
+				Identifiers.parseDatedSlug("2026-12-02T20:17-hi-there-note."),
 				"trailing prose junk trimmed");
+		assertEquals("20240928-KM?",
+				Identifiers.parseDatedSlug("2024-09-28-KM?"),
+				"junk after a note stays in the note (no hedge parsing)");
+		check(Identifiers.parseDatedSlug("2023ish-recipe") == null,
+				"hedge glued to year blocks recognition (owner 2026-12-14)");
+		check(Identifiers.parseDatedSlug("2024ish-11-30-poopy-butts") == null,
+				"date-ish prefix is not an obvious period");
+		check(Identifiers.parseDatedSlug("202613-x") == null,
+				"impossible basic month is not a slug");
+		check(Identifiers.parseDatedSlug("2026T15") == null,
+				"time needs a day-level period");
 		check(Identifiers.parseDatedSlug("no-date-here") == null, "undated is not a dated slug");
 		check(Identifiers.notesIri("2026-01-03-status").equals("tag:nuke24.net,2026-11:notes:20260103-status"),
 				"notes IRI mint");
+		check(Identifiers.notesIri("2026-12-06-cat").equals(Identifiers.notesIri("20261206-cat")),
+				"extended and basic spellings are one note entity");
 		check(Identifiers.printsIri("2024-09-28T19:52-KM").equals("tag:nuke24.net,2026-11:prints:20240928T1952-KM"),
 				"prints IRI mint");
+		check(Identifiers.isPrintSlug("2024-09-28T19:52-KM")
+				&& Identifiers.isPrintSlug("20240928T1952-KM"),
+				"print-slug classification covers both separator forms");
+		check(!Identifiers.isPrintSlug("2025-08-km-nozzle"),
+				"month precision is a note, not a print");
+		assertEquals("2026-12-06", Identifiers.isoDateTimeFromQualifier("20261206"),
+				"basic-form date qualifier");
+		assertEquals("2026-12-06T14:30", Identifiers.isoDateTimeFromQualifier("20261206T1430"),
+				"basic-form datetime qualifier");
+		assertEquals("2026-12", Identifiers.isoDateTimeFromQualifier("202612-cat"),
+				"basic-form month qualifier, note tail allowed");
+		check(Identifiers.isoDateTimeFromQualifier("2026-W50") == null,
+				"weeks stay on the caller's togetl:week branch");
 	}
 	
 	private static void testGenericDialect() throws Exception {

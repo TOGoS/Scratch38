@@ -641,8 +641,9 @@ public final class ValueParsers {
 		if (!fixed.matches("\\S+")) {
 			return Literal.of(value);
 		}
-		// print-event slugs (2024-02-19T22:00-E3) resolve into prints:
-		if (fixed.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z][A-Z0-9])?")) {
+		// print-event slugs (2024-02-19T22:00-E3, or basic 20240219T2200-E3)
+		// resolve into prints:
+		if (Identifiers.isPrintSlug(fixed)) {
 			try {
 				return IRI.of(Identifiers.printsIri(fixed));
 			} catch (IllegalArgumentException notASlug) {
