@@ -17,7 +17,6 @@ import java.util.Optional;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.Version;
-import net.nuke24.togetl.dialect.DialectSupport;
 import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.GenericTEFDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
@@ -58,21 +57,42 @@ public final class ImportCommand {
 			throw new IllegalArgumentException("No such source URI derivation method: '"+name+"'");
 		}
 	};
-	private final List<String> inputs = new ArrayList<String>();
-	private String output = "-";
-	private String sourceUri;
-	private String sourceFileId;
-	private SourceURIDerivationMethod sourceUriDm;
-	private String dialect = GenericTEFDialect.NAME;
-	private String format; // null = auto-detect by extension/signature (S36CR-42/44)
-	private boolean dialectFromCli;
-	private String reportPath;
-	// report="-" sends the TSV to stderr; run chatter then gets "# "
-	// prefixes so the stream stays comment-parsable (owner convention).
-	private boolean chatterComments;
-	private SourceRegistry registry = SourceRegistry.empty();
 	
-	private ImportCommand() {
+	/** Name of command for error-reporting purposes */
+	static final String SELF_NAME = "togetl import";
+	
+	private final List<String> inputs;
+	private final String output;
+	private final String sourceUri;
+	private final String sourceFileId;
+	private final SourceURIDerivationMethod sourceUriDm;
+	private final String dialectUri;
+	// TODO: Maybe replace with a Format enum
+	private final String fileFormatName; // null = auto-detect by extension/signature (S36CR-42/44)
+	private final boolean dialectFromCli;
+	private final String reportPath;
+	
+	private ImportCommand(
+		List<String> inputNames,
+		String outputNames,
+		String sourceUri,
+		String sourceFileId,
+		SourceURIDerivationMethod sourceUriDm,
+		String dialectUri,
+		String fileFormatName,
+		// TODO: Why do we need this?  Why not just dialectUri != null?
+		boolean dialectCameFromCli,
+		String reportPath
+	) {
+		this.inputs = inputNames;
+		this.output = outputNames;
+		this.sourceUri = sourceUri;
+		this.sourceFileId = sourceFileId;
+		this.sourceUriDm = sourceUriDm;
+		this.dialectUri = dialectUri;
+		this.fileFormatName = fileFormatName;
+		this.dialectFromCli = dialectCameFromCli;
+		this.reportPath = reportPath;
 	}
 	
 	public static int run(String[] args) {
@@ -82,28 +102,35 @@ public final class ImportCommand {
 				return 0;
 			}
 		}
-		ImportCommand command = new ImportCommand();
 		try {
-			command.parse(args);
-			command.chatterComments = "-".equals(command.reportPath);
+			ImportCommand command = parse(args);
 			return command.execute();
 		} catch (UsageException e) {
-			System.err.println("togetl import: " + e.getMessage());
+			System.err.println(SELF_NAME + ": " + e.getMessage());
 			usage(System.err);
 			return 1;
 		} catch (TEFReadException e) {
-			System.err.println("togetl import: " + e.getMessage());
+			System.err.println(SELF_NAME + ": " + e.getMessage());
 			return 1;
 		} catch (IOException e) {
-			System.err.println("togetl import: " + e.getMessage());
+			System.err.println(SELF_NAME + ": " + e.getMessage());
 			return 1;
 		} catch (IllegalArgumentException e) {
-			System.err.println("togetl import: " + e.getMessage());
+			System.err.println(SELF_NAME + ": " + e.getMessage());
 			return 1;
 		}
 	}
 	
-	private void parse(String[] args) throws UsageException {
+	private static ImportCommand parse(String[] args) throws UsageException {
+		List<String> inputs = new ArrayList<String>();
+		String output = "-";
+		String sourceUri = null;
+		String sourceFileId = null;
+		SourceURIDerivationMethod sourceUriDm = null;
+		String dialect = GenericTEFDialect.NAME;
+		String format = null;
+		boolean dialectFromCli = false;
+		String reportPath = null;
 		for (int i = 0; i < args.length; i++) {
 			String arg = args[i];
 			String key = arg;
@@ -174,6 +201,17 @@ public final class ImportCommand {
 		if (sourceUri != null && sourceUriDm != null) {
 			throw new UsageException("--source-uri and --derive-source-uri are mutually exclusive");
 		}
+		return new ImportCommand(
+			new ArrayList<String>(inputs),
+			output,
+			sourceUri,
+			sourceFileId,
+			sourceUriDm,
+			dialect,
+			format,
+			dialectFromCli,
+			reportPath
+		);
 	}
 	
 	private static String next(String[] args, int index, String option) throws UsageException {
@@ -184,7 +222,7 @@ public final class ImportCommand {
 	}
 	
 	private int execute() throws IOException {
-		registry = SourceRegistry.loadDefault();
+		SourceRegistry registry = SourceRegistry.loadDefault();
 		boolean stdout = "-".equals(output);
 		OutputStream finalOut = stdout ? System.out : openOutputBytes(Paths.get(output));
 		Path stdinSpool = null;
@@ -204,7 +242,7 @@ public final class ImportCommand {
 				} else {
 					file = Paths.get(spec);
 				}
-				int result = importStaged(file, "-".equals(spec), report, finalOut);
+				int result = importStaged(file, "-".equals(spec), report, finalOut, registry);
 				if (result < 0) {
 					fatal = true;
 				} else if (result > status) {
@@ -248,34 +286,41 @@ public final class ImportCommand {
 	 * contributes no partial bytes. Returns 0/2 for success (clean/with
 	 * source syntax errors) or -1 when this file was given up on.
 	 */
-	private int importStaged(Path file, boolean stdinSpec, ImportReport report, OutputStream finalOut) throws IOException {
+	private int importStaged(
+			Path file,
+			boolean stdinSpec,
+			ImportReport report,
+			OutputStream finalOut,
+			SourceRegistry registry
+	) throws IOException {
 		SourceProvenance provenance = digest(file);
 		String effectiveSourceUri = resolveSourceUri(provenance);
 		byte[] inputBytes = Files.readAllBytes(file);
-		boolean manifestInput = "manifest".equals(format)
-				|| (format == null && (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
-						.endsWith(".manifest") || ManifestReader.looksLikeManifest(inputBytes)));
-		boolean orgInput = !manifestInput && ("org".equals(format)
-				|| (format == null && file.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
-						.endsWith(".org")));
-		FileHeaders fileHeaders = (orgInput || manifestInput)
+		// TODO: Replace booleans with a type enum
+		boolean isManifestInput =
+			"manifest".equals(fileFormatName) || (fileFormatName == null && (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".manifest") ||
+			ManifestReader.looksLikeManifest(inputBytes)));
+		boolean isOrgInput =
+			!isManifestInput && ("org".equals(fileFormatName) ||
+			(fileFormatName == null && file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".org")));
+		FileHeaders fileHeaders = (isOrgInput || isManifestInput)
 				? scanHeadersOrg(file) : scanHeaders(file);
 		String dialectName = resolveDialectName(fileHeaders, report);
-		if (orgInput && !Dialects.isKnownOrg(dialectName)) {
+		if (isOrgInput && !Dialects.isKnownOrg(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
 				say("togetl import: warning: no org dialect \"" + dialectName
 						+ "\" yet; harvesting structurally with GenericOrg");
 			}
 			dialectName = Dialects.GENERIC_ORG;
 		}
-		if (manifestInput && !Dialects.isKnownManifest(dialectName)) {
+		if (isManifestInput && !Dialects.isKnownManifest(dialectName)) {
 			if (!GenericTEFDialect.NAME.equals(dialectName)) {
 				say("togetl import: warning: no manifest dialect \"" + dialectName
 						+ "\" yet; harvesting structurally with GenericManifest");
 			}
 			dialectName = Dialects.GENERIC_MANIFEST;
 		}
-		TEFDialect selectedDialect = (orgInput || manifestInput) ? null : Dialects.byName(dialectName);
+		TEFDialect selectedDialect = (isOrgInput || isManifestInput) ? null : Dialects.byName(dialectName);
 		
 		// Source-file identity (S36CR-026): CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
@@ -303,12 +348,12 @@ public final class ImportCommand {
 		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
 		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
 		String formatName =
-			manifestInput ? "manifest" :
-			orgInput ? "org" :
+			isManifestInput ? "manifest" :
+			isOrgInput ? "org" :
 			"tef";
 		String parserVersion =
-			manifestInput ? Version.MANIFEST_PARSER_VERSION :
-			orgInput ? Version.ORG_PARSER_VERSION :
+			isManifestInput ? Version.MANIFEST_PARSER_VERSION :
+			isOrgInput ? Version.ORG_PARSER_VERSION :
 			Version.TEF_PARSER_VERSION;
 		SourceDocument source = SourceDocument.of(
 			effectiveSourceUri,
@@ -340,9 +385,9 @@ public final class ImportCommand {
 					Files.newOutputStream(stage), StandardCharsets.UTF_8);
 			long entryCount;
 			try {
-				entryCount = manifestInput
+				entryCount = isManifestInput
 						? importManifestInto(dialectName, source, provenance, stageWriter, inputBytes, report, counter)
-						: orgInput
+						: isOrgInput
 								? importOrgInto(dialectName, source, provenance, stageWriter, file, report, counter)
 								: importInto(selectedDialect, source, provenance, stageWriter, file, report, counter);
 			} finally {
@@ -504,11 +549,11 @@ public final class ImportCommand {
 							ImportReport.UNKNOWN_DIALECT, "", declared,
 							line > 0 ? Location.at(line, 1) : Location.none());
 					say("togetl import: warning: unknown togetl:source-dialect (\""
-								+ declared + "\"); using \"" + dialect + "\"");
+								+ declared + "\"); using \"" + dialectUri + "\"");
 				}
 			}
 		}
-		return dialect;
+		return dialectUri;
 	}
 	
 	private static String stripExtension(String filename) {
@@ -576,7 +621,7 @@ public final class ImportCommand {
 	}
 	
 	private void say(String message) {
-		System.err.println(chatterComments ? "# " + message : message);
+		System.err.println("# " + message);
 	}
 	
 	private static void writeReport(String path, ImportReport report) throws IOException {
@@ -621,7 +666,7 @@ public final class ImportCommand {
 		err.println("                       a file's togetl:source-dialect header decides if unset)");
 		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
 		err.println("  --report=<file|->      Write the unmapped-construct report as TSV");
-		err.println("                       (- = stderr; run chatter is then '# '-prefixed)");
+		err.println("                       (- = stderr)");
 		err.println();
 		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
 		err.println("or a document the reader could not parse; for file outputs a");
