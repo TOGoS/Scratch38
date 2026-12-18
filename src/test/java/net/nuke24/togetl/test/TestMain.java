@@ -1081,7 +1081,7 @@ public final class TestMain {
 				"plan.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
-		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG).map(
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
 				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
@@ -1130,7 +1130,7 @@ public final class TestMain {
 		byte[] nb = nameless.getBytes(StandardCharsets.UTF_8);
 		boolean threw = false;
 		try {
-			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG).map(
+			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
 					orgRead(nb),
 					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
 							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
@@ -1588,7 +1588,7 @@ public final class TestMain {
 		check(net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.PARTS) != null, "Dialects.tef() builds a dialect");
 		check(net.nuke24.togetl.dialect.FormatAndDialect.resolve(
 						net.nuke24.togetl.dialect.Format.TEF,
-						net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG).format()
+						net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).format()
 				== net.nuke24.togetl.dialect.Format.ORG,
 				"single-format dialect overrides a weak signal");
 		boolean manifestSignalSticks = net.nuke24.togetl.dialect.FormatAndDialect.resolve(
@@ -1617,7 +1617,7 @@ public final class TestMain {
 					"family refusal is named in the message");
 		}
 		try {
-			net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG);
+			net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG);
 			check(false, "Dialects.tef() should refuse an Org dialect");
 		} catch (IllegalArgumentException expected) {
 			check(true, "single-format dialects refuse the wrong family");
@@ -1638,10 +1638,10 @@ public final class TestMain {
 			}
 			check(refused, "only canonical dialects: URIs resolve: " + uriish);
 		}
-		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialect.PRINTING_LOG.machineName())
-						&& net.nuke24.togetl.dialect.Dialect.PRINTING_LOG
+		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.machineName())
+						&& net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG
 								== net.nuke24.togetl.dialect.Dialects.resolve(
-										net.nuke24.togetl.dialect.Dialect.PRINTING_LOG.uri()),
+										net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.uri()),
 				"alias name round-trips through its own URI");
 	}
 	

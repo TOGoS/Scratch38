@@ -16,18 +16,18 @@ public enum Dialect {
 	// The double-duty Parts name is deliberate: one mapping table, read
 	// as concept-mapped TEF entries or as a part-rendering scan over
 	// manifest rows.
-	PARTS("Parts", "Parts", Format.TEF, Format.MANIFEST),
-	NAMESPACES("Namespaces", "Namespaces", Format.TEF),
-	BINTYPES("BinTypes", "BinTypes", Format.TEF),
-	PROJECTS("Projects", "Projects", Format.TEF),
-	ORDERS("Orders", "Orders", Format.TEF),
-	STAINEDITEMS("StainedItems", "StainedItems", Format.TEF),
-	PLANTS("Plants", "Plants", Format.TEF),
-	TOG_PROJECT_ORG("TOGProjectOrg", "TOGProjectOrg", Format.ORG),
+	PARTS(        "Parts"        , "Parts"        , Format.TEF, Format.MANIFEST),
+	NAMESPACES(   "Namespaces"   , "Namespaces"   , Format.TEF),
+	BINTYPES(     "BinTypes"     , "BinTypes"     , Format.TEF),
+	PROJECTS(     "Projects"     , "Projects"     , Format.TEF),
+	ORDERS(       "Orders"       , "Orders"       , Format.TEF),
+	STAINEDITEMS( "StainedItems" , "StainedItems" , Format.TEF),
+	PLANTS(       "Plants"       , "Plants"       , Format.TEF),
+	TOGPROJECTORG("TOGProjectOrg", "TOGProjectOrg", Format.ORG),
 	// The unified Org dialect's alias name, sharing its table; kept because
 	// that name carries rules (registry-table scans) that may later extract
 	// to their own dialect.
-	PRINTING_LOG("3DPrintingLog", "TOGProjectOrg", Format.ORG);
+	PRINTING3DLOG("3DPrintingLog", "TOGProjectOrg", Format.ORG);
 	
 	private final String machineName;
 	private final String tableName;
