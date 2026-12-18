@@ -141,26 +141,26 @@ public final class ImportCommand {
 				value = arg.substring(eq + 1);
 			}
 			if ("--input".equals(key) || "-i".equals(key)) {
-				inputs.add(value != null ? value : next(args, ++i, key));
+				inputs.add(value != null ? value : argAt(args, ++i, key));
 			} else if ("--output".equals(key) || "-o".equals(key)) {
-				output = value != null ? value : next(args, ++i, key);
+				output = value != null ? value : argAt(args, ++i, key);
 			} else if ("--source-uri".equals(key)) {
-				sourceUri = value != null ? value : next(args, ++i, key);
+				sourceUri = value != null ? value : argAt(args, ++i, key);
 			} else if ("--derive-source-uri".equals(key)) {
-				String sourceUriDmName = value != null ? value : next(args, ++i, key);
+				String sourceUriDmName = value != null ? value : argAt(args, ++i, key);
 				sourceUriDm = SourceURIDerivationMethod.named(sourceUriDmName);
 			} else if ("--format".equals(key)) {
-				format = value != null ? value : next(args, ++i, key);
+				format = value != null ? value : argAt(args, ++i, key);
 				if (!"tef".equals(format) && !"org".equals(format) && !"manifest".equals(format)) {
 					throw new UsageException("Unknown --format: " + format + " (expected tef, org, manifest)");
 				}
 			} else if ("--dialect".equals(key)) {
-				dialect = value != null ? value : next(args, ++i, key);
+				dialect = value != null ? value : argAt(args, ++i, key);
 				dialectFromCli = true;
 			} else if ("--source-file-id".equals(key)) {
-				sourceFileId = value != null ? value : next(args, ++i, key);
+				sourceFileId = value != null ? value : argAt(args, ++i, key);
 			} else if ("--report".equals(key)) {
-				reportPath = value != null ? value : next(args, ++i, key);
+				reportPath = value != null ? value : argAt(args, ++i, key);
 			} else if ("-".equals(arg)) {
 				inputs.add(arg);
 			} else if (arg.startsWith("-")) {
@@ -214,7 +214,7 @@ public final class ImportCommand {
 		);
 	}
 	
-	private static String next(String[] args, int index, String option) throws UsageException {
+	private static String argAt(String[] args, int index, String option) throws UsageException {
 		if (index >= args.length) {
 			throw new UsageException("Missing value for " + option);
 		}
@@ -287,11 +287,11 @@ public final class ImportCommand {
 	 * source syntax errors) or -1 when this file was given up on.
 	 */
 	private int importStaged(
-			Path file,
-			boolean stdinSpec,
-			ImportReport report,
-			OutputStream finalOut,
-			SourceRegistry registry
+		Path file,
+		boolean stdinSpec,
+		ImportReport report,
+		OutputStream finalOut,
+		SourceRegistry registry
 	) throws IOException {
 		SourceProvenance provenance = digest(file);
 		String effectiveSourceUri = resolveSourceUri(provenance);
@@ -461,13 +461,13 @@ public final class ImportCommand {
 	}
 	
 	private long importManifestInto(
-			String dialectName,
-			SourceDocument source,
-			SourceProvenance provenance,
-			Writer outputWriter,
-			byte[] inputBytes,
-			ImportReport report,
-			CountingConsumer counter
+		String dialectName,
+		SourceDocument source,
+		SourceProvenance provenance,
+		Writer outputWriter,
+		byte[] inputBytes,
+		ImportReport report,
+		CountingConsumer counter
 	) throws IOException {
 		TOGETLTSVWriter tsv = new TOGETLTSVWriter(outputWriter, Namespaces.newAliasTable());
 		StatementConsumer consumer = new StatementConsumer() {
@@ -487,13 +487,13 @@ public final class ImportCommand {
 	}
 	
 	private long importOrgInto(
-			String dialectName,
-			SourceDocument source,
-			SourceProvenance provenance,
-			Writer outputWriter,
-			Path file,
-			ImportReport report,
-			CountingConsumer counter
+		String dialectName,
+		SourceDocument source,
+		SourceProvenance provenance,
+		Writer outputWriter,
+		Path file,
+		ImportReport report,
+		CountingConsumer counter
 	) throws IOException {
 		TOGETLTSVWriter tsv = new TOGETLTSVWriter(outputWriter, Namespaces.newAliasTable());
 		StatementConsumer consumer = new StatementConsumer() {
