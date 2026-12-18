@@ -5,6 +5,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
+ * TODO: Move out of 'rdf', rename to indicate 'just the position *within* the document';
+ * {@link net.nuke24.togetl.SourceLocation} contains both, and can probably
+ * replace this for most uses.
+ * 
  * A position or span in a source document.
  *
  * <p>TOGETLTSV locations are "l(line)c(column)" (zero-based),
@@ -29,12 +33,12 @@ public final class Location {
 	private final Long endByteOffset;
 	
 	private Location(
-			Integer line,
-			Integer column,
-			Integer endLine,
-			Integer endColumn,
-			Long byteOffset,
-			Long endByteOffset
+		Integer line,
+		Integer column,
+		Integer endLine,
+		Integer endColumn,
+		Long byteOffset,
+		Long endByteOffset
 	) {
 		this.line = line;
 		this.column = column;

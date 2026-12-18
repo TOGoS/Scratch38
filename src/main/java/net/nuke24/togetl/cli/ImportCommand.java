@@ -19,13 +19,13 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import net.nuke24.togetl.Namespaces;
+import net.nuke24.togetl.ValueWithLocation;
 import net.nuke24.togetl.Version;
 import net.nuke24.togetl.dialect.Dialect;
 import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.Format;
 import net.nuke24.togetl.dialect.FormatAndDialect;
 import net.nuke24.togetl.dialect.OrgDialect;
-import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.manifest.ManifestReader;
 import net.nuke24.togetl.org.OrgParser;
@@ -311,11 +311,16 @@ public final class ImportCommand {
 		BlobInfo blob = digest(file);
 		String effectiveSourceUri = resolveSourceUri(blob);
 		final ImportOutcome outcome = new ImportOutcome();
-		final SourceFDI commandLineSFDI = new SourceFDI(
-				sourceDialect == null ? null : sourceDialect.getImpliedFormat(),
-				sourceDialect,
-				sourceFileId,
-				sourceFileId == null ? -1 : 0
+		final SourceFDI commandLineSfdi = new SourceFDI(
+			sourceDialect == null ? null : ValueWithLocation.of(
+				sourceDialect.getImpliedFormat(), "implied by dialect indicated on command-line"
+			),
+			sourceDialect == null ? null : ValueWithLocation.of(
+				sourceDialect, "indicated on command-line"
+			),
+			sourceFileId == null ? null : ValueWithLocation.of(
+				sourceFileId, "indicated on command-line"
+			)
 		);
 		FormatGuesser guesser = new FormatGuesser(
 			new Function<SourceFDIStack, Sink<byte[]>>() {
@@ -348,7 +353,7 @@ public final class ImportCommand {
 					};
 				}
 			},
-			commandLineSFDI
+			commandLineSfdi
 		);
 		InputStream in = Files.newInputStream(file);
 		try {
@@ -435,8 +440,8 @@ public final class ImportCommand {
 		// translates declared aliases and vetting is a warning, not a failure.
 		// Fallback identities also pass through alias translation, so a
 		// header-less revision of a registered file still groups with it.
-		String declaredId = combined.sourceFileId;
-		int fileIdLine = combined.sourceFileIdLine;
+		String declaredId = ValueWithLocation.valueOf(combined.sourceFileId);
+		//int fileIdLine = combined.sourceFileId == null ? -1 : combined.sourceFileId.location.position.
 		String sourceFileIri = null;
 		boolean identityUnknown = false;
 		if (declaredId != null && !declaredId.isEmpty()) {
@@ -468,8 +473,11 @@ public final class ImportCommand {
 		report.setActiveSource(source.getDocumentImportIri());
 		if (identityUnknown && !registry.isEmpty()) {
 			report.record(
-					ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
-					fileIdLine > 0 ? Location.at(fileIdLine, 1) : Location.none());
+				ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
+				// TODO: Probably refactor to take SourceLocation instead of just position,
+				// which will also clear up the possible NPE here:
+				combined.sourceFileId == null ? Location.none() : combined.sourceFileId.location.position
+			);
 			System.err.println(
 					"togetl import: warning: " + declaredId +
 					" is not a registered source file (vocab/sources.tef)");
@@ -664,12 +672,6 @@ public final class ImportCommand {
 		) {
 			this.factory = factory;
 			this.fromCommandLine = fromCommandLine;
-			// Pins fill their slots outright: a --dialect's implied
-			// format and named dialect are in hand before any byte is
-			// read, and the file's own lines are then never consulted
-			// on the pinned point.
-			this.format = fromCommandLine.format;
-			this.dialect = fromCommandLine.dialect;
 		}
 		
 		@Override
@@ -784,7 +786,8 @@ public final class ImportCommand {
 			FormatAndDialect interpretation = FormatAndDialect.resolve(format, dialect);
 			FileHeaders fileHeaders = headersFor(interpretation.format(), bytes);
 			SourceFDI fromHeaders = new SourceFDI(
-					format,
+				// TODO: Fix this up
+					fileHeaders.get(Dialects.HEADER_FORMAT),
 					dialect,
 					fileHeaders.get(Dialects.HEADER_FILE_ID),
 					fileHeaders.getLine(Dialects.HEADER_FILE_ID)
@@ -808,20 +811,18 @@ public final class ImportCommand {
 	}
 	
 	private static final class SourceFDI {
-		final Format format;
-		final Dialect dialect;
-		final String sourceFileId;
-		final int sourceFileIdLine;
+		final ValueWithLocation<Format> format;
+		final ValueWithLocation<Dialect> dialect;
+		final ValueWithLocation<String> sourceFileId;
 		
-		SourceFDI(Format format, Dialect dialect, String sourceFileId, int sourceFileIdLine) {
+		SourceFDI(ValueWithLocation<Format> format, ValueWithLocation<Dialect> dialect, ValueWithLocation<String> sourceFileId) {
 			this.format = format;
 			this.dialect = dialect;
 			this.sourceFileId = sourceFileId;
-			this.sourceFileIdLine = sourceFileIdLine;
 		}
 		
 		FormatAndDialect interpretation() {
-			return FormatAndDialect.resolve(format, dialect);
+			return FormatAndDialect.resolve(format.value, dialect.value);
 		}
 	}
 	
