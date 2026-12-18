@@ -138,7 +138,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			EntryRule entryRule = table.entryRule(entry.getType());
 			if (entryRule != null && entryRule.isSkip()) {
 				// Deliberately-ignored editing scaffolding (e.g. =available-ids):
-				// emit nothing, report nothing (S36CR-34 round 13).
+				// emit nothing, report nothing (S36CR-34).
 				return;
 			}
 			String subjectText =
@@ -188,7 +188,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			}
 			
 			if (!entry.getContent().isEmpty()) {
-				// round 21: object-ish entries describe; text artifacts comment
+				// object-ish entries describe; text artifacts comment
 				IRI contentPredicate = entryRule != null && entryRule.getContentPredicate() != null
 						? IRI.of(entryRule.getContentPredicate())
 						: Namespaces.RDFS_COMMENT;

@@ -1,9 +1,13 @@
 # Ontology rules
 
-Reference form of the settled modeling rules. Provenance is the round-by-
-round decision log in [ONTOLOGY-BRAINSTORM.md](./ONTOLOGY-BRAINSTORM.md)
-(the log is authoritative about *why*, and later rounds win over earlier
-ones; if this page drifts from it, this page is the bug). Term
+Reference form of the settled modeling rules. Decisions live where they're
+enforced - code, mapping tables, `vocab/*.tef`, tests - and the *why*
+belongs in the code itself, stated as a principle a reader needs (not a
+citation of how it was decided); commit messages carry the history.
+The old round-by-round brainstorm log was retired 2026-12-17 as a
+decision store - it was brainstorming, not settled choices - and lives
+on only in git history (`git log --oneline -- ONTOLOGY-BRAINSTORM.md`).
+If this page drifts from the code or tests, this page is the bug. Term
 definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
 
 ## Sourcing predicates

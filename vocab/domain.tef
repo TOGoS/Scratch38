@@ -167,7 +167,7 @@ Classes are PascalCase, properties lowerCamelCase. Organization lives in
 class/subclass edges, not sub-prefixes (S36CR-30 rulings). Terms are
 expected to graduate to standards-mirroring external vocabularies or named
 domain namespaces as they settle; the project-local tag namespace makes
-renames alias-healable. See ONTOLOGY-BRAINSTORM.md on subtrees/s0036/s36cr-30.
+renames alias-healable.
 
 =namespace tag:nuke24.net,2026-11:notes:
 short-description: dated log-entry entities, `<basic-ISO-8601>-<unique-suffix>` (e.g. notes:20261202T2017-hi-there-note)
@@ -307,7 +307,7 @@ short-description: a dated free-text note about an item (qualifier = the date or
 short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)
 
 =attribute tag:nuke24.net,2026-11:work:variantOf
-short-description: this bin/lid type is a variant belonging to the referenced family type (S36CR-34 round 13)
+short-description: this bin/lid type is a variant belonging to the referenced family type (S36CR-34)
 
 =attribute tag:nuke24.net,2026-11:work:hasLid
 short-description: the referenced type is the lid of this bin type (the allocated WSTYPE id pair, box even / lid odd or sequential)
@@ -585,7 +585,7 @@ short-description: print speed setting (config input)
 short-description: extrusion multiplier setting (config input)
 
 =attribute tag:nuke24.net,2026-11:work:gcodeRef
-short-description: the gcode file a print ran from; p####x variant ids stage as thingies:gcode: entities (round 15)
+short-description: the gcode file a print ran from; p####x variant ids stage as thingies:gcode: entities
 
 =attribute tag:nuke24.net,2026-11:work:relatedItem
 short-description: an item associated with this print/log entry that is not its main topic
@@ -606,7 +606,7 @@ short-description: whether filament fed directly from the dryer (bool as written
 short-description: preparation steps as written (e.g. "ran Z-leveling")
 
 =type tag:nuke24.net,2026-11:work:Anchor
-short-description: an arbitrary org CUSTOM_ID anchor that is neither a print slug nor a dated slug - staged in thingies:anchor: until placed (S36CR-34 round 7)
+short-description: an arbitrary org CUSTOM_ID anchor that is neither a print slug nor a dated slug - staged in thingies:anchor: until placed (S36CR-34)
 
 =attribute tag:nuke24.net,2026-11:work:forProject
 short-description: the project this print was made for
@@ -622,10 +622,10 @@ short-description: numeric portion of a gcode file id, as written
 3DPrintingLog.org keeps machine-readable #+NAME tables whose rows become
 synthetic entries: print_N (print -> gcode), slicing_N(_part) (gcode ->
 part/profile), prunt_item_N/item_NNNNNN (item -> print/part), printer_N
-and slicer_config_N registries. (S36CR-42 phase 2b, round 15)
+and slicer_config_N registries. (S36CR-42 phase 2b)
 
 =type tag:nuke24.net,2026-11:work:GcodeFile
-short-description: a slicer output file (p####x), staged in thingies:gcode: until a minting scheme is ruled (round 15)
+short-description: a slicer output file (p####x), staged in thingies:gcode: until a minting scheme is ruled
 
 =type tag:nuke24.net,2026-11:work:PrintedItem
 short-description: a physical Workspool item recorded as produced by a print (3DPrintingLog item tables); identity lives in the wsitem: space
@@ -634,7 +634,7 @@ short-description: a physical Workspool item recorded as produced by a print (3D
 short-description: a physical printer machine; 3DPrintingLog printer_N tables key codes onto WSITEM items
 
 =type tag:nuke24.net,2026-11:work:SlicerConfig
-short-description: a slicer settings profile (S####), staged in thingies:slicer:print: (round 5 four-slot grammar)
+short-description: a slicer settings profile (S####), staged in thingies:slicer:print: (four-slot grammar)
 
 =attribute tag:nuke24.net,2026-11:work:slicedAt
 short-description: when the slicing that produced a gcode file was run (heading drawer timestamp)
@@ -682,7 +682,7 @@ short-description: plate-level X/Y compensation told to the slicer
 short-description: minimum layer height used in a slice, as written
 
 =attribute tag:nuke24.net,2026-11:work:actualPrintDuration
-short-description: measured print duration - printer clock minus the owner's warm-up estimate (round 16); used as sosa:observedProperty, resultTime not recorded
+short-description: measured print duration - printer clock minus the owner's warm-up estimate; used as sosa:observedProperty, resultTime not recorded
 
 =attribute tag:nuke24.net,2026-11:work:materialName
 short-description: material named as written (PLA etc.) where no substance OID exists

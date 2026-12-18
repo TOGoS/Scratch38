@@ -241,10 +241,10 @@ public final class ValueParsers {
 	 * (S36CR-30 slice 3, owner D2): mints a hash-keyed work:CoatApplication
 	 * activity (prov:Activity lineage) attached to the entry via
 	 * work:appliedTo; extracts the leading substance phrase as a
-	 * work:substanceName LITERAL (never guessed into a WSTYPE - owner
-	 * round 8: "let's not try to make the program guess"); a cleanly
-	 * extractable date becomes prov:atTime; the entire raw string is always
-	 * preserved as togetl:asWritten. Parentheticals (method/location/count,
+	 * work:substanceName LITERAL (never guessed into a WSTYPE - no structure
+	 * guessing); a cleanly extractable date becomes prov:atTime; the entire
+	 * raw string is always preserved as togetl:asWritten. Parentheticals
+	 * (method/location/count,
 	 * ~94% dates per corpus analysis) are NOT parsed into structure yet -
 	 * deliberately, pending owner review of the taxonomy.
 	 */
@@ -429,7 +429,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Decomposes decorated claim values (round 30, owner): `done (2022-12)`,
+	 * Decomposes decorated claim values: `done (2022-12)`,
 	 * `done (a; 2023-07-08) ; though more could be done` - every parenthesized
 	 * group and every top-level semicolon segment beyond the first is an
 	 * aside; parts are returned in source order. Asides are classified by
@@ -439,7 +439,7 @@ public final class ValueParsers {
 	private static Asides splitAsides(String raw) {
 		Asides out = new Asides();
 		// NB: raw here, unlike referenceValue()'s legacy drop-the-semicolon-
-		// tail behavior - round 30 says that tail IS information (a comment).
+		// tail behavior - that tail IS information (a comment).
 		String value = raw.trim();
 		out.stripped = !value.equals(raw);
 		java.util.List<String> parenParts = new java.util.ArrayList<String>();
@@ -525,7 +525,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Lifecycle-verb headers reified like `coat:` (S36CR-34 round 14):
+	 * Lifecycle-verb headers reified like `coat:` (S36CR-34):
 	 * `sanded: 220 grit with palm sander (2018-11-28)` becomes
 	 * `item work:sanded <activity>` with <activity> typed by the row's
 	 * `operation=` note (work:SandingOperation), a prov:atTime when the
@@ -578,7 +578,7 @@ public final class ValueParsers {
 	}
 	
 	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
-	 *  (round 5 four-slot grammar; the print-settings slot is what these
+	 *  (four-slot grammar; the print-settings slot is what these
 	 *  registry columns and GCODE drawer notes reference). */
 	private static final class SlicerRefParser implements ValueParser {
 		@Override
@@ -684,7 +684,7 @@ public final class ValueParsers {
 			String subject = context.getSubject().toString();
 			String fixed = context.getRule().getFixedResult();
 			
-			// Round 30 (owner): value decorations split into dates (claim time),
+			// Value decorations split into dates (claim time),
 			// hedges (asWritten), and comments (rdfs:comment on the record).
 			Asides aside = splitAsides(value);
 			StringBuilder asideDate = new StringBuilder();
@@ -704,9 +704,9 @@ public final class ValueParsers {
 					comments.add(part);
 				}
 			}
-			// status: done (2022-12-28) == status/2022-12-28: done (round 22
-			// merge equivalence); a header qualifier keeps precedence for the
-			// identity seed, an aside date only fills an absent one.
+			// status: done (2022-12-28) == status/2022-12-28: done; a header
+			// qualifier keeps precedence for the identity seed, an aside
+			// date only fills an absent one.
 			String qualifier = keyQualifier.isEmpty() ? asideDate.toString() : keyQualifier;
 			// result=plain marks attribute-style rows (bare status): undecorated
 			// values stay direct claims. Rows with result=quantity/refOrPlain
@@ -716,7 +716,7 @@ public final class ValueParsers {
 					&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
 					&& !context.getRule().isBareObserve();
 			if (bareUndecorated) {
-				// Bare, undecorated status stays a DIRECT claim (round 2).
+				// Bare, undecorated status stays a DIRECT claim.
 				if (value.isEmpty()) {
 					context.report(ImportReport.EMPTY_VALUE);
 					return;
@@ -731,7 +731,7 @@ public final class ValueParsers {
 			IRI obsIri = IRI.of(obs);
 			// The entry subject OBSERVES this node - without emitting the
 			// main predicate link the whole observation cluster floats
-			// unconnected (round 16: Projects had 736 orphaned nodes).
+			// unconnected.
 			context.emit(obsIri);
 			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
 			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
@@ -769,7 +769,7 @@ public final class ValueParsers {
 				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
 			}
 			// A date both in the header and in an aside: accept both, warn
-			// (owner, round 30) - same-ISO duplicates collapse in the set.
+			// same-ISO duplicates collapse in the set.
 			for (String extra : extraDates) {
 				context.report(ImportReport.ASIDE_DATE_CONFLICT);
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,

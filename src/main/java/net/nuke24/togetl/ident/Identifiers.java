@@ -67,7 +67,7 @@ public final class Identifiers {
 		if (vocabVersion == null || vocabVersion.isEmpty()) {
 			throw new IllegalArgumentException("vocabVersion must not be empty");
 		}
-		// Vocab version included (round 27): a reinterpretation change that
+		// Vocab version included: a reinterpretation change that
 		// crosses all parsers must rotate import IDs even when no parser
 		// version string changed.
 		return mint(
@@ -90,7 +90,7 @@ public final class Identifiers {
 	// simply allowing "#..." fragments after all our shorthand references, and update
 	// the source in that particular case to say "WSITEM-3424#p180", since resolving
 	// the reference would then be a direct expansion of the abbreviated part.
-	// Open letter part (S36CR-30 round 1): ANY WS+-letters+-+digits shares the
+	// Open letter part (S36CR-30): ANY WS+-letters+-+digits shares the
 	// Workspool OID base; the prefix hints at the class, rdf:type refines it.
 	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)(?:\\s+(p\\d+))?$");
 	// JARSB-<nnnn> (pickling jars) is its own OID arc (.262) under the same
@@ -111,7 +111,7 @@ public final class Identifiers {
 	static final Pattern    M4909T_PATTERN = Pattern.compile("^M4909T-(\\d+)$");
 	// p1215a / bt008a / p2186a8c / TGC211b style: letter prefix + digits +
 	// open variant tail. Checked AFTER the exact part-base patterns, so
-	// bare p1150/gfm008/bt008 stay parts (round 17).
+	// bare p1150/gfm008/bt008 stay parts.
 	static final Pattern GCODE_VARIANT_PATTERN = Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
 	static final Pattern SLICER_CONFIG_PATTERN = Pattern.compile("^S\\d+$");
 	static final Pattern PART_BASE_PATTERN = Pattern.compile("^(?:p|gfm|bt)\\d+$");
@@ -143,10 +143,10 @@ public final class Identifiers {
 	}
 	
 	/**
-	 * Recognizes the ID FORM of a heading key (round 17: org CUSTOM_IDs in
+	 * Recognizes the ID FORM of a heading key: org CUSTOM_IDs in
 	 * the author's logs are sometimes not prose slugs but real entity ids -
 	 * "if the custom ID matches the format for a print/item/part/slicing,
-	 * the note is about that thing"). Returns a kind token (item, batch,
+	 * the note is about that thing". Returns a kind token (item, batch,
 	 * task, part, gcode, slicer-config, wsregistry) or null when the shape
 	 * is not a recognizable id (prose anchor, dated slug, compound).
 	 */
@@ -212,13 +212,13 @@ public final class Identifiers {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
 		}
 		// Slicer profiles (S0675) stage in the same thingies:slicer:print:
-		// space the table rows and slicerRef parser emit (round 5 grammar).
+		// space the table rows and slicerRef parser emit (four-slot grammar).
 		if( (m = SLICER_CONFIG_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "slicer:print:" + shortName;
 		}
 		// Variant gcode ids (p1610t, bt008a, p2186a8c, TGC211b, TGPA550e)
 		// name a slicing output of a base part; staged as gcode entities
-		// until the owner rules a real arc (round 17: shape generalized).
+		// until the owner rules a real arc (shape deliberately generalized).
 		if( (m = GCODE_VARIANT_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "gcode:" + shortName;
 		}
@@ -233,7 +233,7 @@ public final class Identifiers {
 		return shortSha256(documentIri.getBytes(StandardCharsets.UTF_8));
 	}
 	
-	// A date+note slug (S36CR-30 rounds 4/4b; owner rules 2026-12-14):
+	// A date+note slug (S36CR-30):
 	//   <ISO-8601-period>[-<note>]
 	// where the period is an obvious ISO 8601 date, in extended (dashed)
 	// or basic form: YYYY-MM-DD/YYYYMMDD (optionally + Thh[mm[ss]]),
@@ -242,7 +242,7 @@ public final class Identifiers {
 	// so the dashed and undashed spellings of one note are one entity;
 	// the note text after the first '-' is kept verbatim.
 	// No repair smarts: hedge markers glued to a date (`2024ish-11-30-poopy-butts`)
-	// block recognition entirely (owner: acceptable simplification casualty),
+	// block recognition entirely (an accepted casualty of simple rules),
 	// and times are meaningless on sub-day precisions. Structural parsing
 	// (not one mega-regex) so we can reject impossible month/day and stop
 	// numeric suffixes from being mistaken for date parts.
@@ -461,7 +461,7 @@ public final class Identifiers {
 	}
 	
 	/**
-	 * Deterministic `togetl:observation:<hash>` identity (S36CR-30 round 2/3):
+	 * Deterministic `togetl:observation:<hash>` identity (S36CR-30):
 	 * hashed from the observation's feature, property, qualifier and raw value,
 	 * so re-imports re-derive the same node and the loader upserts idempotently
 	 * (no blank-node re-anonymization).

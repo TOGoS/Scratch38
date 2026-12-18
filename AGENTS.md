@@ -10,7 +10,8 @@ Primary references:
 - [README.md](./README.md) for usage/build
 - [CONTRIBUTING.md](./CONTRIBUTING.md) for conventions
 - [ONTOLOGY.md](./ONTOLOGY.md) for settled modeling rules
-  (provenance log: [ONTOLOGY-BRAINSTORM.md](./ONTOLOGY-BRAINSTORM.md))
+  (provenance: commit messages and tests; the pre-2026-12 brainstorm log
+  is archived in git history - `git log --oneline -- ONTOLOGY-BRAINSTORM.md`)
 
 ## Local terms (project-specific)
 

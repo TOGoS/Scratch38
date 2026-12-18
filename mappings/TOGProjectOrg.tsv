@@ -1,11 +1,11 @@
-# TOGProjectOrg: the unified Org mapping dialect (round 35). All Org
+# TOGProjectOrg: the unified Org mapping dialect. All Org
 # files interpret through this one table - "write anything anywhere".
 # dialects:3DPrintingLog survives as an ALIAS name for the same engine,
 # since this corpus' print/table rules may someday extract onward.
 # Original rows from ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
 # (S36CR-42 phase 2) - the first ORG mapping dialect.
 #
-# Round 18 (owner): "Z_OFFSET on a part makes no sense" - the
+# "Z_OFFSET on a part makes no sense" - the
 # PRINTER-INSTRUCTION settings (temps, offsets, speeds, glue, result,
 # preparation, planned time) are print-only rows, not wildcards. A stray
 # :Z_OFFSET: under an item/part/anchor heading then reports as
@@ -23,7 +23,7 @@
 # print") - cardinality * everywhere, and the ORDER of settings changes is
 # not yet captured (open question: sequence nodes?).
 #
-# Config-vs-measurement (round 3): Z_OFFSET/temps/speeds are inputs the
+# Config-vs-measurement: Z_OFFSET/temps/speeds are inputs the
 # author TOLD the printer - direct predicates on the print event, NOT
 # sosa:Observations. GCODE_ID values like p1404a are base+variant ids whose
 # minting scheme is unruled - kept as literals by refOrPlain (see TODO).
@@ -75,7 +75,7 @@ field	print	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
 field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
 field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
 
-# Registry tables (S36CR-42 phase 2b, round 15): MappingOrgDialect turns
+# Registry tables (S36CR-42 phase 2b): MappingOrgDialect turns
 # known-shape #+NAME tables into the synthetic entry types above; column
 # headers arrive slugified ("GCode"+"number" -> gcode_number). The id
 # column becomes the entry value and is not re-emitted as a header.
@@ -111,7 +111,7 @@ field	print_item	slice_z_scale	work:slicerZScale	quantity	*
 #field print (table rows reinforce the same prints: subjects)
 field	print	gcode_number	work:gcodeRef	refOrPlain	*
 # duration is MEASURED: printer clock minus owner's warm-up estimate, so it
-# is a sosa:Observation of the print (round 16); no resultTime (the reading
+# is a sosa:Observation of the print; no resultTime (the reading
 # moment is not recorded).
 field	print	print_duration	work:actualPrintDuration	observation	*	result=quantity
 field	print	print_time	work:actualPrintDuration	observation	*	result=quantity
@@ -127,7 +127,7 @@ field	slicer_config	print_conf	work:slicerIncludes	slicerRef	*
 field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
 field	slicer_config	ptr_conf	work:slicerIncludes	slicerRef	*
 
-#field legacy/older tables (round 16)
+#field legacy/older tables
 field	print_item	desc	dcterms:description	plain	*
 field	print_item	stl	work:printedFromPart	partRef	*	asWritten=stl
 field	print_item	gcode	work:gcodeRef	refOrPlain	*	asWritten=gcode
@@ -144,27 +144,27 @@ field	slicing	filament_length	work:filamentLength	quantity	*
 field	slicing	filament_volume	work:filamentVolume	quantity	*
 field	slicing	cost	work:costUsd	quantity	*
 
-# Round 17 (owner): headings whose CUSTOM_ID IS a recognized entity id
+# Headings whose CUSTOM_ID IS a recognized entity id
 # (WSITEM-/WSBATCH-/WSTASK-N, p####/gfm####/bt#### parts, variant gcode
 # ids, S#### profiles) stop staging as anchors: the drawer attaches to the
 # entity itself. Types are intentionally left blank - the table-derived
 # entries and the parts/bintypes dialects already type these IRIs, and a
 # log heading proves nothing about the kind of thing beyond its id shape.
-# Ambiguities kept honest (see ONTOLOGY-BRAINSTORM round 17): Z_OFFSET on a
+# Ambiguities kept honest: Z_OFFSET on a
 # PART heading lands on the part as a "typical settings" claim.
 
-# Round 22 tail: the legacy item_0 Desc column is author description text
+# The legacy item_0 Desc column is author description text
 # (dcterms:description); the print tables' prose `Note` column stays
 # rdfs:comment (a remark on the row, not an account of the printer's art) -
 # owner may want to revisit Note later.
 
-# Round 35 (TOGProjectOrg): planning-state and task-file ingestion, flat
+# Planning-state and task-file ingestion, flat
 # by construction - the engine sources `status` from the heading TODO
 # keyword (qualified with the document's title/filename date scope when
 # there is one) or a :STATUS: property alike; `tags` from heading tags.
 # bare=observe: an undecorated status still mints a time-less
 # observation (a "current" claim), keeping one shape for all statuses.
-# Round 36: ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
+# ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
 # from PROJECT_ID's participation (work:forProject) above.
 field	*	status	work:status	observation	*	result=plain	bare=observe
 field	*	status/*	work:status	observation	*	result=plain

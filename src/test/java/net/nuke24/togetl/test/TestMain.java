@@ -929,11 +929,11 @@ public final class TestMain {
 		check(has(statements, print,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("print body\n", null, "text/org").toString()),
-				"print body describes the event (round 21)");
+				"print body describes the event");
 		check(has(statements, note,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.SIOC_NS + "content"),
 				Literal.of("note body\n", null, "text/org").toString()),
-				"note body is sioc:content - the entry links its text (round 22)");
+				"note body is sioc:content - the entry links its text");
 		check(!has(statements, note, Namespaces.RDFS_COMMENT,
 				Literal.of("note body\n", null, "text/org").toString()),
 				"identical note texts cannot conflate entries via comment");
@@ -943,8 +943,8 @@ public final class TestMain {
 		check(has(statements, anchor, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
 				"undated anchor staged in thingies:");
-		// Round 17: entity-shaped CUSTOM_IDs stop being anchors.
-		// Round 18 (owner): printer-instruction settings are PRINT-ONLY.
+		// Entity-shaped CUSTOM_IDs stop being anchors; printer-instruction
+		// settings are PRINT-ONLY (owner ruling).
 		// On an item heading they suppress to unmapped-field report rows...
 		check(!has(statements, Namespaces.WSITEM_NS + "200718",
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
@@ -1003,7 +1003,7 @@ public final class TestMain {
 				&& has(statements, durObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 						Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString())
 				&& has(statements, durObs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, print),
-				"table duration is a sosa:Observation of the heading print (round 16)");
+				"table duration is a sosa:Observation of the heading print");
 		check(has(statements, item, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintedItem").toString()),
 				"item table row types the WSITEM as work:PrintedItem");
@@ -1037,7 +1037,7 @@ public final class TestMain {
 		check(has(statements, legacy,
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printStarted"),
 						Literal.of("2023-05-08T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
-				"hour-precision Print started keeps its own datatype (round 16)");
+				"hour-precision Print started keeps its own datatype");
 		check(has(statements, Namespaces.THINGIES_NS + "gcode:p1404a",
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "costUsd"),
 						Literal.of("7.59", Namespaces.TOGETL_QUANTITY).toString()),
@@ -1057,8 +1057,7 @@ public final class TestMain {
 				"multi-char gcode variants (p2654e4a) map like single-letter ones");
 	}
 	
-	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
-	/** Round 35/36/38: planning org files via the unified TOGProjectOrg. */
+	/** Planning org files via the unified TOGProjectOrg. */
 	private static void testTogProjectOrg() throws Exception {
 		String text =
 				"#+TITLE: Plan for 2026-W50\n"
@@ -1103,7 +1102,7 @@ public final class TestMain {
 		check(has(statements, task,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"),
 				Namespaces.WSITEM_NS + "100550"),
-				"ABOUT_PROJECT_ID aliases foaf:primaryTopic (round 36)");
+				"ABOUT_PROJECT_ID aliases foaf:primaryTopic");
 		check(has(statements, task, Namespaces.RDFS_COMMENT,
 				Literal.of("holds nicely").toString()),
 				"COMMENT is rdfs:comment on the entity");
@@ -1128,7 +1127,7 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
 				Identifiers.observationIri(anchorIri, Namespaces.WORK_NS + "status",
 						"2026-W50", "COULDDO")),
-				"id-less keyed heading gets a file-local entity (rounds 33/35)");
+				"id-less keyed heading gets a file-local entity");
 		check(!statements.toString().contains("Idea_Dump")
 				&& !statements.toString().contains("Idea%20Dump"),
 				"pure section headings are skipped, not minted");
@@ -1157,6 +1156,7 @@ public final class TestMain {
 		check(threw, "unidentifiable org documents are refused, not misdated");
 	}
 	
+	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
 	private static void testManifestReader() throws Exception {
 		String text =
 				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"
@@ -1229,7 +1229,7 @@ public final class TestMain {
 						generic.add(statement);
 					}
 				}, genericReport);
-		// Round 20 identity rules: blobs get only derivable claims, and
+		// Identity layering: blobs get only derivable claims, and
 		// relative paths grant no entry identity (warn + drop, no invention).
 		String urn1 = "urn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A";
 		check(has(generic, urn1, Namespaces.RDF_TYPE, Namespaces.manifest("Content").toString()),
@@ -1239,7 +1239,7 @@ public final class TestMain {
 				"bz:fileLength is intrinsic to the blob, so it lands on the URN");
 		check(!has(generic, urn1, Namespaces.DCTERMS_MODIFIED,
 				Literal.of("1721143409000", Namespaces.XSD_INTEGER).toString()),
-				"dc:modified is about the file entry, NEVER the blob (round 20)");
+				"dc:modified is about the file entry, NEVER the blob");
 		check(!generic.toString().contains("alemencase/back-panel/p1485.png"),
 				"relative-path rows emit no entry claims (nothing half-attributed)");
 		check(reportHas(genericReport, "manifest-entry-unattributed", "GenericManifest", "relative-path"),
@@ -1797,7 +1797,7 @@ public final class TestMain {
 				Identifiers.mint("part", "a:b"),
 				"colon is kept");
 		
-		// S36CR-30 round 1/8/9: WSWHATEVER is open-ended over the letter part,
+		// WSWHATEVER is open-ended over the letter part,
 		// and the enterprise number is 44868 everywhere (44848 was a typo).
 		assertEquals(
 				"urn:oid:1.3.6.1.4.1.44868.260.4007",
@@ -1815,13 +1815,13 @@ public final class TestMain {
 				"canonical arc passes through unchanged");
 		assertEquals("WSTYPE", Identifiers.wsAliasTarget("WSTYLE-9"), "WSTYLE aliases to WSTYPE");
 		check(Identifiers.wsAliasTarget("WSITEM-9") == null, "canonical prefixes have no alias");
-		// Round 8: JARSB is its own enterprise arc.
+		// JARSB is its own enterprise arc.
 		assertEquals(
 				"urn:oid:1.3.6.1.4.1.44868.262.4330",
 				Identifiers.shortNameToUri("JARSB-4330"),
 				"jar codes expand to 44868.262");
 		
-		// Rounds 4/4b (+ owner 2026-12-14): date+note slugs canonicalize to
+		// Date+note slugs canonicalize to
 		// ISO 8601 basic form; every period/time separator smashes away.
 		assertEquals("20240928T1952-KM",
 				Identifiers.parseDatedSlug("2024-09-28T19:52-KM"), "dash/colon strip");
@@ -1854,7 +1854,7 @@ public final class TestMain {
 				Identifiers.parseDatedSlug("2024-09-28-KM?"),
 				"junk after a note stays in the note (no hedge parsing)");
 		check(Identifiers.parseDatedSlug("2023ish-recipe") == null,
-				"hedge glued to year blocks recognition (owner 2026-12-14)");
+				"hedge glued to year blocks recognition");
 		check(Identifiers.parseDatedSlug("2024ish-11-30-poopy-butts") == null,
 				"date-ish prefix is not an obvious period");
 		check(Identifiers.parseDatedSlug("202613-x") == null,
@@ -2064,7 +2064,7 @@ public final class TestMain {
 		check(has(statements, synthetic, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("Minwax Cherrywood gel stain (2 coats, wiped)").toString()),
 				"raw coat string preserved");
-		// lifecycle verb reified like coat (round 14): item ->operation-> activity
+		// lifecycle verb reified like coat: item ->operation-> activity
 		String sandedAct = Identifiers.mint("activities", Identifiers.shortSha256(
 				(item + "\n" + Namespaces.WORK_NS + "SandingOperation\n"
 						+ "220 grit with palm sander (2018-11-28)")
@@ -2225,7 +2225,7 @@ public final class TestMain {
 				"pure-numeric qualifier is never a procedure");
 		check(reportHas(report, "as-written-field", "project", "satus/2023-11"),
 				"satus typo reported");
-		// Round 30: value decorations parse into claim structure.
+		// Value decorations parse into claim structure.
 		net.nuke24.togetl.rdf.IRI statusPred =
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status");
 		String eqObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
@@ -2301,7 +2301,7 @@ public final class TestMain {
 				"ideated becomes status observation with value=conceived");
 		check(has(statements, ideatedObs, Namespaces.RDFS_COMMENT,
 				Literal.of("work on parts started sooner").toString()),
-				"ideated aside becomes rdfs:comment on the observation (round 30)");
+				"ideated aside becomes rdfs:comment on the observation");
 		check(has(statements, ideatedObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2022-06-03", Namespaces.XSD_DATE).toString()),
 				"ideated date-from-value becomes resultTime");
@@ -2432,7 +2432,7 @@ public final class TestMain {
 		check(has(statements, box,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "variantOf"),
 				Namespaces.WSITEM_NS + "4022"),
-				"child box links back to family (round 13 flat-entry model)");
+				"child box links back to family (flat-entry model)");
 		check(has(statements, box,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "hasLid"),
 				Namespaces.WSITEM_NS + "40222"),
@@ -2541,7 +2541,7 @@ public final class TestMain {
 		check(has(statements, part,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("A part.\n", null, "text/org").toString()),
-				"object entry content becomes a description carrying the media type (round 21)");
+				"object entry content becomes a description carrying the media type");
 		check(!has(statements, part, Namespaces.GENERAL_CONTENT_TYPE, "data:,text/org"),
 				"mapped subject gets no separate togetl:contentType statement");
 		check(!reportHas(report, "unmapped-field", "part", "tef:content-type"),

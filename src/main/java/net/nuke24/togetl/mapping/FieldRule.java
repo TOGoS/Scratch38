@@ -21,7 +21,7 @@ public final class FieldRule {
 	// value to build the sosa:hasSimpleResult literal (e.g. quantity for
 	// dimensions, plain for notes). Null defaults to plain.
 	// note "bare=observe": undecorated values still reify as observations
-	// (TOGProjectOrg statuses, round 35); default rows passthrough to a
+	// (TOGProjectOrg statuses); default rows passthrough to a
 	// direct claim when result=plain and nothing decorates the value.
 	private final boolean bareObserve;
 	private final String resultParser;
@@ -82,7 +82,7 @@ public final class FieldRule {
 		return asWritten;
 	}
 	
-	/** true when the row carries the bare=observe note (round 35). */
+	/** true when the row carries the bare=observe note. */
 	public boolean isBareObserve() {
 		return bareObserve;
 	}

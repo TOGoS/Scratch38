@@ -362,7 +362,8 @@ inside OpenCode the server provides it.
 ## 2026-12-02 - Ontology exploration: SOSA alignment, one-URI-two-roles, quantity literals - Master Qwen
 
 S36CR-30 continued (brainstorm branch). Three-agent corpus analysis landed
-(reports merged into ONTOLOGY-BRAINSTORM.md): StainedItems.tef contains its own
+(reports merged into ONTOLOGY-BRAINSTORM.md, since archived in git
+history): StainedItems.tef contains its own
 schema migration (author's coat-application reification, L10627); 3DPrintingLog
 validates the S36CR-016 org harvest against its real case-variant drawers;
 7/8 probed ProjectNotes2 files parse with the *actual* TEFReader today

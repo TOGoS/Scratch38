@@ -72,7 +72,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	) throws IOException {
 		MappingTEFDialect inner = new MappingTEFDialect(name, table);
 		TEFDocumentSink sink = inner.begin(source, out, report);
-		// Round 35 identifiability: a mapped org file must say who it is,
+		// Identifiability: a mapped org file must say who it is,
 		// by #+TOGETL-* keyword or by a date readable from title/filename.
 		// Without either, statuses could only be minted as timeless "now"
 		// claims from an unknown snapshot - refuse instead.
@@ -157,7 +157,7 @@ public final class MappingOrgDialect implements OrgDialect {
 							net.nuke24.togetl.rdf.Location.at(heading.getLine(), 1));
 				}
 			} else if (customId != null && Identifiers.idKind(customId) != null) {
-				// Round 17 (owner): a CUSTOM_ID shaped like a known registry id
+				// A CUSTOM_ID shaped like a known registry id
 				// is not an anchor - the heading is ABOUT that entity, and its
 				// drawer properties attach to it directly (like print slugs).
 				String idKind = Identifiers.idKind(customId);
@@ -175,7 +175,7 @@ public final class MappingOrgDialect implements OrgDialect {
 			} else if (customId != null) {
 				entryType = "anchor";
 			} else if (heading.getTodoKeyword() != null || !heading.getProperties().isEmpty()) {
-				// Rounds 33/35: an id-less heading that CARRIES something
+				// An id-less heading that CARRIES something
 				// (state word or drawer) is still an entity - file-local
 				// staging slug from its title. Pure section headings stay
 				// skipped.
@@ -202,7 +202,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				headers.add(new TEFHeader("tef:content-type", "text/org",
 						TEFSpan.point(0, heading.getFirstContentLine(), 1)));
 			}
-			// Flat org->RDF sourcing (round 35): the heading's state word IS
+			// Flat org->RDF sourcing: the heading's state word IS
 			// a status claim, qualified by the document's time scope when it
 			// has one; tags are keyword claims. No synthetic-header framing:
 			// table rows name the concepts, the engine gathers values.
@@ -239,7 +239,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	 * entries (S36CR-42 phase 2b): the row cell under the kind's id column
 	 * becomes the entry value, and the stacked column header rows are merged
 	 * and slugified into header keys ("GCode"+"number" -> gcode_number).
-	 * Owner ruling (round 15): the #+NAME table names and the column names
+	 * The #+NAME table names and the column names
 	 * were chosen to be vaguely machine-readable precisely so a parser can
 	 * take them as structure hints; lone "." cells and trailing dots are
 	 * Org column-width padding and carry no meaning.
@@ -302,7 +302,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				}
 				if ("print_item".equals(kind)) {
 					// bare WSITEM numbers in these tables; the full form is the
-					// shortNameToUri key (owner doc convention, round 15).
+					// shortNameToUri key (the author's doc convention).
 					id = "WSITEM-" + id;
 				} else if ("print_batch".equals(kind)) {
 					id = "WSBATCH-" + id;
@@ -426,7 +426,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				|| name.matches("item_0")
 				|| name.matches("wsbatch_\\d+_item")) {
 			// includes the legacy item_0: quirky (Desc prose, Item# column),
-			// but part -> item derivations survive it (owner, round 16)
+			// but part -> item derivations survive it (owner ruling)
 			return "print_item";
 		}
 		if (name.matches("printer_\\d+")) {
@@ -480,7 +480,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	private static Pattern idPattern(String kind) {
 		if ("slicing".equals(kind)) {
 			// p1215a, p2654e4a, TGC211b: letters+digits with an open variant
-			// tail (round 15: the naming scheme is the author's, not ours).
+			// tail (the naming scheme is the author's, not ours).
 			return Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
 		}
 		if ("print_item".equals(kind)) {

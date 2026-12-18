@@ -163,7 +163,7 @@ of a post-like resource - exactly a log entry's body text. Its range is an
 untyped resource, leaving the door open to point it at a text ENTITY node
 (cnt:ContentAsText style) later without renaming anything.
 
-(from S36CR-46 round 22)
+(from S36CR-46)
 
 =attribute http://rdfs.org/sioc/ns#content
 short-description: the encoded body text of a post-like resource (log entries)

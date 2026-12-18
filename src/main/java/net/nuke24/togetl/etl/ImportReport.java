@@ -47,13 +47,13 @@ public final class ImportReport {
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
 	/** Malformed line in a TSVFileManifestV1 document (S36CR-44). */
 	public static final String MANIFEST_DIAGNOSTIC = "manifest-diagnostic";
-	/** Manifest line whose relative path grants no entry identity (round 20). */
+	/** Manifest line whose relative path grants no entry identity. */
 	public static final String MANIFEST_ENTRY_UNATTRIBUTED = "manifest-entry-unattributed";
 	/** Manifest metadata prefix with no vocabulary expansion registered. */
 	public static final String MANIFEST_METADATA_UNKNOWN = "manifest-metadata-unknown";
 	/** Print slug carries a machine code absent from the printer registries. */
 	public static final String UNKNOWN_PRINTER_CODE = "unknown-printer-code";
-	/** Date given via both header qualifier and value aside (round 30). */
+	/** Date given via both header qualifier and value aside. */
 	public static final String ASIDE_DATE_CONFLICT = "aside-date-conflict";
 	/** Registry-table row whose id cell does not fit the kind's id shape. */
 	public static final String TABLE_ROW_SKIPPED = "table-row-skipped";

@@ -1,7 +1,7 @@
 # Projects dialect for ProjectNotes2/2022/Projects.tef (S36CR-34).
 #
 # 249 =project + 61 =task entries; the canonical sosa:Observation corpus:
-# Bare `status:` lines route through the observation parser since round 30:
+# Bare `status:` lines route through the observation parser:
 # undecorated values stay direct claims (result=plain passthrough), while
 # decorations - `(2022-12)`, `; note`, `(ish; date)` - promote the line to a
 # sosa:Observation carrying resultTime (dates) and rdfs:comment (notes).

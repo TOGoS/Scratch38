@@ -23,7 +23,7 @@ public final class Dialects {
 	public static final String GENERIC_ORG = "GenericOrg";
 	public static final String GENERIC_MANIFEST = "GenericManifest";
 	public static final String DPRINTINGLOG = "3DPrintingLog";
-	// The unified Org dialect (round 35); 3DPrintingLog is an alias name
+	// The unified Org dialect; 3DPrintingLog is an alias name
 	// sharing its table, kept because that file carries rules
 	// (registry-table scans) that may later extract to their own dialect.
 	public static final String TOG_PROJECT_ORG = "TOGProjectOrg";
@@ -123,7 +123,7 @@ public final class Dialects {
 		return nameForUri(value);
 	}
 	
-	// Naming (S36CR-34 round 12, settled): top-level INDIVIDUAL directories
+	// Naming (S36CR-34, settled): top-level INDIVIDUAL directories
 	// are plural segments (dialects:, sources:, notes:, observations:) -
 	// a class name is never plural, so this structurally distinguishes the
 	// type space from the individual space. Irregular/plural-less names are

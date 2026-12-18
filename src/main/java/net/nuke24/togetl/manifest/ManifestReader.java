@@ -86,7 +86,7 @@ public final class ManifestReader {
 	}
 	
 	/**
-	 * Routes a URI token by scheme, per the spec's naming rules (round 20):
+	 * Routes a URI token by scheme, per the spec's naming rules:
 	 * hash URNs identify the blob; an absolute non-hash URI (file://, http://)
 	 * names the filesystem ENTRY; data: carries bytes inline.
 	 */

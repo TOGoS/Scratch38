@@ -88,8 +88,8 @@ artifacts byte-identical across both build systems.
 
 ** TODO S36CR-34 - Adopt existing standard terms instead of inventing where possible
 
-Findings from S36CR-30 corpus analysis (ONTOLOGY-BRAINSTORM.md on that
-branch), pending owner read-through of the SOSA section:
+Findings from S36CR-30 corpus analysis (archived ONTOLOGY-BRAINSTORM.md in
+git history), pending owner read-through of the SOSA section:
 
 - Borrow, don't mint (canonical URIs in vocab/external.tef + alias table):
   - foaf:isPrimaryTopicOf / primaryTopic  -> log `subject:`/`object:` headers
@@ -500,7 +500,8 @@ Owner priority after TEF stopping points.
 - PHASE 2d DONE 2026-12-03 (round 17): entity-shaped CUSTOM_IDs (item/
   batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
   S#### resolves in shortNameToUri; heading/table IRIs co-define.
-  OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+  RESOLVED 2026-12-03 (round 18): owner's answers, archived in the
+  ONTOLOGY-BRAINSTORM.md git history.
 - DONE 2026-12-10 (round 34, VOCAB_VERSION 0.5 -> 0.6): anchors are
   source-scoped - thingies:anchor:3DPrintingLog:qtip-holder etc.
   EntryRule ${anchorIri} takes the source-file entity's last URI

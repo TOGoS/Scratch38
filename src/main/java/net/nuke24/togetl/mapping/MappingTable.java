@@ -190,7 +190,7 @@ public final class MappingTable {
 		}
 		// content= takes a predicate (alias form, like parent=): the two
 		// keywords are shorthands - description -> dcterms:description,
-		// comment -> the rdfs:comment default (round 21/22).
+		// comment -> the rdfs:comment default.
 		String contentMode = parseNoteValue(note, "content=");
 		String contentPredicate;
 		if (contentMode == null || "comment".equals(contentMode)) {
