@@ -8,6 +8,8 @@ import net.nuke24.togetl.ident.Identifiers;
  * {@link SourceProvenance}, once the input has been read.
  */
 public final class SourceDocument {
+	// Hmm: Some of these things seem like they belong in the documentimport
+	// rather than the 'source document' (which is more like a 'document import document'?)
 	private final String sourceIri;
 	private final String format;
 	private final String parserVersion;

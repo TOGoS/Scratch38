@@ -64,11 +64,11 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	@Override
 	public long map(
-			OrgDocument document,
-			SourceDocument source,
-			SourceProvenance provenance,
-			StatementConsumer out,
-			ImportReport report
+		OrgDocument document,
+		SourceDocument source,
+		SourceProvenance provenance,
+		StatementConsumer out,
+		ImportReport report
 	) throws IOException {
 		MappingTEFDialect inner = new MappingTEFDialect(name, table);
 		TEFDocumentSink sink = inner.begin(source, out, report);

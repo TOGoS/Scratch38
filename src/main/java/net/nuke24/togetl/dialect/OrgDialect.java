@@ -9,18 +9,17 @@ import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
 /**
- * Maps parsed Org-mode structure to statements (S36CR-42). Parallel to
- * {@link TEFDialect} but over the org object model directly: Org is the
- * input format, no TEF porcelain in between.
+ * Maps parsed Org-mode structure to statements.
+ * Parallel to {@link TEFDialect}.
  */
 public interface OrgDialect {
 	String getName();
 	
 	long map(
-			OrgDocument document,
-			SourceDocument source,
-			SourceProvenance provenance,
-			StatementConsumer out,
-			ImportReport report
+		OrgDocument document,
+		SourceDocument source,
+		SourceProvenance provenance,
+		StatementConsumer out,
+		ImportReport report
 	) throws IOException;
 }
