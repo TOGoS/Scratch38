@@ -312,14 +312,13 @@ public final class ImportCommand {
 		BlobInfo blob = digest(file);
 		String effectiveSourceUri = resolveSourceUri(blob);
 		final ImportOutcome outcome = new ImportOutcome();
+		// CLI facts have no source document, hence no position: of(val)
+		// parks them at SourceLocation.NONE, and combine()'s preference
+		// order is all the precedence they need.
 		final SourceFDI commandLineSfdi = new SourceFDI(
 			null,
-			sourceDialect == null ? null : ValueWithLocation.of(
-				sourceDialect, "indicated on command-line"
-			),
-			sourceFileId == null ? null : ValueWithLocation.of(
-				sourceFileId, "indicated on command-line"
-			)
+			sourceDialect == null ? null : ValueWithLocation.of(sourceDialect),
+			sourceFileId == null ? null : ValueWithLocation.of(sourceFileId)
 		);
 		FormatGuesser guesser = new FormatGuesser(
 			fromHeaders -> {
@@ -478,7 +477,7 @@ public final class ImportCommand {
 		if (plan.identityUnknown) {
 			report.record(
 				ImportReport.UNKNOWN_SOURCE_FILE, "", plan.declaredId,
-				locationOf(plan.sourceFdi.sourceFileId)
+				ValueWithLocation.positionOrNone(plan.sourceFdi.sourceFileId)
 			);
 			System.err.println(
 					"togetl import: warning: " + plan.declaredId +
@@ -507,8 +506,7 @@ public final class ImportCommand {
 			return manifestParser(interpretation, plan.source, tsv, consumer, report, outcome);
 		}
 		if (interpretation.format() == Format.ORG) {
-			return makeOrgParser(interpretation, plan.source, file.getFileName().toString(),
-					tsv, consumer, report, outcome);
+			return makeOrgParser(interpretation, plan.source, tsv, consumer, report, outcome);
 		}
 		return tefParser(interpretation, plan.source, tsv, consumer, report, outcome);
 	}
@@ -538,14 +536,13 @@ public final class ImportCommand {
 	private Sink<byte[]> makeOrgParser(
 		FormatAndDialect interpretation,
 		final DocumentImport source,
-		String filename,
 		final TOGETLTSVWriter tsv,
 		final StatementConsumer consumer,
 		final ImportReport report,
 		final ImportOutcome outcome
 	) {
 		final OrgParser parser = new OrgParser();
-		final Sink<byte[]> chunkSink = new LineChunker(filename, parser);
+		final Sink<byte[]> chunkSink = new LineChunker(source.getSourceIri(), parser);
 		final OrgDialect dialect = Dialects.org(interpretation.dialect());
 		return onEnd(chunkSink, new OnEnd() {
 			@Override
@@ -837,13 +834,6 @@ public final class ImportCommand {
 		private static <T> ValueWithLocation<T> first(ValueWithLocation<T> a, ValueWithLocation<T> b) {
 			return a != null ? a : b;
 		}
-	}
-	
-	private static SourcePosition locationOf(ValueWithLocation<?> valueWithLocation) {
-		if (valueWithLocation == null || valueWithLocation.location == null || valueWithLocation.location.position == null) {
-			return SourcePosition.none();
-		}
-		return valueWithLocation.location.position;
 	}
 	
 	private static String stripExtension(String filename) {

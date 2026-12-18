@@ -3433,7 +3433,7 @@ public final class TestMain {
 		try {
 			new OrgParser().accept(
 					Optional.of(net.nuke24.togetl.ValueWithLocation.of(
-							"embedded\nnewline", "cli test")));
+							"embedded\nnewline")));
 			check(false, "a line containing LF must be rejected");
 		} catch (IllegalArgumentException expected) {
 			check(true, "a line containing LF is rejected");
