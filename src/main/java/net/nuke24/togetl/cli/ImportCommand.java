@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.Version;
@@ -313,13 +314,44 @@ public final class ImportCommand {
 		// is materialized. The pump reads head-window blocks so the
 		// guesser's 4096-byte limit means exactly what it says.
 		final ImportOutcome outcome = new ImportOutcome();
-		FormatGuesser guesser = new FormatGuesser(new FormatGuesser.ParserFactory() {
-			@Override
-			public Sink<byte[]> open(Format signalled, byte[] head) throws IOException {
-				return interpret(signalled, head, file,
-						stdinSpec, blob, effectiveSourceUri, report, registry, outcome);
-			}
-		}, impliedFormatForDialect(sourceDialect), sourceDialect);
+		FormatGuesser guesser = new FormatGuesser(
+				new FormatGuesser.Resolver() {
+					@Override
+					public FormatAndDialect resolve(
+							Format signalled, String dialect, int dialectLine
+					) {
+						// '' is the region-ended-without-one sentinel (or an
+						// empty-valued header): either way, undeclared.
+						String declared =
+								dialect != null && !dialect.trim().isEmpty() ? dialect : null;
+						return resolveInterpretation(signalled, declared, dialectLine, report);
+					}
+				},
+				new Function<FormatAndDialect, Sink<byte[]>>() {
+					@Override
+					public Sink<byte[]> apply(final FormatAndDialect interpretation) {
+						return new Sink<byte[]>() {
+							private Sink<byte[]> chain;
+							
+							@Override
+							public void accept(Optional<byte[]> item) throws IOException {
+								if (chain == null) {
+									if (!item.isPresent()) {
+										throw new IllegalStateException(
+												"parser chain never got its head block");
+									}
+									// The first block is the replayed head: the
+									// complete file-header region, scanned here.
+									chain = openParser(interpretation, item.get(), file,
+											stdinSpec, blob, effectiveSourceUri,
+											report, registry, outcome);
+								}
+								chain.accept(item);
+							}
+						};
+					}
+				},
+				impliedFormatForDialect(sourceDialect), sourceDialect);
 		InputStream in = Files.newInputStream(file);
 		try {
 			byte[] block = new byte[FormatGuesser.HEAD_BYTES];
@@ -393,13 +425,15 @@ public final class ImportCommand {
 	}
 	
 	/**
-	 * The guesser's callback: resolves the interpretation from the head
-	 * bytes (the dialect is declared or given, never guessed), works out
-	 * the source-file identity, opens the staging writer and the dialect
-	 * parser, and returns the sink the guesser replays and forwards into.
+	 * Builds the real parser chain, called by the guesser's factory
+	 * stage as its first block arrives: the head bytes are the complete
+	 * file-header region, scanned for the file-id; the interpretation is
+	 * already resolved (report rows recorded). Works out the source-file
+	 * identity, opens the staging writer and the dialect parser, and
+	 * returns the sink the stage forwards every block into.
 	 */
-	private Sink<byte[]> interpret(
-			Format signalled,
+	private Sink<byte[]> openParser(
+			FormatAndDialect interpretation,
 			byte[] head,
 			Path file,
 			boolean stdinSpec,
@@ -409,20 +443,8 @@ public final class ImportCommand {
 			SourceRegistry registry,
 			ImportOutcome outcome
 	) throws IOException {
-		// The guesser settled the format; the file's declaration (if
-		// anyone still needs it) is read back where it lives.
-		FileHeaders signalledHeaders = headersFor(signalled, head);
-		String declared = signalledHeaders.get(Dialects.HEADER_SOURCE_DIALECT);
-		if (declared != null && declared.trim().isEmpty()) {
-			declared = null;
-		}
-		FormatAndDialect interpretation = resolveInterpretation(signalled, declared,
-				signalledHeaders.getLine(Dialects.HEADER_SOURCE_DIALECT), report);
-		// The identity pre-scan follows the reader that will actually run
-		// (a single-format dialect may override the signal); the file-id
-		// lives in the header region the guesser replayed whole.
-		FileHeaders fileHeaders = interpretation.format() == signalled
-				? signalledHeaders : headersFor(interpretation.format(), head);
+		// The identity scan follows the reader that will actually run.
+		FileHeaders fileHeaders = headersFor(interpretation.format(), head);
 		
 		// Source-file identity: CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
@@ -632,18 +654,27 @@ public final class ImportCommand {
 		 *  not a name, just settled knowledge that none exists. */
 		private static final String DECLARED_NONE = "";
 		
-		/** Builds the parser chain for the settled interpretation,
-		 *  given the format the guesser holds and the replayed head
-		 *  bytes. Any dialect declaration is re-read where it lives -
-		 *  the head is always the complete file-header region, and
-		 *  FileHeaders is the same scanner the parser's header stream
-		 *  reflects - so the guesser reports no declaration bookkeeping
-		 *  onward, pinned slots or gleaned ones alike. */
-		interface ParserFactory {
-			Sink<byte[]> open(Format signalled, byte[] head) throws IOException;
+		/** Turns the guesser's settled slots into a resolved
+		 *  interpretation: dialect is a --dialect name, a declared URI
+		 *  ('' means the region held none), and dialectLine is the
+		 *  declaration's 1-based line, 0 without one. Refusals
+		 *  (unknown-dialect, no-dialect) arrive as unchecked
+		 *  IllegalArgumentException, so this is a pure Function-level
+		 *  step: the report rows are recorded here, before any parser
+		 *  exists. */
+		interface Resolver {
+			FormatAndDialect resolve(Format signalled, String dialect, int dialectLine);
 		}
 		
-		private final ParserFactory chain;
+		private final Resolver resolver;
+		/** Builds the parser chain for a resolved interpretation. The
+		 *  head is its business, not a parameter: the guesser feeds the
+		 *  returned sink the replayed head as the first block, so the
+		 *  chain stage scans it there - file-level headers read,
+		 *  DocumentImport built, real parser instantiated - before the
+		 *  same bytes go on downstream. Nothing throws checked IO at
+		 *  apply() time: apply() just wires the stage. */
+		private final Function<FormatAndDialect, Sink<byte[]>> factory;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -656,11 +687,18 @@ public final class ImportCommand {
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
 		private Format format;
 		private String dialect;
+		private int dialectLine; // 1-based line of the found declaration, else 0
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
-		FormatGuesser(ParserFactory chain, Format forcedFormat, String forcedDialect) {
-			this.chain = chain;
+		FormatGuesser(
+				Resolver resolver,
+				Function<FormatAndDialect, Sink<byte[]>> factory,
+				Format forcedFormat,
+				String forcedDialect
+		) {
+			this.resolver = resolver;
+			this.factory = factory;
 			// Pins fill their slots outright: a --dialect's implied
 			// format and named dialect are in hand before any byte is
 			// read, and the file's own lines are then never consulted
@@ -713,6 +751,7 @@ public final class ImportCommand {
 					String declared = declarationIn(raw, trimmed);
 					if (declared != null) {
 						dialect = declared;
+						dialectLine = line.number + 1; // report rows are 1-based
 					}
 				}
 				regionEnded =
@@ -737,7 +776,15 @@ public final class ImportCommand {
 				return null; // an indented line is a header continuation
 			}
 			if (trimmed.startsWith(Dialects.HEADER_SOURCE_DIALECT + ":")) {
-				return trimmed.substring(Dialects.HEADER_SOURCE_DIALECT.length() + 1).trim();
+				int after = Dialects.HEADER_SOURCE_DIALECT.length() + 1;
+				// A value hugging the colon isn't a header line at all
+				// (FileHeaders.headerKey requires ": " or end-of-line) -
+				// it would end the parser's header scan instead.
+				if (after < trimmed.length() && trimmed.charAt(after) != ' '
+						&& trimmed.charAt(after) != '\t') {
+					return null;
+				}
+				return trimmed.substring(after).trim();
 			}
 			if (trimmed.startsWith("#+")) {
 				int colon = trimmed.indexOf(':');
@@ -757,7 +804,7 @@ public final class ImportCommand {
 			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			parser = chain.open(format, bytes);
+			parser = factory.apply(resolver.resolve(format, dialect, dialectLine));
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
