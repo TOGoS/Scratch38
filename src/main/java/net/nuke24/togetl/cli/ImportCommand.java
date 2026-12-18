@@ -1,6 +1,5 @@
 package net.nuke24.togetl.cli;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,7 +38,6 @@ import net.nuke24.togetl.ident.SourceRegistry;
 import net.nuke24.togetl.rdf.Location;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
-import net.nuke24.togetl.tef.FileHeaders;
 import net.nuke24.togetl.tef.TEFComment;
 import net.nuke24.togetl.tef.TEFDirective;
 import net.nuke24.togetl.tef.TEFEntry;
@@ -729,6 +727,15 @@ public final class ImportCommand {
 						);
 					}
 				}
+				if (state.fileId == null) {
+					String fileId = fileIdIn(raw, trimmed);
+					if (fileId != null) {
+						state.fileId = ValueWithLocation.of(
+							fileId,
+							SourceLocation.of("source header", Location.at(line.number + 1, 1))
+						);
+					}
+				}
 				Format regionFormat = state.format == null ? null : state.format.value;
 				state.regionEnded =
 					trimmed.isEmpty() || (regionFormat == null || regionFormat == Format.TEF
@@ -745,11 +752,19 @@ public final class ImportCommand {
 		 * scanner treats them.
 		 */
 		private static String declarationIn(String raw, String trimmed) {
+			return valueIn(raw, trimmed, Dialects.SOURCE_DIALECT_TEF_HEADER, "TOGETL-SOURCE-DIALECT");
+		}
+		
+		private static String fileIdIn(String raw, String trimmed) {
+			return valueIn(raw, trimmed, Dialects.FILE_ID_TEF_HEADER, "TOGETL-FILE-ID");
+		}
+		
+		private static String valueIn(String raw, String trimmed, String tefHeaderName, String orgKeywordName) {
 			if (raw.startsWith(" ") || raw.startsWith("\t")) {
 				return null; // an indented line is a header continuation
 			}
-			if (trimmed.startsWith(Dialects.SOURCE_DIALECT_TEF_HEADER + ":")) {
-				int after = Dialects.SOURCE_DIALECT_TEF_HEADER.length() + 1;
+			if (trimmed.startsWith(tefHeaderName + ":")) {
+				int after = tefHeaderName.length() + 1;
 				// A value hugging the colon isn't a header line at all
 				// (FileHeaders.headerKey requires ": " or end-of-line) -
 				// it would end the parser's header scan instead.
@@ -761,7 +776,7 @@ public final class ImportCommand {
 			}
 			if (trimmed.startsWith("#+")) {
 				int colon = trimmed.indexOf(':');
-				if (colon > 2 && "TOGETL-SOURCE-DIALECT".equals(trimmed.substring(2, colon)
+				if (colon > 2 && orgKeywordName.equals(trimmed.substring(2, colon)
 						.trim().toUpperCase(java.util.Locale.ROOT))) {
 					return declaredValue(trimmed.substring(colon + 1).trim());
 				}
@@ -786,17 +801,17 @@ public final class ImportCommand {
 			});
 			chunker.accept(Optional.of(bytes));
 			chunker.accept(Optional.<byte[]>empty());
-			FileHeaders fileHeaders = headersFor(state.format == null ? null : state.format.value, bytes);
 			return new SourceFDI(
 				state.format,
 				state.dialect,
-				valueWithHeaderLocation(fileHeaders, Dialects.FILE_ID_TEF_HEADER)
+				state.fileId
 			);
 		}
 		
 		private static final class GleanState {
 			ValueWithLocation<Format> format;
 			ValueWithLocation<Dialect> dialect;
+			ValueWithLocation<String> fileId;
 			boolean regionEnded;
 		}
 		
@@ -845,32 +860,6 @@ public final class ImportCommand {
 		private static <T> ValueWithLocation<T> first(ValueWithLocation<T> a, ValueWithLocation<T> b) {
 			return a != null ? a : b;
 		}
-	}
-	
-	private static FileHeaders headersFor(Format format, byte[] head) throws IOException {
-		// Manifests and Org documents read their identity headers through
-		// the Org scanner; TEF documents use the key:value file-header
-		// region before their first entry. The head the guesser replayed
-		// always covers that region.
-		if (format == null) {
-			FileHeaders tef = FileHeaders.scan(new ByteArrayInputStream(head));
-			if (tef.get(Dialects.FILE_ID_TEF_HEADER) != null) {
-				return tef;
-			}
-			return FileHeaders.scanOrg(new ByteArrayInputStream(head));
-		}
-		InputStream bytes = new ByteArrayInputStream(head);
-		return format == Format.TEF ? FileHeaders.scan(bytes) : FileHeaders.scanOrg(bytes);
-	}
-	
-	private static ValueWithLocation<String> valueWithHeaderLocation(FileHeaders fileHeaders, String key) {
-		String value = fileHeaders.get(key);
-		if (value == null || value.isEmpty()) {
-			return null;
-		}
-		int line = fileHeaders.getLine(key);
-		Location position = line > 0 ? Location.at(line, 1) : Location.none();
-		return ValueWithLocation.of(value, SourceLocation.of("source header", position));
 	}
 	
 	private static Location locationOf(ValueWithLocation<?> valueWithLocation) {
