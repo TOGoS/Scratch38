@@ -22,9 +22,11 @@ import net.nuke24.togetl.Version;
 import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.Format;
 import net.nuke24.togetl.dialect.FormatAndDialect;
+import net.nuke24.togetl.dialect.OrgDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.manifest.ManifestReader;
+import net.nuke24.togetl.org.OrgParser;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.hash.BitprintScheme;
@@ -71,7 +73,8 @@ public final class ImportCommand {
 	private final String sourceUri;
 	private final String sourceFileId;
 	private final SourceURIDerivationMethod sourceUriDm;
-	private final String cliDialect; // null = not specified; else a resolved registry name
+	/** Explicit dialect; null to derive from stream */
+	private final String sourceDialect;
 	private final String reportPath;
 	
 	private ImportCommand(
@@ -79,8 +82,12 @@ public final class ImportCommand {
 		String outputNames,
 		String sourceUri,
 		String sourceFileId,
+		// TODO: sourceUri and sourceUriDm are mutually exclusive;
+		// we could have the explicit source URI be a field in
+		// SourceURIDerivationMethod (requiring it to not be an enum, but what
+		// is currently SourceURIDerivationMethod could just be a HashURIScheme)
 		SourceURIDerivationMethod sourceUriDm,
-		String cliDialect,
+		String sourceDialect,
 		String reportPath
 	) {
 		this.inputs = inputNames;
@@ -88,7 +95,7 @@ public final class ImportCommand {
 		this.sourceUri = sourceUri;
 		this.sourceFileId = sourceFileId;
 		this.sourceUriDm = sourceUriDm;
-		this.cliDialect = cliDialect;
+		this.sourceDialect = sourceDialect;
 		this.reportPath = reportPath;
 	}
 	
@@ -306,7 +313,7 @@ public final class ImportCommand {
 		// is materialized. The pump reads head-window blocks so the
 		// guesser's 4096-byte limit means exactly what it says.
 		final ImportOutcome outcome = new ImportOutcome();
-		FormatGuesser guesser = new FormatGuesser(new FormatGuesser.Chain() {
+		FormatGuesser guesser = new FormatGuesser(new FormatGuesser.ParserFactory() {
 			@Override
 			public Sink<byte[]> open(
 					Format signalled, String declaredUri, int declaredLine, byte[] head
@@ -314,7 +321,7 @@ public final class ImportCommand {
 				return interpret(signalled, declaredUri, declaredLine, head, file,
 						stdinSpec, blob, effectiveSourceUri, report, registry, outcome);
 			}
-		}, forcedFormat(), cliDialect);
+		}, impliedFormatForDialect(sourceDialect), sourceDialect);
 		InputStream in = Files.newInputStream(file);
 		try {
 			byte[] block = new byte[FormatGuesser.HEAD_BYTES];
@@ -381,11 +388,9 @@ public final class ImportCommand {
 	 * command line already identified. A multi-format dialect (or no
 	 * --dialect at all) leaves the format to be signalled.
 	 */
-	private Format forcedFormat() {
-		if (cliDialect == null) {
-			return null;
-		}
-		java.util.EnumSet<Format> readable = Dialects.formats(cliDialect);
+	private static Format impliedFormatForDialect(String dialectName) {
+		if (dialectName == null) return null;
+		java.util.EnumSet<Format> readable = Dialects.formats(dialectName);
 		return readable.size() == 1 ? readable.iterator().next() : null;
 	}
 	
@@ -483,7 +488,7 @@ public final class ImportCommand {
 			return manifestParser(interpretation, source, tsv, consumer, report, outcome);
 		}
 		if (interpretation.format() == Format.ORG) {
-			return orgParser(interpretation, source, file.getFileName().toString(),
+			return makeOrgParser(interpretation, source, file.getFileName().toString(),
 					tsv, consumer, report, outcome);
 		}
 		return tefParser(interpretation, source, tsv, consumer, report, outcome);
@@ -511,20 +516,19 @@ public final class ImportCommand {
 		});
 	}
 	
-	private Sink<byte[]> orgParser(
-			FormatAndDialect interpretation,
-			final DocumentImport source,
-			String filename,
-			final TOGETLTSVWriter tsv,
-			final StatementConsumer consumer,
-			final ImportReport report,
-			final ImportOutcome outcome
+	private Sink<byte[]> makeOrgParser(
+		FormatAndDialect interpretation,
+		final DocumentImport source,
+		String filename,
+		final TOGETLTSVWriter tsv,
+		final StatementConsumer consumer,
+		final ImportReport report,
+		final ImportOutcome outcome
 	) {
-		final net.nuke24.togetl.org.OrgParser parser = new net.nuke24.togetl.org.OrgParser();
-		final Sink<byte[]> feed = new LineChunker(filename, 0, parser);
-		final net.nuke24.togetl.dialect.OrgDialect dialect =
-				Dialects.orgByName(interpretation.dialectName());
-		return onEnd(feed, new OnEnd() {
+		final OrgParser parser = new OrgParser();
+		final Sink<byte[]> chunkSink = new LineChunker(filename, 0, parser);
+		final OrgDialect dialect = Dialects.orgByName(interpretation.dialectName());
+		return onEnd(chunkSink, new OnEnd() {
 			@Override
 			public void run() throws IOException {
 				net.nuke24.togetl.org.OrgDocument document = parser.document();
@@ -540,12 +544,12 @@ public final class ImportCommand {
 	}
 	
 	private Sink<byte[]> manifestParser(
-			FormatAndDialect interpretation,
-			final DocumentImport source,
-			final TOGETLTSVWriter tsv,
-			final StatementConsumer consumer,
-			final ImportReport report,
-			final ImportOutcome outcome
+		FormatAndDialect interpretation,
+		final DocumentImport source,
+		final TOGETLTSVWriter tsv,
+		final StatementConsumer consumer,
+		final ImportReport report,
+		final ImportOutcome outcome
 	) {
 		final ManifestReader.Buffered buffered = new ManifestReader.Buffered();
 		final net.nuke24.togetl.dialect.ManifestDialect dialect =
@@ -628,16 +632,16 @@ public final class ImportCommand {
 		 *  declaredUri is the head's dialect declaration (either
 		 *  spelling) as written, or null when the region held none;
 		 *  declaredLine is 1-based, 0 when there is no declaration. */
-		interface Chain {
+		interface ParserFactory {
 			Sink<byte[]> open(
-					Format signalled,
-					String declaredUri,
-					int declaredLine,
-					byte[] head
+				Format signalled,
+				String declaredUri,
+				int declaredLine,
+				byte[] head
 			) throws IOException;
 		}
 		
-		private final Chain chain;
+		private final ParserFactory chain;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -648,17 +652,16 @@ public final class ImportCommand {
 					}
 				});
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
-		private final String cliDialect;
 		private Format format;
 		private String dialect;
 		private int dialectLine;
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
-		FormatGuesser(Chain chain, Format forcedFormat, String cliDialect) {
+		FormatGuesser(ParserFactory chain, Format forcedFormat, String forcedDialect) {
 			this.chain = chain;
 			this.format = forcedFormat;
-			this.cliDialect = cliDialect;
+			this.dialect = forcedDialect;
 		}
 		
 		@Override
@@ -691,12 +694,12 @@ public final class ImportCommand {
 		 *  the declaration is still gleaned for the override report),
 		 *  and the header region ended so nothing more can be found. */
 		private boolean settled() {
-			return format != null && regionEnded
-					&& (cliDialect != null || dialect != null);
+			return format != null && regionEnded && dialect != null;
 		}
 		
 		private void observe(LineChunker.Line line) {
-			String raw = line.number == 0 && line.text.startsWith("\uFEFF")
+			String raw =
+				line.number == 0 && line.text.startsWith("\uFEFF")
 					? line.text.substring(1) : line.text;
 			String trimmed = raw.trim();
 			if (format == null) {
@@ -710,10 +713,10 @@ public final class ImportCommand {
 						dialectLine = line.number + 1; // report rows are 1-based
 					}
 				}
-				regionEnded = trimmed.isEmpty()
-						|| (format == null || format == Format.TEF
-								? trimmed.startsWith("=")
-								: !trimmed.startsWith("#+"));
+				regionEnded =
+					trimmed.isEmpty() || (format == null || format == Format.TEF
+						? trimmed.startsWith("=")
+						: !trimmed.startsWith("#+"));
 				if (regionEnded && dialect == null) {
 					dialect = DECLARED_NONE; // the region had its chance
 				}
@@ -786,14 +789,14 @@ public final class ImportCommand {
 	 * dialect declarations.
 	 */
 	private FormatAndDialect resolveInterpretation(
-			Format signalled,
-			String declared,
-			int declaredLine,
-			ImportReport report
+		Format signalled,
+		String declared,
+		int declaredLine,
+		ImportReport report
 	) {
 		String dialectName;
-		if (cliDialect != null) {
-			dialectName = cliDialect;
+		if (sourceDialect != null) {
+			dialectName = sourceDialect;
 			if (declared != null) {
 				report.record(ImportReport.DIALECT_OVERRIDE, "", declared,
 						declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
