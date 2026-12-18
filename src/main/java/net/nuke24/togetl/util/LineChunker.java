@@ -26,6 +26,7 @@ import java.util.Optional;
 public final class LineChunker implements Sink<byte[]> {
 	private static final Charset UTF8 = Charset.forName("UTF-8");
 	
+	// TODO: This can be subsumed by ValueWithLocation.
 	/** One numbered line of text, without its terminator. */
 	public static final class Line {
 		/** Zero-based, offset by the chunker's line0Offset. */
