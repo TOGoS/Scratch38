@@ -17,6 +17,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import org.xml.sax.helpers.ParserFactory;
+
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.SourceLocation;
 import net.nuke24.togetl.ValueWithLocation;
@@ -50,6 +52,7 @@ import net.nuke24.togetl.tef.TEFSink;
 import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
 import net.nuke24.togetl.util.LineChunker;
 import net.nuke24.togetl.util.Sink;
+import net.nuke24.togetl.util.ThrowingFunction;
 
 /**
  * {@code togetl import}: read one or more source documents and write a
@@ -321,14 +324,11 @@ public final class ImportCommand {
 			)
 		);
 		FormatGuesser guesser = new FormatGuesser(
-			new ParserFactory() {
-				@Override
-				public Sink<byte[]> open(final SourceFDI fromHeaders) throws IOException {
-					ImportPlan plan = buildImportPlan(
-						commandLineSfdi, fromHeaders, file, stdinSpec, blob, effectiveSourceUri, registry
-					);
-					return openParser(plan, file, report, outcome);
-				}
+			fromHeaders -> {
+				ImportPlan plan = buildImportPlan(
+					commandLineSfdi, fromHeaders, file, stdinSpec, blob, effectiveSourceUri, registry
+				);
+				return openParser(plan, file, report, outcome);
 			}
 		);
 		InputStream in = Files.newInputStream(file);
@@ -666,7 +666,7 @@ public final class ImportCommand {
 		 *  returned sink the replayed head as the first block, so the
 		 *  chain stage scans it there - file-level interpretation + headers read,
 		 *  parser setup resolved - before the same bytes go on downstream. */
-		private final ParserFactory factory;
+		private final ThrowingFunction<SourceFDI,Sink<byte[]>,IOException> parserFactory;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -683,9 +683,9 @@ public final class ImportCommand {
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(
-			ParserFactory factory
+			ThrowingFunction<SourceFDI,Sink<byte[]>,IOException> parserFactory
 		) {
-			this.factory = factory;
+			this.parserFactory = parserFactory;
 		}
 		
 		@Override
@@ -804,17 +804,12 @@ public final class ImportCommand {
 					dialect,
 					valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID)
 			);
-			parser = factory.open(fromHeaders);
+			parser = parserFactory.apply(fromHeaders);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
 			}
 		}
-	}
-	
-	// TODO: Define a ThrowingFunction<I,O,E> interface, use that.
-	private interface ParserFactory {
-		Sink<byte[]> open(SourceFDI fromHeaders) throws IOException;
 	}
 	
 	private static final class SourceFDI {
