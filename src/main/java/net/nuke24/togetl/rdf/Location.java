@@ -24,7 +24,10 @@ public final class Location {
 			
 	private static final Location NONE =
 			new Location(null, null, null, null, null, null);
-			
+	
+	// TODO: For simplicity and consistency (byteOffset is always 0-based),
+	// let's store all offsets as zero-based, default to zero-based,
+	// add one only if explicitly asked for the 1-based represetnation.
 	private final Integer line;
 	private final Integer column;
 	private final Integer endLine;
