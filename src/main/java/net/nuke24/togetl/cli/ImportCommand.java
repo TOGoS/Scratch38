@@ -312,9 +312,9 @@ public final class ImportCommand {
 		String effectiveSourceUri = resolveSourceUri(blob);
 		final ImportOutcome outcome = new ImportOutcome();
 		FormatGuesser guesser = new FormatGuesser(
-			new Function<FormatAndDialect, Sink<byte[]>>() {
+			new Function<ResolvedHead, Sink<byte[]>>() {
 				@Override
-				public Sink<byte[]> apply(final FormatAndDialect interpretation) {
+				public Sink<byte[]> apply(final ResolvedHead resolvedHead) {
 					// TODO: This seems overcomplicated.
 					// Can we just figure out the parser here and return it?
 					// Why is there an additional layer of Sink?
@@ -331,7 +331,9 @@ public final class ImportCommand {
 								// The first block is the replayed head: the
 								// complete file-header region, scanned here.
 								chain = openParser(
-									interpretation, item.get(), file,
+									resolvedHead.interpretation,
+									resolvedHead.fileHeaders,
+									file,
 									stdinSpec, blob, effectiveSourceUri,
 									report, registry, outcome
 								);
@@ -406,14 +408,15 @@ public final class ImportCommand {
 	/**
 	 * Builds the real parser chain, called by the guesser's factory
 	 * stage as its first block arrives: the head bytes are the complete
-	 * file-header region, scanned for the file-id; the interpretation is
-	 * already resolved (report rows recorded). Works out the source-file
+	 * file-header region, scanned for the file-id; the interpretation and
+	 * parsed file headers are already resolved (report rows recorded).
+	 * Works out the source-file
 	 * identity, opens the staging writer and the dialect parser, and
 	 * returns the sink the stage forwards every block into.
 	 */
 	private Sink<byte[]> openParser(
 		FormatAndDialect interpretation,
-		byte[] head,
+		FileHeaders fileHeaders,
 		Path file,
 		boolean stdinSpec,
 		BlobInfo blob,
@@ -422,9 +425,6 @@ public final class ImportCommand {
 		SourceRegistry registry,
 		ImportOutcome outcome
 	) throws IOException {
-		// The identity scan follows the reader that will actually run.
-		FileHeaders fileHeaders = headersFor(interpretation.format(), head);
-		
 		// Source-file identity: CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
 		// translates declared aliases and vetting is a warning, not a failure.
@@ -636,7 +636,7 @@ public final class ImportCommand {
 		 *  DocumentImport built, real parser instantiated - before the
 		 *  same bytes go on downstream. Nothing throws checked IO at
 		 *  apply() time: apply() just wires the stage. */
-		private final Function<FormatAndDialect, Sink<byte[]>> factory;
+		private final Function<ResolvedHead, Sink<byte[]>> factory;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -652,7 +652,7 @@ public final class ImportCommand {
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
-		FormatGuesser(Function<FormatAndDialect, Sink<byte[]>> factory,
+		FormatGuesser(Function<ResolvedHead, Sink<byte[]>> factory,
 				Format forcedFormat, Dialect forcedDialect) {
 			this.factory = factory;
 			// Pins fill their slots outright: a --dialect's implied
@@ -772,11 +772,23 @@ public final class ImportCommand {
 			head.reset();
 			// The settled pairing rules live in resolve(): a single-format
 			// dialect pins the format, an incompatible pair refuses.
-			parser = factory.apply(FormatAndDialect.resolve(format, dialect));
+			FormatAndDialect interpretation = FormatAndDialect.resolve(format, dialect);
+			FileHeaders fileHeaders = headersFor(interpretation.format(), bytes);
+			parser = factory.apply(new ResolvedHead(interpretation, fileHeaders));
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
 			}
+		}
+	}
+	
+	private static final class ResolvedHead {
+		final FormatAndDialect interpretation;
+		final FileHeaders fileHeaders;
+		
+		ResolvedHead(FormatAndDialect interpretation, FileHeaders fileHeaders) {
+			this.interpretation = interpretation;
+			this.fileHeaders = fileHeaders;
 		}
 	}
 	
