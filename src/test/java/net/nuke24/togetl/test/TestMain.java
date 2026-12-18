@@ -1081,7 +1081,7 @@ public final class TestMain {
 				"plan.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
-		net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
+		net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG.org().map(
 				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
@@ -1130,7 +1130,7 @@ public final class TestMain {
 		byte[] nb = nameless.getBytes(StandardCharsets.UTF_8);
 		boolean threw = false;
 		try {
-			net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
+			net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG.org().map(
 					orgRead(nb),
 					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
 							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
@@ -1214,7 +1214,7 @@ public final class TestMain {
 		// parts-rendering scan: p####* files feed the existing parts mapping
 		final List<Statement> renderings = new ArrayList<Statement>();
 		ImportReport report = new ImportReport();
-		net.nuke24.togetl.dialect.Dialects.manifestByName("Parts").map(
+		net.nuke24.togetl.dialect.Dialect.PARTS.manifest().map(
 				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
@@ -1526,8 +1526,8 @@ public final class TestMain {
 		// capitalized; directory segments are NOT a rule (togetl: dirs are
 		// singular; owner-named spaces keep their chosen spelling). This
 		// pins the current surface so any change is intentional.
-		for (String name : net.nuke24.togetl.dialect.Dialects.names()) {
-			String uri = net.nuke24.togetl.dialect.Dialects.uri(name);
+		for (net.nuke24.togetl.dialect.Dialect d : net.nuke24.togetl.dialect.Dialect.values()) {
+			String uri = d.uri();
 			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
 							&& nameFor(uri) != null,
 					"dialect URI under the singular dialect directory: " + uri);
@@ -1549,70 +1549,75 @@ public final class TestMain {
 	
 	private static String nameFor(String dialectUri) {
 		try {
-			return net.nuke24.togetl.dialect.Dialects.nameForUri(dialectUri);
+			return net.nuke24.togetl.dialect.Dialect.resolve(dialectUri).machineName();
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
 	}
 	
 	private static void testDialectUris() {
-		String uri = net.nuke24.togetl.dialect.Dialects.uri("Parts");
+		String uri = net.nuke24.togetl.dialect.Dialect.PARTS.uri();
 		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
 		boolean rejected = false;
 		try {
-			net.nuke24.togetl.dialect.Dialects.nameForUri(
+			net.nuke24.togetl.dialect.Dialect.resolve(
 					"tag:nuke24.net,2026-11:togetl:dialect:parts");
 		} catch (IllegalArgumentException gone) {
 			rejected = true;
 		}
 		check(rejected, "legacy lowercase singular dialect URI no longer resolves");
-		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
-		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
-		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.resolve("Parts"), "resolve accepts a name");
-		assertEquals("Parts", net.nuke24.togetl.dialect.Dialects.resolve("  " + uri + " "), "resolve trims");
+		assertEquals(net.nuke24.togetl.dialect.Dialect.PARTS,
+				net.nuke24.togetl.dialect.Dialect.resolve(uri), "resolve accepts a URI");
+		assertEquals(net.nuke24.togetl.dialect.Dialect.PARTS,
+				net.nuke24.togetl.dialect.Dialect.resolve("Parts"), "resolve accepts a name");
+		assertEquals(net.nuke24.togetl.dialect.Dialect.PARTS, net.nuke24.togetl.dialect.Dialect
+				.resolve("  " + uri + " "), "resolve trims");
 		try {
-			net.nuke24.togetl.dialect.Dialects.nameForUri("tag:nuke24.net,2026-11:togetl:dialect:nope");
+			net.nuke24.togetl.dialect.Dialect.resolve("tag:nuke24.net,2026-11:togetl:dialect:nope");
 			check(false, "unknown dialect URI should throw");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("nope"), "unknown dialect URI names the value");
 		}
 		try {
-			net.nuke24.togetl.dialect.Dialects.resolve("nope");
+			net.nuke24.togetl.dialect.Dialect.resolve("nope");
 			check(false, "unknown dialect name should throw");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("nope"), "unknown dialect name is reported");
 		}
-		check(net.nuke24.togetl.dialect.Dialects.byName("Parts") != null, "byName builds a dialect");
+		check(net.nuke24.togetl.dialect.Dialect.PARTS.tef() != null, "tef() builds a dialect");
 		check(net.nuke24.togetl.dialect.FormatAndDialect.resolve(
-						net.nuke24.togetl.dialect.Format.TEF, "TOGProjectOrg").format()
+						net.nuke24.togetl.dialect.Format.TEF,
+						net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG).format()
 				== net.nuke24.togetl.dialect.Format.ORG,
 				"single-format dialect overrides a weak signal");
 		boolean manifestSignalSticks = net.nuke24.togetl.dialect.FormatAndDialect.resolve(
-						net.nuke24.togetl.dialect.Format.MANIFEST, "Parts").format()
+						net.nuke24.togetl.dialect.Format.MANIFEST,
+						net.nuke24.togetl.dialect.Dialect.PARTS).format()
 				== net.nuke24.togetl.dialect.Format.MANIFEST;
 		check(manifestSignalSticks, "the #format signal selects the Parts reading");
 		try {
 			net.nuke24.togetl.dialect.FormatAndDialect.resolve(
-					net.nuke24.togetl.dialect.Format.MANIFEST, "Namespaces");
+					net.nuke24.togetl.dialect.Format.MANIFEST,
+					net.nuke24.togetl.dialect.Dialect.NAMESPACES);
 			check(false, "manifest bytes must not be forceable into a TEF-only dialect");
 		} catch (IllegalArgumentException expected) {
 			check(true, "manifest signal refuses TEF-only dialects");
 		}
-		check(net.nuke24.togetl.dialect.Dialects.formats("Parts").size() == 2,
+		check(net.nuke24.togetl.dialect.Dialect.PARTS.formats().size() == 2,
 				"Parts reads two formats");
-		boolean partsManifest = net.nuke24.togetl.dialect.Dialects.formats("Parts").contains(
+		boolean partsManifest = net.nuke24.togetl.dialect.Dialect.PARTS.formats().contains(
 				net.nuke24.togetl.dialect.Format.MANIFEST);
 		check(partsManifest, "Parts spans TEF and manifest");
 		try {
-			net.nuke24.togetl.dialect.Dialects.orgByName("Parts");
-			check(false, "orgByName should refuse a non-Org dialect");
+			net.nuke24.togetl.dialect.Dialect.PARTS.org();
+			check(false, "org() should refuse a non-Org dialect");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("not an Org dialect"),
 					"family refusal is named in the message");
 		}
 		try {
-			net.nuke24.togetl.dialect.Dialects.byName("TOGProjectOrg");
-			check(false, "byName should refuse an Org dialect");
+			net.nuke24.togetl.dialect.Dialect.TOG_PROJECT_ORG.tef();
+			check(false, "tef() should refuse an Org dialect");
 		} catch (IllegalArgumentException expected) {
 			check(true, "single-format dialects refuse the wrong family");
 		}
@@ -1626,14 +1631,16 @@ public final class TestMain {
 		for (String uriish : hijacks) {
 			boolean refused = false;
 			try {
-				net.nuke24.togetl.dialect.Dialects.nameForUri(uriish);
+				net.nuke24.togetl.dialect.Dialect.resolve(uriish);
 			} catch (IllegalArgumentException expected) {
 				refused = true;
 			}
 			check(refused, "only canonical dialects: URIs resolve: " + uriish);
 		}
-		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialects.nameForUri(
-						net.nuke24.togetl.dialect.Dialects.uri("3DPrintingLog"))),
+		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialect.PRINTING_LOG.machineName())
+						&& net.nuke24.togetl.dialect.Dialect.PRINTING_LOG
+								== net.nuke24.togetl.dialect.Dialect.resolve(
+										net.nuke24.togetl.dialect.Dialect.PRINTING_LOG.uri()),
 				"alias name round-trips through its own URI");
 	}
 	
@@ -1967,7 +1974,7 @@ public final class TestMain {
 		// (structural harvest dialects were retired - the report is the
 		// fix list; the input is never silently dropped).
 		List<Statement> statements =
-				collect(net.nuke24.togetl.dialect.Dialects.byName("Namespaces"),
+				collect(net.nuke24.togetl.dialect.Dialect.NAMESPACES.tef(),
 						bytes, source, report);
 		String doc = source.getDocumentIri();
 		String documentImport = source.getDocumentImportIri();
@@ -2015,7 +2022,7 @@ public final class TestMain {
 		ImportReport report = new ImportReport();
 		
 		List<Statement> statements = collect(
-				net.nuke24.togetl.dialect.Dialects.byName("Parts"),
+				net.nuke24.togetl.dialect.Dialect.PARTS.tef(),
 				bytes, source, report);
 		StringWriter out = new StringWriter();
 		TOGETLTSVWriter writer = new TOGETLTSVWriter(out, Namespaces.newAliasTable());

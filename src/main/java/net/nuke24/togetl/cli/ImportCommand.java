@@ -20,7 +20,7 @@ import java.util.function.Function;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.Version;
-import net.nuke24.togetl.dialect.Dialects;
+import net.nuke24.togetl.dialect.Dialect;
 import net.nuke24.togetl.dialect.Format;
 import net.nuke24.togetl.dialect.FormatAndDialect;
 import net.nuke24.togetl.dialect.OrgDialect;
@@ -75,7 +75,7 @@ public final class ImportCommand {
 	private final String sourceFileId;
 	private final SourceURIDerivationMethod sourceUriDm;
 	/** Explicit dialect; null to derive from stream */
-	private final String sourceDialect;
+	private final Dialect sourceDialect;
 	private final String reportPath;
 	
 	private ImportCommand(
@@ -88,7 +88,7 @@ public final class ImportCommand {
 		// SourceURIDerivationMethod (requiring it to not be an enum, but what
 		// is currently SourceURIDerivationMethod could just be a HashURIScheme)
 		SourceURIDerivationMethod sourceUriDm,
-		String sourceDialect,
+		Dialect sourceDialect,
 		String reportPath
 	) {
 		this.inputs = inputNames;
@@ -183,12 +183,15 @@ public final class ImportCommand {
 		if (sourceFileId != null && inputs.size() > 1) {
 			throw new UsageException("--source-file-id names one document; use it with a single input");
 		}
+		Dialect sourceDialect = null;
 		if (dialect != null) {
 			if (dialect.isEmpty()) {
 				throw new UsageException("--dialect must not be empty");
 			}
 			try {
-				dialect = Dialects.resolve(dialect);
+				// Validated once, here: every holder downstream gets the
+				// enum, so nothing after this point resolves or rechecks.
+				sourceDialect = Dialect.resolve(dialect);
 			} catch (IllegalArgumentException e) {
 				throw new UsageException(e.getMessage());
 			}
@@ -205,7 +208,8 @@ public final class ImportCommand {
 			sourceUri,
 			sourceFileId,
 			sourceUriDm,
-			dialect,
+			sourceDialect,
+
 			reportPath
 		);
 	}
@@ -339,7 +343,8 @@ public final class ImportCommand {
 						};
 					}
 				},
-				impliedFormatForDialect(sourceDialect), sourceDialect);
+				sourceDialect == null ? null : sourceDialect.impliedFormat(),
+				sourceDialect);
 		InputStream in = Files.newInputStream(file);
 		try {
 			byte[] block = new byte[FormatGuesser.HEAD_BYTES];
@@ -400,19 +405,6 @@ public final class ImportCommand {
 	}
 	
 	/**
-	 * The CLI's share of the interpretation: a --dialect that names
-	 * exactly one format settles it outright, so the guesser has
-	 * nothing to glean and the head window can never refuse a file the
-	 * command line already identified. A multi-format dialect (or no
-	 * --dialect at all) leaves the format to be signalled.
-	 */
-	private static Format impliedFormatForDialect(String dialectName) {
-		if (dialectName == null) return null;
-		java.util.EnumSet<Format> readable = Dialects.formats(dialectName);
-		return readable.size() == 1 ? readable.iterator().next() : null;
-	}
-	
-	/**
 	 * Builds the real parser chain, called by the guesser's factory
 	 * stage as its first block arrives: the head bytes are the complete
 	 * file-header region, scanned for the file-id; the interpretation is
@@ -439,8 +431,8 @@ public final class ImportCommand {
 		// translates declared aliases and vetting is a warning, not a failure.
 		// Fallback identities also pass through alias translation, so a
 		// header-less revision of a registered file still groups with it.
-		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
-		int fileIdLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
+		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialect.HEADER_FILE_ID);
+		int fileIdLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialect.HEADER_FILE_ID);
 		String sourceFileIri = null;
 		boolean identityUnknown = false;
 		if (declaredId != null && !declaredId.isEmpty()) {
@@ -514,7 +506,7 @@ public final class ImportCommand {
 			final ImportReport report,
 			final ImportOutcome outcome
 	) throws IOException {
-		final TEFDocumentSink document = Dialects.byName(interpretation.dialectName())
+		final TEFDocumentSink document = interpretation.dialect().tef()
 				.begin(source, consumer, report);
 		final CountingSink entries = new CountingSink(document);
 		Sink<byte[]> parser = TEFReader.parser(source.getSourceIri(), entries);
@@ -539,7 +531,7 @@ public final class ImportCommand {
 	) {
 		final OrgParser parser = new OrgParser();
 		final Sink<byte[]> chunkSink = new LineChunker(filename, 0, parser);
-		final OrgDialect dialect = Dialects.orgByName(interpretation.dialectName());
+		final OrgDialect dialect = interpretation.dialect().org();
 		return onEnd(chunkSink, new OnEnd() {
 			@Override
 			public void run() throws IOException {
@@ -565,7 +557,7 @@ public final class ImportCommand {
 	) {
 		final ManifestReader.Buffered buffered = new ManifestReader.Buffered();
 		final net.nuke24.togetl.dialect.ManifestDialect dialect =
-				Dialects.manifestByName(interpretation.dialectName());
+				interpretation.dialect().manifest();
 		return onEnd(buffered, new OnEnd() {
 			@Override
 			public void run() throws IOException {
@@ -620,9 +612,9 @@ public final class ImportCommand {
 	 * <p>While unresolved it buffers blocks, watching the lines they
 	 * make: Format.signal for the format slot, a header key or Org
 	 * keyword for the dialect slot, and the header region's end - the
-	 * bound that settles "declared" against "declared nothing" and
-	 * keeps the replayed head covering the file-id the callback reads
-	 * for identity. When settled it instantiates the parser through
+	 * last line a declaration can live on, which also keeps the
+	 * replayed head covering the file-id the callback reads for
+	 * identity. When settled it instantiates the parser through
 	 * the callback, replays the buffered head to it, and every later
 	 * block passes straight through. Nobody queries it: its only
 	 * output is the sink it feeds.</p>
@@ -637,10 +629,6 @@ public final class ImportCommand {
 	private static final class FormatGuesser implements Sink<byte[]> {
 		/** Bytes within which the format signal must appear. */
 		static final int HEAD_BYTES = 4096;
-		
-		/** The dialect slot's "the region ended without one" sentinel:
-		 *  not a name, just settled knowledge that none exists. */
-		private static final String DECLARED_NONE = "";
 		
 		/** Builds the parser chain for a resolved interpretation. The
 		 *  head is its business, not a parameter: the guesser feeds the
@@ -661,12 +649,12 @@ public final class ImportCommand {
 				});
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
 		private Format format;
-		private String dialect; // slot invariant: a registry NAME, once filled
+		private Dialect dialect; // --dialect's pin, or a declaration resolved at discovery
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(Function<FormatAndDialect, Sink<byte[]>> factory,
-				Format forcedFormat, String forcedDialect) {
+				Format forcedFormat, Dialect forcedDialect) {
 			this.factory = factory;
 			// Pins fill their slots outright: a --dialect's implied
 			// format and named dialect are in hand before any byte is
@@ -704,7 +692,7 @@ public final class ImportCommand {
 		 *  the head has said everything it can about the
 		 *  interpretation. */
 		private boolean settled() {
-			return format != null && regionEnded && dialect != null;
+			return format != null && regionEnded;
 		}
 		
 		private void observe(LineChunker.Line line) {
@@ -717,15 +705,18 @@ public final class ImportCommand {
 			}
 			if (!regionEnded) {
 				if (dialect == null) {
-					dialect = declaredName(declarationIn(raw, trimmed));
+					String declared = declarationIn(raw, trimmed);
+					if (declared != null) {
+						// The file's one dialect string, normalized at
+						// discovery: an unknown URI refuses the file
+						// right here with the canonical-URI message.
+						dialect = Dialect.resolve(declared);
+					}
 				}
 				regionEnded =
 					trimmed.isEmpty() || (format == null || format == Format.TEF
 						? trimmed.startsWith("=")
 						: !trimmed.startsWith("#+"));
-				if (regionEnded && dialect == null) {
-					dialect = DECLARED_NONE; // the region had its chance
-				}
 			}
 		}
 		
@@ -740,8 +731,8 @@ public final class ImportCommand {
 			if (raw.startsWith(" ") || raw.startsWith("\t")) {
 				return null; // an indented line is a header continuation
 			}
-			if (trimmed.startsWith(Dialects.HEADER_SOURCE_DIALECT + ":")) {
-				int after = Dialects.HEADER_SOURCE_DIALECT.length() + 1;
+			if (trimmed.startsWith(Dialect.HEADER_SOURCE_DIALECT + ":")) {
+				int after = Dialect.HEADER_SOURCE_DIALECT.length() + 1;
 				// A value hugging the colon isn't a header line at all
 				// (FileHeaders.headerKey requires ": " or end-of-line) -
 				// it would end the parser's header scan instead.
@@ -749,39 +740,21 @@ public final class ImportCommand {
 						&& trimmed.charAt(after) != '\t') {
 					return null;
 				}
-				return trimmed.substring(after).trim();
+				return declaredValue(trimmed.substring(after).trim());
 			}
 			if (trimmed.startsWith("#+")) {
 				int colon = trimmed.indexOf(':');
 				if (colon > 2 && "TOGETL-SOURCE-DIALECT".equals(trimmed.substring(2, colon)
 						.trim().toUpperCase(java.util.Locale.ROOT))) {
-					return trimmed.substring(colon + 1).trim();
+					return declaredValue(trimmed.substring(colon + 1).trim());
 				}
 			}
 			return null;
 		}
 		
-		/**
-		 * The slot holds names, so a declaration normalizes through the
-		 * registry at discovery: empty declares nothing (the sentinel),
-		 * unknown refuses the file here with the established message.
-		 * Canonical dialects:<Name> URIs only - trailing-segment
-		 * matching would let unrelated URIs (a sources: entity sharing
-		 * a dialect's name) masquerade as dialect declarations.
-		 */
-		private static String declaredName(String declared) {
-			if (declared == null) {
-				return null;
-			}
-			if (declared.trim().isEmpty()) {
-				return DECLARED_NONE; // an empty value declares nothing
-			}
-			try {
-				return Dialects.nameForUri(declared.trim());
-			} catch (IllegalArgumentException unknown) {
-				throw new IllegalArgumentException(unknown.getMessage()
-						+ " (a declared dialect must be the canonical dialects:<Name> URI)");
-			}
+		/** An empty value declares nothing: no candidate to resolve. */
+		private static String declaredValue(String value) {
+			return value.isEmpty() ? null : value;
 		}
 		
 		private void fire(boolean atEndOfInput) throws IOException {
@@ -790,9 +763,11 @@ public final class ImportCommand {
 						+ "(expected a #format line, an Org keyword, or a TEF "
 						+ "header/entry line)");
 			}
-			if (dialect == null || dialect.isEmpty()) {
+			if (dialect == null) {
+				// Empty-valued declarations resolve to nothing at
+				// discovery; this is the "declared nothing" refusal.
 				throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
-						+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
+						+ "or declare " + Dialect.HEADER_SOURCE_DIALECT + " in the file");
 			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
@@ -928,7 +903,7 @@ public final class ImportCommand {
 		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
-		err.println("  --dialect=<name|uri>  " + Dialects.names() + " (no default;");
+		err.println("  --dialect=<name|uri>  " + Dialect.names() + " (no default;");
 		err.println("                       without it each file must declare togetl:source-dialect)");
 		err.println("  format: sniffed from leading lines (#format URI names it; #+");
 		err.println("                       keyword lines mean Org; else TEF); never from filenames");
