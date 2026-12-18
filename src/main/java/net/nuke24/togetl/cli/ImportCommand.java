@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.SourceLocation;
@@ -700,47 +702,74 @@ public final class ImportCommand {
 			}
 		}
 		
+		static final Pattern ORG_FILE_HEADER_PAT = Pattern.compile("^#\\+([^:]+):\\s*(.*)$");
+		static final Pattern TEF_FILE_HEADER_PAT = Pattern.compile("^([^#\\s].*?):(?:\\s+(.*))?$");
+		static final Pattern TEF_HEADER_CONTINUATION_PAT = Pattern.compile("^\\s+");
+		
 		private static void observe(LineChunker.Line line, GleanState state) {
-			String raw =
-				line.number == 0 && line.text.startsWith("\uFEFF")
-					? line.text.substring(1) : line.text;
-			String trimmed = raw.trim();
-			if (state.format == null) {
-				Format signaled = Format.signal(raw);
-				if (signaled != null) {
-					state.format = ValueWithLocation.of(
-						signaled,
-						SourceLocation.of("source header", Location.at(line.number + 1, 1))
-					);
-				}
+			// TODO: Pass the source URI into FormatGuesser so this can be right;
+			// I think we can just replace LineChunker.Line entirely with ValueWithLocation!
+			SourceLocation sLoc = SourceLocation.of("source headers TODO FIXME", Location.at(line.number + 1, 1));
+
+			if( state.headerEnded ) return; // Nothing more to read!
+			
+			String text = line.text;
+			if( text.startsWith("\uFEFF") ) text = text.substring(1);
+			// TODO: Trim right whitespace, but not left whitespace
+			
+			// Format handled separately, since it has a different...format
+			Format lineIndicatedFormat = Format.signal(text);
+			boolean explicitFormatLine = text.trim().startsWith("#format ");
+			if( lineIndicatedFormat != null && (
+				state.format == null || explicitFormatLine || lineIndicatedFormat != Format.TEF
+			) ) {
+				// SharpFormat convention sort of allows for multiple formats
+				// to be indicated, with the last one being the most specific.
+				// So we'll just keep overwriting whatever we have.
+				state.format = ValueWithLocation.of(lineIndicatedFormat, sLoc);
 			}
-			if (!state.regionEnded) {
-				if (state.dialect == null) {
-					String declared = declarationIn(raw, trimmed);
-					if (declared != null) {
-						// The file's one dialect string, normalized at
-						// discovery: an unknown URI refuses the file
-						// right here with the canonical-URI message.
-						state.dialect = ValueWithLocation.of(
-							Dialects.resolve(declared),
-							SourceLocation.of("source header", Location.at(line.number + 1, 1))
-						);
-					}
+			
+			// Other headers get a somewhat uniform treatment
+			
+			String lineIndicatedDialectName = null;
+			String lineIndicatedFileId = null;
+			
+			Matcher m;
+			if( (m = ORG_FILE_HEADER_PAT.matcher(text)).matches() ) {
+				String k = m.group(1).toUpperCase();
+				String v = m.group(2);
+				while( k.startsWith("+") ) k = k.substring(1);
+				switch( k ) {
+				case "TOGETL-SOURCE-DIALECT": lineIndicatedDialectName = v; break;
+				case "TOGETL-FILE-ID": lineIndicatedFileId = v; break;
 				}
-				if (state.fileId == null) {
-					String fileId = fileIdIn(raw, trimmed);
-					if (fileId != null) {
-						state.fileId = ValueWithLocation.of(
-							fileId,
-							SourceLocation.of("source header", Location.at(line.number + 1, 1))
-						);
-					}
+			} else if( (m = TEF_FILE_HEADER_PAT.matcher(text)).matches() ) {
+				String k = m.group(1).toLowerCase();
+				String v = declaredValue(m.group(2));
+				switch( k ) {
+				case "togetl:source-dialect": lineIndicatedDialectName = v; break;
+				case "togetl:file-id": lineIndicatedFileId = v; break;
 				}
-				Format regionFormat = state.format == null ? null : state.format.value;
-				state.regionEnded =
-					trimmed.isEmpty() || (regionFormat == null || regionFormat == Format.TEF
-						? trimmed.startsWith("=")
-						: !trimmed.startsWith("#+"));
+			} else if( (m = TEF_HEADER_CONTINUATION_PAT.matcher(text)).matches() ) {
+				// Don't try to continue continuation lines, but
+				// don't call this end of region, either.
+			} else if( text.startsWith("#") ) {
+				// TEF or Org comment.  Ignore.  Still in header.
+			} else {
+				state.headerEnded = true;
+			}
+			
+			if( lineIndicatedDialectName != null ) {
+				if( state.dialect != null ) {
+					// TODO: Maybe emit a warning
+				}
+				state.dialect = ValueWithLocation.of(Dialects.resolve(lineIndicatedDialectName), sLoc);
+			}
+			if( lineIndicatedFileId != null ) {
+				if( state.fileId != null ) {
+					// TODO: Maybe emit a warning
+				}
+				state.fileId = ValueWithLocation.of(lineIndicatedFileId, sLoc);
 			}
 		}
 		
@@ -812,7 +841,7 @@ public final class ImportCommand {
 			ValueWithLocation<Format> format;
 			ValueWithLocation<Dialect> dialect;
 			ValueWithLocation<String> fileId;
-			boolean regionEnded;
+			boolean headerEnded;
 		}
 		
 		private void fire(boolean atEndOfInput) throws IOException {
