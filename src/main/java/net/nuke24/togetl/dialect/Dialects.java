@@ -21,9 +21,9 @@ import net.nuke24.togetl.mapping.MappingTEFDialect;
  */
 public final class Dialects {
 	/** File-level header declaring the document's registered source-file entity. */
-	public static final String HEADER_FILE_ID = "togetl:file-id";
+	public static final String FILE_ID_TEF_HEADER = "togetl:file-id";
 	/** File-level header declaring the dialect the document is meant to be read with. */
-	public static final String HEADER_SOURCE_DIALECT = "togetl:source-dialect";
+	public static final String SOURCE_DIALECT_TEF_HEADER = "togetl:source-dialect";
 	
 	private Dialects() {
 		throw new RuntimeException("Don't instantiate me, bro!");

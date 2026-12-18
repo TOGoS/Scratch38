@@ -113,7 +113,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			// starting with "togetl:" is likely a typo of one of them and
 			// must not vanish silently.
 			String key = header.getKey();
-			if (Dialects.HEADER_FILE_ID.equals(key) || Dialects.HEADER_SOURCE_DIALECT.equals(key)) {
+			if (Dialects.FILE_ID_TEF_HEADER.equals(key) || Dialects.SOURCE_DIALECT_TEF_HEADER.equals(key)) {
 				return;
 			}
 			report.record(

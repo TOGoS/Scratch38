@@ -414,7 +414,7 @@ public final class ImportCommand {
 			// Empty-valued declarations resolve to nothing at discovery;
 			// this is the "declared nothing" refusal after CLI+file merge.
 			throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
-					+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
+					+ "or declare " + Dialects.SOURCE_DIALECT_TEF_HEADER + " in the file");
 		}
 		ValueWithLocation<Format> effectiveFormat = combined.format;
 		if (effectiveFormat == null) {
@@ -748,8 +748,8 @@ public final class ImportCommand {
 			if (raw.startsWith(" ") || raw.startsWith("\t")) {
 				return null; // an indented line is a header continuation
 			}
-			if (trimmed.startsWith(Dialects.HEADER_SOURCE_DIALECT + ":")) {
-				int after = Dialects.HEADER_SOURCE_DIALECT.length() + 1;
+			if (trimmed.startsWith(Dialects.SOURCE_DIALECT_TEF_HEADER + ":")) {
+				int after = Dialects.SOURCE_DIALECT_TEF_HEADER.length() + 1;
 				// A value hugging the colon isn't a header line at all
 				// (FileHeaders.headerKey requires ": " or end-of-line) -
 				// it would end the parser's header scan instead.
@@ -790,7 +790,7 @@ public final class ImportCommand {
 			return new SourceFDI(
 				state.format,
 				state.dialect,
-				valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID)
+				valueWithHeaderLocation(fileHeaders, Dialects.FILE_ID_TEF_HEADER)
 			);
 		}
 		
@@ -854,7 +854,7 @@ public final class ImportCommand {
 		// always covers that region.
 		if (format == null) {
 			FileHeaders tef = FileHeaders.scan(new ByteArrayInputStream(head));
-			if (tef.get(Dialects.HEADER_FILE_ID) != null) {
+			if (tef.get(Dialects.FILE_ID_TEF_HEADER) != null) {
 				return tef;
 			}
 			return FileHeaders.scanOrg(new ByteArrayInputStream(head));
