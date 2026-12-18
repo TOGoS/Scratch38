@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import net.nuke24.togetl.Namespaces;
+import net.nuke24.togetl.SourceLocation;
 import net.nuke24.togetl.ValueWithLocation;
 import net.nuke24.togetl.Version;
 import net.nuke24.togetl.dialect.Dialect;
@@ -312,9 +313,7 @@ public final class ImportCommand {
 		String effectiveSourceUri = resolveSourceUri(blob);
 		final ImportOutcome outcome = new ImportOutcome();
 		final SourceFDI commandLineSfdi = new SourceFDI(
-			sourceDialect == null ? null : ValueWithLocation.of(
-				sourceDialect.getImpliedFormat(), "implied by dialect indicated on command-line"
-			),
+			null,
 			sourceDialect == null ? null : ValueWithLocation.of(
 				sourceDialect, "indicated on command-line"
 			),
@@ -323,9 +322,24 @@ public final class ImportCommand {
 			)
 		);
 		FormatGuesser guesser = new FormatGuesser(
-			new Function<SourceFDIStack, Sink<byte[]>>() {
+			new Function<SourceFDI, Sink<byte[]>>() {
+				/** The 'parser factory' */
 				@Override
-				public Sink<byte[]> apply(final SourceFDIStack sfdiStack) {
+				public Sink<byte[]> apply(final SourceFDI fromHeaders) {
+					final SourceFDI combined = SourceFDI.combine(commandLineSfdi, fromHeaders);
+					if (combined.dialect == null) {
+						// Empty-valued declarations resolve to nothing at discovery;
+						// this is the "declared nothing" refusal after CLI+file merge.
+						throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
+								+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
+					}
+					// TODO: This looks like a no-op, le mao.
+					// If we're doing it for side-effects, mark with a comment
+					// and/or a try/catch that re-throws.
+					// Calling non-void-returning functions just for side effects without explanation
+					// is generally considered a confusing anti-pattern around here.
+					combined.interpretation();
+					final SourceFDIStack sfdiStack = new SourceFDIStack(commandLineSfdi, fromHeaders, combined);
 					// TODO: S36CR-59: This seems overcomplicated.
 					// Can we just figure out the parser here and return it?
 					// Why is there an additional layer of Sink?
@@ -335,6 +349,11 @@ public final class ImportCommand {
 						@Override
 						public void accept(Optional<byte[]> item) throws IOException {
 							if (chain == null) {
+								// Related to S36CR-59: I think this will never happen;
+								// if there was no first block, the factory's `apply`
+								// will never have been called in the first place,
+								// the format guesser can pass an empty SourceFDI,
+								// and we can throw this error outside of Sink#accept.
 								if (!item.isPresent()) {
 									throw new IllegalStateException(
 											"parser chain never got its head block");
@@ -352,8 +371,7 @@ public final class ImportCommand {
 						}
 					};
 				}
-			},
-			commandLineSfdi
+			}
 		);
 		InputStream in = Files.newInputStream(file);
 		try {
@@ -474,9 +492,7 @@ public final class ImportCommand {
 		if (identityUnknown && !registry.isEmpty()) {
 			report.record(
 				ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
-				// TODO: Probably refactor to take SourceLocation instead of just position,
-				// which will also clear up the possible NPE here:
-				combined.sourceFileId == null ? Location.none() : combined.sourceFileId.location.position
+				locationOf(combined.sourceFileId)
 			);
 			System.err.println(
 					"togetl import: warning: " + declaredId +
@@ -649,8 +665,7 @@ public final class ImportCommand {
 		 *  DocumentImport built, real parser instantiated - before the
 		 *  same bytes go on downstream. Nothing throws checked IO at
 		 *  apply() time: apply() just wires the stage. */
-		private final Function<SourceFDIStack, Sink<byte[]>> factory;
-		private final SourceFDI fromCommandLine;
+		private final Function<SourceFDI, Sink<byte[]>> factory;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -661,17 +676,15 @@ public final class ImportCommand {
 					}
 				});
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
-		private Format format;
-		private Dialect dialect; // --dialect's pin, or a declaration resolved at discovery
+		private ValueWithLocation<Format> format;
+		private ValueWithLocation<Dialect> dialect; // dialect declaration discovered in headers
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(
-			Function<SourceFDIStack, Sink<byte[]>> factory,
-			SourceFDI fromCommandLine
+			Function<SourceFDI, Sink<byte[]>> factory
 		) {
 			this.factory = factory;
-			this.fromCommandLine = fromCommandLine;
 		}
 		
 		@Override
@@ -711,7 +724,13 @@ public final class ImportCommand {
 					? line.text.substring(1) : line.text;
 			String trimmed = raw.trim();
 			if (format == null) {
-				format = Format.signal(raw);
+				Format signaled = Format.signal(raw);
+				if (signaled != null) {
+					format = ValueWithLocation.of(
+						signaled,
+						SourceLocation.of("source header", Location.at(line.number + 1, 1))
+					);
+				}
 			}
 			if (!regionEnded) {
 				if (dialect == null) {
@@ -720,11 +739,14 @@ public final class ImportCommand {
 						// The file's one dialect string, normalized at
 						// discovery: an unknown URI refuses the file
 						// right here with the canonical-URI message.
-						dialect = Dialects.resolve(declared);
+						dialect = ValueWithLocation.of(
+							Dialects.resolve(declared),
+							SourceLocation.of("source header", Location.at(line.number + 1, 1))
+						);
 					}
 				}
 				regionEnded =
-					trimmed.isEmpty() || (format == null || format == Format.TEF
+					trimmed.isEmpty() || (format == null || format.value == Format.TEF
 						? trimmed.startsWith("=")
 						: !trimmed.startsWith("#+"));
 			}
@@ -773,36 +795,15 @@ public final class ImportCommand {
 						+ "(expected a #format line, an Org keyword, or a TEF "
 						+ "header/entry line)");
 			}
-			if (dialect == null) {
-				// Empty-valued declarations resolve to nothing at
-				// discovery; this is the "declared nothing" refusal.
-				throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
-						+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
-			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			// The settled pairing rules live in resolve(): a single-format
-			// dialect pins the format, an incompatible pair refuses.
-			FormatAndDialect interpretation = FormatAndDialect.resolve(format, dialect);
-			FileHeaders fileHeaders = headersFor(interpretation.format(), bytes);
+			FileHeaders fileHeaders = headersFor(format.value, bytes);
 			SourceFDI fromHeaders = new SourceFDI(
-				// TODO: Fix this up
-					fileHeaders.get(Dialects.HEADER_FORMAT),
+					format,
 					dialect,
-					fileHeaders.get(Dialects.HEADER_FILE_ID),
-					fileHeaders.getLine(Dialects.HEADER_FILE_ID)
+					valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID)
 			);
-			SourceFDI combined = new SourceFDI(
-					interpretation.format(),
-					interpretation.dialect(),
-					fromCommandLine.sourceFileId != null
-							? fromCommandLine.sourceFileId
-							: fromHeaders.sourceFileId,
-					fromCommandLine.sourceFileId != null
-							? fromCommandLine.sourceFileIdLine
-							: fromHeaders.sourceFileIdLine
-			);
-			parser = factory.apply(new SourceFDIStack(fromCommandLine, fromHeaders, combined));
+			parser = factory.apply(fromHeaders);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
@@ -823,6 +824,18 @@ public final class ImportCommand {
 		
 		FormatAndDialect interpretation() {
 			return FormatAndDialect.resolve(format.value, dialect.value);
+		}
+		
+		static SourceFDI combine(SourceFDI preferred, SourceFDI fallback) {
+			return new SourceFDI(
+				first(preferred == null ? null : preferred.format, fallback == null ? null : fallback.format),
+				first(preferred == null ? null : preferred.dialect, fallback == null ? null : fallback.dialect),
+				first(preferred == null ? null : preferred.sourceFileId, fallback == null ? null : fallback.sourceFileId)
+			);
+		}
+		
+		private static <T> ValueWithLocation<T> first(ValueWithLocation<T> a, ValueWithLocation<T> b) {
+			return a != null ? a : b;
 		}
 	}
 	
@@ -851,6 +864,23 @@ public final class ImportCommand {
 			headers = FileHeaders.scanOrg(bytes);
 		}
 		return headers;
+	}
+	
+	private static ValueWithLocation<String> valueWithHeaderLocation(FileHeaders fileHeaders, String key) {
+		String value = fileHeaders.get(key);
+		if (value == null || value.isEmpty()) {
+			return null;
+		}
+		int line = fileHeaders.getLine(key);
+		Location position = line > 0 ? Location.at(line, 1) : Location.none();
+		return ValueWithLocation.of(value, SourceLocation.of("source header", position));
+	}
+	
+	private static Location locationOf(ValueWithLocation<?> valueWithLocation) {
+		if (valueWithLocation == null || valueWithLocation.location == null || valueWithLocation.location.position == null) {
+			return Location.none();
+		}
+		return valueWithLocation.location.position;
 	}
 	
 	private static String stripExtension(String filename) {

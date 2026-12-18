@@ -16,6 +16,6 @@ public class SourceLocation {
 	public static SourceLocation of(String sourceName) {
 		return of(sourceName, Location.none());
 	}
-
-	public static final SourceLocation NONE = new SourceLocation(null, Location.none())	
+	
+	public static final SourceLocation NONE = new SourceLocation(null, Location.none());
 }
