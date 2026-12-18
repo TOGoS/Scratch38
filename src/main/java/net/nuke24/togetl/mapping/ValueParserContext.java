@@ -4,7 +4,7 @@ import java.io.IOException;
 
 import net.nuke24.togetl.dialect.DialectSupport;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
@@ -17,7 +17,7 @@ import net.nuke24.togetl.tef.TEFHeader;
  * Everything a value parser needs to emit statements for one header.
  */
 public final class ValueParserContext {
-	private final SourceDocument source;
+	private final DocumentImport source;
 	private final String documentHash;
 	private final String entryType;
 	private final int entryOrdinal;
@@ -30,7 +30,7 @@ public final class ValueParserContext {
 	private final ValueEmitter emitter;
 	
 	public ValueParserContext(
-			SourceDocument source,
+			DocumentImport source,
 			String entryType,
 			int entryOrdinal,
 			IRI subject,
@@ -54,7 +54,7 @@ public final class ValueParserContext {
 		this.emitter = emitter;
 	}
 	
-	public SourceDocument getSource() {
+	public DocumentImport getSource() {
 		return source;
 	}
 	

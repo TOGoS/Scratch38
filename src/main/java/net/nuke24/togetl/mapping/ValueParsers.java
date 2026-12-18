@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.ident.Identifiers;
@@ -76,7 +76,7 @@ public final class ValueParsers {
 	 * `file-host` overrides the suffix rules entirely: its whole
 	 * corpus lives under one host.
 	 */
-	private static String fileGatewayPrefix(SourceDocument source, String filename) {
+	private static String fileGatewayPrefix(DocumentImport source, String filename) {
 		String host = source == null ? null : source.getFileHost();
 		if (host != null && !host.isEmpty()) {
 			return "http://" + host + ".nuke24.net/uri-res/raw/";
@@ -359,7 +359,7 @@ public final class ValueParsers {
 			}
 		}
 		
-		private static String gatewayUri(SourceDocument source, FileRef ref) {
+		private static String gatewayUri(DocumentImport source, FileRef ref) {
 			return fileGatewayPrefix(source, ref.name)
 					+ Identifiers.encodeKey(ref.uri)
 					+ "/"

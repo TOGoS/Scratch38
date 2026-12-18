@@ -7,8 +7,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.manifest.ManifestDocument;
 import net.nuke24.togetl.manifest.ManifestEntry;
 import net.nuke24.togetl.mapping.MappingTable;
@@ -60,8 +60,7 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 	@Override
 	public long map(
 			ManifestDocument document,
-			SourceDocument source,
-			SourceProvenance provenance,
+			DocumentImport source,
 			StatementConsumer out,
 			ImportReport report
 	) throws IOException {
@@ -98,7 +97,7 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "manifest-entry-unmatched", "",
 					Location.none());
 		}
-		sink.finish(provenance);
+		sink.finish();
 		return matched;
 	}
 }

@@ -11,32 +11,45 @@ import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.util.Sink;
 
 /**
- * What is known about the bytes of a source document once they have all been
- * read: their SHA-256, bitprint, SHA-1, length, and whether they start with a
- * UTF-8 BOM.
+ * What the bytes of a document make obvious: SHA-256, bitprint and SHA-1
+ * URNs, length, and BOM presence - each a pure function of the content,
+ * independent of any import. Carries the document's chosen identity URI
+ * once the import resolves one (content-hash derived, or explicitly
+ * assigned via --source-uri), so the blob answers "what am I" without
+ * reference to how it was interpreted.
  */
-public final class SourceProvenance {
+public final class BlobInfo {
 	private final String sha256;
 	private final String bitprintUrn;
 	private final String sha1Urn;
 	private final long byteLength;
 	private final boolean bom;
+	private final String uri;
+	private final String documentIri;
 	
-	private SourceProvenance(
-			String sha256, String bitprintUrn, String sha1Urn, long byteLength, boolean bom
+	private BlobInfo(
+			String sha256, String bitprintUrn, String sha1Urn, long byteLength, boolean bom,
+			String uri
 	) {
 		this.sha256 = sha256;
 		this.bitprintUrn = bitprintUrn;
 		this.sha1Urn = sha1Urn;
 		this.byteLength = byteLength;
 		this.bom = bom;
+		this.uri = uri;
+		this.documentIri = uri == null ? null : Identifiers.documentIri(uri);
 	}
 	
-	public static SourceProvenance of(byte[] bytes) {
+	public static BlobInfo of(byte[] bytes) {
 		Digester digester = new Digester();
 		digester.accept(Optional.of(bytes));
 		digester.accept(Optional.<byte[]>empty());
 		return digester.result();
+	}
+	
+	/** Same byte facts under a chosen identity URI (content-hash or assigned). */
+	public BlobInfo withUri(String uri) {
+		return new BlobInfo(sha256, bitprintUrn, sha1Urn, byteLength, bom, uri);
 	}
 	
 	public String getSha256() { return sha256; }
@@ -44,8 +57,12 @@ public final class SourceProvenance {
 	public String getSha1Uri() { return sha1Urn; }
 	public long getByteLength() { return byteLength; }
 	public boolean hasBom() { return bom; }
+	/** The document's identity URI, once assigned; null before. */
+	public String getUri() { return uri; }
+	/** The minted document node IRI derived from the identity URI. */
+	public String getDocumentIri() { return documentIri; }
 	
-	/** Computes provenance from blocks as they stream past. */
+	/** Accumulates byte-intrinsic facts from blocks as they stream past. */
 	public static final class Digester implements Sink<byte[]> {
 		private final MessageDigest sha256Digest;
 		private final MessageDigest bitprintDigest = new BitprintDigest();
@@ -53,7 +70,7 @@ public final class SourceProvenance {
 		private final byte[] head = new byte[3];
 		private int headLength;
 		private long byteLength;
-		private SourceProvenance result;
+		private BlobInfo result;
 		
 		public Digester() {
 			try {
@@ -68,11 +85,11 @@ public final class SourceProvenance {
 			if (!item.isPresent()) {
 				boolean bom = headLength == 3
 						&& head[0] == (byte) 0xEF && head[1] == (byte) 0xBB && head[2] == (byte) 0xBF;
-				result = new SourceProvenance(
+				result = new BlobInfo(
 					Identifiers.hex(sha256Digest.digest()),
 					BitprintScheme.instance.hashToUri(bitprintDigest.digest()),
 					SHA1Scheme.instance.hashToUri(sha1Digest.digest()),
-					byteLength, bom
+					byteLength, bom, null
 				);
 				return;
 			}
@@ -87,7 +104,7 @@ public final class SourceProvenance {
 		}
 		
 		/** Available once the end of input has been accepted. */
-		public SourceProvenance result() {
+		public BlobInfo result() {
 			if (result == null) {
 				throw new IllegalStateException("input has not ended");
 			}

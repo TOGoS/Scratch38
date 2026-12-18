@@ -31,8 +31,8 @@ import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.ReportParseException;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.hash.Base32;
 import net.nuke24.togetl.hash.BitprintDigest;
 import net.nuke24.togetl.hash.SHA1Scheme;
@@ -150,7 +150,7 @@ public final class TestMain {
 		run("asWritten notes", TestMain::testAsWrittenNotes);
 		run("mapping table guards", TestMain::testMappingTableGuards);
 		run("dialect uris", TestMain::testDialectUris);
-		run("source provenance", TestMain::testSourceProvenance);
+		run("blob info", TestMain::testBlobInfo);
 		run("multi sink order", TestMain::testMultiSinkOrder);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
@@ -675,29 +675,29 @@ public final class TestMain {
 		assertEquals(2, sink.entries.size(), "second entry is delivered at end of input");
 	}
 	
-	private static void testSourceProvenance() throws Exception {
+	private static void testBlobInfo() throws Exception {
 		byte[] plain = "=part p1\n".getBytes(StandardCharsets.UTF_8);
 		byte[] withBom = concat(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}, plain);
 		
-		SourceProvenance p = SourceProvenance.of(withBom);
+		BlobInfo p = BlobInfo.of(withBom);
 		assertEquals(Identifiers.sha256(withBom), p.getSha256(), "sha256 of all bytes including BOM");
 		assertEquals((long) withBom.length, p.getByteLength(), "byte length includes BOM");
 		check(p.hasBom(), "BOM detected");
-		check(!SourceProvenance.of(plain).hasBom(), "no BOM in plain input");
+		check(!BlobInfo.of(plain).hasBom(), "no BOM in plain input");
 		
-		SourceProvenance.Digester digester = new SourceProvenance.Digester();
+		BlobInfo.Digester digester = new BlobInfo.Digester();
 		for (byte b : withBom) {
 			digester.accept(Optional.of(new byte[] {b}));
 		}
 		digester.accept(Optional.<byte[]>empty());
-		SourceProvenance streamed = digester.result();
+		BlobInfo streamed = digester.result();
 		assertEquals(p.getSha256(), streamed.getSha256(), "streamed sha256");
 		assertEquals(p.getByteLength(), streamed.getByteLength(), "streamed length");
 		check(streamed.hasBom(), "BOM detected when split across blocks");
 		
 		boolean threw = false;
 		try {
-			new SourceProvenance.Digester().result();
+			new BlobInfo.Digester().result();
 		} catch (IllegalStateException expected) {
 			threw = true;
 		}
@@ -872,11 +872,12 @@ public final class TestMain {
 				+ "| S0640 | S0640 | S0640 |\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
-		net.nuke24.togetl.etl.SourceProvenance provenance =
-				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
-		String docIri = provenance.getSha1Uri();
-		SourceDocument source = SourceDocument.of(
-				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
+		net.nuke24.togetl.etl.BlobInfo blob =
+				net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		String docIri = blob.getSha1Uri();
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(docIri), "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
+				"TOGProjectOrg",
 				"tag:nuke24.net,2026-11:togetl:sources:TestLog", "log.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
@@ -884,7 +885,7 @@ public final class TestMain {
 				new net.nuke24.togetl.dialect.MappingOrgDialect(
 						"3DPrintingLog",
 						net.nuke24.togetl.mapping.MappingTable.load("TOGProjectOrg"));
-		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+		dialect.map(doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 			@Override
 			public void accept(Statement statement) {
 				statements.add(statement);
@@ -1068,17 +1069,18 @@ public final class TestMain {
 				+ "Loose prose.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
-		net.nuke24.togetl.etl.SourceProvenance provenance =
-				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
-		SourceDocument source = SourceDocument.of(
-				provenance.getSha1Uri(), "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
-				net.nuke24.togetl.Version.VOCAB_VERSION,
+		net.nuke24.togetl.etl.BlobInfo blob =
+				net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(blob.getSha1Uri()), "org",
+				net.nuke24.togetl.Version.ORG_PARSER_VERSION, net.nuke24.togetl.Version.VOCAB_VERSION,
+				"TOGProjectOrg",
 				"tag:nuke24.net,2026-11:togetl:sources:TestPlan",
 				"plan.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
 		net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
-				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
 						statements.add(statement);
@@ -1128,11 +1130,11 @@ public final class TestMain {
 		try {
 			net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
 					net.nuke24.togetl.org.OrgReader.read(nb),
-					SourceDocument.of(net.nuke24.togetl.etl.SourceProvenance.of(nb).getSha1Uri(),
+					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
+							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
 							"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
-							net.nuke24.togetl.Version.VOCAB_VERSION,
+							net.nuke24.togetl.Version.VOCAB_VERSION, "TOGProjectOrg",
 							null, "wander.org", null),
-					net.nuke24.togetl.etl.SourceProvenance.of(nb),
 					new net.nuke24.togetl.rdf.StatementConsumer() {
 						@Override
 						public void accept(Statement statement) {
@@ -1198,10 +1200,11 @@ public final class TestMain {
 		byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		net.nuke24.togetl.manifest.ManifestDocument doc =
 				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(bytes));
-		net.nuke24.togetl.etl.SourceProvenance provenance =
-				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
-		SourceDocument source = SourceDocument.of(
-				provenance.getSha1Uri(), "manifest", net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION, "vocab/1",
+		net.nuke24.togetl.etl.BlobInfo blob =
+				net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(blob.getSha1Uri()), "manifest",
+				net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION, "vocab/1", "Parts",
 				"tag:nuke24.net,2026-11:togetl:sources:TestManifest", "test.manifest", null);
 		
 		String urn1 = "urn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A";
@@ -1210,7 +1213,7 @@ public final class TestMain {
 		final List<Statement> renderings = new ArrayList<Statement>();
 		ImportReport report = new ImportReport();
 		net.nuke24.togetl.dialect.Dialects.manifestByName("Parts").map(
-				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
 						renderings.add(statement);
@@ -1444,7 +1447,7 @@ public final class TestMain {
 		assertEquals("quirk", table.entryRule("quirk").getAsWritten(), "entry note parsed");
 		assertEquals("old-key", table.fieldRule("quirk", "old-key").getAsWritten(), "field note parsed");
 		
-		SourceDocument source = SourceDocument.of("https://example.com/dsl.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of("=quirk thing\nold-key: Name\n".getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/dsl.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect("dsl-test", table);
 		List<Statement> statements = collect(dialect,
@@ -1941,7 +1944,7 @@ public final class TestMain {
 				+ "content\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		// Namespaces.tsv has no `part` rule, so the whole entry is
 		// unmapped: a mapped dialect reports it and emits nothing for it
@@ -1992,7 +1995,7 @@ public final class TestMain {
 		String text = "=part p1\nname: Widget\ntag: a\ntag: b\n\ncontent\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		
 		List<Statement> statements = collect(
@@ -2028,7 +2031,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Plants", MappingTable.load("Plants"));
-		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/plants.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2077,7 +2080,7 @@ public final class TestMain {
 				+ "title: typo probe\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Staineditems", MappingTable.load("StainedItems"));
-		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/stained.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2156,7 +2159,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Orders", MappingTable.load("Orders"));
-		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/orders.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2231,7 +2234,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Projects", MappingTable.load("Projects"));
-		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/projects.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2385,7 +2388,7 @@ public final class TestMain {
 				+ "lid: WSTYPE-40222\n"
 				+ "\nInset is 15+1/2 wide.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri("https://example.com/bins.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Bintypes", MappingTable.load("BinTypes"));
@@ -2504,7 +2507,7 @@ public final class TestMain {
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Bintypes", MappingTable.load("BinTypes"));
-		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/bins.tef"), "tef", "test/1", "vocab/1");
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, new ImportReport());
 		String referrer = Namespaces.WSITEM_NS + "4017";
@@ -2541,7 +2544,7 @@ public final class TestMain {
 				+ "A part.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Parts", MappingTable.load("Parts"));
@@ -2621,7 +2624,7 @@ public final class TestMain {
 				+ "\n"
 				+ "Parameters ride along.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/types.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri("https://example.com/types.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Parts", MappingTable.load("Parts"));
@@ -2657,7 +2660,7 @@ public final class TestMain {
 				+ "image-ref: http://example.com/p2700.png ; back view\n"
 				+ "\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/annotations.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri("https://example.com/annotations.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Parts", MappingTable.load("Parts"));
@@ -2700,7 +2703,7 @@ public final class TestMain {
 				+ "short-description: same\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/conflicts.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Parts", MappingTable.load("Parts"));
@@ -2834,7 +2837,7 @@ public final class TestMain {
 				+ "title: Project\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/namespaces.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
 				"Namespaces", MappingTable.load("Namespaces"));
@@ -3768,7 +3771,7 @@ public final class TestMain {
 	private static List<Statement> collect(
 			TEFDialect dialect,
 			byte[] bytes,
-			SourceDocument source,
+			DocumentImport source,
 			ImportReport report
 	) throws Exception {
 		final List<Statement> statements = new ArrayList<Statement>();
@@ -3780,7 +3783,7 @@ public final class TestMain {
 		};
 		TEFDocumentSink sink = dialect.begin(source, consumer, report);
 		TEFReader.read(source.getSourceIri(), new ByteArrayInputStream(bytes), sink);
-		sink.finish(SourceProvenance.of(bytes));
+		sink.finish();
 		return statements;
 	}
 	

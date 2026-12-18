@@ -24,10 +24,10 @@ import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.manifest.ManifestReader;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.SHA1Scheme;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.ident.SourceRegistry;
 import net.nuke24.togetl.rdf.Location;
@@ -291,8 +291,8 @@ public final class ImportCommand {
 		OutputStream finalOut,
 		SourceRegistry registry
 	) throws IOException {
-		SourceProvenance provenance = digest(file);
-		String effectiveSourceUri = resolveSourceUri(provenance);
+		BlobInfo blob = digest(file);
+		String effectiveSourceUri = resolveSourceUri(blob);
 		byte[] inputBytes = Files.readAllBytes(file);
 		// Interpretation resolution: leading lines signal the format (a
 		// filename extension never participates), and the dialect comes
@@ -331,13 +331,12 @@ public final class ImportCommand {
 		}
 		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
 		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
-		String formatName = interpretation.format().tag();
-		String parserVersion = interpretation.format().parserVersion();
-		SourceDocument source = SourceDocument.of(
-			effectiveSourceUri,
-			formatName,
-			parserVersion,
+		DocumentImport source = DocumentImport.of(
+			blob.withUri(effectiveSourceUri),
+			interpretation.format().tag(),
+			interpretation.format().parserVersion(),
 			Version.VOCAB_VERSION,
+			interpretation.dialectName(),
 			sourceFileIri,
 			sourceFilename,
 			fileHost
@@ -364,10 +363,10 @@ public final class ImportCommand {
 			long entryCount;
 			try {
 				entryCount = interpretation.format() == Format.MANIFEST
-						? importManifestInto(interpretation, source, provenance, stageWriter, inputBytes, report, counter)
+						? importManifestInto(interpretation, source, stageWriter, inputBytes, report, counter)
 						: interpretation.format() == Format.ORG
-								? importOrgInto(interpretation, source, provenance, stageWriter, file, report, counter)
-								: importInto(interpretation, source, provenance, stageWriter, file, report, counter);
+								? importOrgInto(interpretation, source, stageWriter, file, report, counter)
+								: importInto(interpretation, source, stageWriter, file, report, counter);
 			} finally {
 				stageWriter.close();
 			}
@@ -410,8 +409,7 @@ public final class ImportCommand {
 	
 	private long importInto(
 			FormatAndDialect interpretation,
-			SourceDocument source,
-			SourceProvenance provenance,
+			DocumentImport source,
 			Writer outputWriter,
 			Path file,
 			ImportReport report,
@@ -434,15 +432,14 @@ public final class ImportCommand {
 		} finally {
 			in.close();
 		}
-		document.finish(provenance);
+		document.finish();
 		tsv.flush();
 		return entries.entryCount;
 	}
 	
 	private long importManifestInto(
 		FormatAndDialect interpretation,
-		SourceDocument source,
-		SourceProvenance provenance,
+		DocumentImport source,
 		Writer outputWriter,
 		byte[] inputBytes,
 		ImportReport report,
@@ -462,13 +459,12 @@ public final class ImportCommand {
 				Dialects.manifestByName(interpretation.dialectName());
 		// Dialect owns metadata emission (explicitly, or via an inner
 		// MappingTEFDialect), same contract as the org dialects.
-		return dialect.map(document, source, provenance, consumer, report);
+		return dialect.map(document, source, consumer, report);
 	}
 	
 	private long importOrgInto(
 		FormatAndDialect interpretation,
-		SourceDocument source,
-		SourceProvenance provenance,
+		DocumentImport source,
 		Writer outputWriter,
 		Path file,
 		ImportReport report,
@@ -486,7 +482,7 @@ public final class ImportCommand {
 		net.nuke24.togetl.org.OrgDocument document = net.nuke24.togetl.org.OrgReader.read(bytes);
 		net.nuke24.togetl.dialect.OrgDialect dialect = Dialects.orgByName(interpretation.dialectName());
 		// Dialect owns metadata emission via its inner TEFDialect.begin().
-		long mapped = dialect.map(document, source, provenance, consumer, report);
+		long mapped = dialect.map(document, source, consumer, report);
 		for (net.nuke24.togetl.org.OrgDiagnostic diagnostic : document.getDiagnostics()) {
 			report.record(ImportReport.ORG_DIAGNOSTIC, "", diagnostic.getMessage(),
 					Location.at(diagnostic.getLine(), 1));
@@ -572,27 +568,27 @@ public final class ImportCommand {
 		return dot > 0 ? filename.substring(0, dot) : filename;
 	}
 	
-	private String resolveSourceUri(SourceProvenance provenance) throws IOException {
+	private String resolveSourceUri(BlobInfo blob) throws IOException {
 		if (sourceUriDm != null) {
 			// Dispatch on the method: adding an enum member must land here
 			// and be implemented, not silently reuse the bitprint URI.
 			switch (sourceUriDm) {
 				case BITPRINT:
-					return provenance.getBitprintUri();
+					return blob.getBitprintUri();
 				case SHA1:
-					return provenance.getSha1Uri();
+					return blob.getSha1Uri();
 			}
 			throw new IOException("unimplemented --derive-source-uri method: " + sourceUriDm);
 		}
 		if (sourceUri.startsWith(BitprintScheme.BITPRINTURNPREFIX)) {
-			if (!sourceUri.equals(provenance.getBitprintUri())) {
+			if (!sourceUri.equals(blob.getBitprintUri())) {
 				throw new IOException("source URI does not match the input's bitprint: expected "
-						+ provenance.getBitprintUri() + " but got " + sourceUri);
+						+ blob.getBitprintUri() + " but got " + sourceUri);
 			}
 		} else if (sourceUri.startsWith(SHA1Scheme.SHA1URNPREFIX)) {
-			if (!sourceUri.equals(provenance.getSha1Uri())) {
+			if (!sourceUri.equals(blob.getSha1Uri())) {
 				throw new IOException("source URI does not match the input's SHA-1: expected "
-						+ provenance.getSha1Uri() + " but got " + sourceUri);
+						+ blob.getSha1Uri() + " but got " + sourceUri);
 			}
 		} else {
 			say("togetl import: warning: source URI is not a recognized "
@@ -615,8 +611,8 @@ public final class ImportCommand {
 		return spool;
 	}
 	
-	private static SourceProvenance digest(Path file) throws IOException {
-		SourceProvenance.Digester digester = new SourceProvenance.Digester();
+	private static BlobInfo digest(Path file) throws IOException {
+		BlobInfo.Digester digester = new BlobInfo.Digester();
 		InputStream in = Files.newInputStream(file);
 		try {
 			byte[] block = new byte[65536];

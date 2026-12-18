@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
@@ -65,8 +65,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	@Override
 	public long map(
 		OrgDocument document,
-		SourceDocument source,
-		SourceProvenance provenance,
+		DocumentImport source,
 		StatementConsumer out,
 		ImportReport report
 	) throws IOException {
@@ -85,7 +84,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
 		int mapped = mapHeadings(document, sink, report, printerCodes, scopeDate);
 		int registryRows = mapRegistryTables(document, sink, report, printerCodes);
-		sink.finish(provenance);
+		sink.finish();
 		return mapped + registryRows;
 	}
 	

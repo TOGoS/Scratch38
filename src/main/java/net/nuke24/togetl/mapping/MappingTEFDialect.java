@@ -12,7 +12,7 @@ import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Statement;
@@ -64,7 +64,7 @@ public final class MappingTEFDialect implements TEFDialect {
 	
 	@Override
 	public TEFDocumentSink begin(
-		SourceDocument source,
+		DocumentImport source,
 		StatementConsumer out,
 		ImportReport report
 	) throws IOException {
@@ -95,7 +95,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		private final ConflictTracker conflicts = new ConflictTracker();
 		private final CardinalityEmitter emitter = new CardinalityEmitter(out, report, conflicts);
 		
-		Session(SourceDocument source, StatementConsumer out, ImportReport report) {
+		Session(DocumentImport source, StatementConsumer out, ImportReport report) {
 			super(source, out, report);
 			this.documentIri = source.getDocumentIri();
 			this.documentHash = Identifiers.documentHash(documentIri);
@@ -268,7 +268,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		private final Map<String, Set<String>> seen = new HashMap<String, Set<String>>();
 		
 		void emit(
-				SourceDocument source,
+				DocumentImport source,
 				StatementConsumer out,
 				ImportReport report,
 				IRI subject,

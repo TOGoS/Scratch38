@@ -4,8 +4,8 @@ import java.io.IOException;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
@@ -33,7 +33,7 @@ public final class DialectSupport {
 	 * Subclasses supply the per-entry mapping.
 	 */
 	public abstract static class DocumentSession implements TEFDocumentSink {
-		protected final SourceDocument source;
+		protected final DocumentImport source;
 		protected final StatementConsumer out;
 		protected final ImportReport report;
 		private final String scope;
@@ -42,7 +42,7 @@ public final class DialectSupport {
 		private int headerCount;
 		private int entryCount;
 		
-		protected DocumentSession(SourceDocument source, StatementConsumer out, ImportReport report) {
+		protected DocumentSession(DocumentImport source, StatementConsumer out, ImportReport report) {
 			this.source = source;
 			this.out = out;
 			this.report = report;
@@ -50,8 +50,8 @@ public final class DialectSupport {
 		}
 		
 		@Override
-		public final void finish(SourceProvenance provenance) throws IOException {
-			emitDocumentMetadata(source, provenance, out, dialectName());
+		public final void finish() throws IOException {
+			emitDocumentMetadata(source, out, dialectName());
 		}
 		
 		@Override
@@ -71,7 +71,7 @@ public final class DialectSupport {
 		
 		/** Name of the dialect producing this session, or null; recorded on the import. */
 		protected String dialectName() {
-			return null;
+			return source.getDialectName();
 		}
 		
 		@Override
@@ -94,7 +94,7 @@ public final class DialectSupport {
 	}
 	
 	public static void emit(
-			SourceDocument source,
+			DocumentImport source,
 			StatementConsumer out,
 			Location location,
 			Node subject,
@@ -109,19 +109,19 @@ public final class DialectSupport {
 	}
 	
 	public static void emitDocumentMetadata(
-			SourceDocument source,
-			SourceProvenance provenance,
+			DocumentImport source,
 			StatementConsumer out,
 			String dialectName
 	) throws IOException {
+		BlobInfo blob = source.getBlob();
 		IRI doc = IRI.of(source.getDocumentIri());
 		IRI documentImport = IRI.of(source.getDocumentImportIri());
 		Location none = Location.none();
 		emit(source, out, none, doc, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT);
 		emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_URI, Literal.of(source.getSourceIri()));
-		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(provenance.getSha256()));
+		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(blob.getSha256()));
 		emit(source, out, none, doc, Namespaces.GENERAL_BYTE_LENGTH,
-				Literal.of(Long.toString(provenance.getByteLength()), Namespaces.XSD_INTEGER));
+				Literal.of(Long.toString(blob.getByteLength()), Namespaces.XSD_INTEGER));
 		// Stable file-entity identity beside the content-hash version identity.
 		// Consumers group versions on the sourceFile edge.
 		if (source.getSourceFileIri() != null) {
@@ -153,7 +153,7 @@ public final class DialectSupport {
 		emit(source, out, none, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
 				Literal.of(source.getVocabVersion()));
 		emit(source, out, none, documentImport, Namespaces.TOGETL_HAS_BOM,
-				Literal.of(provenance.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
+				Literal.of(blob.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
 	}
 	
 	/**
@@ -161,7 +161,7 @@ public final class DialectSupport {
 	 * node like entry headers attach to entries.
 	 */
 	public static void emitDocumentComment(
-			SourceDocument source,
+			DocumentImport source,
 			StatementConsumer out,
 			String scope,
 			int index,
@@ -176,7 +176,7 @@ public final class DialectSupport {
 	}
 	
 	public static void emitDocumentDirective(
-			SourceDocument source,
+			DocumentImport source,
 			StatementConsumer out,
 			String scope,
 			int index,
