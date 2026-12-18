@@ -11,19 +11,21 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import net.nuke24.togetl.ValueWithLocation;
 import net.nuke24.togetl.util.LineChunker;
 import net.nuke24.togetl.util.Sink;
 
 /**
  * Parses Org lines as they are pushed in, one at a time.
  *
- * <p>Push each line as {@code Optional.of(line)} - a {@link LineChunker.Line},
- * so the document's own numbering arrives with it ({@link LineChunker} turns
- * byte blocks into these; code holding lines can construct them directly).
- * Push {@code Optional.empty()} once, after the last line; then
+ * <p>Push each line as {@code Optional.of(line)} - a
+ * {@code ValueWithLocation<String>}, so the document's own numbering (and
+ * source name) arrives with it ({@link LineChunker} turns byte blocks into
+ * these; code holding lines can construct them directly). Push
+ * {@code Optional.empty()} once, after the last line; then
  * {@link #document()} returns the parsed document.</p>
  */
-public final class OrgParser implements Sink<LineChunker.Line> {
+public final class OrgParser implements Sink<ValueWithLocation<String>> {
 	private static final Pattern HEADING =
 			Pattern.compile("^(\\*+)[ \t]+(.*)$", Pattern.UNIX_LINES);
 	private static final Pattern TAGS =
@@ -90,7 +92,7 @@ public final class OrgParser implements Sink<LineChunker.Line> {
 	private OrgDocument document;
 	
 	@Override
-	public void accept(Optional<LineChunker.Line> item) throws IOException {
+	public void accept(Optional<ValueWithLocation<String>> item) throws IOException {
 		if (item.isPresent()) {
 			acceptLine(item.get());
 		} else {
@@ -110,12 +112,14 @@ public final class OrgParser implements Sink<LineChunker.Line> {
 	 * Handles one line. A leading UTF-8 byte order mark (decoded as U+FEFF)
 	 * on the first line is recorded and removed.
 	 */
-	private void acceptLine(LineChunker.Line source) {
-		String text = source.text;
+	private void acceptLine(ValueWithLocation<String> source) {
+		String text = source.value;
 		if (text.indexOf('\n') >= 0) {
 			throw new IllegalArgumentException("Org line contains LF; push lines without terminators");
 		}
-		lineNumber = source.number + 1; // report lines are 1-based
+		Integer located = source.location == null || source.location.position == null
+				? null : source.location.position.getLine();
+		lineNumber = located != null ? located.intValue() : lineNumber + 1;
 		String line = text;
 		if (lineNumber == 1 && line.startsWith("\uFEFF")) {
 			bom = true;

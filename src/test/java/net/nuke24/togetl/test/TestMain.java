@@ -2039,24 +2039,26 @@ public final class TestMain {
 		assertEquals(statements, read, "mapping dialect statements round trip");
 	}
 	
-	/** util.LineChunker: byte blocks in, numbered lines out. */
+	/** util.LineChunker: byte blocks in, located lines out. */
 	private static void testLineChunker() throws Exception {
 		final List<Integer> numbers = new ArrayList<Integer>();
+		final List<String> sources = new ArrayList<String>();
 		final List<String> texts = new ArrayList<String>();
-		Sink<net.nuke24.togetl.util.LineChunker.Line> down =
-				new Sink<net.nuke24.togetl.util.LineChunker.Line>() {
+		Sink<net.nuke24.togetl.ValueWithLocation<String>> down =
+				new Sink<net.nuke24.togetl.ValueWithLocation<String>>() {
 					@Override
-					public void accept(Optional<net.nuke24.togetl.util.LineChunker.Line> line) {
+					public void accept(Optional<net.nuke24.togetl.ValueWithLocation<String>> line) {
 						if (line.isPresent()) {
-							numbers.add(line.get().number);
-							texts.add(line.get().text);
+							numbers.add(line.get().location.position.getLine());
+							sources.add(line.get().location.sourceName);
+							texts.add(line.get().value);
 						} else {
 							numbers.add(-1); // end of input marker
 						}
 					}
 				};
 		net.nuke24.togetl.util.LineChunker chunker =
-				new net.nuke24.togetl.util.LineChunker("x.org", 3, down);
+				new net.nuke24.togetl.util.LineChunker("x.org", down);
 		// Byte-at-a-time feeding puts every block boundary inside the
 		// multi-byte character and between the CR and the LF.
 		byte[] input = "ab\r\ncd\u00e9\nlast".getBytes(StandardCharsets.UTF_8);
@@ -2064,8 +2066,10 @@ public final class TestMain {
 			chunker.accept(Optional.of(new byte[] { input[i] }));
 		}
 		chunker.accept(Optional.<byte[]>empty());
-		check(numbers.equals(Arrays.asList(3, 4, 5, -1)),
-				"line numbers start at the offset and end with the EOS marker");
+		check(numbers.equals(Arrays.asList(1, 2, 3, -1)),
+				"lines are numbered from one, then the end-of-input marker");
+		check(sources.equals(Arrays.asList("x.org", "x.org", "x.org")),
+				"every line carries its source name");
 		check(texts.equals(Arrays.asList("ab", "cd\u00e9", "last")),
 				"CR before LF is dropped, split UTF-8 reassembles, the unterminated tail is a line");
 		try {
@@ -2085,7 +2089,7 @@ public final class TestMain {
 	private static OrgDocument orgRead(byte[] bytes) {
 		OrgParser parser = new OrgParser();
 		try {
-			shove(new LineChunker(null, 0, parser), bytes);
+			shove(new LineChunker(null, parser), bytes);
 		} catch (java.io.IOException e) {
 			throw new java.io.UncheckedIOException(e); // the parser never throws
 		}
@@ -3369,7 +3373,7 @@ public final class TestMain {
 		byte[] raw = "\uFEFF* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n"
 				.getBytes(StandardCharsets.UTF_8);
 		OrgParser parser = new OrgParser();
-		LineChunker chunker = new LineChunker("chunked.org", 0, parser);
+		LineChunker chunker = new LineChunker("chunked.org", parser);
 		for (int i = 0; i < raw.length; i++) {
 			// One byte per block: every boundary lands inside a CRLF,
 			// the BOM, or a multi-byte character.
@@ -3428,7 +3432,8 @@ public final class TestMain {
 				
 		try {
 			new OrgParser().accept(
-					Optional.of(new LineChunker.Line(0, "embedded\nnewline")));
+					Optional.of(net.nuke24.togetl.ValueWithLocation.of(
+							"embedded\nnewline", "cli test")));
 			check(false, "a line containing LF must be rejected");
 		} catch (IllegalArgumentException expected) {
 			check(true, "a line containing LF is rejected");

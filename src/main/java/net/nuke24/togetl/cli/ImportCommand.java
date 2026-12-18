@@ -327,7 +327,8 @@ public final class ImportCommand {
 					commandLineSfdi, fromHeaders, file, stdinSpec, blob, effectiveSourceUri, registry
 				);
 				return openParser(plan, file, report, outcome);
-			}
+			},
+			effectiveSourceUri
 		);
 		InputStream in = Files.newInputStream(file);
 		try {
@@ -544,7 +545,7 @@ public final class ImportCommand {
 		final ImportOutcome outcome
 	) {
 		final OrgParser parser = new OrgParser();
-		final Sink<byte[]> chunkSink = new LineChunker(filename, 0, parser);
+		final Sink<byte[]> chunkSink = new LineChunker(filename, parser);
 		final OrgDialect dialect = Dialects.org(interpretation.dialect());
 		return onEnd(chunkSink, new OnEnd() {
 			@Override
@@ -663,13 +664,16 @@ public final class ImportCommand {
 		 * the resulting sink along with everything else in the stream)
 		 */
 		private final ThrowingFunction<SourceFDI,Sink<byte[]>,IOException> parserFactory;
+		private final String sourceUri;
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(
-			ThrowingFunction<SourceFDI,Sink<byte[]>,IOException> parserFactory
+			ThrowingFunction<SourceFDI,Sink<byte[]>,IOException> parserFactory,
+			String sourceUri
 		) {
 			this.parserFactory = parserFactory;
+			this.sourceUri = sourceUri;
 		}
 		
 		public @Override void accept(Optional<byte[]> item) throws IOException {
@@ -693,14 +697,11 @@ public final class ImportCommand {
 		static final Pattern TEF_FILE_HEADER_PAT = Pattern.compile("^([^#=\\s].*?):(?:\\s+(.*))?$");
 		static final Pattern TEF_HEADER_CONTINUATION_PAT = Pattern.compile("^\\s+");
 		
-		private static void observe(LineChunker.Line line, GleanState state) {
-			// TODO: Pass the source URI into FormatGuesser so this can be right;
-			// I think we can just replace LineChunker.Line entirely with ValueWithLocation!
-			SourceLocation sLoc = SourceLocation.of("source headers TODO FIXME", Location.at(line.number + 1, 1));
-
+		private static void observe(ValueWithLocation<String> located, GleanState state) {
 			if( state.headerEnded ) return; // Nothing more to read!
 			
-			String text = line.text;
+			SourceLocation sLoc = located.location;
+			String text = located.value;
 			if( text.startsWith("\uFEFF") ) text = text.substring(1);
 			// TODO: Trim right whitespace, but not left whitespace
 			
@@ -765,11 +766,11 @@ public final class ImportCommand {
 			return value == null || value.isEmpty() ? null : value;
 		}
 		
-		private static SourceFDI gleanFromHead(byte[] bytes) throws IOException {
+		private SourceFDI gleanFromHead(byte[] bytes) throws IOException {
 			final GleanState state = new GleanState();
-			LineChunker chunker = new LineChunker(null, 0, new Sink<LineChunker.Line>() {
+			LineChunker chunker = new LineChunker(sourceUri, new Sink<ValueWithLocation<String>>() {
 				@Override
-				public void accept(Optional<LineChunker.Line> line) {
+				public void accept(Optional<ValueWithLocation<String>> line) {
 					if (line.isPresent()) {
 						observe(line.get(), state);
 					}

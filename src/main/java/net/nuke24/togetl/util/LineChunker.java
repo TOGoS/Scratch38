@@ -5,70 +5,49 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.Optional;
 
+import net.nuke24.togetl.SourceLocation;
+import net.nuke24.togetl.ValueWithLocation;
+import net.nuke24.togetl.rdf.Location;
+
 /**
- * A pipeline stage that turns byte blocks into text lines.
+ * A pipeline stage that turns byte blocks into located lines.
  *
  * <p>Feed it {@code Optional.of(chunk)} for each block, of any size
  * (multi-byte UTF-8 sequences may straddle blocks), then
  * {@code Optional.empty()} exactly once at end of input. It emits one
- * {@code Optional.of(line)} per line to the downstream sink, then
+ * {@code Optional.of(line)} per line - the text without its terminator,
+ * located 1-based within the constructor's source name - then
  * {@code Optional.empty()}.</p>
  *
  * <p>Only LF ends a line, as in Org. A CR immediately before an LF is
  * dropped; any other CR is ordinary text. A final non-empty run without a
- * trailing LF is still emitted as a line. Lines carry zero-based numbers
- * starting at the constructor's {@code line0Offset}, so a stage fed a
- * region of a file can report the file's own numbering. A leading UTF-8
- * BOM is delivered as the U+FEFF character on the first line: byte-level
- * facts belong to the blob ({@code togetl:hasBom} on the document), and
+ * trailing LF is still emitted as a line. A leading UTF-8 BOM is
+ * delivered as the U+FEFF character on the first line: byte-level facts
+ * belong to the blob ({@code togetl:hasBom} on the document), and
  * parsers that care still see the mark.</p>
  */
 public final class LineChunker implements Sink<byte[]> {
 	private static final Charset UTF8 = Charset.forName("UTF-8");
 	
-	// TODO: This can be subsumed by ValueWithLocation.
-	/** One numbered line of text, without its terminator. */
-	public static final class Line {
-		/** Zero-based, offset by the chunker's line0Offset. */
-		public final int number;
-		public final String text;
-		
-		public Line(int number, String text) {
-			this.number = number;
-			this.text = text;
-		}
-	}
-	
-	private final String filename;
-	private final int line0Offset;
-	private final Sink<Line> downstream;
+	private final String sourceName; // nullable context carried into emitted locations
+	private final Sink<ValueWithLocation<String>> downstream;
 	private final ByteArrayOutputStream pending = new ByteArrayOutputStream();
 	private int emitted;
 	private boolean ended;
 	
-	/**
-	 * @param filename context for downstream diagnostics (may be null)
-	 * @param line0Offset added to zero-based line numbers
-	 */
-	public LineChunker(String filename, int line0Offset, Sink<Line> downstream) {
+	public LineChunker(String sourceName, Sink<ValueWithLocation<String>> downstream) {
 		if (downstream == null) {
 			throw new IllegalArgumentException("downstream must not be null");
 		}
-		this.filename = filename;
-		this.line0Offset = line0Offset;
+		this.sourceName = sourceName;
 		this.downstream = downstream;
-	}
-	
-	/** The file these lines came from, for diagnostics; may be null. */
-	public String getFilename() {
-		return filename;
 	}
 	
 	@Override
 	public void accept(Optional<byte[]> item) throws IOException {
 		if (ended) {
 			throw new IllegalStateException("input already ended"
-					+ (filename == null ? "" : " for " + filename));
+					+ (sourceName == null ? "" : " for " + sourceName));
 		}
 		if (item.isPresent()) {
 			byte[] chunk = item.get();
@@ -87,7 +66,7 @@ public final class LineChunker implements Sink<byte[]> {
 				emit(null, 0, 0, false);
 			}
 			ended = true;
-			downstream.accept(Optional.<Line>empty());
+			downstream.accept(Optional.<ValueWithLocation<String>>empty());
 		}
 	}
 	
@@ -106,6 +85,7 @@ public final class LineChunker implements Sink<byte[]> {
 		// Charset's constructor substitutes U+FFFD for malformed input,
 		// matching InputStreamReader's behavior on the whole-buffer paths.
 		String text = new String(bytes, 0, textLength, UTF8);
-		downstream.accept(Optional.of(new Line(line0Offset + emitted++, text)));
+		downstream.accept(Optional.of(ValueWithLocation.of(
+				text, SourceLocation.of(sourceName, Location.at(emitted++ + 1, 1)))));
 	}
 }

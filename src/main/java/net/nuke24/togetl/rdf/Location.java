@@ -119,6 +119,11 @@ public final class Location {
 		if (value < 1) throw new IllegalArgumentException(what + " must be >= 1");
 	}
 	
+	/** The 1-based line, or null for {@link #none()}. */
+	public Integer getLine() {
+		return line;
+	}
+	
 	public boolean isNone() {
 		return this == NONE;
 	}
