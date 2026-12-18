@@ -661,6 +661,10 @@ public final class ImportCommand {
 		FormatGuesser(ParserFactory chain, Format forcedFormat, String forcedDialect) {
 			this.chain = chain;
 			this.format = forcedFormat;
+			// The CLI name pre-seeds the slot so a declared file never
+			// blocks settling, but it stands in nothing the factory must
+			// report: dialectLine (0 until an in-file declaration is
+			// found) tells the CLI seed apart from a real declaration.
 			this.dialect = forcedDialect;
 		}
 		
@@ -706,7 +710,9 @@ public final class ImportCommand {
 				format = Format.signal(raw);
 			}
 			if (!regionEnded) {
-				if (dialect == null) {
+				if (dialectLine == 0) {
+					// Scan even when the CLI pre-seeded the slot: the
+					// file's own declaration is the report's business.
 					String declared = declarationIn(raw, trimmed);
 					if (declared != null) {
 						dialect = declared;
@@ -755,8 +761,10 @@ public final class ImportCommand {
 			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			String declared = dialect == null || dialect.isEmpty() ? null : dialect;
-			parser = chain.open(format, declared, dialect == null ? 0 : dialectLine, bytes);
+			// Only a found declaration counts: the CLI seed and the
+			// no-declaration sentinel must not masquerade as one.
+			String declared = dialectLine > 0 && !dialect.isEmpty() ? dialect : null;
+			parser = chain.open(format, declared, dialectLine, bytes);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());

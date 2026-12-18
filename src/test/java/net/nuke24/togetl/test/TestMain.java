@@ -1678,6 +1678,9 @@ public final class TestMain {
 		}), "CLI dialect must override the declaration");
 		String rep3text = new String(Files.readAllBytes(rep3), StandardCharsets.UTF_8);
 		check(rep3text.contains("dialect-override"), "override lands in the report");
+		check(rep3text.contains("togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:BinTypes\n")
+				|| rep3text.contains("tag:nuke24.net,2026-11:togetl:dialects:BinTypes"),
+				"the report cites the file's declared URI, not the CLI's name");
 
 		// (d) manifest bytes with a nameless-ish extension: the #format
 		// line alone selects the manifest reader
@@ -3680,6 +3683,8 @@ public final class TestMain {
 		}
 		assertEquals(2, mysteryRows, "the same unmapped field stays one row per source");
 		check(reportText.contains(ImportReport.SECTION_PREFIX), "multi-source reports carry #source section markers");
+		check(!reportText.contains("dialect-override"),
+				"a CLI dialect over files that declare nothing is no override");
 	}
 	
 	private static void testImportSourceUriSingleInputOnly() throws Exception {
