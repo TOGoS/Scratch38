@@ -310,42 +310,39 @@ public final class ImportCommand {
 	) throws IOException {
 		BlobInfo blob = digest(file);
 		String effectiveSourceUri = resolveSourceUri(blob);
-		// One stream, pushed through everything: the guesser takes the
-		// whole document, and once its leading lines reveal the format
-		// (a filename extension never participates) it builds the parser
-		// through the callback below, replays its buffered head to it,
-		// and forwards the rest untouched. After the digest pass the
-		// file is read exactly once and nothing the size of the document
-		// is materialized. The pump reads head-window blocks so the
-		// guesser's 4096-byte limit means exactly what it says.
 		final ImportOutcome outcome = new ImportOutcome();
 		FormatGuesser guesser = new FormatGuesser(
-				new Function<FormatAndDialect, Sink<byte[]>>() {
-					@Override
-					public Sink<byte[]> apply(final FormatAndDialect interpretation) {
-						return new Sink<byte[]>() {
-							private Sink<byte[]> chain;
-							
-							@Override
-							public void accept(Optional<byte[]> item) throws IOException {
-								if (chain == null) {
-									if (!item.isPresent()) {
-										throw new IllegalStateException(
-												"parser chain never got its head block");
-									}
-									// The first block is the replayed head: the
-									// complete file-header region, scanned here.
-									chain = openParser(interpretation, item.get(), file,
-											stdinSpec, blob, effectiveSourceUri,
-											report, registry, outcome);
+			new Function<FormatAndDialect, Sink<byte[]>>() {
+				@Override
+				public Sink<byte[]> apply(final FormatAndDialect interpretation) {
+					// TODO: This seems overcomplicated.
+					// Can we just figure out the parser here and return it?
+					// Why is there an additional layer of Sink?
+					return new Sink<byte[]>() {
+						private Sink<byte[]> chain;
+						
+						@Override
+						public void accept(Optional<byte[]> item) throws IOException {
+							if (chain == null) {
+								if (!item.isPresent()) {
+									throw new IllegalStateException(
+											"parser chain never got its head block");
 								}
-								chain.accept(item);
+								// The first block is the replayed head: the
+								// complete file-header region, scanned here.
+								chain = openParser(
+									interpretation, item.get(), file,
+									stdinSpec, blob, effectiveSourceUri,
+									report, registry, outcome
+								);
 							}
-						};
-					}
-				},
-				sourceDialect == null ? null : sourceDialect.getImpliedFormat(),
-				sourceDialect
+							chain.accept(item);
+						}
+					};
+				}
+			},
+			sourceDialect == null ? null : sourceDialect.getImpliedFormat(),
+			sourceDialect
 		);
 		InputStream in = Files.newInputStream(file);
 		try {
@@ -415,15 +412,15 @@ public final class ImportCommand {
 	 * returns the sink the stage forwards every block into.
 	 */
 	private Sink<byte[]> openParser(
-			FormatAndDialect interpretation,
-			byte[] head,
-			Path file,
-			boolean stdinSpec,
-			BlobInfo blob,
-			String effectiveSourceUri,
-			ImportReport report,
-			SourceRegistry registry,
-			ImportOutcome outcome
+		FormatAndDialect interpretation,
+		byte[] head,
+		Path file,
+		boolean stdinSpec,
+		BlobInfo blob,
+		String effectiveSourceUri,
+		ImportReport report,
+		SourceRegistry registry,
+		ImportOutcome outcome
 	) throws IOException {
 		// The identity scan follows the reader that will actually run.
 		FileHeaders fileHeaders = headersFor(interpretation.format(), head);
