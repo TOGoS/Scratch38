@@ -315,7 +315,7 @@ public final class ImportCommand {
 			new Function<ResolvedHead, Sink<byte[]>>() {
 				@Override
 				public Sink<byte[]> apply(final ResolvedHead resolvedHead) {
-					// TODO: This seems overcomplicated.
+					// TODO: S36CR-59: This seems overcomplicated.
 					// Can we just figure out the parser here and return it?
 					// Why is there an additional layer of Sink?
 					return new Sink<byte[]>() {
