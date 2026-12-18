@@ -8,7 +8,7 @@ import java.util.Set;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.dialect.DialectSupport;
-import net.nuke24.togetl.dialect.Dialect;
+import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.etl.ImportReport;
@@ -109,11 +109,11 @@ public final class MappingTEFDialect implements TEFDialect {
 		@Override
 		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
 			// The two config keys are consumed by the import command's
-			// pre-scan (keys homed in Dialect). Anything else
+			// pre-scan (keys homed in Dialects). Anything else
 			// starting with "togetl:" is likely a typo of one of them and
 			// must not vanish silently.
 			String key = header.getKey();
-			if (Dialect.HEADER_FILE_ID.equals(key) || Dialect.HEADER_SOURCE_DIALECT.equals(key)) {
+			if (Dialects.HEADER_FILE_ID.equals(key) || Dialects.HEADER_SOURCE_DIALECT.equals(key)) {
 				return;
 			}
 			report.record(

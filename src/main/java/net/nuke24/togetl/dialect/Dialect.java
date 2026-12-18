@@ -1,28 +1,16 @@
 package net.nuke24.togetl.dialect;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.EnumSet;
-import java.util.List;
-
-import net.nuke24.togetl.ident.Identifiers;
-import net.nuke24.togetl.mapping.MappingTable;
-import net.nuke24.togetl.mapping.MappingTEFDialect;
 
 /**
- * The dialect registry: one constant per interpretable dialect, with
- * its machine name (the {@code dialects:} URI individual, also the CLI
- * and report spelling), the mapping table it reads, and the formats it
- * can interpret. Explicit selection is the rule - from --dialect or an
- * in-file togetl:source-dialect declaration; there are no defaults and
- * no guessing which dialect a stream wants.
+ * One interpretable dialect: the registry entry pairing a machine name
+ * (the CLI spelling, report string, and {@code dialects:} URI individual)
+ * with the mapping table it reads and the formats it can interpret.
  *
- * <p>Strings enter the system as dialects in exactly one place:
- * {@link #resolve}, run at argument-parse time and once per file when a
- * header declaration is discovered. Everything downstream carries the
- * constant, so nothing re-resolves, re-validates, or wonders whether a
- * name or URI is expected here.</p>
+ * <p>Pure data and identity. Building mapping engines from these entries,
+ * and crossing from name/URI strings into them, is the registry's job -
+ * see {@link Dialects}.</p>
  */
 public enum Dialect {
 	// The double-duty Parts name is deliberate: one mapping table, read
@@ -41,11 +29,6 @@ public enum Dialect {
 	// to their own dialect.
 	PRINTING_LOG("3DPrintingLog", "TOGProjectOrg", Format.ORG);
 	
-	/** File-level header declaring the document's registered source-file entity. */
-	public static final String HEADER_FILE_ID = "togetl:file-id";
-	/** File-level header declaring the dialect the document is meant to be read with. */
-	public static final String HEADER_SOURCE_DIALECT = "togetl:source-dialect";
-	
 	private final String machineName;
 	private final String tableName;
 	private final EnumSet<Format> formats;
@@ -61,6 +44,11 @@ public enum Dialect {
 		return machineName;
 	}
 	
+	/** The mapping table this entry reads; consumed by Dialects' factories. */
+	String tableName() {
+		return tableName;
+	}
+	
 	/** The formats this dialect can interpret. */
 	public EnumSet<Format> formats() {
 		return formats.clone();
@@ -73,89 +61,6 @@ public enum Dialect {
 	
 	/** The canonical IRI, e.g. {@code tag:...:togetl:dialects:BinTypes}. */
 	public String uri() {
-		return uri(machineName);
-	}
-	
-	/**
-	 * The canonical IRI for any dialect machine name - no registry
-	 * lookup; provenance strings mint URIs this way without re-resolving.
-	 */
-	public static String uri(String machineName) {
-		return Identifiers.mint("dialects", machineName);
-	}
-	
-	public TEFDialect tef() {
-		require("a TEF dialect", Format.TEF);
-		return new MappingTEFDialect(machineName, MappingTable.load(tableName));
-	}
-	
-	public OrgDialect org() {
-		require("an Org dialect", Format.ORG);
-		return new MappingOrgDialect(machineName, MappingTable.load(tableName));
-	}
-	
-	public ManifestDialect manifest() {
-		require("a manifest dialect", Format.MANIFEST);
-		return new PartRenderingsManifestDialect(machineName, MappingTable.load(tableName));
-	}
-	
-	private void require(String family, Format format) {
-		if (!formats.contains(format)) {
-			throw new IllegalArgumentException(
-					"Dialect \"" + machineName + "\" is not " + family);
-		}
-	}
-	
-	/**
-	 * The one string-to-dialect conversion. Accepts a machine name or a
-	 * canonical {@code dialects:<Name>} URI; URIs are matched whole -
-	 * never by trailing segment, which would let unrelated URIs (a
-	 * sources: entity sharing a dialect's name) masquerade as dialects.
-	 * 
-	 * @throws IllegalArgumentException when the spelling names nothing
-	 *             registered
-	 */
-	public static Dialect resolve(String nameOrUri) {
-		if (nameOrUri == null) {
-			throw new IllegalArgumentException("dialect must not be null");
-		}
-		String value = nameOrUri.trim();
-		if (value.indexOf(':') < 0) {
-			for (Dialect d : values()) {
-				if (d.machineName.equals(value)) {
-					return d;
-				}
-			}
-			throw new IllegalArgumentException(
-					"Unknown dialect: " + value + " (expected one of " + names() + ")");
-		}
-		for (Dialect d : values()) {
-			if (d.uri().equals(value)) {
-				return d;
-			}
-		}
-		throw new IllegalArgumentException("Unknown dialect URI: " + value
-				+ " (a declared dialect must be the canonical dialects:<Name> URI)");
-	}
-	
-	/** All registered dialect machine names. */
-	public static List<String> names() {
-		List<String> all = new ArrayList<String>();
-		for (Dialect d : values()) {
-			all.add(d.machineName);
-		}
-		return Collections.unmodifiableList(all);
+		return Dialects.uri(machineName);
 	}
 }
-
-// Naming (settled): top-level INDIVIDUAL directories are plural
-// segments (dialects:, sources:, notes:, observations:) - a class name
-// is never plural, so this structurally distinguishes the type space
-// from the individual space. Irregular/plural-less names are chosen
-// deliberately and registered in vocab, not derived. Individual names
-// are capitalized (owner habit); lowercase machine tokens (file names,
-// CLI, short header forms) are unaffected. Sub-key segments
-// (thingies:procedure:<slug>) are internal key grammar, not
-// directories. Machine names ARE the URI last-bit (PascalCase), so
-// only two spellings exist per dialect: the full URI and this short
-// name.

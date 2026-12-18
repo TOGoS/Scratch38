@@ -157,7 +157,7 @@ public final class DialectSupport {
 		}
 		if (dialectName != null) {
 			emit(source, out, none, documentImport, Namespaces.TOGETL_DIALECT,
-					IRI.of(Dialect.uri(dialectName)));
+					IRI.of(Dialects.uri(dialectName)));
 		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_PARSER_VERSION,
 				Literal.of(source.getParserVersion()));

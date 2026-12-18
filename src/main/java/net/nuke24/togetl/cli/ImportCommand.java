@@ -21,6 +21,7 @@ import java.util.function.Function;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.Version;
 import net.nuke24.togetl.dialect.Dialect;
+import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.Format;
 import net.nuke24.togetl.dialect.FormatAndDialect;
 import net.nuke24.togetl.dialect.OrgDialect;
@@ -191,7 +192,7 @@ public final class ImportCommand {
 			try {
 				// Validated once, here: every holder downstream gets the
 				// enum, so nothing after this point resolves or rechecks.
-				sourceDialect = Dialect.resolve(dialect);
+				sourceDialect = Dialects.resolve(dialect);
 			} catch (IllegalArgumentException e) {
 				throw new UsageException(e.getMessage());
 			}
@@ -431,8 +432,8 @@ public final class ImportCommand {
 		// translates declared aliases and vetting is a warning, not a failure.
 		// Fallback identities also pass through alias translation, so a
 		// header-less revision of a registered file still groups with it.
-		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialect.HEADER_FILE_ID);
-		int fileIdLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialect.HEADER_FILE_ID);
+		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
+		int fileIdLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
 		String sourceFileIri = null;
 		boolean identityUnknown = false;
 		if (declaredId != null && !declaredId.isEmpty()) {
@@ -506,7 +507,7 @@ public final class ImportCommand {
 			final ImportReport report,
 			final ImportOutcome outcome
 	) throws IOException {
-		final TEFDocumentSink document = interpretation.dialect().tef()
+		final TEFDocumentSink document = Dialects.tef(interpretation.dialect())
 				.begin(source, consumer, report);
 		final CountingSink entries = new CountingSink(document);
 		Sink<byte[]> parser = TEFReader.parser(source.getSourceIri(), entries);
@@ -531,7 +532,7 @@ public final class ImportCommand {
 	) {
 		final OrgParser parser = new OrgParser();
 		final Sink<byte[]> chunkSink = new LineChunker(filename, 0, parser);
-		final OrgDialect dialect = interpretation.dialect().org();
+		final OrgDialect dialect = Dialects.org(interpretation.dialect());
 		return onEnd(chunkSink, new OnEnd() {
 			@Override
 			public void run() throws IOException {
@@ -557,7 +558,7 @@ public final class ImportCommand {
 	) {
 		final ManifestReader.Buffered buffered = new ManifestReader.Buffered();
 		final net.nuke24.togetl.dialect.ManifestDialect dialect =
-				interpretation.dialect().manifest();
+				Dialects.manifest(interpretation.dialect());
 		return onEnd(buffered, new OnEnd() {
 			@Override
 			public void run() throws IOException {
@@ -710,7 +711,7 @@ public final class ImportCommand {
 						// The file's one dialect string, normalized at
 						// discovery: an unknown URI refuses the file
 						// right here with the canonical-URI message.
-						dialect = Dialect.resolve(declared);
+						dialect = Dialects.resolve(declared);
 					}
 				}
 				regionEnded =
@@ -731,8 +732,8 @@ public final class ImportCommand {
 			if (raw.startsWith(" ") || raw.startsWith("\t")) {
 				return null; // an indented line is a header continuation
 			}
-			if (trimmed.startsWith(Dialect.HEADER_SOURCE_DIALECT + ":")) {
-				int after = Dialect.HEADER_SOURCE_DIALECT.length() + 1;
+			if (trimmed.startsWith(Dialects.HEADER_SOURCE_DIALECT + ":")) {
+				int after = Dialects.HEADER_SOURCE_DIALECT.length() + 1;
 				// A value hugging the colon isn't a header line at all
 				// (FileHeaders.headerKey requires ": " or end-of-line) -
 				// it would end the parser's header scan instead.
@@ -767,7 +768,7 @@ public final class ImportCommand {
 				// Empty-valued declarations resolve to nothing at
 				// discovery; this is the "declared nothing" refusal.
 				throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
-						+ "or declare " + Dialect.HEADER_SOURCE_DIALECT + " in the file");
+						+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
 			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
@@ -903,7 +904,7 @@ public final class ImportCommand {
 		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
 		err.println("  --source-uri=<uri>     Source URI of the document");
 		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
-		err.println("  --dialect=<name|uri>  " + Dialect.names() + " (no default;");
+		err.println("  --dialect=<name|uri>  " + Dialects.names() + " (no default;");
 		err.println("                       without it each file must declare togetl:source-dialect)");
 		err.println("  format: sniffed from leading lines (#format URI names it; #+");
 		err.println("                       keyword lines mean Org; else TEF); never from filenames");
