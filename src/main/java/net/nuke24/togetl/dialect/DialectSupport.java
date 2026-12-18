@@ -108,6 +108,12 @@ public final class DialectSupport {
 		return span == null ? Location.none() : span.toLocation();
 	}
 	
+	/**
+	 * The document/import metadata edges. Subjects follow the data:
+	 * byte-intrinsic facts (sha256, byte length, BOM) attach to the
+	 * document; decisions and encounter observations (format, dialect,
+	 * versions, filename) attach to the import node.
+	 */
 	public static void emitDocumentMetadata(
 			DocumentImport source,
 			StatementConsumer out,
@@ -122,16 +128,15 @@ public final class DialectSupport {
 		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(blob.getSha256()));
 		emit(source, out, none, doc, Namespaces.GENERAL_BYTE_LENGTH,
 				Literal.of(Long.toString(blob.getByteLength()), Namespaces.XSD_INTEGER));
+		// BOM presence is a fact about the bytes, not about the reading.
+		emit(source, out, none, doc, Namespaces.TOGETL_HAS_BOM,
+				Literal.of(blob.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
 		// Stable file-entity identity beside the content-hash version identity.
 		// Consumers group versions on the sourceFile edge.
 		if (source.getSourceFileIri() != null) {
 			IRI sourceFile = IRI.of(source.getSourceFileIri());
 			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILE, sourceFile);
 			emit(source, out, none, sourceFile, Namespaces.RDF_TYPE, Namespaces.TOGETL_SOURCE_FILE_TYPE);
-		}
-		if (source.getSourceFilename() != null) {
-			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILENAME,
-					Literal.of(source.getSourceFilename()));
 		}
 		emit(source, out, none, documentImport, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT_IMPORT);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_DOCUMENT, doc);
@@ -144,6 +149,12 @@ public final class DialectSupport {
 					IRI.of(source.getSourceFileIri()));
 		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_FORMAT, Literal.of(source.getFormat()));
+		// The filename was an observation of the encounter, not a property
+		// of the document: it rides the import node as identity evidence.
+		if (source.getSourceFilename() != null) {
+			emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_FILENAME,
+					Literal.of(source.getSourceFilename()));
+		}
 		if (dialectName != null) {
 			emit(source, out, none, documentImport, Namespaces.TOGETL_DIALECT,
 					IRI.of(Dialects.uri(dialectName)));
@@ -152,8 +163,6 @@ public final class DialectSupport {
 				Literal.of(source.getParserVersion()));
 		emit(source, out, none, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
 				Literal.of(source.getVocabVersion()));
-		emit(source, out, none, documentImport, Namespaces.TOGETL_HAS_BOM,
-				Literal.of(blob.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
 	}
 	
 	/**

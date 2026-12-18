@@ -1971,8 +1971,8 @@ public final class TestMain {
 		check(has(statements, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
 				Literal.of("vocab/1").toString()),
 				"vocabulary version recorded in import provenance");
-		check(has(statements, documentImport, Namespaces.TOGETL_HAS_BOM,
-				Literal.of("false", Namespaces.XSD_BOOLEAN).toString()), "document import BOM flag");
+		check(has(statements, doc, Namespaces.TOGETL_HAS_BOM,
+				Literal.of("false", Namespaces.XSD_BOOLEAN).toString()), "document BOM flag (byte-intrinsic)");
 		check(!statements.toString().contains("Widget"),
 				"unmapped entries contribute no statements");
 		check(!statements.toString().contains(Namespaces.TEF_ENTRY.toString()),

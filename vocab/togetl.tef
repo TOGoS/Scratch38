@@ -48,7 +48,7 @@ short-description: the stable source-file entity a version document is a revisio
 short-description: the stable source-file (work) entity a DocumentImport is an import of
 
 =attribute tag:nuke24.net,2026-11:togetl:sourceFilename
-short-description: the filename a source document was read from, as import-time evidence
+short-description: the filename an import read its document from, as identity evidence
 
 =attribute tag:nuke24.net,2026-11:togetl:dialect
 short-description: the dialect a document import used
@@ -63,7 +63,7 @@ short-description: interpretation version of vocab/ and mapping tables in effect
 short-description: version of the parser used by a document import
 
 =attribute tag:nuke24.net,2026-11:togetl:hasBom
-short-description: whether a document import observed a UTF-8 byte order mark
+short-description: whether a document's bytes begin with a UTF-8 byte order mark
 
 =attribute tag:nuke24.net,2026-11:togetl:document
 short-description: links a derived resource to its source document
