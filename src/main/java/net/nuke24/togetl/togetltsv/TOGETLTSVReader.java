@@ -9,7 +9,7 @@ import java.util.List;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.util.PercentCoder;
@@ -88,7 +88,7 @@ public final class TOGETLTSVReader {
 		}
 		try {
 			String source = "-".equals(columns[0]) ? "-" : aliases.expand(columns[0]);
-			Location location = Location.parse(columns[1]);
+			SourcePosition location = SourcePosition.parse(columns[1]);
 			Node subject = parseResource(columns[2], aliases);
 			IRI predicate = IRI.of(aliases.expand(columns[3]));
 			Node object = parseObject(columns[4], aliases);

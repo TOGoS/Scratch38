@@ -152,7 +152,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					// tables do not know: fix the docs (or the table)
 					report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print",
 							code,
-							net.nuke24.togetl.rdf.Location.atOffset(heading.getLineIndex(), 0));
+							net.nuke24.togetl.SourcePosition.atOffset(heading.getLineIndex(), 0));
 				}
 			} else if (customId != null && Identifiers.idKind(customId) != null) {
 				// A CUSTOM_ID shaped like a known registry id
@@ -227,7 +227,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		for (int i = 0; i < withoutId; i++) {
 			// aggregated report rows: counts show how many were skipped
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "heading-without-id", "",
-					net.nuke24.togetl.rdf.Location.none());
+					net.nuke24.togetl.SourcePosition.none());
 		}
 		return document.getHeadings().size() - withoutId;
 	}
@@ -288,7 +288,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				if (id == null) {
 					report.record(ImportReport.TABLE_ROW_SKIPPED,
 							kind + ":" + t.getName(), candidates.get(0),
-							net.nuke24.togetl.rdf.Location.atOffset(row.getLineIndex(), 0));
+							net.nuke24.togetl.SourcePosition.atOffset(row.getLineIndex(), 0));
 					continue;
 				}
 				if (rescued) {
@@ -296,7 +296,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					// slug displayed under a WSITEM anchor); text wins, flagged
 					report.record(ImportReport.REFERENCE_ANNOTATION,
 							kind + ":" + t.getName(), rawId,
-							net.nuke24.togetl.rdf.Location.atOffset(row.getLineIndex(), 0));
+							net.nuke24.togetl.SourcePosition.atOffset(row.getLineIndex(), 0));
 				}
 				if ("print_item".equals(kind)) {
 					// bare WSITEM numbers in these tables; the full form is the
@@ -360,7 +360,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		int dash = slug.lastIndexOf('-');
 		if (dash > 10 && !printerCodes.contains(slug.substring(dash + 1))) {
 			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
-					slug.substring(dash + 1), net.nuke24.togetl.rdf.Location.atOffset(lineIndex, 0));
+					slug.substring(dash + 1), net.nuke24.togetl.SourcePosition.atOffset(lineIndex, 0));
 		}
 	}
 	

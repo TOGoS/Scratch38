@@ -8,7 +8,7 @@ import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFHeader;
@@ -74,7 +74,7 @@ public final class ValueParserContext {
 		return header;
 	}
 	
-	public Location getLocation() {
+	public SourcePosition getLocation() {
 		return DialectSupport.locationOf(header.getSpan());
 	}
 	

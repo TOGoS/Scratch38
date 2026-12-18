@@ -1,5 +1,6 @@
 package net.nuke24.togetl.rdf;
 
+import net.nuke24.togetl.SourcePosition;
 import java.util.Objects;
 
 /**
@@ -7,12 +8,12 @@ import java.util.Objects;
  */
 public final class Statement {
 	private final String source;
-	private final Location location;
+	private final SourcePosition location;
 	private final Node subject;
 	private final IRI predicate;
 	private final Node object;
 	
-	public Statement(String source, Location location, Node subject, IRI predicate, Node object) {
+	public Statement(String source, SourcePosition location, Node subject, IRI predicate, Node object) {
 		if (source == null || source.isEmpty()) {
 			throw new IllegalArgumentException("Statement source must not be empty");
 		}
@@ -50,7 +51,7 @@ public final class Statement {
 		return source;
 	}
 	
-	public Location getLocation() {
+	public SourcePosition getLocation() {
 		return location;
 	}
 	

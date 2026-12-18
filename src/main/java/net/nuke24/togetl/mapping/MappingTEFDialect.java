@@ -17,7 +17,7 @@ import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFEntry;
@@ -150,7 +150,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			        );
 					
 			if (subjectText == null) {
-				Location location = DialectSupport.locationOf(entry.getSpan());
+				SourcePosition location = DialectSupport.locationOf(entry.getSpan());
 				if (!entry.getType().isEmpty()) {
 					report.unmappedEntryType(entry.getType(), location);
 				}
@@ -163,7 +163,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			}
 			
 			IRI subject = IRI.of(subjectText);
-			Location entryLocation = DialectSupport.locationOf(entry.getSpan());
+			SourcePosition entryLocation = DialectSupport.locationOf(entry.getSpan());
 			
 			if (entryRule.getTypeIri() != null) {
 				DialectSupport.emit(source, out, entryLocation, subject,
@@ -205,7 +205,7 @@ public final class MappingTEFDialect implements TEFDialect {
 					continue;
 				}
 				FieldRule fieldRule = table.fieldRule(entry.getType(), header.getKey());
-				Location location = DialectSupport.locationOf(header.getSpan());
+				SourcePosition location = DialectSupport.locationOf(header.getSpan());
 				if (fieldRule == null) {
 					report.unmappedField(entry.getType(), header.getKey(), location);
 					continue;
@@ -243,7 +243,7 @@ public final class MappingTEFDialect implements TEFDialect {
 				if (!CONTENT_TYPE_HEADER.equals(header.getKey())) {
 					continue;
 				}
-				Location location = DialectSupport.locationOf(header.getSpan());
+				SourcePosition location = DialectSupport.locationOf(header.getSpan());
 				String candidate = Literal.normalizeMediaType(header.getValue());
 				if (candidate == null) {
 					report.record(
@@ -277,7 +277,7 @@ public final class MappingTEFDialect implements TEFDialect {
 				String cardinality,
 				String entryType,
 				String field,
-				Location location
+				SourcePosition location
 		) throws IOException {
 			if ("*".equals(cardinality)) {
 				DialectSupport.emit(source, out, location, subject, predicate, object);

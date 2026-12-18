@@ -13,7 +13,7 @@ import net.nuke24.togetl.manifest.ManifestDocument;
 import net.nuke24.togetl.manifest.ManifestEntry;
 import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFEntry;
 import net.nuke24.togetl.tef.TEFHeader;
@@ -95,7 +95,7 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 		for (int i = 0; i < unmatched; i++) {
 			// aggregated report rows; the count is the interesting part
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "manifest-entry-unmatched", "",
-					Location.none());
+					SourcePosition.none());
 		}
 		sink.finish();
 		return matched;

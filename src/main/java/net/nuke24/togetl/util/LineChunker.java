@@ -7,7 +7,7 @@ import java.util.Optional;
 
 import net.nuke24.togetl.SourceLocation;
 import net.nuke24.togetl.ValueWithLocation;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 
 /**
  * A pipeline stage that turns byte blocks into located lines.
@@ -86,6 +86,6 @@ public final class LineChunker implements Sink<byte[]> {
 		// matching InputStreamReader's behavior on the whole-buffer paths.
 		String text = new String(bytes, 0, textLength, UTF8);
 		downstream.accept(Optional.of(ValueWithLocation.of(
-				text, SourceLocation.of(sourceName, Location.atOffset(emitted++, 0)))));
+				text, SourceLocation.of(sourceName, SourcePosition.atOffset(emitted++, 0)))));
 	}
 }

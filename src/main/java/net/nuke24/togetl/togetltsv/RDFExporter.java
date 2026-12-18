@@ -12,7 +12,7 @@ import java.util.Set;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Literal;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.Statement;
@@ -362,7 +362,7 @@ public final class RDFExporter {
 				}
 			}
 		}
-		kept.add(new Statement("-", Location.atOffset(0, 0), BlankNode.of("owl-view"),
+		kept.add(new Statement("-", SourcePosition.atOffset(0, 0), BlankNode.of("owl-view"),
 				Namespaces.RDF_TYPE, IRI.of("http://www.w3.org/2002/07/owl#Ontology")));
 		graphs.put("", kept);
 	}

@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 
 /**
  * Aggregated report of source constructs that the selected dialect did not map
@@ -93,23 +93,23 @@ public final class ImportReport {
 		return total;
 	}
 	
-	public void unmappedEntryType(String entryType, Location location) {
+	public void unmappedEntryType(String entryType, SourcePosition location) {
 		record(UNMAPPED_ENTRY_TYPE, entryType, "", location);
 	}
 	
-	public void unmappedField(String entryType, String field, Location location) {
+	public void unmappedField(String entryType, String field, SourcePosition location) {
 		record(UNMAPPED_FIELD, entryType, field, location);
 	}
 	
-	public void unmappedDirective(String name, Location location) {
+	public void unmappedDirective(String name, SourcePosition location) {
 		record(UNMAPPED_DIRECTIVE, "", name, location);
 	}
 	
-	public void conflict(String entryType, String field, Location location) {
+	public void conflict(String entryType, String field, SourcePosition location) {
 		record(CONFLICT, entryType, field, location);
 	}
 	
-	public void record(String kind, String entryType, String field, Location location) {
+	public void record(String kind, String entryType, String field, SourcePosition location) {
 		// The source prefix keeps multi-file runs from merging counts across
 		// documents (and keeps each document's rows contiguous in the sections
 		// written by writeTsv).
@@ -121,7 +121,7 @@ public final class ImportReport {
 					entryType,
 					field,
 					1,
-					location == null ? Location.none() : location,
+					location == null ? SourcePosition.none() : location,
 					activeSource));
 		} else {
 			row.count++;
@@ -221,9 +221,9 @@ public final class ImportReport {
 						lineNumber,
 						"invalid report count: " + columns[3]);
 			}
-			Location location;
+			SourcePosition location;
 			try {
-				location = Location.parse(columns[4]);
+				location = SourcePosition.parse(columns[4]);
 			} catch (IllegalArgumentException e) {
 				throw new ReportParseException(
 						sourceName,
@@ -251,7 +251,7 @@ public final class ImportReport {
 		private final String kind;
 		private final String entryType;
 		private final String field;
-		private final Location firstLocation;
+		private final SourcePosition firstLocation;
 		private final String source;
 		private int count;
 		
@@ -260,7 +260,7 @@ public final class ImportReport {
 				String entryType,
 				String field,
 				int count,
-				Location firstLocation
+				SourcePosition firstLocation
 		) {
 			this(kind, entryType, field, count, firstLocation, "");
 		}
@@ -270,7 +270,7 @@ public final class ImportReport {
 				String entryType,
 				String field,
 				int count,
-				Location firstLocation,
+				SourcePosition firstLocation,
 				String source
 		) {
 			if (kind == null || kind.isEmpty()) {
@@ -283,7 +283,7 @@ public final class ImportReport {
 			this.entryType = entryType == null ? "" : entryType;
 			this.field = field == null ? "" : field;
 			this.count = count;
-			this.firstLocation = firstLocation == null ? Location.none() : firstLocation;
+			this.firstLocation = firstLocation == null ? SourcePosition.none() : firstLocation;
 			this.source = source == null ? "" : source;
 		}
 		
@@ -308,7 +308,7 @@ public final class ImportReport {
 			return count;
 		}
 		
-		public Location getFirstLocation() {
+		public SourcePosition getFirstLocation() {
 			return firstLocation;
 		}
 	}

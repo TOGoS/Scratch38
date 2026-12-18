@@ -1,6 +1,6 @@
 package net.nuke24.togetl.tef;
 
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 
 /**
  * A half-open byte span with start and end zero-based line/column offsets.
@@ -51,14 +51,14 @@ public final class TEFSpan {
 				end.endColumnOffset);
 	}
 	
-	public Location toLocation() {
+	public SourcePosition toLocation() {
 		if (this == NONE || startLineOffset < 0 || startColumnOffset < 0) {
-			return Location.none();
+			return SourcePosition.none();
 		}
 		if (startLineOffset == endLineOffset && startColumnOffset == endColumnOffset) {
-			return Location.atOffset(startLineOffset, startColumnOffset);
+			return SourcePosition.atOffset(startLineOffset, startColumnOffset);
 		}
-		return Location.spanOffsets(startLineOffset, startColumnOffset, endLineOffset, endColumnOffset);
+		return SourcePosition.spanOffsets(startLineOffset, startColumnOffset, endLineOffset, endColumnOffset);
 	}
 	
 	@Override

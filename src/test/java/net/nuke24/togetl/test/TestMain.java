@@ -50,7 +50,7 @@ import net.nuke24.togetl.org.OrgTableRow;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFComment;
@@ -245,13 +245,13 @@ public final class TestMain {
 	}
 	
 	private static void testLocations() {
-		assertEquals("l0c0", Location.atOffset(0, 0).toString(), "zero-based location");
-		assertEquals("l0c0...l1c2", Location.spanOffsets(0, 0, 1, 2).toString(), "line span");
-		assertEquals("-", Location.none().toString(), "none location");
-		assertEquals(Location.atOffset(0, 0), Location.parse("l0c0"), "zero-based parse");
-		assertEquals(Location.atOffset(1, 2), Location.parse("L2C3"), "one-based parse");
-		assertEquals("b42...b99", Location.byteSpan(42, 99).toString(), "byte span");
-		assertEquals(Location.byteSpan(42, 99), Location.parse("b42...b99"), "byte span parse");
+		assertEquals("l0c0", SourcePosition.atOffset(0, 0).toString(), "zero-based location");
+		assertEquals("l0c0...l1c2", SourcePosition.spanOffsets(0, 0, 1, 2).toString(), "line span");
+		assertEquals("-", SourcePosition.none().toString(), "none location");
+		assertEquals(SourcePosition.atOffset(0, 0), SourcePosition.parse("l0c0"), "zero-based parse");
+		assertEquals(SourcePosition.atOffset(1, 2), SourcePosition.parse("L2C3"), "one-based parse");
+		assertEquals("b42...b99", SourcePosition.byteSpan(42, 99).toString(), "byte span");
+		assertEquals(SourcePosition.byteSpan(42, 99), SourcePosition.parse("b42...b99"), "byte span parse");
 	}
 	
 	private static void testAliases() {
@@ -284,16 +284,16 @@ public final class TestMain {
 	
 	private static void testRoundTrip() throws Exception {
 		Statement type = new Statement(
-				DOC, Location.atOffset(11, 0), IRI.of(PART), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part"));
+				DOC, SourcePosition.atOffset(11, 0), IRI.of(PART), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part"));
 		Statement name = new Statement(
-				DOC, Location.atOffset(12, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("Bob Hope"));
+				DOC, SourcePosition.atOffset(12, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("Bob Hope"));
 		Statement count = new Statement(
-				DOC, Location.atOffset(13, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
+				DOC, SourcePosition.atOffset(13, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer")));
 		Statement note = new Statement(
-				DOC, Location.atOffset(14, 0), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
+				DOC, SourcePosition.atOffset(14, 0), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
 		Statement body = new Statement(
-				DOC, Location.atOffset(15, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
+				DOC, SourcePosition.atOffset(15, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
 				Literal.of("Hi there", null, "text/org"));
 				
 		String text = write(type, name, count, note, body);
@@ -312,9 +312,9 @@ public final class TestMain {
 	
 	private static void testConcatenation() throws Exception {
 		Statement a = new Statement(
-				DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
+				DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
 		Statement b = new Statement(
-				DOC, Location.atOffset(1, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("B"));
+				DOC, SourcePosition.atOffset(1, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("B"));
 		String first = write(a);
 		String second = write(b);
 		
@@ -326,7 +326,7 @@ public final class TestMain {
 	
 	private static void testDeterminism() throws Exception {
 		Statement statement = new Statement(
-				DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
+				DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
 		assertEquals(write(statement), write(statement), "identical input produces identical output");
 	}
 	
@@ -346,12 +346,12 @@ public final class TestMain {
 		assertEquals(2, read.size(), "hand-written statement count");
 		assertEquals(
 				new Statement(
-						DOC, Location.atOffset(0, 13), IRI.of(DOC), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part")),
+						DOC, SourcePosition.atOffset(0, 13), IRI.of(DOC), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part")),
 				read.get(0),
 				"hand-written type statement");
 		assertEquals(
 				new Statement(
-						DOC, Location.atOffset(0, 0), IRI.of(DOC), IRI.of(TOGETL + "name"), Literal.of("Bob Hope")),
+						DOC, SourcePosition.atOffset(0, 0), IRI.of(DOC), IRI.of(TOGETL + "name"), Literal.of("Bob Hope")),
 				read.get(1),
 				"hand-written name statement");
 	}
@@ -1281,9 +1281,9 @@ public final class TestMain {
 		java.io.StringWriter nt = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e1 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(nt, "nt", Namespaces.newAliasTable());
-		e1.write(new Statement(DOC, Location.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e1.write(new Statement(DOC, SourcePosition.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
-		e1.write(new Statement(DOC, Location.atOffset(3, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
+		e1.write(new Statement(DOC, SourcePosition.atOffset(3, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
 				Literal.of("Note\nhere", null, "text/org")));
 		e1.finish();
 		String expected =
@@ -1294,7 +1294,7 @@ public final class TestMain {
 		java.io.StringWriter nq = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e2 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(nq, "nq", Namespaces.newAliasTable());
-		e2.write(new Statement(DOC, Location.atOffset(2, 0), IRI.of(PART), IRI.of(RDF + "type"),
+		e2.write(new Statement(DOC, SourcePosition.atOffset(2, 0), IRI.of(PART), IRI.of(RDF + "type"),
 				BlankNode.of("b7")));
 		e2.finish();
 		assertEquals("<" + PART + "> <" + RDF + "type> _:b7 <" + DOC + "> .\n",
@@ -1303,7 +1303,7 @@ public final class TestMain {
 		java.io.StringWriter ttl = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e3 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl, "ttl", Namespaces.newAliasTable());
-		e3.write(new Statement("-", Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e3.write(new Statement("-", SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e3.finish();
 		check(ttl.toString().contains("togetl:count \"42\"^^xsd:integer ."),
@@ -1313,7 +1313,7 @@ public final class TestMain {
 		java.io.StringWriter ttl2 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e4 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl2, "ttl", Namespaces.newAliasTable());
-		e4.write(new Statement(DOC, Location.atOffset(0, 0),
+		e4.write(new Statement(DOC, SourcePosition.atOffset(0, 0),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Thing"), IRI.of(TOGETL + "x"),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Y")));
 		e4.finish();
@@ -1325,7 +1325,7 @@ public final class TestMain {
 		java.io.StringWriter ttl3 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e5 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl3, "ttl", Namespaces.newAliasTable());
-		e5.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "x"),
+		e5.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "x"),
 				IRI.of("x-git-object:039bb#CableBoltDown0.scad#mode=cap")));
 		e5.finish();
 		check(ttl3.toString().contains("<x-git-object:039bb#CableBoltDown0.scad%23mode=cap>"),
@@ -1336,9 +1336,9 @@ public final class TestMain {
 		java.io.StringWriter flat = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e6 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(flat, "ttl", Namespaces.newAliasTable(), true);
-		e6.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e6.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
-		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.atOffset(1, 0),
+		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", SourcePosition.atOffset(1, 0),
 				IRI.of(PART), IRI.of(TOGETL + "count"), Literal.of("42", IRI.of(XSD + "integer"))));
 		e6.finish();
 		String flatText = flat.toString();
@@ -1349,11 +1349,11 @@ public final class TestMain {
 		java.io.StringWriter owl = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e7 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(owl, "owl", Namespaces.newAliasTable());
-		e7.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
+		e7.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
-		e7.write(new Statement(DOC, Location.atOffset(1, 0), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
+		e7.write(new Statement(DOC, SourcePosition.atOffset(1, 0), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
 				IRI.of("http://www.w3.org/ns/prov#Activity")));
-		e7.write(new Statement(DOC, Location.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e7.write(new Statement(DOC, SourcePosition.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("3")));
 		e7.finish();
 		String owlText = owl.toString();
@@ -1367,9 +1367,9 @@ public final class TestMain {
 		java.io.StringWriter owl2 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e8 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(owl2, "owl", Namespaces.newAliasTable());
-		e8.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
+		e8.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
-		e8.write(new Statement(DOC, Location.atOffset(1, 0), IRI.of(PART),
+		e8.write(new Statement(DOC, SourcePosition.atOffset(1, 0), IRI.of(PART),
 				IRI.of(Namespaces.GENERAL_NS + "shortDescription"), Literal.of("a part")));
 		e8.finish();
 		check(owl2.toString().contains("rdfs:comment"),
@@ -1381,7 +1381,7 @@ public final class TestMain {
 		net.nuke24.togetl.togetltsv.RDFExporter e9 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(proxied, "ttl",
 						Namespaces.newAliasTable(), false, pairs);
-		e9.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e9.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e9.finish();
 		String px = proxied.toString();
@@ -2891,9 +2891,9 @@ public final class TestMain {
 	
 	private static void testImportReportTsv() throws Exception {
 		ImportReport report = new ImportReport();
-		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.atOffset(1, 2));
-		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.atOffset(8, 0));
-		report.record(ImportReport.CONFLICT, "part", "name", Location.spanOffsets(2, 0, 2, 4));
+		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", SourcePosition.atOffset(1, 2));
+		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", SourcePosition.atOffset(8, 0));
+		report.record(ImportReport.CONFLICT, "part", "name", SourcePosition.spanOffsets(2, 0, 2, 4));
 		report.record(ImportReport.UNMAPPED_DIRECTIVE, "", "custom", null);
 		assertEquals(4, report.getOccurrenceCount(), "aggregated occurrence count");
 		
@@ -2912,7 +2912,7 @@ public final class TestMain {
 		// Sections: a sourced report must round-trip its source attribution.
 		ImportReport sourced = new ImportReport();
 		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000");
-		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.atOffset(3, 0));
+		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", SourcePosition.atOffset(3, 0));
 		StringWriter sourcedOut = new StringWriter();
 		sourced.writeTsv(sourcedOut);
 		check(sourcedOut.toString().contains(ImportReport.SECTION_PREFIX
@@ -2950,9 +2950,9 @@ public final class TestMain {
 		assertEquals(2, kindRows.size(), "header is recognized structurally");
 		assertEquals("kind", kindRows.get(0).getKind(),
 				"a data row whose kind is 'kind' is not treated as a header");
-		assertEquals(Location.atOffset(0, 0), kindRows.get(0).getFirstLocation(),
+		assertEquals(SourcePosition.atOffset(0, 0), kindRows.get(0).getFirstLocation(),
 				"single location parsed");
-		assertEquals(Location.spanOffsets(1, 0, 1, 4), kindRows.get(1).getFirstLocation(),
+		assertEquals(SourcePosition.spanOffsets(1, 0, 1, 4), kindRows.get(1).getFirstLocation(),
 				"span location parsed");
 		
 		checkReportParseError(

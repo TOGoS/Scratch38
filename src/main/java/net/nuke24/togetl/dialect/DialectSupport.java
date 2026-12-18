@@ -10,7 +10,7 @@ import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
@@ -96,7 +96,7 @@ public final class DialectSupport {
 	public static void emit(
 			DocumentImport source,
 			StatementConsumer out,
-			Location location,
+			SourcePosition location,
 			Node subject,
 			IRI predicate,
 			Node object
@@ -104,8 +104,8 @@ public final class DialectSupport {
 		out.accept(new Statement(source.getDocumentImportIri(), location, subject, predicate, object));
 	}
 	
-	public static Location locationOf(TEFSpan span) {
-		return span == null ? Location.none() : span.toLocation();
+	public static SourcePosition locationOf(TEFSpan span) {
+		return span == null ? SourcePosition.none() : span.toLocation();
 	}
 	
 	/**
@@ -122,7 +122,7 @@ public final class DialectSupport {
 		BlobInfo blob = source.getBlob();
 		IRI doc = IRI.of(source.getDocumentIri());
 		IRI documentImport = IRI.of(source.getDocumentImportIri());
-		Location none = Location.none();
+		SourcePosition none = SourcePosition.none();
 		emit(source, out, none, doc, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT);
 		emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_URI, Literal.of(source.getSourceIri()));
 		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(blob.getSha256()));
@@ -177,7 +177,7 @@ public final class DialectSupport {
 			TEFComment comment
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
-		Location location = locationOf(comment.getSpan());
+		SourcePosition location = locationOf(comment.getSpan());
 		BlankNode node = BlankNode.of("tef-doc-comment-" + scope + "-" + index);
 		emit(source, out, location, doc, Namespaces.TEF_COMMENT_LINK, node);
 		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
@@ -193,7 +193,7 @@ public final class DialectSupport {
 			ImportReport report
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
-		Location location = locationOf(directive.getSpan());
+		SourcePosition location = locationOf(directive.getSpan());
 		BlankNode node = BlankNode.of("tef-doc-directive-" + scope + "-" + index);
 		emit(source, out, location, doc, Namespaces.TEF_DIRECTIVE_LINK, node);
 		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);

@@ -37,7 +37,7 @@ import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.ident.SourceRegistry;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFComment;
@@ -555,7 +555,7 @@ public final class ImportCommand {
 				outcome.entryCount = dialect.map(document, source, consumer, report);
 				for (net.nuke24.togetl.org.OrgDiagnostic diagnostic : document.getDiagnostics()) {
 					report.record(ImportReport.ORG_DIAGNOSTIC, "", diagnostic.getMessage(),
-							Location.atOffset(diagnostic.getLineIndex(), 0));
+							SourcePosition.atOffset(diagnostic.getLineIndex(), 0));
 				}
 				tsv.flush();
 			}
@@ -839,9 +839,9 @@ public final class ImportCommand {
 		}
 	}
 	
-	private static Location locationOf(ValueWithLocation<?> valueWithLocation) {
+	private static SourcePosition locationOf(ValueWithLocation<?> valueWithLocation) {
 		if (valueWithLocation == null || valueWithLocation.location == null || valueWithLocation.location.position == null) {
-			return Location.none();
+			return SourcePosition.none();
 		}
 		return valueWithLocation.location.position;
 	}
