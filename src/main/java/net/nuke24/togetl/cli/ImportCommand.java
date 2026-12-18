@@ -521,7 +521,7 @@ public final class ImportCommand {
 			final ImportOutcome outcome
 	) {
 		final net.nuke24.togetl.org.OrgParser parser = new net.nuke24.togetl.org.OrgParser();
-		final Sink<byte[]> feed = net.nuke24.togetl.org.OrgReader.feeding(parser, filename);
+		final Sink<byte[]> feed = new LineChunker(filename, 0, parser);
 		final net.nuke24.togetl.dialect.OrgDialect dialect =
 				Dialects.orgByName(interpretation.dialectName());
 		return onEnd(feed, new OnEnd() {

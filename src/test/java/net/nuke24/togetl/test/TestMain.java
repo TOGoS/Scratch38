@@ -3,7 +3,6 @@ package net.nuke24.togetl.test;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FilterReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -46,7 +45,6 @@ import net.nuke24.togetl.org.OrgDiagnostic;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
 import net.nuke24.togetl.org.OrgParser;
-import net.nuke24.togetl.org.OrgReader;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
 import net.nuke24.togetl.rdf.BlankNode;
@@ -67,6 +65,7 @@ import net.nuke24.togetl.togetltsv.AliasTable;
 import net.nuke24.togetl.togetltsv.TOGETLTSVReader;
 import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
 import net.nuke24.togetl.util.MultiSink;
+import net.nuke24.togetl.util.LineChunker;
 import net.nuke24.togetl.util.Sink;
 import net.nuke24.togetl.util.PercentCoder;
 import net.nuke24.togetl.vocab.Vocabulary;
@@ -174,7 +173,7 @@ public final class TestMain {
 		run("vocabulary report", TestMain::testVocabularyReport);
 		run("namespace catalog", TestMain::testNamespaceCatalog);
 		run("vocab command", TestMain::testVocabCommand);
-		run("org reader", TestMain::testOrgReader);
+		run("org parser", TestMain::testOrgParser);
 		run("org heading metadata", TestMain::testOrgHeadingMetadata);
 		run("org directives and tables", TestMain::testOrgDirectivesAndTables);
 		run("org recovery", TestMain::testOrgRecovery);
@@ -874,7 +873,7 @@ public final class TestMain {
 				+ "|-------+-------+-------|\n"
 				+ "| S0640 | S0640 | S0640 |\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
 		net.nuke24.togetl.etl.BlobInfo blob =
 				net.nuke24.togetl.etl.BlobInfo.of(bytes);
 		String docIri = blob.getSha1Uri();
@@ -1071,7 +1070,7 @@ public final class TestMain {
 				+ "*** COULDDO Unanchored gizmo idea\n"
 				+ "Loose prose.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
 		net.nuke24.togetl.etl.BlobInfo blob =
 				net.nuke24.togetl.etl.BlobInfo.of(bytes);
 		DocumentImport source = DocumentImport.of(
@@ -1132,7 +1131,7 @@ public final class TestMain {
 		boolean threw = false;
 		try {
 			net.nuke24.togetl.dialect.Dialects.orgByName("TOGProjectOrg").map(
-					net.nuke24.togetl.org.OrgReader.read(nb),
+					orgRead(nb),
 					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
 							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
 							"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
@@ -2052,6 +2051,23 @@ public final class TestMain {
 			check(false, "feeding past end of input must be refused");
 		} catch (IllegalStateException expected) {
 		}
+	}
+	
+	/** Shoves these bytes whole into a byte sink, then ends its input. */
+	private static void shove(Sink<byte[]> sink, byte[] bytes) throws java.io.IOException {
+		sink.accept(Optional.of(bytes));
+		sink.accept(Optional.<byte[]>empty());
+	}
+	
+	/** The Org document these bytes parse to, through the real pipeline. */
+	private static OrgDocument orgRead(byte[] bytes) {
+		OrgParser parser = new OrgParser();
+		try {
+			shove(new LineChunker(null, 0, parser), bytes);
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e); // the parser never throws
+		}
+		return parser.document();
 	}
 	
 	private static void testFormatSignal() throws Exception {
@@ -3024,7 +3040,7 @@ public final class TestMain {
 		check(lines.size() > 1, "vocab report has rows");
 	}
 	
-	private static void testOrgReader() {
+	private static void testOrgParser() throws Exception {
 		String org = ""
 				+ "* TODO [#A] Root heading :root:test:\n"
 				+ ":PROPERTIES:\n"
@@ -3042,7 +3058,7 @@ public final class TestMain {
 				+ "#+end_src\n"
 				+ "** Child heading\n"
 				+ "- [ ] open item\n";
-		OrgDocument document = OrgReader.read(org.getBytes(StandardCharsets.UTF_8));
+		OrgDocument document = orgRead(org.getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, document.getHeadings().size(), "heading count");
 		
 		OrgHeading root = document.getHeadings().get(0);
@@ -3080,7 +3096,7 @@ public final class TestMain {
 				+ "DEADLINE: <2026-12-01 Tue> CLOSED: [2026-11-30 Mon]\n"
 				+ "* LEGO-compatible bricks\n"
 				+ "* [2026-11-14 Sat] Date heading\n";
-		OrgDocument document = OrgReader.read(org.getBytes(StandardCharsets.UTF_8));
+		OrgDocument document = orgRead(org.getBytes(StandardCharsets.UTF_8));
 		assertEquals(3, document.getHeadings().size(), "heading count");
 		
 		OrgHeading configured = document.getHeadings().get(0);
@@ -3118,7 +3134,7 @@ public final class TestMain {
 				+ "|---------+------------|\n"
 				+ "| KM      | WSITEM-6013 |\n"
 				+ "#+TBLFM: $2=upper($1)\n";
-		OrgDocument document = OrgReader.read(org.getBytes(StandardCharsets.UTF_8));
+		OrgDocument document = orgRead(org.getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, document.getHeadings().size(), "heading count");
 		assertEquals(5, document.getDirectives().size(), "directive count");
 		assertEquals(2, document.getTables().size(), "table count");
@@ -3161,29 +3177,29 @@ public final class TestMain {
 	}
 	
 	private static void testOrgRecovery() {
-		OrgDocument bom = OrgReader.read("\uFEFF* A\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument bom = orgRead("\uFEFF* A\n".getBytes(StandardCharsets.UTF_8));
 		check(bom.hasBom(), "byte order mark detected");
 		
 		// Unclosed constructs are recorded as ERROR diagnostics; parsing does
 		// not give up on the document (error and give-up are
 		// orthogonal, and one run should list every problem).
-		OrgDocument unclosedBlock = OrgReader.read(
+		OrgDocument unclosedBlock = orgRead(
 				"* A\n#+begin_src\n* B\n* C\n".getBytes(StandardCharsets.UTF_8));
 		checkOrgError(unclosedBlock, 2, "unclosed block");
 		assertEquals(1, unclosedBlock.getHeadings().size(), "block swallows heading-looking lines");
 		
-		OrgDocument drawerAtHeading = OrgReader.read(
+		OrgDocument drawerAtHeading = orgRead(
 				"* A\n:PROPERTIES:\n:CUSTOM_ID: a\n* B\n".getBytes(StandardCharsets.UTF_8));
 		checkOrgError(drawerAtHeading, 2, "unclosed drawer");
 		assertEquals(2, drawerAtHeading.getHeadings().size(), "a heading still opens its section");
 		assertEquals("a", drawerAtHeading.getHeadings().get(0).getCustomId(),
 				"properties parsed before the abort survive");
 		
-		OrgDocument drawerAtEof = OrgReader.read(
+		OrgDocument drawerAtEof = orgRead(
 				"* A\n:notes:\nno end here\n".getBytes(StandardCharsets.UTF_8));
 		checkOrgError(drawerAtEof, 2, "unclosed drawer");
 		
-		OrgDocument tables = OrgReader.read(
+		OrgDocument tables = orgRead(
 				"* T\n|-|-|\n| a | b |\n|---+---|\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable table = tables.getTables().get(0);
 		assertEquals(3, table.getRows().size(), "table row count");
@@ -3195,7 +3211,7 @@ public final class TestMain {
 	
 	private static void testOrgAffiliatedKeywords() {
 		// Adjacency rules proven in Scratchier46-C15005.
-		OrgDocument blankBreaks = OrgReader.read((
+		OrgDocument blankBreaks = orgRead((
 				"* H\n"
 				+ "#+NAME: t\n"
 				+ "\n"
@@ -3203,7 +3219,7 @@ public final class TestMain {
 		assertEquals(null, blankBreaks.getTables().get(0).getName(),
 				"a blank line breaks affiliation");
 		
-		OrgDocument run = OrgReader.read((
+		OrgDocument run = orgRead((
 				"#+TBLNAME: legacy\n"
 				+ "#+CAPTION: Items\n"
 				+ "#+LABEL: lbl\n"
@@ -3227,7 +3243,7 @@ public final class TestMain {
 		assertEquals(6, run.getDirectives().size(), "every #+ line stays in the directive list");
 		assertEquals(0, run.getDiagnostics().size(), "no diagnostics for affiliated runs");
 		
-		OrgDocument detachedFormula = OrgReader.read((
+		OrgDocument detachedFormula = orgRead((
 				"| a |\n"
 				+ "\n"
 				+ "#+TBLFM: $1=1\n").getBytes(StandardCharsets.UTF_8));
@@ -3237,7 +3253,7 @@ public final class TestMain {
 	}
 	
 	private static void testOrgPropertyDrawers() {
-		OrgDocument mixedCase = OrgReader.read((
+		OrgDocument mixedCase = orgRead((
 				"* A\n"
 				+ ":PROPERTIES:\n"
 				+ ":ID: x\n"
@@ -3246,7 +3262,7 @@ public final class TestMain {
 		assertEquals(0, mixedCase.getDiagnostics().size(), ":eND: closes the drawer");
 		assertEquals(1, mixedCase.getHeadings().get(0).getProperties().size(), "property parsed");
 		
-		OrgDocument bogus = OrgReader.read((
+		OrgDocument bogus = orgRead((
 				"* A\n"
 				+ ":PROPERTIES:\n"
 				+ ":ID: x\n"
@@ -3265,18 +3281,18 @@ public final class TestMain {
 	}
 	
 	private static void testOrgLineEndingsAndCells() {
-		OrgDocument crlf = OrgReader.read(
+		OrgDocument crlf = orgRead(
 				"* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, crlf.getHeadings().size(), "CRLF heading count");
 		assertEquals("a", crlf.getHeadings().get(0).getProperty("CUSTOM_ID"), "CRLF property value");
 		assertEquals(5, crlf.getHeadings().get(1).getLine(), "CRLF heading line number");
 		assertEquals("B", crlf.getHeadings().get(1).getTitle(), "CRLF heading title has no CR");
 		
-		OrgDocument loneCr = OrgReader.read("* A\rstill A\n* B\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument loneCr = orgRead("* A\rstill A\n* B\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, loneCr.getHeadings().size(), "lone CR does not end a line");
 		assertEquals(2, loneCr.getHeadings().get(1).getLine(), "lone CR does not add a line");
 		
-		OrgDocument cells = OrgReader.read(
+		OrgDocument cells = orgRead(
 				"* T\n| a \\| b | c |\n|-foo|\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable table = cells.getTables().get(0);
 		assertEquals(2, table.getRows().size(), "table row count");
@@ -3286,7 +3302,7 @@ public final class TestMain {
 		assertEquals("b", row.getCell(1), "cell after the pipe");
 		check(table.getRows().get(1).isSeparator(), "line starting with |- is a horizontal rule");
 		
-		OrgDocument notes = OrgReader.read(
+		OrgDocument notes = orgRead(
 				"* T\n| a | b | free note\n| c | d | e |\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable noteTable = notes.getTables().get(0);
 		assertEquals(2, noteTable.getRows().size(), "row without trailing pipe is still a row");
@@ -3295,7 +3311,7 @@ public final class TestMain {
 		assertEquals("free note", noteRow.getCell(2), "free-form last cell text");
 		assertEquals(3, noteTable.getRows().get(1).getCellCount(), "terminated row unchanged");
 		
-		OrgDocument unterminated = OrgReader.read("* A\n* B".getBytes(StandardCharsets.UTF_8));
+		OrgDocument unterminated = orgRead("* A\n* B".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, unterminated.getHeadings().size(), "unterminated last line is parsed");
 		
 		try {
@@ -3307,14 +3323,17 @@ public final class TestMain {
 	}
 	
 	private static void testOrgChunkedInput() throws Exception {
-		String org = "\uFEFF* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n";
-		Reader oneChar = new FilterReader(new StringReader(org)) {
-			@Override
-			public int read(char[] buffer, int offset, int length) throws IOException {
-				return super.read(buffer, offset, Math.min(1, length));
-			}
-		};
-		OrgDocument document = OrgReader.read(oneChar);
+		byte[] raw = "\uFEFF* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n"
+				.getBytes(StandardCharsets.UTF_8);
+		OrgParser parser = new OrgParser();
+		LineChunker chunker = new LineChunker("chunked.org", 0, parser);
+		for (int i = 0; i < raw.length; i++) {
+			// One byte per block: every boundary lands inside a CRLF,
+			// the BOM, or a multi-byte character.
+			chunker.accept(Optional.of(new byte[] { raw[i] }));
+		}
+		chunker.accept(Optional.<byte[]>empty());
+		OrgDocument document = parser.document();
 		check(document.hasBom(), "chunked input detects byte order mark");
 		assertEquals(2, document.getHeadings().size(), "chunked heading count");
 		assertEquals("a", document.getHeadings().get(0).getProperty("CUSTOM_ID"),
@@ -3323,14 +3342,14 @@ public final class TestMain {
 	}
 	
 	private static void testOrgKeywordsAndDuplicates() throws Exception {
-		OrgDocument bare = OrgReader.read("* TODO\n* WAIT thing\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument bare = orgRead("* TODO\n* WAIT thing\n".getBytes(StandardCharsets.UTF_8));
 		OrgHeading bareTodo = bare.getHeadings().get(0);
 		assertEquals("TODO", bareTodo.getTodoKeyword(), "bare keyword is a keyword");
 		assertEquals("", bareTodo.getTitle(), "bare keyword has an empty title");
 		assertEquals("WAIT", bare.getHeadings().get(1).getTodoKeyword(),
 				"default keywords apply when no directive is present");
 				
-		OrgDocument custom = OrgReader.read((
+		OrgDocument custom = orgRead((
 				"* SHIP it\n"
 				+ "* WAIT thing\n"
 				+ "#+TODO: SHIP | DONE\n"
@@ -3350,7 +3369,7 @@ public final class TestMain {
 		assertEquals("TODO task", custom.getHeadings().get(3).getTitle(),
 				"TODO stays in the title");
 				
-		OrgDocument duplicates = OrgReader.read((
+		OrgDocument duplicates = orgRead((
 				"* A\n:PROPERTIES:\n:CUSTOM_ID: x\n:END:\n"
 				+ "* B\n:PROPERTIES:\n:CUSTOM_ID: x\n:END:\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, duplicates.getDiagnostics().size(), "duplicate CUSTOM_ID diagnostic count");
@@ -3358,14 +3377,15 @@ public final class TestMain {
 	}
 	
 	private static void testOrgTableSeparatorAndInputRules() throws Exception {
-		OrgDocument degrees = OrgReader.read("* T\n|-5 degrees|\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument degrees = orgRead("* T\n|-5 degrees|\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable table = degrees.getTables().get(0);
 		assertEquals(1, table.getRows().size(), "|-5 degrees| is one row");
 		check(table.getRows().get(0).isSeparator(),
 				"any line starting with |- is a horizontal rule, even with text in it");
 				
 		try {
-			new OrgParser().accept(Optional.of("embedded\nnewline"));
+			new OrgParser().accept(
+					Optional.of(new LineChunker.Line(0, "embedded\nnewline")));
 			check(false, "a line containing LF must be rejected");
 		} catch (IllegalArgumentException expected) {
 			check(true, "a line containing LF is rejected");

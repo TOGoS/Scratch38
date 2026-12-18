@@ -6,19 +6,24 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.io.IOException;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import net.nuke24.togetl.util.LineChunker;
+import net.nuke24.togetl.util.Sink;
 
 /**
  * Parses Org lines as they are pushed in, one at a time.
  *
- * <p>Push each line as {@code Optional.of(line)}, without its terminator (see
- * {@link OrgLineSplitter}). Push {@code Optional.empty()} once, after the last
- * line; then {@link #document()} returns the parsed document.</p>
+ * <p>Push each line as {@code Optional.of(line)} - a {@link LineChunker.Line},
+ * so the document's own numbering arrives with it ({@link LineChunker} turns
+ * byte blocks into these; code holding lines can construct them directly).
+ * Push {@code Optional.empty()} once, after the last line; then
+ * {@link #document()} returns the parsed document.</p>
  */
-public final class OrgParser implements Consumer<Optional<String>> {
+public final class OrgParser implements Sink<LineChunker.Line> {
 	private static final Pattern HEADING =
 			Pattern.compile("^(\\*+)[ \t]+(.*)$", Pattern.UNIX_LINES);
 	private static final Pattern TAGS =
@@ -85,7 +90,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private OrgDocument document;
 	
 	@Override
-	public void accept(Optional<String> item) {
+	public void accept(Optional<LineChunker.Line> item) throws IOException {
 		if (item.isPresent()) {
 			acceptLine(item.get());
 		} else {
@@ -105,11 +110,12 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	 * Handles one line. A leading UTF-8 byte order mark (decoded as U+FEFF)
 	 * on the first line is recorded and removed.
 	 */
-	private void acceptLine(String text) {
+	private void acceptLine(LineChunker.Line source) {
+		String text = source.text;
 		if (text.indexOf('\n') >= 0) {
 			throw new IllegalArgumentException("Org line contains LF; push lines without terminators");
 		}
-		lineNumber++;
+		lineNumber = source.number + 1; // report lines are 1-based
 		String line = text;
 		if (lineNumber == 1 && line.startsWith("\uFEFF")) {
 			bom = true;

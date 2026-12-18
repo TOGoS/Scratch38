@@ -32,7 +32,7 @@ public final class LineChunker implements Sink<byte[]> {
 		public final int number;
 		public final String text;
 		
-		Line(int number, String text) {
+		public Line(int number, String text) {
 			this.number = number;
 			this.text = text;
 		}
