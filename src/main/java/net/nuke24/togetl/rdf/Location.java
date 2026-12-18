@@ -19,12 +19,12 @@ import java.util.regex.Pattern;
  */
 public final class Location {
 	private static final Pattern LINE_COLUMN =
-			Pattern.compile("([Ll])(\\d+)[Cc](\\d+)(?:\\.\\.\\.([Ll])(\\d+)[Cc](\\d+))?");
+		Pattern.compile("([Ll])(\\d+)[Cc](\\d+)(?:\\.\\.\\.([Ll])(\\d+)[Cc](\\d+))?");
 	private static final Pattern BYTE_OFFSET =
-			Pattern.compile("b(\\d+)(?:\\.\\.\\.b(\\d+))?");
+		Pattern.compile("b(\\d+)(?:\\.\\.\\.b(\\d+))?");
 			
 	private static final Location NONE =
-			new Location(null, null, null, null, null, null);
+		new Location(null, null, null, null, null, null);
 	
 	// All line/column fields are zero-based offsets; byte offsets too.
 	private final Integer lineOffset;
@@ -50,33 +50,34 @@ public final class Location {
 		this.endByteOffset = endByteOffset;
 	}
 	
-	public static Location none() {
-		return NONE;
-	}
+	public static Location none() { return NONE; }
 	
 	/** Zero-based line and column offsets. */
 	public static Location atOffset(int lineOffset, int columnOffset) {
 		checkNonNegative(lineOffset, "lineOffset");
 		checkNonNegative(columnOffset, "columnOffset");
-		return new Location(Integer.valueOf(lineOffset), Integer.valueOf(columnOffset),
-				null, null, null, null);
+		return new Location(
+		        Integer.valueOf(lineOffset), Integer.valueOf(columnOffset),
+			null, null, null, null
+	        );
 	}
 	
 	/** Zero-based line and column offsets, spanning to the given end. */
 	public static Location spanOffsets(
-			int startLineOffset,
-			int startColumnOffset,
-			int endLineOffset,
-			int endColumnOffset
+		int startLineOffset,
+		int startColumnOffset,
+		int endLineOffset,
+		int endColumnOffset
 	) {
 		checkNonNegative(startLineOffset, "lineOffset");
 		checkNonNegative(startColumnOffset, "columnOffset");
 		checkNonNegative(endLineOffset, "endLineOffset");
 		checkNonNegative(endColumnOffset, "endColumnOffset");
 		return new Location(
-				Integer.valueOf(startLineOffset), Integer.valueOf(startColumnOffset),
-				Integer.valueOf(endLineOffset), Integer.valueOf(endColumnOffset),
-				null, null);
+			Integer.valueOf(startLineOffset), Integer.valueOf(startColumnOffset),
+			Integer.valueOf(endLineOffset), Integer.valueOf(endColumnOffset),
+			null, null
+		);
 	}
 	
 	private static Location byteOffset(long offset) {
@@ -127,45 +128,45 @@ public final class Location {
 		if (value < 0) throw new IllegalArgumentException(what + " must be >= 0");
 	}
 	
+    	public boolean isNone() { return this == NONE; }
+	
 	/** The zero-based line offset, or null for {@link #none()}. */
-	public Integer getLineOffset() {
-		return lineOffset;
-	}
-	
-	public boolean isNone() {
-		return this == NONE;
-	}
-	
-	@Override
-	public String toString() {
-		if (isNone()) {
-			return "-";
-		}
-		if (lineOffset != null) {
+	public Integer getLineOffset() { return lineOffset; }
+        
+	public @Override String toString() {
+		if( lineOffset != null ) {
 			String start = "l" + lineOffset + "c" + columnOffset;
-			return endLineOffset == null
-					? start
-					: start + "...l" + endLineOffset + "c" + endColumnOffset;
+			return
+			    endLineOffset == null ? start :
+			    start + "...l" + endLineOffset + "c" + endColumnOffset;
 		}
-		String start = "b" + byteOffset;
-		return endByteOffset == null ? start : start + "...b" + endByteOffset;
+		if( byteOffset != null ) {
+			String start = "b" + byteOffset;
+			return
+			    endByteOffset == null ? start :
+			    start + "...b" + endByteOffset;
+		}
+		assert isNone();
+		return "-";
 	}
 	
-	@Override
-	public boolean equals(Object other) {
-		if (!(other instanceof Location)) return false;
-		Location that = (Location) other;
-		return Objects.equals(lineOffset, that.lineOffset)
-				&& Objects.equals(columnOffset, that.columnOffset)
-				&& Objects.equals(endLineOffset, that.endLineOffset)
-				&& Objects.equals(endColumnOffset, that.endColumnOffset)
-				&& Objects.equals(byteOffset, that.byteOffset)
-				&& Objects.equals(endByteOffset, that.endByteOffset);
+	public @Override boolean equals(Object other) {
+		if( !(other instanceof Location) ) return false;
+		Location that = (Location)other;
+		return (
+			Objects.equals(lineOffset, that.lineOffset) &&
+			Objects.equals(columnOffset, that.columnOffset) &&
+			Objects.equals(endLineOffset, that.endLineOffset) &&
+			Objects.equals(endColumnOffset, that.endColumnOffset) &&
+			Objects.equals(byteOffset, that.byteOffset) &&
+			Objects.equals(endByteOffset, that.endByteOffset)
+		);
 	}
 	
-	@Override
-	public int hashCode() {
-		return Objects.hash(lineOffset, columnOffset, endLineOffset, endColumnOffset,
-				byteOffset, endByteOffset);
+	public @Override int hashCode() {
+		return Objects.hash(
+		        lineOffset, columnOffset, endLineOffset, endColumnOffset,
+			byteOffset, endByteOffset
+	        );
 	}
 }
