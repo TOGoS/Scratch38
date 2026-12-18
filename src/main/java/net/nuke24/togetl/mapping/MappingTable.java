@@ -59,7 +59,7 @@ public final class MappingTable {
 		}
 		// Qualified-header fallback: a `base/*` rule matches any `base/<qual>`,
 		// so `height/without-lid` resolves to the `height/*` observation rule
-		// (S36CR-34 slice 2). Only the first segment is keyed; deeper slashes
+		// Only the first segment is keyed; deeper slashes
 		// (variant/black/upc) still resolve via their base (`variant/*`) and
 		// the parser sees the full remainder as the qualifier.
 		int slash = header.indexOf('/');
@@ -276,7 +276,7 @@ public final class MappingTable {
 		return parseNoteValue(note, "asWritten=");
 	}
 	
-	/** Whitespace-separated key= tokens in the note column (S36CR-34). */
+	/** Whitespace-separated key= tokens in the note column. */
 	private static String parseNoteValue(String note, String key) {
 		for (String token : note.split("\\s+")) {
 			if (token.startsWith(key)) {

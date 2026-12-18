@@ -60,7 +60,7 @@ public final class DialectSupport {
 		}
 		
 		/**
-		 * Hook for file-level headers (S36CR-026): the generic dialect
+		 * Hook for file-level headers: the generic dialect
 		 * emits them structurally; mapping dialects consume the recognized
 		 * {@code togetl:} configuration keys and report anything else.
 		 * The index counts file-level headers in document order.
@@ -121,8 +121,8 @@ public final class DialectSupport {
 		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(provenance.getSha256()));
 		emit(source, out, none, doc, Namespaces.GENERAL_BYTE_LENGTH,
 				Literal.of(Long.toString(provenance.getByteLength()), Namespaces.XSD_INTEGER));
-		// Stable file-entity identity beside the content-hash version identity
-		// (S36CR-026); consumers group versions on the sourceFile edge.
+		// Stable file-entity identity beside the content-hash version identity.
+		// Consumers group versions on the sourceFile edge.
 		if (source.getSourceFileIri() != null) {
 			IRI sourceFile = IRI.of(source.getSourceFileIri());
 			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILE, sourceFile);
@@ -134,7 +134,7 @@ public final class DialectSupport {
 		}
 		emit(source, out, none, documentImport, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT_IMPORT);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_DOCUMENT, doc);
-		// Direct import -> entity edge (S36CR-56 phase 1): the blob node's
+		// Direct import -> entity edge (phase 1): the blob node's
 		// ->sourceFile-> entity chain stays untouched, but the import - a
 		// record about the WORK, not the bytes - speaks with its own
 		// predicate so consumers never type-match their way around a blob.
@@ -157,7 +157,7 @@ public final class DialectSupport {
 	
 	/**
 	 * Structured emission of a file-level header: attached to the document
-	 * node like entry headers attach to entries (S36CR-026).
+	 * node like entry headers attach to entries.
 	 */
 	public static void emitDocumentHeader(
 			SourceDocument source,

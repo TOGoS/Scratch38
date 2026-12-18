@@ -68,7 +68,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private OrgHeading currentHeading;
 	private int headingIndex = -1;
 	private OrgTable currentTable;
-	// Affiliated keywords (S36CR-016): NAME/
+	// Affiliated keywords: NAME/
 	// TBLNAME/CAPTION/LABEL/ATTR_* describe the element starting on the
 	// immediately following line; a blank line or any other content breaks
 	// the adjacency. TBLNAME is a legacy synonym of NAME.
@@ -139,7 +139,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			if (inDrawer) {
 				// A heading opens its section regardless; report the unclosed
 				// drawer and keep parsing so one run lists every such problem
-				// (S36CR-016).
+				//.
 				diagnostics.add(new OrgDiagnostic(drawerLine, unclosedDrawerMessage(drawerName)));
 			}
 			currentHeading = parseHeading(headingMatch, lineNumber);
@@ -177,7 +177,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 				return;
 			}
 			// A bogus entry ends the drawer; real org re-parses the line in
-			// context rather than guessing the run was a drawer (S36CR-016).
+			// context rather than guessing the run was a drawer.
 			diagnostics.add(new OrgDiagnostic(
 					lineNumber, "line inside :PROPERTIES: is not ':key: value': " + line.trim()));
 			inDrawer = false;
@@ -242,7 +242,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		currentTable = null;
 		
 		if (line.trim().isEmpty()) {
-			clearPendingAffiliation(); // a blank line breaks adjacency (S36CR-016)
+			clearPendingAffiliation(); // a blank line breaks adjacency
 			return;
 		}
 		clearPendingAffiliation();
@@ -272,7 +272,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		Matcher drawerMatch = DRAWER.matcher(line);
 		if (drawerMatch.matches()) {
 			// A stray `:END:` with no open drawer does not open one either;
-			// real org treats it as plain content (S36CR-016).
+			// real org treats it as plain content.
 			if (!"END".equalsIgnoreCase(drawerMatch.group(1))) {
 				inDrawer = true;
 				drawerName = drawerMatch.group(1);
@@ -288,7 +288,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private void finish() {
 		// Unclosed constructs are errors, but EOF leaves nothing further to
 		// parse, so record and deliver the document; a caller-facing exit
-		// code distinguishes this from clean input (S36CR-016).
+		// code distinguishes this from clean input.
 		if (inBlock) {
 			diagnostics.add(new OrgDiagnostic(blockLine,
 					"unclosed block #+begin_" + blockName + " has no #+end_" + blockName,

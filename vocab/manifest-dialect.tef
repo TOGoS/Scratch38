@@ -1,7 +1,7 @@
 #format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
 
 =namespace tag:nuke24.net,2026-11:togetl:manifest:
-short-description: structural terms for parsed TSVFileManifestV1 documents (S36CR-44)
+short-description: structural terms for parsed TSVFileManifestV1 documents
 
 The generic manifest dialect maps file-manifest lines (relative path,
 content URI, SchemaSchema metadata - see

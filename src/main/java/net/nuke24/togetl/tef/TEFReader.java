@@ -258,7 +258,7 @@ public final class TEFReader {
 			} else if (chunk instanceof Header) {
 				Header header = (Header) chunk;
 				if (current == null) {
-					// File-level header block (S36CR-026): headers before the
+					// File-level header block: headers before the
 					// first blank line belong to the document, not to an entry.
 					sink.documentHeader(new TEFHeader(header.key, header.value, header.getSpan()));
 				} else {

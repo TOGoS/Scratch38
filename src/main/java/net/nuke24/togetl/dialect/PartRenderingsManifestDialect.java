@@ -20,7 +20,7 @@ import net.nuke24.togetl.tef.TEFHeader;
 import net.nuke24.togetl.tef.TEFSpan;
 
 /**
- * Part-rendering manifest dialect (S36CR-44): scans a TSVFileManifestV1
+ * Part-rendering manifest dialect: scans a TSVFileManifestV1
  * document for files whose names look like OpenSCAD part renderings
  * ({@code p<number><optional suffix>.png}) and feeds synthetic {@code =part}
  * entries through the existing parts mapping table - so the part IRI comes

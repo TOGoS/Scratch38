@@ -67,7 +67,7 @@ public final class SourceDocument {
 	public String getDocumentIri() { return documentIri; }
 	/** The minted document-import IRI used as statement source. */
 	public String getDocumentImportIri() { return documentImportIri; }
-	/** Stable source-file entity IRI (S36CR-026), or null if unresolved. */
+	/** Stable source-file entity IRI, or null if unresolved. */
 	public String getSourceFileIri() { return sourceFileIri; }
 	/** Filename the document was read from, or null (e.g. stdin). */
 	public String getSourceFilename() { return sourceFilename; }

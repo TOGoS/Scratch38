@@ -10,7 +10,7 @@ import net.nuke24.togetl.util.PercentCoder;
  *
  * <p>Serialized in TOGETLTSV as a data: URI containing percent-encoded
  * UTF-8, with the content type in the data URI's media-type position when
- * present (S36CR-18), and the datatype appended after a pipe when
+ * present, and the datatype appended after a pipe when
  * present. e.g. {@code data:text/org,Hello%0A}. Because the type rides
  * inside a whitespace- and pipe-delimited token, it must itself contain no
  * whitespace, comma, or pipe; {@link #normalizeMediaType} is the single

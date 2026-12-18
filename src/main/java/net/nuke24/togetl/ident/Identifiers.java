@@ -90,7 +90,7 @@ public final class Identifiers {
 	// simply allowing "#..." fragments after all our shorthand references, and update
 	// the source in that particular case to say "WSITEM-3424#p180", since resolving
 	// the reference would then be a direct expansion of the abbreviated part.
-	// Open letter part (S36CR-30): ANY WS+-letters+-+digits shares the
+	// Open letter part: ANY WS+-letters+-+digits shares the
 	// Workspool OID base; the prefix hints at the class, rdf:type refines it.
 	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)(?:\\s+(p\\d+))?$");
 	// JARSB-<nnnn> (pickling jars) is its own OID arc (.262) under the same
@@ -188,7 +188,7 @@ public final class Identifiers {
 		}
 		assert( shortName.equals(shortName.trim()) );
 		Matcher m;
-		// Literal prefix only (S36CR-53 ruling): unseen M####T- prefixes
+		// Literal prefix only: unseen M####T- prefixes
 		// must force their own arc decision, never borrow .257.
 		if( (m = M4909T_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.M4909T_NS + m.group(1);
@@ -233,7 +233,7 @@ public final class Identifiers {
 		return shortSha256(documentIri.getBytes(StandardCharsets.UTF_8));
 	}
 	
-	// A date+note slug (S36CR-30):
+	// A date+note slug:
 	//   <ISO-8601-period>[-<note>]
 	// where the period is an obvious ISO 8601 date, in extended (dashed)
 	// or basic form: YYYY-MM-DD/YYYYMMDD (optionally + Thh[mm[ss]]),
@@ -461,7 +461,7 @@ public final class Identifiers {
 	}
 	
 	/**
-	 * Deterministic `togetl:observation:<hash>` identity (S36CR-30):
+	 * Deterministic `togetl:observation:<hash>` identity:
 	 * hashed from the observation's feature, property, qualifier and raw value,
 	 * so re-imports re-derive the same node and the loader upserts idempotently
 	 * (no blank-node re-anonymization).

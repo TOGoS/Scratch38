@@ -46,7 +46,7 @@ public final class GenericTEFDialect implements TEFDialect {
 		@Override
 		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
 			// File-level structure is preserved like everything else in the
-			// generic dialect (S36CR-026).
+			// generic dialect.
 			DialectSupport.emitDocumentHeader(
 					source, out, Identifiers.documentHash(source.getDocumentIri()), index, header);
 			report.unmappedField(

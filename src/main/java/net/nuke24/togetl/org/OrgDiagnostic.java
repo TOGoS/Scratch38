@@ -6,7 +6,7 @@ package net.nuke24.togetl.org;
  * <p>Severity distinguishes "the input is wrong" from "parsing gave up":
  * an unclosed or malformed construct is an {@link Severity#ERROR} even
  * though the parser continues past it, so one pass can surface every
- * problem for fixing the source file (S36CR-016).</p>
+ * problem for fixing the source file.</p>
  */
 public final class OrgDiagnostic {
 	public enum Severity {

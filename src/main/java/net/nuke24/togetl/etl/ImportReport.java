@@ -45,7 +45,7 @@ public final class ImportReport {
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
-	/** Malformed line in a TSVFileManifestV1 document (S36CR-44). */
+	/** Malformed line in a TSVFileManifestV1 document. */
 	public static final String MANIFEST_DIAGNOSTIC = "manifest-diagnostic";
 	/** Manifest line whose relative path grants no entry identity. */
 	public static final String MANIFEST_ENTRY_UNATTRIBUTED = "manifest-entry-unattributed";
@@ -67,7 +67,7 @@ public final class ImportReport {
 	
 	public static final String TSV_HEADER =
 			"kind\tentryType\tfield\tcount\tfirstLocation";
-	/** Comment prefix introducing a source section in report TSV (S36CR-24). */
+	/** Comment prefix introducing a source section in report TSV. */
 	public static final String SECTION_PREFIX = "#source ";
 	/** SECTION_PREFIX value meaning "no source attribution". */
 	public static final String NO_SOURCE = "-";

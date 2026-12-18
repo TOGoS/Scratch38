@@ -10,7 +10,7 @@ import java.util.List;
 public final class TEFDocument {
 	// Document entity identity lives one level up: imports link this
 	// hash-identified version snapshot to a stable `togetl:sourceFile` IRI
-	// (S36CR-026); TEFDocument itself stays about the bytes.
+	// TEFDocument itself stays about the bytes.
 	private final String sourceIri;
 	private final long byteLength;
 	private final boolean bom;

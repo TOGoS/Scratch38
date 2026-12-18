@@ -1,7 +1,7 @@
-# Bintypes dialect for ProjectNotes2/2018/BinTypes.tef (S36CR-34 slice 1).
+# Bintypes dialect for ProjectNotes2/2018/BinTypes.tef.
 #
 # Borrowed terms (dcterms/foaf) carry recordish metadata; work:* staging terms
-# hold shop-specific ones. Two note-column mechanisms are in play (S36CR-34):
+# hold shop-specific ones. Two note-column mechanisms are in play:
 #   asWritten=<header>  non-canonical SPELLING of the same concept -> merged,
 #                       warned, provenance kept (like parts.tsv stl-ref).
 #   (retired 2026-12-10: parent= dual-emission removed; broader

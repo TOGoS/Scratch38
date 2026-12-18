@@ -8,7 +8,7 @@ import net.nuke24.togetl.etl.SourceProvenance;
 import net.nuke24.togetl.manifest.ManifestDocument;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
-/** Dialect that interprets a parsed TSVFileManifestV1 document (S36CR-44). */
+/** Dialect that interprets a parsed TSVFileManifestV1 document. */
 public interface ManifestDialect {
 	String getName();
 	

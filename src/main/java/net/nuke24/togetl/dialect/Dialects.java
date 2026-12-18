@@ -28,7 +28,7 @@ public final class Dialects {
 	// (registry-table scans) that may later extract to their own dialect.
 	public static final String TOG_PROJECT_ORG = "TOGProjectOrg";
 	
-	/** File-level header declaring the document's registered source-file entity (S36CR-026). */
+	/** File-level header declaring the document's registered source-file entity. */
 	public static final String HEADER_FILE_ID = "togetl:file-id";
 	/** File-level header declaring the dialect the document is meant to be read with. */
 	public static final String HEADER_SOURCE_DIALECT = "togetl:source-dialect";
@@ -41,7 +41,7 @@ public final class Dialects {
 	
 	public static TEFDialect byName(String name) {
 		// Every registered name other than Generic is a mappings/<name>.tsv table
-		// (names are the URI last-bit verbatim, S36CR-51).
+		// (names are the URI last-bit verbatim).
 		if (GenericTEFDialect.NAME.equals(name)) {
 			return new GenericTEFDialect();
 		}
@@ -55,7 +55,7 @@ public final class Dialects {
 	}
 	
 	/**
-	 * Org dialects (S36CR-42): separate registry; mapping-table dialects for
+	 * Org dialects: separate registry; mapping-table dialects for
 	 * org will register here as they gain tables (e.g. 3DPrintingLog).
 	 */
 	public static net.nuke24.togetl.dialect.OrgDialect orgByName(String name) {
@@ -74,7 +74,7 @@ public final class Dialects {
 	}
 	
 	/**
-	 * Manifest dialects (S36CR-44): same family-lookup pattern as org. The
+	 * Manifest dialects: same family-lookup pattern as org. The
 	 * "parts" name double-duty is intentional: --dialect=parts over a
 	 * manifest file reads it through the parts mapping table via the
 	 * part-rendering scan, exactly like over parts TEF.
@@ -106,7 +106,7 @@ public final class Dialects {
 	
 	/**
 	 * Normalizes any accepted dialect spelling — short name or URI — to the
-	 * short name. Single home for the name/URI question (S36CR-26 review).
+	 * short name. Single home for the name/URI question.
 	 */
 	public static String resolve(String nameOrUri) {
 		if (nameOrUri == null) {
@@ -123,7 +123,7 @@ public final class Dialects {
 		return nameForUri(value);
 	}
 	
-	// Naming (S36CR-34, settled): top-level INDIVIDUAL directories
+	// Naming (settled): top-level INDIVIDUAL directories
 	// are plural segments (dialects:, sources:, notes:, observations:) -
 	// a class name is never plural, so this structurally distinguishes the
 	// type space from the individual space. Irregular/plural-less names are
@@ -131,7 +131,7 @@ public final class Dialects {
 	// names are capitalized (owner habit); lowercase machine tokens (file
 	// names, CLI, short header forms) are unaffected. Sub-key segments
 	// (thingies:procedure:<slug>) are internal key grammar, not directories.
-	// S36CR-51: machine names ARE the URI last-bit (PascalCase), so only
+	// Machine names ARE the URI last-bit (PascalCase), so only
 	// two spellings exist per dialect: the full URI and this short name.
 	// The old INDIVIDUALS mapping table is gone with them.
 	

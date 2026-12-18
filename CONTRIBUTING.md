@@ -48,11 +48,13 @@ Avoid redundant documentation -- it becomes confusing when things change.
 Do not document implementation details in README or archived plan documents.
 
 Code comments state the principle the code follows, not the history of
-deciding it: avoid "round N" citations, owner-decision dates, and
-pointers into decision logs (archaeology belongs in git history and
-commit messages; `S36CR-N` ticket refs are fine while TODO.org lives).
-If a comment is only meaningful with the story behind it, the comment
-needs rewriting until the story *is* the comment.
+deciding it: avoid "round N" citations, decision dates, and ticket
+references. A ticket citation is a time-bomb - done items get deleted
+from TODO.org, and the settled rule must read self-explanarily even then
+(deferred work belongs in TODO.org itself, with full sentences).
+Archaeology lives in git history and commit messages. If a comment is
+only meaningful with the story behind it, the comment needs rewriting
+until the story *is* the comment.
 
 The Java code itself is the canonical source of truth about the Java code.
 Design decisions and the change-request backlog now live in the issue tracker / PR

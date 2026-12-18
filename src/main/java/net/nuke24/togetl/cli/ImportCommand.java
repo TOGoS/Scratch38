@@ -68,7 +68,7 @@ public final class ImportCommand {
 	private final SourceURIDerivationMethod sourceUriDm;
 	private final String dialectUri;
 	// TODO: Maybe replace with a Format enum
-	private final String fileFormatName; // null = auto-detect by extension/signature (S36CR-42/44)
+	private final String fileFormatName; // null = auto-detect by extension/signature
 	private final boolean dialectFromCli;
 	private final String reportPath;
 	
@@ -322,7 +322,7 @@ public final class ImportCommand {
 		}
 		TEFDialect selectedDialect = (isOrgInput || isManifestInput) ? null : Dialects.byName(dialectName);
 		
-		// Source-file identity (S36CR-026): CLI flag > togetl:file-id header
+		// Source-file identity: CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
 		// translates declared aliases and vetting is a warning, not a failure.
 		// Fallback identities also pass through alias translation, so a
@@ -540,7 +540,7 @@ public final class ImportCommand {
 			String declared = fileHeaders.get(Dialects.HEADER_SOURCE_DIALECT);
 			if (declared != null && !declared.isEmpty()) {
 				try {
-					// File-level headers use canonical full URIs (S36CR-34);
+					// File-level headers use canonical full URIs;
 					// only the --dialect CLI flag accepts short names.
 					return Dialects.nameForUri(declared);
 				} catch (IllegalArgumentException e) {

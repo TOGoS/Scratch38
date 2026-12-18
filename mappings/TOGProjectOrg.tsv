@@ -2,8 +2,8 @@
 # files interpret through this one table - "write anything anywhere".
 # dialects:3DPrintingLog survives as an ALIAS name for the same engine,
 # since this corpus' print/table rules may someday extract onward.
-# Original rows from ProjectNotes2/2023/3DPrinting/3DPrintingLog.org
-# (S36CR-42 phase 2) - the first ORG mapping dialect.
+# The first ORG mapping dialect; original rows came from
+# ProjectNotes2/2023/3DPrinting/3DPrintingLog.org.
 #
 # "Z_OFFSET on a part makes no sense" - the
 # PRINTER-INSTRUCTION settings (temps, offsets, speeds, glue, result,
@@ -75,7 +75,7 @@ field	print	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
 field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
 field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
 
-# Registry tables (S36CR-42 phase 2b): MappingOrgDialect turns
+# Registry tables: MappingOrgDialect turns
 # known-shape #+NAME tables into the synthetic entry types above; column
 # headers arrive slugified ("GCode"+"number" -> gcode_number). The id
 # column becomes the entry value and is not re-emitted as a header.

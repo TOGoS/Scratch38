@@ -122,8 +122,6 @@ Yet another namespace for projects/tasks.
 No hard rule for what goes here vs in the WSTASK/WSPROJECT space,
 but these tend to be less 'workshop'-oriented, whatever that means.
 
-See S36CR-53 ruling 2026-12-10.
-
 Shorthand for parsing/display: `M4909T-`.
 Shorthand for RDF serialization: `m4909t:`.
 
@@ -133,7 +131,7 @@ short-description: items (physical objects) in TOGoS's Workspool
 
 All WS*- shorthand references (WSITEM-, WSTASK-, WSBATCH-, WSPROJECT-,
 WSTYPE-) expand to identifiers in this namespace. In TOGETLTSV streams,
-the alias 'wsitem:' abbreviates it. See S36CR-012.
+the alias 'wsitem:' abbreviates it.
 Historically some sources wrote the enterprise number as 44848 - that was
 a typo for 44868 (Earthling Interactive; IANA-registered, owner confirmed
 2026-12-02). The importer canonicalizes 44848 URNs to this arc and reports
@@ -164,7 +162,7 @@ short-description: 3D-printable part designs
 short-description: staging space for domain terms whose home namespace is not yet decided
 
 Classes are PascalCase, properties lowerCamelCase. Organization lives in
-class/subclass edges, not sub-prefixes (S36CR-30 rulings). Terms are
+class/subclass edges, not sub-prefixes. Terms are
 expected to graduate to standards-mirroring external vocabularies or named
 domain namespaces as they settle; the project-local tag namespace makes
 renames alias-healable.
@@ -204,11 +202,10 @@ Enterprise number 44868 (Earthling Interactive; IANA-registered - the same
 number as Workspool arcs .260/.265; sources showing 44848 anywhere carry a
 typo, see the .260 note above), arc .262. In TOGETLTSV streams the alias
 'jarsb:' abbreviates it, so JARSB-4330 renders as jarsb:4330.
-See S36CR-30 ruling 2026-12-02.
 
 =namespace tag:nuke24.net,2026-11:work
 
-Staging terms (S36CR-34; PascalCase classes, lowerCamel props)
+Staging terms (PascalCase classes, lowerCamel props)
 
 =type tag:nuke24.net,2026-11:work:BinType
 short-description: a type (design/spec) of storage bin, catalogued in ProjectNotes2 BinTypes
@@ -276,7 +273,7 @@ short-description: author-measured dimensions as prose; also emitted as work:dim
 =attribute tag:nuke24.net,2026-11:work:stacksOnLidOf
 short-description: this bin nests/stable-stacks on top of the LID of the referenced bin
  A WSTYPE denotes a bin+lid pair (known data flaw); the split into bin/lid
- pair IDs + "lid snaps onto bin" is a future model (S36CR-34 note). The
+ pair IDs + "lid snaps onto bin" is a future model. The
  legacy `stacks-on` header maps here with an asWritten source-fix nudge;
  the author's intended split headers are `stacks-on-lid-of` / `nests-inside`.
 
@@ -307,7 +304,7 @@ short-description: a dated free-text note about an item (qualifier = the date or
 short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)
 
 =attribute tag:nuke24.net,2026-11:work:variantOf
-short-description: this bin/lid type is a variant belonging to the referenced family type (S36CR-34)
+short-description: this bin/lid type is a variant belonging to the referenced family type
 
 =attribute tag:nuke24.net,2026-11:work:hasLid
 short-description: the referenced type is the lid of this bin type (the allocated WSTYPE id pair, box even / lid odd or sequential)
@@ -606,7 +603,7 @@ short-description: whether filament fed directly from the dryer (bool as written
 short-description: preparation steps as written (e.g. "ran Z-leveling")
 
 =type tag:nuke24.net,2026-11:work:Anchor
-short-description: an arbitrary org CUSTOM_ID anchor that is neither a print slug nor a dated slug - staged in thingies:anchor: until placed (S36CR-34)
+short-description: an arbitrary org CUSTOM_ID anchor that is neither a print slug nor a dated slug - staged in thingies:anchor: until placed
 
 =attribute tag:nuke24.net,2026-11:work:forProject
 short-description: the project this print was made for
@@ -622,7 +619,7 @@ short-description: numeric portion of a gcode file id, as written
 3DPrintingLog.org keeps machine-readable #+NAME tables whose rows become
 synthetic entries: print_N (print -> gcode), slicing_N(_part) (gcode ->
 part/profile), prunt_item_N/item_NNNNNN (item -> print/part), printer_N
-and slicer_config_N registries. (S36CR-42 phase 2b)
+and slicer_config_N registries.
 
 =type tag:nuke24.net,2026-11:work:GcodeFile
 short-description: a slicer output file (p####x), staged in thingies:gcode: until a minting scheme is ruled

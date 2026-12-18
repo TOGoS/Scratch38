@@ -26,7 +26,7 @@ public final class OrgHeading {
 	private int lastContentLine;
 	
 	/** Body lines of this section: not headings, drawer properties,
-	 *  #+ directives, or table rows (S36CR-42: lossless harvest). */
+	 *  #+ directives, or table rows (lossless harvest). */
 	public List<String> getContentLines() { return contentLines; }
 	public int getFirstContentLine() { return firstContentLine; }
 	public int getLastContentLine() { return lastContentLine; }

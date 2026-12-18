@@ -26,7 +26,7 @@ import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
 /**
- * Structural Org dialect (S36CR-42): every heading, drawer property,
+ * Structural Org dialect: every heading, drawer property,
  * planning line, table/row/cell, checkbox, link, timestamp and #+ directive
  * becomes statements in the togetl:org: namespace; section body text is
  * carried verbatim as an org:body literal (media type text/org). Nothing is
@@ -36,7 +36,7 @@ import net.nuke24.togetl.rdf.StatementConsumer;
  * "#org-heading-N" / "#org-table-N" fragment, so re-imports are idempotent.
  * Blank nodes label sub-structures (properties, rows, cells...).
  *
- * <p>The stable document node (source-file entity, S36CR-026) anchors
+ * <p>The stable document node (source-file entity) anchors
  * top-level tables/directives; per-heading affiliation uses the heading's
  * stored parser index.</p>
  */

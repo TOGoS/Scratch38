@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * A lightweight scan of the file-level header block (S36CR-026): the
+ * A lightweight scan of the file-level header block: the
  * {@code key: value} lines at the top of a TEF document, before the first
  * blank line or entry. {@link TEFReader} streams these to sinks as document
  * headers, but the import command needs a couple of them (dialect, file
@@ -29,7 +29,7 @@ public final class FileHeaders {
 	private final Map<String, Integer> lineNumbers = new LinkedHashMap<String, Integer>();
 	
 	/**
-	 * Org variant (S36CR-42): reads leading #+TOGETL-*: keywords (case
+	 * Org variant: reads leading #+TOGETL-*: keywords (case
 	 * insensitive) as the file-level header region; TOGETL-FILE-ID maps to
 	 * the togetl:file-id key, TOGETL-SOURCE-DIALECT to togetl:source-dialect.
 	 */

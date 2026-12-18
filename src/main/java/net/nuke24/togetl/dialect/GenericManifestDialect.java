@@ -16,7 +16,7 @@ import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
 /**
- * Structural manifest dialect (S36CR-44): harvests
+ * Structural manifest dialect: harvests
  * TSVFileManifestV1 lines into the togetl:manifest: space under two
  * identity principles.
  *

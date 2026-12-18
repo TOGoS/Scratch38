@@ -268,7 +268,7 @@ public final class TestMain {
 		assertEquals("http://example.com/sub/x", aliases.expand("ex-sub:x"), "longest alias wins");
 		assertEquals("ex-sub:x", aliases.compress("http://example.com/sub/x"), "longest target wins");
 		
-		// S36CR-34/30 catalog entries: external borrows + instance spaces.
+		// Catalog entries: external borrows + instance spaces.
 		assertEquals("http://www.w3.org/ns/sosa/Observation", aliases.expand("sosa:Observation"), "sosa alias");
 		assertEquals("http://schema.org/keywords", aliases.expand("schema:keywords"), "schema alias");
 		assertEquals("tag:nuke24.net,2026-11:work:CoatApplication", aliases.expand("work:CoatApplication"), "work alias");
@@ -724,7 +724,7 @@ public final class TestMain {
 				document.getHeaders().get(0).getValue(), "header value");
 		assertEquals("plain-header", document.getHeaders().get(1).getKey(), "plain header key");
 		// The prose after the blank line still forms an implicit entry, but the
-		// file-level headers belong to the document, not to it (S36CR-026).
+		// file-level headers belong to the document, not to it.
 		assertEquals(2, document.getEntries().size(), "entry count");
 		assertEquals(0, document.getEntries().get(0).getHeaders().size(),
 				"implicit preamble entry keeps no file-level headers");
@@ -980,7 +980,7 @@ public final class TestMain {
 				"entity-shaped ids are no longer staged in thingies:anchor:");
 		check(!reportHas(report, "unmapped-field", "anchor", "tef:content-type"),
 				"synthetic content-type header is consumed, not reported");
-		// Registry tables (S36CR-42 phase 2b): route A print->gcode->part,
+		// Registry tables: route A print->gcode->part,
 		// route B print<-item->part, all joins through real IRIs.
 		String gcode = Namespaces.THINGIES_NS + "gcode:p1404a";
 		String item = Namespaces.WSITEM_NS + "123456";
@@ -1200,7 +1200,7 @@ public final class TestMain {
 	}
 	
 	/**
-	 * The two manifest dialects (S36CR-44): generic structural harvest and
+	 * The two manifest dialects: generic structural harvest and
 	 * the parts-rendering scan, both over one fixture document.
 	 */
 	private static void testManifestDialects() throws Exception {
@@ -1739,7 +1739,7 @@ public final class TestMain {
 		// Tiger-192 test vectors from the Tiger specification.
 		assertEquals("3293ac630c13f0245f92bbb1766e16167a4e58492dde73f3",
 				hex(digest(new Tiger(), new byte[0])), "Tiger of empty input");
-		// SHA-1 reference digests, as urn:sha1 URNs (S36CR-26 batch).
+		// SHA-1 reference digests, as urn:sha1 URNs.
 		assertEquals("urn:sha1:3I42H3S6NNFQ2MSVX7XZKYAYSCX5QBYJ",
 				SHA1Scheme.instance.hashToUri(digest(SHA1Scheme.instance.newDigest(), new byte[0])),
 				"urn:sha1 of empty input");
@@ -1781,7 +1781,7 @@ public final class TestMain {
 		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/2", "vocab/1")),
 				"parser versions produce different document imports");
 		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/1", "vocab/2")),
-				"vocab versions produce different document imports (S36CR-48)");
+				"vocab versions produce different document imports");
 		check(!documentIri.equals(Identifiers.documentIri(uri + "x")), "different URIs differ");
 		
 		String entryIri = Identifiers.tefEntryIri(documentIri, 7);
@@ -1917,7 +1917,7 @@ public final class TestMain {
 				"document import parser version");
 		check(has(statements, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
 				Literal.of("vocab/1").toString()),
-				"vocabulary version recorded in import provenance (S36CR-48)");
+				"vocabulary version recorded in import provenance");
 		check(has(statements, documentImport, Namespaces.TOGETL_HAS_BOM,
 				Literal.of("false", Namespaces.XSD_BOOLEAN).toString()), "document import BOM flag");
 		check(has(statements, entry, Namespaces.TEF_ENTRY_TYPE, Literal.of("part").toString()),
@@ -3011,7 +3011,7 @@ public final class TestMain {
 		check(bom.hasBom(), "byte order mark detected");
 		
 		// Unclosed constructs are recorded as ERROR diagnostics; parsing does
-		// not give up on the document (S36CR-016: error and give-up are
+		// not give up on the document (error and give-up are
 		// orthogonal, and one run should list every problem).
 		OrgDocument unclosedBlock = OrgReader.read(
 				"* A\n#+begin_src\n* B\n* C\n".getBytes(StandardCharsets.UTF_8));
@@ -3040,7 +3040,7 @@ public final class TestMain {
 	}
 	
 	private static void testOrgAffiliatedKeywords() {
-		// Adjacency rules proven in Scratchier46-C15005 (S36CR-016).
+		// Adjacency rules proven in Scratchier46-C15005.
 		OrgDocument blankBreaks = OrgReader.read((
 				"* H\n"
 				+ "#+NAME: t\n"
@@ -3429,7 +3429,7 @@ public final class TestMain {
 	private static void testImportSyntaxErrorExitCode2() throws Exception {
 		// The TEF parses fine, so output is written, but a field value is
 		// syntactically bad (INVALID_IRI). Give-up and error are orthogonal:
-		// here we complete the parse yet still signal a nonzero code (S36CR-016).
+		// here we complete the parse yet still signal a nonzero code.
 		Path dir = tempDir();
 		Path input = dir.resolve("bad-value.tef");
 		Path output = dir.resolve("bad-value.togetltsv");
@@ -3577,7 +3577,7 @@ public final class TestMain {
 				importToEntity = true;
 			}
 		}
-		check(importToEntity, "document import links straight to the source-file entity (S36CR-56 phase 1)");
+		check(importToEntity, "document import links straight to the source-file entity (phase 1)");
 	}
 	
 	private static void testImportFromStdin() throws Exception {

@@ -31,7 +31,7 @@ import net.nuke24.togetl.tef.TEFHeader;
  * dialect when structural TEF capture is desired.</p>
  */
 public final class MappingTEFDialect implements TEFDialect {
-	// S36CR-18: a TEF entry's `tef:content-type` header declares the MIME type of
+	// A TEF entry's `tef:content-type` header declares the MIME type of
 	// the entry's lexical content (the body after the headers). Mapped dialects
 	// translate it into the media type of the content literal's data: URI (which
 	// natively carries one), instead of stating anything about the domain subject.
@@ -108,7 +108,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		@Override
 		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
 			// The two config keys are consumed by the import command's
-			// pre-scan (keys homed in Dialects, S36CR-026). Anything else
+			// pre-scan (keys homed in Dialects). Anything else
 			// starting with "togetl:" is likely a typo of one of them and
 			// must not vanish silently.
 			String key = header.getKey();
@@ -138,7 +138,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			EntryRule entryRule = table.entryRule(entry.getType());
 			if (entryRule != null && entryRule.isSkip()) {
 				// Deliberately-ignored editing scaffolding (e.g. =available-ids):
-				// emit nothing, report nothing (S36CR-34).
+				// emit nothing, report nothing.
 				return;
 			}
 			String subjectText =
@@ -200,7 +200,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			for (int headerIndex = 0; headerIndex < entry.getHeaders().size(); headerIndex++) {
 				TEFHeader header = entry.getHeaders().get(headerIndex);
 				if (CONTENT_TYPE_HEADER.equals(header.getKey())) {
-					// Consumed as the body's data: URI media type (see S36CR-18).
+					// Consumed as the body's data: URI media type.
 					continue;
 				}
 				FieldRule fieldRule = table.fieldRule(entry.getType(), header.getKey());
@@ -231,7 +231,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		}
 		
 		/**
-		 * The declared MIME type of this entry's body content (S36CR-18), or
+		 * The declared MIME type of this entry's body content, or
 		 * null when the entry has no valid {@code tef:content-type} header.
 		 * Invalid values are reported; differing values are a conflict, with the
 		 * first valid value winning rather than the last.

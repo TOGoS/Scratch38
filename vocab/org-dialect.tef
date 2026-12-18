@@ -1,7 +1,7 @@
 #format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
 
 =namespace tag:nuke24.net,2026-11:togetl:org:
-short-description: structural terms for parsed Org-mode documents (S36CR-42)
+short-description: structural terms for parsed Org-mode documents
 
 The generic Org dialect maps Emacs Org-mode structure (headings, drawers,
 tables, planning lines, checkboxes, links, timestamps, #+ directives) to

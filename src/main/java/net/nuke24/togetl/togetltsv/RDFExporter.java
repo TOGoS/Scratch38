@@ -19,13 +19,12 @@ import net.nuke24.togetl.rdf.Statement;
 
 /**
  * Exports TOGETLTSV statements to standard RDF serializations so existing
- * tools (Oxigraph, Jena Fuseki, TopBraid, WebVOWL, ...) can load our streams
- * (S36CR-36).
+ * tools (Oxigraph, Jena Fuseki, TopBraid, WebVOWL, ...) can load our streams.
  *
  * <p>Mapping rules: the TOGETLTSV source column becomes the named graph (it
  * is one: provenance-scoped statements per document import); "-"/empty source
  * goes to the default graph. Locations are not representable in RDF 1.1 and
- * are dropped. Media-typed literals (the S36CR-18 data: URI form) export as
+ * are dropped. Media-typed literals (the data: URI form) export as
  * IRIs — {@code data:text/org,...} is a legal IRI and the only lossless
  * standard form for them; plain literals map to "value"^^&lt;dt&gt;.</p>
  *
@@ -57,7 +56,7 @@ public final class RDFExporter {
 	// true: dump every statement into the default graph (deduplicated) -
 	// strict Turtle/OWL-API consumers (e.g. WebVOWL) reject TriG GRAPH
 	// blocks; provenance stays in the source stream, the flattened export
-	// is for browsing/visualization (S36CR-36).
+	// is for browsing/visualization.
 	private boolean flattenGraphs;
 	private final Map<String, List<Statement>> graphs = new LinkedHashMap<String, List<Statement>>();
 	private final List<String> graphOrder = new ArrayList<String>();

@@ -17,7 +17,7 @@ import net.nuke24.togetl.hash.SHA1Scheme;
  * TSVFileManifestV1 reader (the line format described at
  * http://www.nuke24.net/docs/2024/TSVFileManifestV1.html).
  *
- * <p>Pure format layer (S36CR-44): no statement emission, no domain
+ * <p>Pure format layer: no statement emission, no domain
  * knowledge - dialects consume {@link ManifestDocument}. Best-effort like
  * the other parsers: a malformed line never aborts the document; it lands
  * in {@link ManifestDocument#getDiagnostics()} instead.</p>

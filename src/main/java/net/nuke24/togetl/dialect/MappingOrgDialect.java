@@ -22,10 +22,10 @@ import net.nuke24.togetl.tef.TEFHeader;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
 /**
- * Org mapping dialect (S36CR-42 phase 2): classifies Org headings into the
+ * Org mapping dialect: classifies Org headings into the
  * entry model and feeds the existing {@link MappingTEFDialect} machinery -
  * value parsers, note tokens, patterns, conflicts all apply to org drawer
- * properties unchanged, no TEF file ever exists (S36CR-42: no porcelain).
+ * properties unchanged, no TEF file ever exists (no porcelain).
  *
  * <p>Classification (per the file's own
  * {@code tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog} convention,
@@ -236,7 +236,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	/**
 	 * Registry tables whose #+NAME matches a known shape become synthetic
-	 * entries (S36CR-42 phase 2b): the row cell under the kind's id column
+	 * entries: the row cell under the kind's id column
 	 * becomes the entry value, and the stacked column header rows are merged
 	 * and slugified into header keys ("GCode"+"number" -> gcode_number).
 	 * The #+NAME table names and the column names

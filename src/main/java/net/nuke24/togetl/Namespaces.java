@@ -31,7 +31,7 @@ public final class Namespaces {
 	public static final String DC_NS = "http://purl.org/dc/elements/1.1/";
 	public static final String DCTERMS_NS = "http://purl.org/dc/terms/";
 	public static final String CC_NS = "http://ns.nuke24.net/ContentCouch/";
-	// Borrowed external vocabularies (S36CR-34; canonical URIs, terms declared
+	// Borrowed external vocabularies (canonical URIs, terms declared
 	// in vocab/external.tef as the importer needs them).
 	public static final String SOSA_NS = "http://www.w3.org/ns/sosa/";
 	public static final String PROV_NS = "http://www.w3.org/ns/prov#";
@@ -69,7 +69,7 @@ public final class Namespaces {
 	// the rest by alias-prefix string; full catalog lives in vocab files).
 	public static final IRI DCTERMS_IDENTIFIER = IRI.of(DCTERMS_NS + "identifier");
 	public static final IRI DCTERMS_IS_PART_OF = IRI.of(DCTERMS_NS + "isPartOf");
-	// TSVFileManifestV1 conventional metadata names (S36CR-44), meanings per
+	// TSVFileManifestV1 conventional metadata names, meanings per
 	// http://www.nuke24.net/docs/2024/TSVFileManifestV1.html
 	public static final IRI DCTERMS_MODIFIED = IRI.of(DCTERMS_NS + "modified");
 	public static final IRI BZ_FILE_LENGTH = IRI.of(BITZI_NS + "fileLength");
@@ -121,7 +121,7 @@ public final class Namespaces {
 	public static final IRI TOGETL_HAS_BOM = togetl("hasBom");
 	// Compact measurement datatype: the literal keeps the author's as-written
 	// value+unit ("4+9/16 in", "27 gallon", "110.0mm"); normalization happens
-	// in the loader, not the stream (S36CR-30 quantity-literals ruling).
+	// in the loader, not the stream.
 	public static final IRI TOGETL_QUANTITY = togetl("quantity");
 	// Quarter-precision date ("2024Q2") - xsd has no gYearQuarter; corpus
 	// (Plants.tef) records quarters explicitly.

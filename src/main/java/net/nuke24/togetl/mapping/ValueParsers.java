@@ -34,12 +34,12 @@ public final class ValueParsers {
 	private static final String WHEREVER_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
 	private static final String THREEDP_GATEWAY_PREFIX = "http://3dp-files.nuke24.net/uri-res/raw/";
 	private static final String PICTURE_GATEWAY_PREFIX = "http://picture-files.nuke24.net/uri-res/raw/";
-	// File name suffixes that unambiguously denote an image (S36CR-22).
+	// File name suffixes that unambiguously denote an image.
 	private static final String[] IMAGE_SUFFIXES = {
 			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
 	};
 	// Any uri-res gateway on nuke24.net counts as canonical, including
-	// registry hosts (S36CR-026) not named below; hosts are validated at
+	// registry hosts not named below; hosts are validated at
 	// registry load (SourceRegistry), so this need not enumerate them.
 	private static final Pattern GATEWAY_URI_PATTERN = Pattern.compile(
 			"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
@@ -70,10 +70,10 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * The uri-res gateway prefix for a filename (S36CR-20, S36CR-22): STLs
+	 * The uri-res gateway prefix for a filename: STLs
 	 * belong on `3dp-files` and image files on `picture-files`; anything else
 	 * defaults to `wherever-files`. A source document with a registered
-	 * `file-host` (S36CR-026) overrides the suffix rules entirely: its whole
+	 * `file-host` overrides the suffix rules entirely: its whole
 	 * corpus lives under one host.
 	 */
 	private static String fileGatewayPrefix(SourceDocument source, String filename) {
@@ -237,8 +237,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification
-	 * (S36CR-30 slice 3, owner D2): mints a hash-keyed work:CoatApplication
+	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification: mints a hash-keyed work:CoatApplication
 	 * activity (prov:Activity lineage) attached to the entry via
 	 * work:appliedTo; extracts the leading substance phrase as a
 	 * work:substanceName LITERAL (never guessed into a WSTYPE - no structure
@@ -325,8 +324,8 @@ public final class ValueParsers {
 		public void parse(ValueParserContext context) throws IOException {
 			FileRef ref = parseFileRef(referenceValue(context.getHeader().getValue()));
 			if (ref.uri == null && ref.name == null) {
-				// Nothing to describe: emit no dangling file node (S36CR-26
-				// review); the empty value itself is the reportable fact.
+				// Nothing to describe: emit no dangling file node;
+				// The empty value itself is the reportable fact.
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
 			}
@@ -416,8 +415,8 @@ public final class ValueParsers {
 	/**
 	 * Measurement values kept as compact {@code togetl:quantity}-typed
 	 * literals (mixed fractions, units, hedges and all): the stream carries
-	 * exactly what was written; parsing to value+unit is the loader's job
-	 * (S36CR-30). Empty values report like other parsers instead of typing
+	 * exactly what was written; parsing to value+unit is the loader's job.
+	 * Empty values report like other parsers instead of typing
 	 * an empty quantity.
 	 */
 	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
@@ -525,7 +524,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Lifecycle-verb headers reified like `coat:` (S36CR-34):
+	 * Lifecycle-verb headers reify like the `coat:` pattern:
 	 * `sanded: 220 grit with palm sander (2018-11-28)` becomes
 	 * `item work:sanded <activity>` with <activity> typed by the row's
 	 * `operation=` note (work:SandingOperation), a prov:atTime when the
@@ -659,7 +658,7 @@ public final class ValueParsers {
 	
 	/**
 	 * Reifies a qualified header as a {@code sosa:Observation} node
-	 * (S36CR-34 slice 2): `width/without-lid: 20 inch` becomes a deterministically
+	 * `width/without-lid: 20 inch` becomes a deterministically
 	 * minted {@code togetl:observations:<hash>} standing between the entry
 	 * (hasFeatureOfInterest), the property (observedProperty = the row predicate,
 	 * the two-roles pun in action) and the value (hasSimpleResult, parsed via
