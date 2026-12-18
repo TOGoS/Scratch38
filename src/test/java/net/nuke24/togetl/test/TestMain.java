@@ -2138,8 +2138,8 @@ public final class TestMain {
 		check(!Files.exists(out) || Files.size(out) == 0,
 				"the refusal contributes no statements");
 		
-		// The same head is fine when --dialect names a single-format
-		// interpretation outright: nothing was left to glean.
+		// Even a single-format --dialect does not bypass the head-window
+		// requirement: the stream must still signal its format in-head.
 		StringBuilder orgText = new StringBuilder();
 		while (orgText.length() <= 4096) {
 			orgText.append("# filler prose before the title\n");
@@ -2148,16 +2148,16 @@ public final class TestMain {
 		Path titled = dir.resolve("titled.org");
 		Files.write(titled, orgText.toString().getBytes(StandardCharsets.UTF_8));
 		Path out2 = dir.resolve("titled.togetltsv");
-		assertEquals(0, ImportCommand.run(new String[] {
+		assertEquals(1, ImportCommand.run(new String[] {
 				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
 				"-o", out2.toString(), titled.toString()
-		}), "an explicit single-format dialect needs no signal");
-		check(Files.size(out2) > 0, "the forced interpretation parsed past the window");
+		}), "a single-format dialect still requires an in-head format signal");
+		check(!Files.exists(out2) || Files.size(out2) == 0,
+				"the refusal contributes no statements");
 		
-		// A pinned interpretation never waits on the head: this manifest
-		// stream takes the Org grammar outright, and it is the parse
-		// itself - the identifiability gate - that refuses the mismatch,
-		// not any claim-checking in the guesser.
+		// This stream also places its #format line past the head window,
+		// so it is refused at the format gate before parse-level mismatch
+		// checks would apply.
 		StringBuilder claimed = new StringBuilder();
 		while (claimed.length() <= 4096) {
 			claimed.append("# filler under the pinned format\n");
@@ -2171,7 +2171,7 @@ public final class TestMain {
 		assertEquals(1, ImportCommand.run(new String[] {
 				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
 				"-o", out3.toString(), claim.toString()
-		}), "manifest bytes pinned to the Org grammar refuse to identify");
+		}), "a format declaration past the head window is refused");
 		check(!Files.exists(out3) || Files.size(out3) == 0,
 				"the refusal contributes no statements");
 	}

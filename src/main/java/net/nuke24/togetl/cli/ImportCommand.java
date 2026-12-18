@@ -319,8 +319,7 @@ public final class ImportCommand {
 			),
 			sourceFileId == null ? null : ValueWithLocation.of(
 				sourceFileId, "indicated on command-line"
-			),
-			true
+			)
 		);
 		FormatGuesser guesser = new FormatGuesser(
 			fromHeaders -> {
@@ -419,14 +418,6 @@ public final class ImportCommand {
 		}
 		ValueWithLocation<Format> effectiveFormat = combined.format;
 		if (effectiveFormat == null) {
-			Format implied = ValueWithLocation.valueOf(combined.dialect).getImpliedFormat();
-			if (implied == null) {
-				throw new IllegalArgumentException("cannot determine the format from "
-						+ "the first " + FormatGuesser.HEAD_BYTES + " bytes (no #format line, Org "
-						+ "keyword, or TEF header/entry line)");
-			}
-			effectiveFormat = ValueWithLocation.of(implied, "implied by selected dialect");
-		} else if (!fromHeaders.formatInHeadWindow && ValueWithLocation.valueOf(combined.dialect).getImpliedFormat() == null) {
 			throw new IllegalArgumentException("cannot determine the format from "
 					+ "the first " + FormatGuesser.HEAD_BYTES + " bytes (no #format line, Org "
 					+ "keyword, or TEF header/entry line)");
@@ -434,8 +425,7 @@ public final class ImportCommand {
 		FormatAndDialect interpretation = new SourceFDI(
 			effectiveFormat,
 			combined.dialect,
-			combined.sourceFileId,
-			combined.formatInHeadWindow
+			combined.sourceFileId
 		).interpretation();
 		
 		String declaredId = ValueWithLocation.valueOf(combined.sourceFileId);
@@ -800,8 +790,7 @@ public final class ImportCommand {
 			return new SourceFDI(
 				state.format,
 				state.dialect,
-				valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID),
-				state.format != null
+				valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID)
 			);
 		}
 		
@@ -827,18 +816,15 @@ public final class ImportCommand {
 		final ValueWithLocation<Format> format;
 		final ValueWithLocation<Dialect> dialect;
 		final ValueWithLocation<String> sourceFileId;
-		final boolean formatInHeadWindow;
 		
 		SourceFDI(
 			ValueWithLocation<Format> format,
 			ValueWithLocation<Dialect> dialect,
-			ValueWithLocation<String> sourceFileId,
-			boolean formatInHeadWindow
+			ValueWithLocation<String> sourceFileId
 		) {
 			this.format = format;
 			this.dialect = dialect;
 			this.sourceFileId = sourceFileId;
-			this.formatInHeadWindow = formatInHeadWindow;
 		}
 		
 		FormatAndDialect interpretation() {
@@ -852,8 +838,7 @@ public final class ImportCommand {
 			return new SourceFDI(
 				first(preferred == null ? null : preferred.format, fallback == null ? null : fallback.format),
 				first(preferred == null ? null : preferred.dialect, fallback == null ? null : fallback.dialect),
-				first(preferred == null ? null : preferred.sourceFileId, fallback == null ? null : fallback.sourceFileId),
-				(fallback == null || fallback.formatInHeadWindow)
+				first(preferred == null ? null : preferred.sourceFileId, fallback == null ? null : fallback.sourceFileId)
 			);
 		}
 		
