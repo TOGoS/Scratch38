@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.SourceLocation;
@@ -322,54 +321,13 @@ public final class ImportCommand {
 			)
 		);
 		FormatGuesser guesser = new FormatGuesser(
-			new Function<SourceFDI, Sink<byte[]>>() {
-				/** The 'parser factory' */
+			new ParserFactory() {
 				@Override
-				public Sink<byte[]> apply(final SourceFDI fromHeaders) {
-					final SourceFDI combined = SourceFDI.combine(commandLineSfdi, fromHeaders);
-					if (combined.dialect == null) {
-						// Empty-valued declarations resolve to nothing at discovery;
-						// this is the "declared nothing" refusal after CLI+file merge.
-						throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
-								+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
-					}
-					// TODO: This looks like a no-op, le mao.
-					// If we're doing it for side-effects, mark with a comment
-					// and/or a try/catch that re-throws.
-					// Calling non-void-returning functions just for side effects without explanation
-					// is generally considered a confusing anti-pattern around here.
-					combined.interpretation();
-					final SourceFDIStack sfdiStack = new SourceFDIStack(commandLineSfdi, fromHeaders, combined);
-					// TODO: S36CR-59: This seems overcomplicated.
-					// Can we just figure out the parser here and return it?
-					// Why is there an additional layer of Sink?
-					return new Sink<byte[]>() {
-						private Sink<byte[]> chain;
-						
-						@Override
-						public void accept(Optional<byte[]> item) throws IOException {
-							if (chain == null) {
-								// Related to S36CR-59: I think this will never happen;
-								// if there was no first block, the factory's `apply`
-								// will never have been called in the first place,
-								// the format guesser can pass an empty SourceFDI,
-								// and we can throw this error outside of Sink#accept.
-								if (!item.isPresent()) {
-									throw new IllegalStateException(
-											"parser chain never got its head block");
-								}
-								// The first block is the replayed head: the
-								// complete file-header region, scanned here.
-								chain = openParser(
-									sfdiStack,
-									file,
-									stdinSpec, blob, effectiveSourceUri,
-									report, registry, outcome
-								);
-							}
-							chain.accept(item);
-						}
-					};
+				public Sink<byte[]> open(final SourceFDI fromHeaders) throws IOException {
+					ImportPlan plan = buildImportPlan(
+						commandLineSfdi, fromHeaders, file, stdinSpec, blob, effectiveSourceUri, registry
+					);
+					return openParser(plan, file, report, outcome);
 				}
 			}
 		);
@@ -435,31 +393,34 @@ public final class ImportCommand {
 	/**
 	 * Builds the real parser chain, called by the guesser's factory
 	 * stage as its first block arrives: the head bytes are the complete
-	 * file-header region, scanned for interpretation + source-file-id;
-	 * the combined SourceFDI is already resolved (report rows recorded).
-	 * Works out the source-file
-	 * identity, opens the staging writer and the dialect parser, and
+	 * Opens the staging writer and parser chain from a precomputed import
+	 * plan. Planning (merging header/CLI metadata and choosing identities)
+	 * happens separately in {@link #buildImportPlan}.
+	 *
+	 * <p>Also records report context and per-file counters in the shared
+	 * outcome object before any parser output flows.</p>
+	 *
 	 * returns the sink the stage forwards every block into.
 	 */
-	private Sink<byte[]> openParser(
-		SourceFDIStack sfdiStack,
+	private ImportPlan buildImportPlan(
+		SourceFDI fromCommandLine,
+		SourceFDI fromHeaders,
 		Path file,
 		boolean stdinSpec,
 		BlobInfo blob,
 		String effectiveSourceUri,
-		ImportReport report,
-		SourceRegistry registry,
-		ImportOutcome outcome
-	) throws IOException {
-		SourceFDI combined = sfdiStack.combined;
+		SourceRegistry registry
+	) {
+		SourceFDI combined = SourceFDI.combine(fromCommandLine, fromHeaders);
+		if (combined.dialect == null) {
+			// Empty-valued declarations resolve to nothing at discovery;
+			// this is the "declared nothing" refusal after CLI+file merge.
+			throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
+					+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
+		}
 		FormatAndDialect interpretation = combined.interpretation();
-		// Source-file identity: CLI flag > togetl:file-id header
-		// > explicit --source-uri > extension-stripped filename; the registry
-		// translates declared aliases and vetting is a warning, not a failure.
-		// Fallback identities also pass through alias translation, so a
-		// header-less revision of a registered file still groups with it.
+		
 		String declaredId = ValueWithLocation.valueOf(combined.sourceFileId);
-		//int fileIdLine = combined.sourceFileId == null ? -1 : combined.sourceFileId.location.position.
 		String sourceFileIri = null;
 		boolean identityUnknown = false;
 		if (declaredId != null && !declaredId.isEmpty()) {
@@ -488,18 +449,34 @@ public final class ImportCommand {
 				sourceFilename,
 				fileHost
 		);
-		report.setActiveSource(source.getDocumentImportIri());
-		if (identityUnknown && !registry.isEmpty()) {
+		return new ImportPlan(
+				new SourceFDIStack(fromCommandLine, fromHeaders, combined),
+				interpretation,
+				declaredId,
+				identityUnknown && !registry.isEmpty(),
+				sourceFileIri,
+				source
+		);
+	}
+	
+	private Sink<byte[]> openParser(
+		ImportPlan plan,
+		Path file,
+		ImportReport report,
+		ImportOutcome outcome
+	) throws IOException {
+		report.setActiveSource(plan.source.getDocumentImportIri());
+		if (plan.identityUnknown) {
 			report.record(
-				ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
-				locationOf(combined.sourceFileId)
+				ImportReport.UNKNOWN_SOURCE_FILE, "", plan.declaredId,
+				locationOf(plan.sfdiStack.combined.sourceFileId)
 			);
 			System.err.println(
-					"togetl import: warning: " + declaredId +
+					"togetl import: warning: " + plan.declaredId +
 					" is not a registered source file (vocab/sources.tef)");
 		}
-		outcome.source = source;
-		outcome.sourceFileIri = sourceFileIri;
+		outcome.source = plan.source;
+		outcome.sourceFileIri = plan.sourceFileIri;
 		outcome.rowsBefore = report.getRowCount();
 		outcome.occurrencesBefore = report.getOccurrenceCount();
 		outcome.syntaxBefore = report.getSyntaxErrorCount();
@@ -516,14 +493,15 @@ public final class ImportCommand {
 				outcome.counter.accept(statement);
 			}
 		};
+		FormatAndDialect interpretation = plan.interpretation;
 		if (interpretation.format() == Format.MANIFEST) {
-			return manifestParser(interpretation, source, tsv, consumer, report, outcome);
+			return manifestParser(interpretation, plan.source, tsv, consumer, report, outcome);
 		}
 		if (interpretation.format() == Format.ORG) {
-			return makeOrgParser(interpretation, source, file.getFileName().toString(),
+			return makeOrgParser(interpretation, plan.source, file.getFileName().toString(),
 					tsv, consumer, report, outcome);
 		}
-		return tefParser(interpretation, source, tsv, consumer, report, outcome);
+		return tefParser(interpretation, plan.source, tsv, consumer, report, outcome);
 	}
 	
 	private Sink<byte[]> tefParser(
@@ -629,6 +607,31 @@ public final class ImportCommand {
 		int syntaxBefore;
 	}
 	
+	private static final class ImportPlan {
+		final SourceFDIStack sfdiStack;
+		final FormatAndDialect interpretation;
+		final String declaredId;
+		final boolean identityUnknown;
+		final String sourceFileIri;
+		final DocumentImport source;
+		
+		ImportPlan(
+			SourceFDIStack sfdiStack,
+			FormatAndDialect interpretation,
+			String declaredId,
+			boolean identityUnknown,
+			String sourceFileIri,
+			DocumentImport source
+		) {
+			this.sfdiStack = sfdiStack;
+			this.interpretation = interpretation;
+			this.declaredId = declaredId;
+			this.identityUnknown = identityUnknown;
+			this.sourceFileIri = sourceFileIri;
+			this.source = source;
+		}
+	}
+	
 	/**
 	 * Push stage over the whole document stream. Its state is three
 	 * nullable slots and the buffer they need: the format, the dialect,
@@ -662,10 +665,8 @@ public final class ImportCommand {
 		 *  head is its business, not a parameter: the guesser feeds the
 		 *  returned sink the replayed head as the first block, so the
 		 *  chain stage scans it there - file-level interpretation + headers read,
-		 *  DocumentImport built, real parser instantiated - before the
-		 *  same bytes go on downstream. Nothing throws checked IO at
-		 *  apply() time: apply() just wires the stage. */
-		private final Function<SourceFDI, Sink<byte[]>> factory;
+		 *  parser setup resolved - before the same bytes go on downstream. */
+		private final ParserFactory factory;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -682,7 +683,7 @@ public final class ImportCommand {
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(
-			Function<SourceFDI, Sink<byte[]>> factory
+			ParserFactory factory
 		) {
 			this.factory = factory;
 		}
@@ -803,12 +804,17 @@ public final class ImportCommand {
 					dialect,
 					valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID)
 			);
-			parser = factory.apply(fromHeaders);
+			parser = factory.open(fromHeaders);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
 			}
 		}
+	}
+	
+	// TODO: Define a ThrowingFunction<I,O,E> interface, use that.
+	private interface ParserFactory {
+		Sink<byte[]> open(SourceFDI fromHeaders) throws IOException;
 	}
 	
 	private static final class SourceFDI {
