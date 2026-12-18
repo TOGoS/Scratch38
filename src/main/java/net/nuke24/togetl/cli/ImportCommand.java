@@ -315,10 +315,8 @@ public final class ImportCommand {
 		final ImportOutcome outcome = new ImportOutcome();
 		FormatGuesser guesser = new FormatGuesser(new FormatGuesser.ParserFactory() {
 			@Override
-			public Sink<byte[]> open(
-					Format signalled, String declaredUri, int declaredLine, byte[] head
-			) throws IOException {
-				return interpret(signalled, declaredUri, declaredLine, head, file,
+			public Sink<byte[]> open(Format signalled, byte[] head) throws IOException {
+				return interpret(signalled, head, file,
 						stdinSpec, blob, effectiveSourceUri, report, registry, outcome);
 			}
 		}, impliedFormatForDialect(sourceDialect), sourceDialect);
@@ -402,8 +400,6 @@ public final class ImportCommand {
 	 */
 	private Sink<byte[]> interpret(
 			Format signalled,
-			String declaredUri,
-			int dialectLine,
 			byte[] head,
 			Path file,
 			boolean stdinSpec,
@@ -413,14 +409,20 @@ public final class ImportCommand {
 			SourceRegistry registry,
 			ImportOutcome outcome
 	) throws IOException {
-		// The declaration is the guesser's (it reads either spelling, so
-		// a CLI-forced format never hides a declaration from the report).
-		FormatAndDialect interpretation =
-				resolveInterpretation(signalled, declaredUri, dialectLine, report);
+		// The guesser settled the format; the file's declaration (if
+		// anyone still needs it) is read back where it lives.
+		FileHeaders signalledHeaders = headersFor(signalled, head);
+		String declared = signalledHeaders.get(Dialects.HEADER_SOURCE_DIALECT);
+		if (declared != null && declared.trim().isEmpty()) {
+			declared = null;
+		}
+		FormatAndDialect interpretation = resolveInterpretation(signalled, declared,
+				signalledHeaders.getLine(Dialects.HEADER_SOURCE_DIALECT), report);
 		// The identity pre-scan follows the reader that will actually run
 		// (a single-format dialect may override the signal); the file-id
 		// lives in the header region the guesser replayed whole.
-		FileHeaders fileHeaders = headersFor(interpretation.format(), head);
+		FileHeaders fileHeaders = interpretation.format() == signalled
+				? signalledHeaders : headersFor(interpretation.format(), head);
 		
 		// Source-file identity: CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
@@ -606,19 +608,21 @@ public final class ImportCommand {
 	 * the head lines reveal them.
 	 *
 	 * <p>While unresolved it buffers blocks, watching the lines they
-	 * make (Format.signal; the dialect declaration line, whose region
-	 * end also bounds the file-id the callback needs for identity).
-	 * When settled it instantiates the parser through the chain
-	 * callback, replays the buffered head to it, and every later block
-	 * passes straight through. Nobody queries it: its only output is
-	 * the sink it feeds.</p>
+	 * make: Format.signal for the format slot, a header key or Org
+	 * keyword for the dialect slot, and the header region's end - the
+	 * bound that settles "declared" against "declared nothing" and
+	 * keeps the replayed head covering the file-id the callback reads
+	 * for identity. When settled it instantiates the parser through
+	 * the callback, replays the buffered head to it, and every later
+	 * block passes straight through. Nobody queries it: its only
+	 * output is the sink it feeds.</p>
 	 *
 	 * <p>Fail-fast: a format no signal line names within the first
-	 * HEAD_BYTES is an error, not a fallback - every input is expected
-	 * to name itself, and silently defaulting would hide a file that
-	 * doesn't from the report (the report is the fix list). A dialect
-	 * nobody names is left for resolveInterpretation to refuse, with
-	 * its established message.</p>
+	 * HEAD_BYTES refuses the file rather than defaulting - every input
+	 * is expected to name itself, and a silent default would import
+	 * it under an interpretation nobody chose. A dialect nobody names
+	 * is left for resolveInterpretation to refuse, with its
+	 * established message.</p>
 	 */
 	private static final class FormatGuesser implements Sink<byte[]> {
 		/** Bytes within which the format signal must appear. */
@@ -628,17 +632,15 @@ public final class ImportCommand {
 		 *  not a name, just settled knowledge that none exists. */
 		private static final String DECLARED_NONE = "";
 		
-		/** Builds the parser chain for the settled interpretation.
-		 *  declaredUri is the head's dialect declaration (either
-		 *  spelling) as written, or null when the region held none;
-		 *  declaredLine is 1-based, 0 when there is no declaration. */
+		/** Builds the parser chain for the settled interpretation,
+		 *  given the format the guesser holds and the replayed head
+		 *  bytes. Any dialect declaration is re-read where it lives -
+		 *  the head is always the complete file-header region, and
+		 *  FileHeaders is the same scanner the parser's header stream
+		 *  reflects - so the guesser reports no declaration bookkeeping
+		 *  onward, pinned slots or gleaned ones alike. */
 		interface ParserFactory {
-			Sink<byte[]> open(
-				Format signalled,
-				String declaredUri,
-				int declaredLine,
-				byte[] head
-			) throws IOException;
+			Sink<byte[]> open(Format signalled, byte[] head) throws IOException;
 		}
 		
 		private final ParserFactory chain;
@@ -654,17 +656,16 @@ public final class ImportCommand {
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
 		private Format format;
 		private String dialect;
-		private int dialectLine;
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(ParserFactory chain, Format forcedFormat, String forcedDialect) {
 			this.chain = chain;
+			// Pins fill their slots outright: a --dialect's implied
+			// format and named dialect are in hand before any byte is
+			// read, and the file's own lines are then never consulted
+			// on the pinned point.
 			this.format = forcedFormat;
-			// The CLI name pre-seeds the slot so a declared file never
-			// blocks settling, but it stands in nothing the factory must
-			// report: dialectLine (0 until an in-file declaration is
-			// found) tells the CLI seed apart from a real declaration.
 			this.dialect = forcedDialect;
 		}
 		
@@ -692,11 +693,9 @@ public final class ImportCommand {
 			}
 		}
 		
-		/** Whether the head can be handed to the chain: the format is
-		 *  known (gleaned or forced), the dialect question is answered
-		 *  (declared, or settled as absent, or superseded by the CLI -
-		 *  the declaration is still gleaned for the override report),
-		 *  and the header region ended so nothing more can be found. */
+		/** Both slots in hand and the header region closed behind them:
+		 *  the head has said everything it can about the
+		 *  interpretation. */
 		private boolean settled() {
 			return format != null && regionEnded && dialect != null;
 		}
@@ -710,13 +709,10 @@ public final class ImportCommand {
 				format = Format.signal(raw);
 			}
 			if (!regionEnded) {
-				if (dialectLine == 0) {
-					// Scan even when the CLI pre-seeded the slot: the
-					// file's own declaration is the report's business.
+				if (dialect == null) {
 					String declared = declarationIn(raw, trimmed);
 					if (declared != null) {
 						dialect = declared;
-						dialectLine = line.number + 1; // report rows are 1-based
 					}
 				}
 				regionEnded =
@@ -761,10 +757,7 @@ public final class ImportCommand {
 			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			// Only a found declaration counts: the CLI seed and the
-			// no-declaration sentinel must not masquerade as one.
-			String declared = dialectLine > 0 && !dialect.isEmpty() ? dialect : null;
-			parser = chain.open(format, declared, dialectLine, bytes);
+			parser = chain.open(format, bytes);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
@@ -789,12 +782,13 @@ public final class ImportCommand {
 	
 	/**
 	 * There is no guessing: every stream needs a named interpretation,
-	 * from the command line or from the file itself. The CLI overrides a
-	 * file declaration but the declaration still lands in the report (the
-	 * report is the fix list); a declared value must be the canonical
-	 * dialect URI exactly - trailing-segment matching would let unrelated
-	 * URIs (a sources: entity sharing a dialect's name) masquerade as
-	 * dialect declarations.
+	 * from the command line or from the file itself. --dialect simply
+	 * wins; a superseded declaration needs no report row of its own -
+	 * the line stands in the bytes, and the parser passes it downstream
+	 * as the document header it is. A declared value must be the
+	 * canonical dialect URI exactly - trailing-segment matching would
+	 * let unrelated URIs (a sources: entity sharing a dialect's name)
+	 * masquerade as dialect declarations.
 	 */
 	private FormatAndDialect resolveInterpretation(
 		Format signalled,
@@ -805,13 +799,6 @@ public final class ImportCommand {
 		String dialectName;
 		if (sourceDialect != null) {
 			dialectName = sourceDialect;
-			if (declared != null) {
-				report.record(ImportReport.DIALECT_OVERRIDE, "", declared,
-						declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
-				say("togetl import: warning: --dialect=" + dialectName
-						+ " overrides this file's togetl:source-dialect declaration (\""
-						+ declared + "\")");
-			}
 		} else if (declared != null) {
 			try {
 				dialectName = Dialects.nameForUri(declared.trim());

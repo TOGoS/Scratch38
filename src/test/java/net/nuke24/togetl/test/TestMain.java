@@ -1675,12 +1675,10 @@ public final class TestMain {
 				"--input", conflict.toString(), "--output", out3.toString(),
 				"--dialect", "Parts", "--derive-source-uri", "bitprint",
 				"--report", rep3.toString(),
-		}), "CLI dialect must override the declaration");
+		}), "CLI dialect supersedes the declaration");
 		String rep3text = new String(Files.readAllBytes(rep3), StandardCharsets.UTF_8);
-		check(rep3text.contains("dialect-override"), "override lands in the report");
-		check(rep3text.contains("togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:BinTypes\n")
-				|| rep3text.contains("tag:nuke24.net,2026-11:togetl:dialects:BinTypes"),
-				"the report cites the file's declared URI, not the CLI's name");
+		check(!rep3text.contains("dialect-override"),
+				"a superseded declaration needs no report row: the line stands in the bytes");
 
 		// (d) manifest bytes with a nameless-ish extension: the #format
 		// line alone selects the manifest reader
@@ -2134,6 +2132,27 @@ public final class TestMain {
 				"-o", out2.toString(), titled.toString()
 		}), "an explicit single-format dialect needs no signal");
 		check(Files.size(out2) > 0, "the forced interpretation parsed past the window");
+		
+		// A pinned interpretation never waits on the head: this manifest
+		// stream takes the Org grammar outright, and it is the parse
+		// itself - the identifiability gate - that refuses the mismatch,
+		// not any claim-checking in the guesser.
+		StringBuilder claimed = new StringBuilder();
+		while (claimed.length() <= 4096) {
+			claimed.append("# filler under the pinned format\n");
+		}
+		claimed.append("#format "
+				+ net.nuke24.togetl.dialect.Format.MANIFEST_FORMAT_URI + "\n");
+		Path claim = dir.resolve("claimed.tef");
+		Files.write(claim, (claimed + "name\tfilename\tdesc\n").getBytes(
+				StandardCharsets.UTF_8));
+		Path out3 = dir.resolve("claimed.togetltsv");
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
+				"-o", out3.toString(), claim.toString()
+		}), "manifest bytes pinned to the Org grammar refuse to identify");
+		check(!Files.exists(out3) || Files.size(out3) == 0,
+				"the refusal contributes no statements");
 	}
 	
 	private static void testPlantsMapping() throws Exception {
@@ -3683,8 +3702,6 @@ public final class TestMain {
 		}
 		assertEquals(2, mysteryRows, "the same unmapped field stays one row per source");
 		check(reportText.contains(ImportReport.SECTION_PREFIX), "multi-source reports carry #source section markers");
-		check(!reportText.contains("dialect-override"),
-				"a CLI dialect over files that declare nothing is no override");
 	}
 	
 	private static void testImportSourceUriSingleInputOnly() throws Exception {
