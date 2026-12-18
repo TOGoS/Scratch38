@@ -16,7 +16,7 @@ public final class OrgTable {
 	private final String label;
 	private final List<String> attributes;
 	private final List<String> formulas = new ArrayList<String>();
-	private final int line;
+	private final int lineIndex;
 	private final int headingIndex;
 	private final List<OrgTableRow> rows = new ArrayList<OrgTableRow>();
 	private int lastAttachedLine;
@@ -27,17 +27,17 @@ public final class OrgTable {
 			String caption,
 			String label,
 			List<String> attributes,
-			int line,
+			int lineIndex,
 			int headingIndex
 	) {
 		this.name = name;
 		this.caption = caption;
 		this.label = label;
 		this.attributes = Collections.unmodifiableList(new ArrayList<String>(attributes));
-		this.line = line;
+		this.lineIndex = lineIndex;
 		this.headingIndex = headingIndex;
-		this.lastAttachedLine = line;
-		this.lastRowLine = line;
+		this.lastAttachedLine = lineIndex;
+		this.lastRowLine = lineIndex;
 	}
 	
 	public String getName() {
@@ -66,8 +66,8 @@ public final class OrgTable {
 		return Collections.unmodifiableList(formulas);
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
 	/** Index of the enclosing heading, or -1 before the first heading. */
@@ -81,14 +81,14 @@ public final class OrgTable {
 	
 	public void addRow(OrgTableRow row) {
 		rows.add(row);
-		lastAttachedLine = row.getLine();
-		lastRowLine = row.getLine();
+		lastAttachedLine = row.getLineIndex();
+		lastRowLine = row.getLineIndex();
 	}
 	
 	/** Attaches one {@code #+TBLFM:} value and extends the attachment span. */
-	public void addFormula(String value, int line) {
+	public void addFormula(String value, int lineIndex) {
 		formulas.add(value);
-		lastAttachedLine = line;
+		lastAttachedLine = lineIndex;
 	}
 	
 	/** Line of the last row or attached formula; TBLFM adjacency is measured against it. */

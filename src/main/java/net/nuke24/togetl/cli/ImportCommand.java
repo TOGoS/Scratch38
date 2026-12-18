@@ -555,7 +555,7 @@ public final class ImportCommand {
 				outcome.entryCount = dialect.map(document, source, consumer, report);
 				for (net.nuke24.togetl.org.OrgDiagnostic diagnostic : document.getDiagnostics()) {
 					report.record(ImportReport.ORG_DIAGNOSTIC, "", diagnostic.getMessage(),
-							Location.at(diagnostic.getLine(), 1));
+							Location.atOffset(diagnostic.getLineIndex(), 0));
 				}
 				tsv.flush();
 			}

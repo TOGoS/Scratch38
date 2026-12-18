@@ -245,11 +245,11 @@ public final class TestMain {
 	}
 	
 	private static void testLocations() {
-		assertEquals("L1C1", Location.at(1, 1).toString(), "one-based location");
-		assertEquals("L1C1...L2C3", Location.span(1, 1, 2, 3).toString(), "line span");
+		assertEquals("l0c0", Location.atOffset(0, 0).toString(), "zero-based location");
+		assertEquals("l0c0...l1c2", Location.spanOffsets(0, 0, 1, 2).toString(), "line span");
 		assertEquals("-", Location.none().toString(), "none location");
-		assertEquals(Location.at(1, 1), Location.parse("l0c0"), "zero-based parse");
-		assertEquals(Location.at(2, 3), Location.parse("L2C3"), "one-based parse");
+		assertEquals(Location.atOffset(0, 0), Location.parse("l0c0"), "zero-based parse");
+		assertEquals(Location.atOffset(1, 2), Location.parse("L2C3"), "one-based parse");
 		assertEquals("b42...b99", Location.byteSpan(42, 99).toString(), "byte span");
 		assertEquals(Location.byteSpan(42, 99), Location.parse("b42...b99"), "byte span parse");
 	}
@@ -284,16 +284,16 @@ public final class TestMain {
 	
 	private static void testRoundTrip() throws Exception {
 		Statement type = new Statement(
-				DOC, Location.at(12, 1), IRI.of(PART), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part"));
+				DOC, Location.atOffset(11, 0), IRI.of(PART), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part"));
 		Statement name = new Statement(
-				DOC, Location.at(13, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("Bob Hope"));
+				DOC, Location.atOffset(12, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("Bob Hope"));
 		Statement count = new Statement(
-				DOC, Location.at(14, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				DOC, Location.atOffset(13, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer")));
 		Statement note = new Statement(
-				DOC, Location.at(15, 1), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
+				DOC, Location.atOffset(14, 0), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
 		Statement body = new Statement(
-				DOC, Location.at(16, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+				DOC, Location.atOffset(15, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
 				Literal.of("Hi there", null, "text/org"));
 				
 		String text = write(type, name, count, note, body);
@@ -312,9 +312,9 @@ public final class TestMain {
 	
 	private static void testConcatenation() throws Exception {
 		Statement a = new Statement(
-				DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
+				DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
 		Statement b = new Statement(
-				DOC, Location.at(2, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("B"));
+				DOC, Location.atOffset(1, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("B"));
 		String first = write(a);
 		String second = write(b);
 		
@@ -326,7 +326,7 @@ public final class TestMain {
 	
 	private static void testDeterminism() throws Exception {
 		Statement statement = new Statement(
-				DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
+				DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
 		assertEquals(write(statement), write(statement), "identical input produces identical output");
 	}
 	
@@ -346,12 +346,12 @@ public final class TestMain {
 		assertEquals(2, read.size(), "hand-written statement count");
 		assertEquals(
 				new Statement(
-						DOC, Location.at(1, 14), IRI.of(DOC), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part")),
+						DOC, Location.atOffset(0, 13), IRI.of(DOC), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part")),
 				read.get(0),
 				"hand-written type statement");
 		assertEquals(
 				new Statement(
-						DOC, Location.at(1, 1), IRI.of(DOC), IRI.of(TOGETL + "name"), Literal.of("Bob Hope")),
+						DOC, Location.atOffset(0, 0), IRI.of(DOC), IRI.of(TOGETL + "name"), Literal.of("Bob Hope")),
 				read.get(1),
 				"hand-written name statement");
 	}
@@ -746,7 +746,7 @@ public final class TestMain {
 				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
 		assertEquals("tag:nuke24.net,2026-11:togetl:sources:First", headers.get("togetl:file-id"),
 				"first occurrence wins, BOM and CRLF handled");
-		assertEquals(1, headers.getLine("togetl:file-id"), "header line recorded");
+		assertEquals(0, headers.getLineIndex("togetl:file-id"), "header line recorded");
 		assertEquals(null, net.nuke24.togetl.tef.FileHeaders.scan(
 						new java.io.ByteArrayInputStream(
 								("x: 1\n\ny: 2\n").getBytes(StandardCharsets.UTF_8)))
@@ -1281,9 +1281,9 @@ public final class TestMain {
 		java.io.StringWriter nt = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e1 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(nt, "nt", Namespaces.newAliasTable());
-		e1.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e1.write(new Statement(DOC, Location.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
-		e1.write(new Statement(DOC, Location.at(4, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+		e1.write(new Statement(DOC, Location.atOffset(3, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
 				Literal.of("Note\nhere", null, "text/org")));
 		e1.finish();
 		String expected =
@@ -1294,7 +1294,7 @@ public final class TestMain {
 		java.io.StringWriter nq = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e2 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(nq, "nq", Namespaces.newAliasTable());
-		e2.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(RDF + "type"),
+		e2.write(new Statement(DOC, Location.atOffset(2, 0), IRI.of(PART), IRI.of(RDF + "type"),
 				BlankNode.of("b7")));
 		e2.finish();
 		assertEquals("<" + PART + "> <" + RDF + "type> _:b7 <" + DOC + "> .\n",
@@ -1303,7 +1303,7 @@ public final class TestMain {
 		java.io.StringWriter ttl = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e3 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl, "ttl", Namespaces.newAliasTable());
-		e3.write(new Statement("-", Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e3.write(new Statement("-", Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e3.finish();
 		check(ttl.toString().contains("togetl:count \"42\"^^xsd:integer ."),
@@ -1313,7 +1313,7 @@ public final class TestMain {
 		java.io.StringWriter ttl2 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e4 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl2, "ttl", Namespaces.newAliasTable());
-		e4.write(new Statement(DOC, Location.at(1, 1),
+		e4.write(new Statement(DOC, Location.atOffset(0, 0),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Thing"), IRI.of(TOGETL + "x"),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Y")));
 		e4.finish();
@@ -1325,7 +1325,7 @@ public final class TestMain {
 		java.io.StringWriter ttl3 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e5 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl3, "ttl", Namespaces.newAliasTable());
-		e5.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "x"),
+		e5.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "x"),
 				IRI.of("x-git-object:039bb#CableBoltDown0.scad#mode=cap")));
 		e5.finish();
 		check(ttl3.toString().contains("<x-git-object:039bb#CableBoltDown0.scad%23mode=cap>"),
@@ -1336,9 +1336,9 @@ public final class TestMain {
 		java.io.StringWriter flat = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e6 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(flat, "ttl", Namespaces.newAliasTable(), true);
-		e6.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e6.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
-		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.at(2, 1),
+		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.atOffset(1, 0),
 				IRI.of(PART), IRI.of(TOGETL + "count"), Literal.of("42", IRI.of(XSD + "integer"))));
 		e6.finish();
 		String flatText = flat.toString();
@@ -1349,11 +1349,11 @@ public final class TestMain {
 		java.io.StringWriter owl = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e7 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(owl, "owl", Namespaces.newAliasTable());
-		e7.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+		e7.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
-		e7.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
+		e7.write(new Statement(DOC, Location.atOffset(1, 0), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
 				IRI.of("http://www.w3.org/ns/prov#Activity")));
-		e7.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e7.write(new Statement(DOC, Location.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("3")));
 		e7.finish();
 		String owlText = owl.toString();
@@ -1367,9 +1367,9 @@ public final class TestMain {
 		java.io.StringWriter owl2 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e8 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(owl2, "owl", Namespaces.newAliasTable());
-		e8.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+		e8.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
-		e8.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART),
+		e8.write(new Statement(DOC, Location.atOffset(1, 0), IRI.of(PART),
 				IRI.of(Namespaces.GENERAL_NS + "shortDescription"), Literal.of("a part")));
 		e8.finish();
 		check(owl2.toString().contains("rdfs:comment"),
@@ -1381,7 +1381,7 @@ public final class TestMain {
 		net.nuke24.togetl.togetltsv.RDFExporter e9 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(proxied, "ttl",
 						Namespaces.newAliasTable(), false, pairs);
-		e9.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e9.write(new Statement(DOC, Location.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e9.finish();
 		String px = proxied.toString();
@@ -1772,16 +1772,16 @@ public final class TestMain {
 	private static void testTefSpans() throws Exception {
 		TEFDocument document = readTef("=part p1310\nname: Widget\n\nSome content\n");
 		TEFEntry entry = document.getEntries().get(0);
-		assertEquals(1, entry.getSpan().startLine, "entry start line");
-		assertEquals(1, entry.getSpan().startColumn, "entry start column");
-		check(entry.getSpan().endLine >= 4, "entry span should cover content");
+		assertEquals(0, entry.getSpan().startLineOffset, "entry start line offset");
+		assertEquals(0, entry.getSpan().startColumnOffset, "entry start column offset");
+		check(entry.getSpan().endLineOffset >= 3, "entry span should cover content");
 		check(
-				entry.getSpan().toLocation().toString().startsWith("L1C1..."),
-				"entry location should be a span starting at L1C1");
+				entry.getSpan().toLocation().toString().startsWith("l0c0..."),
+				"entry location should be a span starting at the origin");
 				
 		TEFHeader header = entry.getHeaders().get(0);
-		assertEquals(2, header.getSpan().startLine, "header start line");
-		assertEquals(1, header.getSpan().startColumn, "header start column");
+		assertEquals(1, header.getSpan().startLineOffset, "header start line offset");
+		assertEquals(0, header.getSpan().startColumnOffset, "header start column offset");
 	}
 	
 	private static void testTefCrLf() throws Exception {
@@ -2049,7 +2049,7 @@ public final class TestMain {
 					@Override
 					public void accept(Optional<net.nuke24.togetl.ValueWithLocation<String>> line) {
 						if (line.isPresent()) {
-							numbers.add(line.get().location.position.getLine());
+							numbers.add(line.get().location.position.getLineOffset());
 							sources.add(line.get().location.sourceName);
 							texts.add(line.get().value);
 						} else {
@@ -2066,8 +2066,8 @@ public final class TestMain {
 			chunker.accept(Optional.of(new byte[] { input[i] }));
 		}
 		chunker.accept(Optional.<byte[]>empty());
-		check(numbers.equals(Arrays.asList(1, 2, 3, -1)),
-				"lines are numbered from one, then the end-of-input marker");
+		check(numbers.equals(Arrays.asList(0, 1, 2, -1)),
+				"lines are numbered from zero, then the end-of-input marker");
 		check(sources.equals(Arrays.asList("x.org", "x.org", "x.org")),
 				"every line carries its source name");
 		check(texts.equals(Arrays.asList("ab", "cd\u00e9", "last")),
@@ -2891,9 +2891,9 @@ public final class TestMain {
 	
 	private static void testImportReportTsv() throws Exception {
 		ImportReport report = new ImportReport();
-		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.at(2, 3));
-		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.at(9, 1));
-		report.record(ImportReport.CONFLICT, "part", "name", Location.span(3, 1, 3, 5));
+		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.atOffset(1, 2));
+		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.atOffset(8, 0));
+		report.record(ImportReport.CONFLICT, "part", "name", Location.spanOffsets(2, 0, 2, 4));
 		report.record(ImportReport.UNMAPPED_DIRECTIVE, "", "custom", null);
 		assertEquals(4, report.getOccurrenceCount(), "aggregated occurrence count");
 		
@@ -2912,7 +2912,7 @@ public final class TestMain {
 		// Sections: a sourced report must round-trip its source attribution.
 		ImportReport sourced = new ImportReport();
 		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000");
-		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.at(4, 1));
+		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.atOffset(3, 0));
 		StringWriter sourcedOut = new StringWriter();
 		sourced.writeTsv(sourcedOut);
 		check(sourcedOut.toString().contains(ImportReport.SECTION_PREFIX
@@ -2950,9 +2950,9 @@ public final class TestMain {
 		assertEquals(2, kindRows.size(), "header is recognized structurally");
 		assertEquals("kind", kindRows.get(0).getKind(),
 				"a data row whose kind is 'kind' is not treated as a header");
-		assertEquals(Location.at(1, 1), kindRows.get(0).getFirstLocation(),
+		assertEquals(Location.atOffset(0, 0), kindRows.get(0).getFirstLocation(),
 				"single location parsed");
-		assertEquals(Location.span(2, 1, 2, 5), kindRows.get(1).getFirstLocation(),
+		assertEquals(Location.spanOffsets(1, 0, 1, 4), kindRows.get(1).getFirstLocation(),
 				"span location parsed");
 		
 		checkReportParseError(
@@ -3211,10 +3211,10 @@ public final class TestMain {
 		assertEquals(0, document.getDirectives().get(4).getHeadingIndex(), "directive heading index");
 	}
 	
-	private static void checkOrgError(OrgDocument document, int line, String fragment) {
+	private static void checkOrgError(OrgDocument document, int lineIndex, String fragment) {
 		boolean found = false;
 		for (OrgDiagnostic diagnostic : document.getDiagnostics()) {
-			if (diagnostic.getLine() == line
+			if (diagnostic.getLineIndex() == lineIndex
 					&& diagnostic.getSeverity() == OrgDiagnostic.Severity.ERROR
 					&& diagnostic.getMessage().contains(fragment)) {
 				found = true;
@@ -3232,19 +3232,19 @@ public final class TestMain {
 		// orthogonal, and one run should list every problem).
 		OrgDocument unclosedBlock = orgRead(
 				"* A\n#+begin_src\n* B\n* C\n".getBytes(StandardCharsets.UTF_8));
-		checkOrgError(unclosedBlock, 2, "unclosed block");
+		checkOrgError(unclosedBlock, 1, "unclosed block");
 		assertEquals(1, unclosedBlock.getHeadings().size(), "block swallows heading-looking lines");
 		
 		OrgDocument drawerAtHeading = orgRead(
 				"* A\n:PROPERTIES:\n:CUSTOM_ID: a\n* B\n".getBytes(StandardCharsets.UTF_8));
-		checkOrgError(drawerAtHeading, 2, "unclosed drawer");
+		checkOrgError(drawerAtHeading, 1, "unclosed drawer");
 		assertEquals(2, drawerAtHeading.getHeadings().size(), "a heading still opens its section");
 		assertEquals("a", drawerAtHeading.getHeadings().get(0).getCustomId(),
 				"properties parsed before the abort survive");
 		
 		OrgDocument drawerAtEof = orgRead(
 				"* A\n:notes:\nno end here\n".getBytes(StandardCharsets.UTF_8));
-		checkOrgError(drawerAtEof, 2, "unclosed drawer");
+		checkOrgError(drawerAtEof, 1, "unclosed drawer");
 		
 		OrgDocument tables = orgRead(
 				"* T\n|-|-|\n| a | b |\n|---+---|\n".getBytes(StandardCharsets.UTF_8));
@@ -3318,7 +3318,7 @@ public final class TestMain {
 				+ "* B\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, bogus.getDiagnostics().size(), "one bogus-line diagnostic");
 		OrgDiagnostic diagnostic = bogus.getDiagnostics().get(0);
-		assertEquals(4, diagnostic.getLine(), "diagnostic line is the bogus line");
+		assertEquals(3, diagnostic.getLineIndex(), "diagnostic line index is the bogus line");
 		assertEquals(OrgDiagnostic.Severity.ERROR, diagnostic.getSeverity(),
 				"a line in :PROPERTIES: that is not ':key: value' is an error");
 		check(diagnostic.getMessage().contains("Z_OFFSET 5"), "diagnostic quotes the line");
@@ -3332,12 +3332,12 @@ public final class TestMain {
 				"* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, crlf.getHeadings().size(), "CRLF heading count");
 		assertEquals("a", crlf.getHeadings().get(0).getProperty("CUSTOM_ID"), "CRLF property value");
-		assertEquals(5, crlf.getHeadings().get(1).getLine(), "CRLF heading line number");
+		assertEquals(4, crlf.getHeadings().get(1).getLineIndex(), "CRLF heading line index");
 		assertEquals("B", crlf.getHeadings().get(1).getTitle(), "CRLF heading title has no CR");
 		
 		OrgDocument loneCr = orgRead("* A\rstill A\n* B\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, loneCr.getHeadings().size(), "lone CR does not end a line");
-		assertEquals(2, loneCr.getHeadings().get(1).getLine(), "lone CR does not add a line");
+		assertEquals(1, loneCr.getHeadings().get(1).getLineIndex(), "lone CR does not add a line");
 		
 		OrgDocument cells = orgRead(
 				"* T\n| a \\| b | c |\n|-foo|\n".getBytes(StandardCharsets.UTF_8));
@@ -3385,7 +3385,7 @@ public final class TestMain {
 		assertEquals(2, document.getHeadings().size(), "chunked heading count");
 		assertEquals("a", document.getHeadings().get(0).getProperty("CUSTOM_ID"),
 				"chunked property value");
-		assertEquals(5, document.getHeadings().get(1).getLine(), "chunked line number");
+		assertEquals(4, document.getHeadings().get(1).getLineIndex(), "chunked line index");
 	}
 	
 	private static void testOrgKeywordsAndDuplicates() throws Exception {
@@ -3420,7 +3420,7 @@ public final class TestMain {
 				"* A\n:PROPERTIES:\n:CUSTOM_ID: x\n:END:\n"
 				+ "* B\n:PROPERTIES:\n:CUSTOM_ID: x\n:END:\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, duplicates.getDiagnostics().size(), "duplicate CUSTOM_ID diagnostic count");
-		assertEquals(7, duplicates.getDiagnostics().get(0).getLine(), "duplicate CUSTOM_ID line");
+		assertEquals(6, duplicates.getDiagnostics().get(0).getLineIndex(), "duplicate CUSTOM_ID line index");
 	}
 	
 	private static void testOrgTableSeparatorAndInputRules() throws Exception {

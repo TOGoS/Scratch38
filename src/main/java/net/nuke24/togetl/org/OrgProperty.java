@@ -6,14 +6,14 @@ package net.nuke24.togetl.org;
 public final class OrgProperty {
 	private final String key;
 	private final String value;
-	private final int line;
-	private final int column;
+	private final int lineIndex;
+	private final int columnIndex;
 	
-	public OrgProperty(String key, String value, int line, int column) {
+	public OrgProperty(String key, String value, int lineIndex, int columnIndex) {
 		this.key = key;
 		this.value = value;
-		this.line = line;
-		this.column = column;
+		this.lineIndex = lineIndex;
+		this.columnIndex = columnIndex;
 	}
 	
 	public String getKey() {
@@ -24,11 +24,11 @@ public final class OrgProperty {
 		return value;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
-	public int getColumn() {
-		return column;
+	public int getColumnIndex() {
+		return columnIndex;
 	}
 }

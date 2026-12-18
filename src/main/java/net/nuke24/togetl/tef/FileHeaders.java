@@ -69,7 +69,7 @@ public final class FileHeaders {
 			}
 			if (!headers.values.containsKey(key)) {
 				headers.values.put(key, value);
-				headers.lineNumbers.put(key, i + 1);
+				headers.lineNumbers.put(key, i);
 			}
 		}
 		return headers;
@@ -116,11 +116,11 @@ public final class FileHeaders {
 	private static FileHeaders parse(String text) {
 		FileHeaders headers = new FileHeaders();
 		String lastKey = null;
-		int line = 0;
+		int lineIndex = -1;
 		for (String raw : text.split("\n", -1)) {
-			line++;
+			lineIndex++;
 			String trimmed = raw.endsWith("\r") ? raw.substring(0, raw.length() - 1) : raw;
-			if (line == 1 && trimmed.startsWith("\uFEFF")) {
+			if (lineIndex == 0 && trimmed.startsWith("\uFEFF")) {
 				trimmed = trimmed.substring(1);
 			}
 			if (trimmed.isEmpty()) {
@@ -148,7 +148,7 @@ public final class FileHeaders {
 			lastKey = key;
 			if (!headers.values.containsKey(key)) {
 				headers.values.put(key, trimmed.substring(key.length() + 1).trim());
-				headers.lineNumbers.put(key, line);
+				headers.lineNumbers.put(key, lineIndex);
 			}
 		}
 		return headers;
@@ -176,9 +176,9 @@ public final class FileHeaders {
 		return values.get(key);
 	}
 	
-	/** One-based line of the first occurrence of {@code key}, or 0. */
-	public int getLine(String key) {
-		Integer line = lineNumbers.get(key);
-		return line == null ? 0 : line.intValue();
+	/** Zero-based line index of the first occurrence of {@code key}, or -1. */
+	public int getLineIndex(String key) {
+		Integer lineIndex = lineNumbers.get(key);
+		return lineIndex == null ? -1 : lineIndex.intValue();
 	}
 }

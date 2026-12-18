@@ -5,24 +5,24 @@ package net.nuke24.togetl.org;
  */
 public final class OrgCheckbox {
 	private final String state;
-	private final int line;
-	private final int column;
+	private final int lineIndex;
+	private final int columnIndex;
 	
-	public OrgCheckbox(String state, int line, int column) {
+	public OrgCheckbox(String state, int lineIndex, int columnIndex) {
 		this.state = state;
-		this.line = line;
-		this.column = column;
+		this.lineIndex = lineIndex;
+		this.columnIndex = columnIndex;
 	}
 	
 	public String getState() {
 		return state;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
-	public int getColumn() {
-		return column;
+	public int getColumnIndex() {
+		return columnIndex;
 	}
 }

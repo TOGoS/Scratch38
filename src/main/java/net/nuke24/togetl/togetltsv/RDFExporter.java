@@ -362,7 +362,7 @@ public final class RDFExporter {
 				}
 			}
 		}
-		kept.add(new Statement("-", Location.at(1, 1), BlankNode.of("owl-view"),
+		kept.add(new Statement("-", Location.atOffset(0, 0), BlankNode.of("owl-view"),
 				Namespaces.RDF_TYPE, IRI.of("http://www.w3.org/2002/07/owl#Ontology")));
 		graphs.put("", kept);
 	}

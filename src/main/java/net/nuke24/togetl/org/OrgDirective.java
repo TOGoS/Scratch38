@@ -6,15 +6,15 @@ package net.nuke24.togetl.org;
 public final class OrgDirective {
 	private final String name;
 	private final String value;
-	private final int line;
-	private final int column;
+	private final int lineIndex;
+	private final int columnIndex;
 	private final int headingIndex;
 	
-	public OrgDirective(String name, String value, int line, int column, int headingIndex) {
+	public OrgDirective(String name, String value, int lineIndex, int columnIndex, int headingIndex) {
 		this.name = name;
 		this.value = value;
-		this.line = line;
-		this.column = column;
+		this.lineIndex = lineIndex;
+		this.columnIndex = columnIndex;
 		this.headingIndex = headingIndex;
 	}
 	
@@ -26,12 +26,12 @@ public final class OrgDirective {
 		return value;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
-	public int getColumn() {
-		return column;
+	public int getColumnIndex() {
+		return columnIndex;
 	}
 	
 	/** Index of the enclosing heading, or -1 before the first heading. */

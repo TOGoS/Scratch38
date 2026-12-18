@@ -83,17 +83,17 @@ public final class ManifestReader {
 			if (first.startsWith(":")) {
 				// metadata-only continuation line
 				if (pending == null) {
-					doc.diagnose("L" + (i + 1) + ": metadata before any entry");
+					doc.diagnose("line " + (i + 1) + ": metadata before any entry");
 					continue;
 				}
-				pending.addMetadata(parseMetadata(first, i + 1, doc));
+				pending.addMetadata(parseMetadata(first, i, doc));
 				continue;
 			}
-			ManifestEntry entry = new ManifestEntry(i + 1);
+			ManifestEntry entry = new ManifestEntry(i);
 			if (P_URI_TOKEN.matcher(first).matches()) {
-				classifyUri(entry, first, i + 1, doc);
+				classifyUri(entry, first, i, doc);
 			} else {
-				entry.setPath(first, decodePath(first, i + 1, doc));
+				entry.setPath(first, decodePath(first, i, doc));
 			}
 			for (int t = 1; t < tokens.length; t++) {
 				String token = tokens[t].trim();
@@ -101,11 +101,11 @@ public final class ManifestReader {
 					continue;
 				}
 				if (token.startsWith(":")) {
-					entry.addMetadata(parseMetadata(token, i + 1, doc));
+					entry.addMetadata(parseMetadata(token, i, doc));
 				} else if (P_URI_TOKEN.matcher(token).matches()) {
-					classifyUri(entry, token, i + 1, doc);
+					classifyUri(entry, token, i, doc);
 				} else {
-					doc.diagnose("L" + (i + 1) + ": unclassified token ignored: " + token);
+					doc.diagnose("line " + (i + 1) + ": unclassified token ignored: " + token);
 				}
 			}
 			doc.add(entry);
@@ -119,7 +119,7 @@ public final class ManifestReader {
 	 * hash URNs identify the blob; an absolute non-hash URI (file://, http://)
 	 * names the filesystem ENTRY; data: carries bytes inline.
 	 */
-	private static void classifyUri(ManifestEntry entry, String uri, int line, ManifestDocument doc) {
+	private static void classifyUri(ManifestEntry entry, String uri, int lineIndex, ManifestDocument doc) {
 		if (uri.startsWith("data:")) {
 			entry.setInlineUri(uri);
 		} else if (uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
@@ -127,13 +127,13 @@ public final class ManifestReader {
 			if (entry.getContentUri() == null) {
 				entry.setContentUri(uri);
 			} else {
-				doc.diagnose("L" + line + ": extra content URI ignored: " + uri);
+				doc.diagnose("line " + (lineIndex + 1) + ": extra content URI ignored: " + uri);
 			}
 		} else {
 			if (entry.getLocationUri() == null) {
 				entry.setLocationUri(uri);
 			} else {
-				doc.diagnose("L" + line + ": extra location URI ignored: " + uri);
+				doc.diagnose("line " + (lineIndex + 1) + ": extra location URI ignored: " + uri);
 			}
 		}
 	}
@@ -143,7 +143,7 @@ public final class ManifestReader {
 	 * colons (dc:modified), so segments divide at " : " runs; a trailing
 	 * dangling ":" (seen in walk output) yields no pair and no fuss.
 	 */
-	private static List<ManifestEntry.Meta> parseMetadata(String token, int line, ManifestDocument doc) {
+	private static List<ManifestEntry.Meta> parseMetadata(String token, int lineIndex, ManifestDocument doc) {
 		List<ManifestEntry.Meta> out = new ArrayList<ManifestEntry.Meta>();
 		String body = token.startsWith(":") ? token.substring(1) : token;
 		for (String segment : body.split("\\s+:\\s+|:\\s+")) {
@@ -153,22 +153,22 @@ public final class ManifestReader {
 			}
 			int at = s.indexOf('@');
 			if (at < 1) {
-				doc.diagnose("L" + line + ": metadata without value: \"" + s + "\"");
+				doc.diagnose("line " + (lineIndex + 1) + ": metadata without value: \"" + s + "\"");
 				continue;
 			}
 			String prop = s.substring(0, at).trim();
 			String value = s.substring(at + 1).trim();
 			if (value.isEmpty()) {
-				doc.diagnose("L" + line + ": metadata without value: \"" + prop + " @\"");
+				doc.diagnose("line " + (lineIndex + 1) + ": metadata without value: \"" + prop + " @\"");
 				continue;
 			}
-			out.add(new ManifestEntry.Meta(prop, value, line));
+			out.add(new ManifestEntry.Meta(prop, value, lineIndex));
 		}
 		return out;
 	}
 	
 	/** Percent-decodes each path component; the raw form is always kept. */
-	private static String decodePath(String raw, int line, ManifestDocument doc) {
+	private static String decodePath(String raw, int lineIndex, ManifestDocument doc) {
 		String[] parts = raw.split("/", -1);
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < parts.length; i++) {
@@ -180,7 +180,7 @@ public final class ManifestReader {
 			} catch (UnsupportedEncodingException impossible) {
 				throw new IllegalStateException(impossible);
 			} catch (IllegalArgumentException badEscape) {
-				doc.diagnose("L" + line + ": undecodable path component \"" + parts[i] + "\"");
+				doc.diagnose("line " + (lineIndex + 1) + ": undecodable path component \"" + parts[i] + "\"");
 				sb.append(parts[i]);
 			}
 		}

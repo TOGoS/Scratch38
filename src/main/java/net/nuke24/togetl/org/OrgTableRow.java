@@ -10,12 +10,12 @@ import java.util.List;
 public final class OrgTableRow {
 	private final List<String> cells;
 	private final boolean separator;
-	private final int line;
+	private final int lineIndex;
 	
-	public OrgTableRow(List<String> cells, boolean separator, int line) {
+	public OrgTableRow(List<String> cells, boolean separator, int lineIndex) {
 		this.cells = Collections.unmodifiableList(new ArrayList<String>(cells));
 		this.separator = separator;
-		this.line = line;
+		this.lineIndex = lineIndex;
 	}
 	
 	public List<String> getCells() {
@@ -34,7 +34,7 @@ public final class OrgTableRow {
 		return separator;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 }

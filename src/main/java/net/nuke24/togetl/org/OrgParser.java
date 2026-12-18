@@ -64,7 +64,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			"CANCELLED", "CANCELED", "IDEA", "PROJ");
 	
 	private boolean bom;
-	private int lineNumber;
+	private int lineIndex;
 	private final List<OrgHeading> headings = new ArrayList<OrgHeading>();
 	private final List<OrgDirective> directives = new ArrayList<OrgDirective>();
 	private final List<OrgTable> tables = new ArrayList<OrgTable>();
@@ -85,10 +85,10 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 	private final List<String> pendingAttributes = new ArrayList<String>();
 	private boolean inBlock;
 	private String blockName;
-	private int blockLine;
+	private int blockLineIndex;
 	private boolean inDrawer;
 	private String drawerName;
-	private int drawerLine;
+	private int drawerLineIndex;
 	private OrgDocument document;
 	
 	@Override
@@ -118,10 +118,10 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			throw new IllegalArgumentException("Org line contains LF; push lines without terminators");
 		}
 		Integer located = source.location == null || source.location.position == null
-				? null : source.location.position.getLine();
-		lineNumber = located != null ? located.intValue() : lineNumber + 1;
+				? null : source.location.position.getLineOffset();
+		lineIndex = located != null ? located.intValue() : lineIndex + 1;
 		String line = text;
-		if (lineNumber == 1 && line.startsWith("\uFEFF")) {
+		if (lineIndex == 0 && line.startsWith("\uFEFF")) {
 			bom = true;
 			line = line.substring(1);
 		}
@@ -138,7 +138,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		if (blockBegin.matches()) {
 			inBlock = true;
 			blockName = blockBegin.group(1);
-			blockLine = lineNumber;
+			blockLineIndex = lineIndex;
 			currentTable = null;
 			clearPendingAffiliation();
 			return;
@@ -150,9 +150,9 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 				// A heading opens its section regardless; report the unclosed
 				// drawer and keep parsing so one run lists every such problem
 				//.
-				diagnostics.add(new OrgDiagnostic(drawerLine, unclosedDrawerMessage(drawerName)));
+				diagnostics.add(new OrgDiagnostic(drawerLineIndex, unclosedDrawerMessage(drawerName)));
 			}
-			currentHeading = parseHeading(headingMatch, lineNumber);
+			currentHeading = parseHeading(headingMatch, lineIndex);
 			headings.add(currentHeading);
 			headingIndex++;
 			inDrawer = false;
@@ -176,10 +176,10 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 				String key = propertyMatch.group(1).trim();
 				String value = propertyMatch.group(2).trim();
 				currentHeading.addProperty(new OrgProperty(
-						key, value, lineNumber, propertyMatch.start(1) + 1));
+						key, value, lineIndex, propertyMatch.start(1)));
 				if ("CUSTOM_ID".equalsIgnoreCase(key) && !value.isEmpty()) {
 					if (!customIds.add(value)) {
-						diagnostics.add(new OrgDiagnostic(lineNumber,
+						diagnostics.add(new OrgDiagnostic(lineIndex,
 								"duplicate CUSTOM_ID " + value, OrgDiagnostic.Severity.WARNING));
 					}
 					currentHeading.setCustomId(value);
@@ -189,7 +189,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			// A bogus entry ends the drawer; real org re-parses the line in
 			// context rather than guessing the run was a drawer.
 			diagnostics.add(new OrgDiagnostic(
-					lineNumber, "line inside :PROPERTIES: is not ':key: value': " + line.trim()));
+					lineIndex, "line inside :PROPERTIES: is not ':key: value': " + line.trim()));
 			inDrawer = false;
 			drawerName = null;
 		}
@@ -199,7 +199,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			String name = directiveMatch.group(1);
 			String value = directiveMatch.group(2).trim();
 			directives.add(new OrgDirective(
-					name, value, lineNumber, directiveMatch.start(1) + 1, headingIndex));
+					name, value, lineIndex, directiveMatch.start(1), headingIndex));
 			if (updateTodoKeywords(name, value, todoKeywords)) {
 				todoDirectiveSeen = true;
 			}
@@ -216,10 +216,10 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 				pendingAttributes.add(name + ": " + value);
 			} else if ("TBLFM".equals(upper)
 					&& currentTable != null
-					&& currentTable.getLastAttachedLine() + 1 == lineNumber) {
+					&& currentTable.getLastAttachedLine() + 1 == lineIndex) {
 				// TBLFM attaches backward to the adjacent table; consecutive
 				// lines chain (org concatenates multi-line formulas).
-				currentTable.addFormula(value, lineNumber);
+				currentTable.addFormula(value, lineIndex);
 				return;
 			} else {
 				clearPendingAffiliation();
@@ -230,13 +230,13 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		
 		Matcher tableRow = TABLE_ROW.matcher(line);
 		if (tableRow.matches()) {
-			if (currentTable != null && currentTable.getLastRowLine() + 1 != lineNumber) {
+			if (currentTable != null && currentTable.getLastRowLine() + 1 != lineIndex) {
 				currentTable = null; // a TBLFM line broke the run of rows
 			}
 			if (currentTable == null) {
 				currentTable = new OrgTable(
 						pendingName, pendingCaption, pendingLabel,
-						pendingAttributes, lineNumber, headingIndex);
+						pendingAttributes, lineIndex, headingIndex);
 				tables.add(currentTable);
 				clearPendingAffiliation();
 			}
@@ -246,7 +246,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			for (String cell : rowText.split("\\|", -1)) {
 				cells.add(cell.trim());
 			}
-			currentTable.addRow(new OrgTableRow(cells, separator, lineNumber));
+			currentTable.addRow(new OrgTableRow(cells, separator, lineIndex));
 			return;
 		}
 		currentTable = null;
@@ -273,8 +273,8 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 						planningMatch.group(1),
 						new OrgTimestamp(
 								planningMatch.group(2),
-								lineNumber,
-								planningMatch.start(2) + 1)));
+								lineIndex,
+								planningMatch.start(2))));
 			}
 			return;
 		}
@@ -286,13 +286,13 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			if (!"END".equalsIgnoreCase(drawerMatch.group(1))) {
 				inDrawer = true;
 				drawerName = drawerMatch.group(1);
-				drawerLine = lineNumber;
+				drawerLineIndex = lineIndex;
 			}
 			return;
 		}
 		
-		parseMarkers(currentHeading, line, lineNumber);
-		currentHeading.addContentLine(lineNumber, line);
+		parseMarkers(currentHeading, line, lineIndex);
+		currentHeading.addContentLine(lineIndex, line);
 	}
 	
 	private void finish() {
@@ -300,12 +300,12 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		// parse, so record and deliver the document; a caller-facing exit
 		// code distinguishes this from clean input.
 		if (inBlock) {
-			diagnostics.add(new OrgDiagnostic(blockLine,
+			diagnostics.add(new OrgDiagnostic(blockLineIndex,
 					"unclosed block #+begin_" + blockName + " has no #+end_" + blockName,
 					OrgDiagnostic.Severity.ERROR));
 		}
 		if (inDrawer) {
-			diagnostics.add(new OrgDiagnostic(drawerLine,
+			diagnostics.add(new OrgDiagnostic(drawerLineIndex,
 					unclosedDrawerMessage(drawerName), OrgDiagnostic.Severity.ERROR));
 		}
 		Set<String> keywords = todoDirectiveSeen
@@ -328,7 +328,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		return "unclosed drawer :" + drawerName + ": has no :END:";
 	}
 	
-	private static OrgHeading parseHeading(Matcher headingMatch, int lineNumber) {
+	private static OrgHeading parseHeading(Matcher headingMatch, int lineIndex) {
 		int level = headingMatch.group(1).length();
 		String rest = headingMatch.group(2).trim();
 		List<String> tags = new ArrayList<String>();
@@ -346,11 +346,11 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			rest = rest.substring(0, tagMatch.start()).trim();
 		}
 		
-		OrgHeading heading = new OrgHeading(level, rest, lineNumber);
+		OrgHeading heading = new OrgHeading(level, rest, lineIndex);
 		for (String tag : tags) {
 			heading.addTag(tag);
 		}
-		parseMarkers(heading, rest, lineNumber);
+		parseMarkers(heading, rest, lineIndex);
 		return heading;
 	}
 	
@@ -417,13 +417,13 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		return trimmed.startsWith("#") && !trimmed.startsWith("#+");
 	}
 	
-	private static void parseMarkers(OrgHeading heading, String line, int lineNumber) {
+	private static void parseMarkers(OrgHeading heading, String line, int lineIndex) {
 		Matcher linkMatcher = LINK.matcher(line);
 		while (linkMatcher.find()) {
 			heading.addLink(new OrgLink(
 					linkMatcher.group(1),
 					linkMatcher.group(2),
-					lineNumber,
+					lineIndex,
 					linkMatcher.start() + 1));
 		}
 		
@@ -431,7 +431,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		while (timestampMatcher.find()) {
 			heading.addTimestamp(new OrgTimestamp(
 					timestampMatcher.group(1),
-					lineNumber,
+					lineIndex,
 					timestampMatcher.start() + 1));
 		}
 		
@@ -439,8 +439,8 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		while (checkboxMatcher.find()) {
 			heading.addCheckbox(new OrgCheckbox(
 					checkboxState(checkboxMatcher.group(2)),
-					lineNumber,
-					checkboxMatcher.start(2) + 1));
+					lineIndex,
+					checkboxMatcher.start(2)));
 		}
 	}
 	

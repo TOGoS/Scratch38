@@ -5,13 +5,13 @@ package net.nuke24.togetl.org;
  */
 public final class OrgTimestamp {
 	private final String text;
-	private final int line;
-	private final int column;
+	private final int lineIndex;
+	private final int columnIndex;
 	
-	public OrgTimestamp(String text, int line, int column) {
+	public OrgTimestamp(String text, int lineIndex, int columnIndex) {
 		this.text = text;
-		this.line = line;
-		this.column = column;
+		this.lineIndex = lineIndex;
+		this.columnIndex = columnIndex;
 	}
 	
 	public String getText() {
@@ -25,11 +25,11 @@ public final class OrgTimestamp {
 		return text.startsWith("<");
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
-	public int getColumn() {
-		return column;
+	public int getColumnIndex() {
+		return columnIndex;
 	}
 }

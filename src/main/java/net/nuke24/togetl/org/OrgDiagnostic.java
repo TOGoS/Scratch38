@@ -16,22 +16,22 @@ public final class OrgDiagnostic {
 		ERROR
 	}
 	
-	private final int line;
+	private final int lineIndex;
 	private final String message;
 	private final Severity severity;
 	
-	public OrgDiagnostic(int line, String message) {
-		this(line, message, Severity.ERROR);
+	public OrgDiagnostic(int lineIndex, String message) {
+		this(lineIndex, message, Severity.ERROR);
 	}
 	
-	public OrgDiagnostic(int line, String message, Severity severity) {
-		this.line = line;
+	public OrgDiagnostic(int lineIndex, String message, Severity severity) {
+		this.lineIndex = lineIndex;
 		this.message = message;
 		this.severity = severity;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
 	public String getMessage() {

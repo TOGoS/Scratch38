@@ -81,11 +81,11 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 			String ref = entry.getContentUri() == null
 					? basename : basename + " " + entry.getContentUri();
 			headers.add(new TEFHeader(RENDERING_HEADER, ref,
-					TEFSpan.point(0, entry.getLine(), 1)));
+					TEFSpan.point(0, entry.getLineIndex(), 0)));
 			sink.entry(new TEFEntry(
 					"part",
 					partId,
-					TEFSpan.point(0, entry.getLine(), 1),
+					TEFSpan.point(0, entry.getLineIndex(), 0),
 					headers,
 					"",
 					new ArrayList<net.nuke24.togetl.tef.TEFComment>(),

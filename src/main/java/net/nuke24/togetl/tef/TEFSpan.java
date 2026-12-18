@@ -3,7 +3,7 @@ package net.nuke24.togetl.tef;
 import net.nuke24.togetl.rdf.Location;
 
 /**
- * A half-open byte span with start and end line/column positions.
+ * A half-open byte span with start and end zero-based line/column offsets.
  *
  * <p>Columns are counted in bytes, not Unicode code points. That keeps span
  * computation cheap and deterministic; the source files are overwhelmingly
@@ -14,29 +14,29 @@ public final class TEFSpan {
 	
 	public final long byteStart;
 	public final long byteEnd;
-	public final int startLine;
-	public final int startColumn;
-	public final int endLine;
-	public final int endColumn;
+	public final int startLineOffset;
+	public final int startColumnOffset;
+	public final int endLineOffset;
+	public final int endColumnOffset;
 	
 	public TEFSpan(
 			long byteStart,
 			long byteEnd,
-			int startLine,
-			int startColumn,
-			int endLine,
-			int endColumn
+			int startLineOffset,
+			int startColumnOffset,
+			int endLineOffset,
+			int endColumnOffset
 	) {
 		this.byteStart = byteStart;
 		this.byteEnd = byteEnd;
-		this.startLine = startLine;
-		this.startColumn = startColumn;
-		this.endLine = endLine;
-		this.endColumn = endColumn;
+		this.startLineOffset = startLineOffset;
+		this.startColumnOffset = startColumnOffset;
+		this.endLineOffset = endLineOffset;
+		this.endColumnOffset = endColumnOffset;
 	}
 	
-	public static TEFSpan point(long byteOffset, int line, int column) {
-		return new TEFSpan(byteOffset, byteOffset, line, column, line, column);
+	public static TEFSpan point(long byteOffset, int lineOffset, int columnOffset) {
+		return new TEFSpan(byteOffset, byteOffset, lineOffset, columnOffset, lineOffset, columnOffset);
 	}
 	
 	public static TEFSpan join(TEFSpan start, TEFSpan end) {
@@ -45,26 +45,26 @@ public final class TEFSpan {
 		return new TEFSpan(
 				start.byteStart,
 				end.byteEnd,
-				start.startLine,
-				start.startColumn,
-				end.endLine,
-				end.endColumn);
+				start.startLineOffset,
+				start.startColumnOffset,
+				end.endLineOffset,
+				end.endColumnOffset);
 	}
 	
 	public Location toLocation() {
-		if (this == NONE || startLine < 1 || startColumn < 1) {
+		if (this == NONE || startLineOffset < 0 || startColumnOffset < 0) {
 			return Location.none();
 		}
-		if (startLine == endLine && startColumn == endColumn) {
-			return Location.at(startLine, startColumn);
+		if (startLineOffset == endLineOffset && startColumnOffset == endColumnOffset) {
+			return Location.atOffset(startLineOffset, startColumnOffset);
 		}
-		return Location.span(startLine, startColumn, endLine, endColumn);
+		return Location.spanOffsets(startLineOffset, startColumnOffset, endLineOffset, endColumnOffset);
 	}
 	
 	@Override
 	public String toString() {
 		if (this == NONE) return "-";
-		return "L" + startLine + "C" + startColumn + "...L" + endLine + "C" + endColumn
+		return "l" + startLineOffset + "c" + startColumnOffset + "...l" + endLineOffset + "c" + endColumnOffset
 				+ "@" + byteStart + ".." + byteEnd;
 	}
 }

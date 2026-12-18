@@ -187,8 +187,8 @@ public final class TEFReader {
 		private byte[] carry = new byte[0];
 		/** Byte offset (in the BOM-stripped input) of carry[0]. */
 		private long offset;
-		private int line = 1;
-		private int column = 1;
+		private int line = 0;
+		private int column = 0;
 		
 		void check(byte[] bytes, boolean end) throws TEFSyntaxException {
 			byte[] buf = new byte[carry.length + bytes.length];
@@ -223,7 +223,7 @@ public final class TEFReader {
 			for (int i = 0; i < count; i++) {
 				if (buf[i] == '\n') {
 					line++;
-					column = 1;
+					column = 0;
 				} else {
 					column++;
 				}

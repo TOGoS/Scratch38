@@ -152,7 +152,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					// tables do not know: fix the docs (or the table)
 					report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print",
 							code,
-							net.nuke24.togetl.rdf.Location.at(heading.getLine(), 1));
+							net.nuke24.togetl.rdf.Location.atOffset(heading.getLineIndex(), 0));
 				}
 			} else if (customId != null && Identifiers.idKind(customId) != null) {
 				// A CUSTOM_ID shaped like a known registry id
@@ -194,7 +194,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				}
 				headers.add(new TEFHeader(
 						property.getKey(), property.getValue(),
-						TEFSpan.point(0, property.getLine(), property.getColumn())));
+						TEFSpan.point(0, property.getLineIndex(), property.getColumnIndex())));
 			}
 			if (!heading.getContentLines().isEmpty()) {
 				headers.add(new TEFHeader("tef:content-type", "text/org",
@@ -208,16 +208,16 @@ public final class MappingOrgDialect implements OrgDialect {
 				headers.add(new TEFHeader(
 						scopeDate.isEmpty() ? "status" : "status/" + scopeDate,
 						heading.getTodoKeyword(),
-						TEFSpan.point(0, heading.getLine(), 1)));
+						TEFSpan.point(0, heading.getLineIndex(), 0)));
 			}
 			for (String tag : heading.getTags()) {
 				headers.add(new TEFHeader("tags", tag,
-						TEFSpan.point(0, heading.getLine(), 1)));
+						TEFSpan.point(0, heading.getLineIndex(), 0)));
 			}
 			TEFEntry entry = new TEFEntry(
 					entryType,
 					customId,
-					TEFSpan.point(0, heading.getLine(), 1),
+					TEFSpan.point(0, heading.getLineIndex(), 0),
 					headers,
 					heading.getContentText(),
 					new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
@@ -288,7 +288,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				if (id == null) {
 					report.record(ImportReport.TABLE_ROW_SKIPPED,
 							kind + ":" + t.getName(), candidates.get(0),
-							net.nuke24.togetl.rdf.Location.at(row.getLine(), 1));
+							net.nuke24.togetl.rdf.Location.atOffset(row.getLineIndex(), 0));
 					continue;
 				}
 				if (rescued) {
@@ -296,7 +296,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					// slug displayed under a WSITEM anchor); text wins, flagged
 					report.record(ImportReport.REFERENCE_ANNOTATION,
 							kind + ":" + t.getName(), rawId,
-							net.nuke24.togetl.rdf.Location.at(row.getLine(), 1));
+							net.nuke24.togetl.rdf.Location.atOffset(row.getLineIndex(), 0));
 				}
 				if ("print_item".equals(kind)) {
 					// bare WSITEM numbers in these tables; the full form is the
@@ -318,10 +318,10 @@ public final class MappingOrgDialect implements OrgDialect {
 					String key = c < headers.length && !headers[c].isEmpty()
 							? headers[c] : "col" + c;
 					entryHeaders.add(new TEFHeader(key, cell,
-							TEFSpan.point(0, row.getLine(), 1)));
+							TEFSpan.point(0, row.getLineIndex(), 0)));
 				}
-				checkPrinterCode(kind, id, entryHeaders, t, row.getLine(), report, printerCodes);
-				sink.entry(new TEFEntry(kind, id, TEFSpan.point(0, row.getLine(), 1),
+				checkPrinterCode(kind, id, entryHeaders, t, row.getLineIndex(), report, printerCodes);
+				sink.entry(new TEFEntry(kind, id, TEFSpan.point(0, row.getLineIndex(), 0),
 						entryHeaders, "",
 						new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
 						new ArrayList<net.nuke24.togetl.tef.TEFDirective>()));
@@ -337,7 +337,7 @@ public final class MappingOrgDialect implements OrgDialect {
 			String id,
 			List<TEFHeader> rowHeaders,
 			OrgTable table,
-			int line,
+			int lineIndex,
 			ImportReport report,
 			java.util.Set<String> printerCodes
 	) throws IOException {
@@ -360,7 +360,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		int dash = slug.lastIndexOf('-');
 		if (dash > 10 && !printerCodes.contains(slug.substring(dash + 1))) {
 			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
-					slug.substring(dash + 1), net.nuke24.togetl.rdf.Location.at(line, 1));
+					slug.substring(dash + 1), net.nuke24.togetl.rdf.Location.atOffset(lineIndex, 0));
 		}
 	}
 	

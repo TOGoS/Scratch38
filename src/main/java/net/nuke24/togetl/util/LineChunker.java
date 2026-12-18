@@ -16,7 +16,7 @@ import net.nuke24.togetl.rdf.Location;
  * (multi-byte UTF-8 sequences may straddle blocks), then
  * {@code Optional.empty()} exactly once at end of input. It emits one
  * {@code Optional.of(line)} per line - the text without its terminator,
- * located 1-based within the constructor's source name - then
+ * located at zero-based offsets within the source name - then
  * {@code Optional.empty()}.</p>
  *
  * <p>Only LF ends a line, as in Org. A CR immediately before an LF is
@@ -86,6 +86,6 @@ public final class LineChunker implements Sink<byte[]> {
 		// matching InputStreamReader's behavior on the whole-buffer paths.
 		String text = new String(bytes, 0, textLength, UTF8);
 		downstream.accept(Optional.of(ValueWithLocation.of(
-				text, SourceLocation.of(sourceName, Location.at(emitted++ + 1, 1)))));
+				text, SourceLocation.of(sourceName, Location.atOffset(emitted++, 0)))));
 	}
 }
