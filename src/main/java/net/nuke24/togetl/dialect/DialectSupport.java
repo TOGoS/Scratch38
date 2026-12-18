@@ -160,22 +160,6 @@ public final class DialectSupport {
 	 * Structured emission of a file-level header: attached to the document
 	 * node like entry headers attach to entries.
 	 */
-	public static void emitDocumentHeader(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			int index,
-			TEFHeader header
-	) throws IOException {
-		IRI doc = IRI.of(source.getDocumentIri());
-		Location location = locationOf(header.getSpan());
-		BlankNode node = BlankNode.of("tef-doc-header-" + scope + "-" + index);
-		emit(source, out, location, doc, Namespaces.TEF_HEADER_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_HEADER);
-		emit(source, out, location, node, Namespaces.TEF_KEY, Literal.of(header.getKey()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(header.getValue()));
-	}
-	
 	public static void emitDocumentComment(
 			SourceDocument source,
 			StatementConsumer out,

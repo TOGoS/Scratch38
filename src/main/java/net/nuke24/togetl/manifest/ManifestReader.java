@@ -31,12 +31,6 @@ public final class ManifestReader {
 	private ManifestReader() {
 	}
 	
-	/** Cheap first-line sniff for dispatching before full parsing. */
-	public static boolean looksLikeManifest(byte[] head) {
-		String prefix = new String(head, 0, Math.min(head.length, 128), StandardCharsets.UTF_8);
-		return prefix.startsWith("#format " + FORMAT_URI);
-	}
-	
 	public static ManifestDocument read(InputStream in) throws IOException {
 		byte[] all = readAll(in);
 		String text = new String(all, StandardCharsets.UTF_8);

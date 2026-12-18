@@ -447,11 +447,6 @@ public final class Identifiers {
 		return null;
 	}
 	
-	public static boolean qualifierHasTime(String qualifier) {
-		return qualifier != null
-				&& qualifier.trim().matches("^\\d{4}-?\\d{2}-?\\d{2}T.*");
-	}
-	
 	/**
 	 * Deterministic `togetl:observation:<hash>` identity:
 	 * hashed from the observation's feature, property, qualifier and raw value,

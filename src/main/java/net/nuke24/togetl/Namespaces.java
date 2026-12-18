@@ -17,8 +17,6 @@ import net.nuke24.togetl.togetltsv.AliasTable;
 public final class Namespaces {
 	public static final String TOGETL_NS = "tag:nuke24.net,2026-11:togetl:";
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
-	public static final String ORG_NS = "tag:nuke24.net,2026-11:togetl:org:";
-	public static final String MANIFEST_NS = "tag:nuke24.net,2026-11:togetl:manifest:";
 	public static final String BITZI_NS = "http://bitzi.com/xmlns/2002/01/bz-core#";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
 	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
@@ -104,7 +102,6 @@ public final class Namespaces {
 	public static final IRI PROJBASE_PROJBASE = IRI.of(PROJBASE_NS + "Projbase");
 	public static final IRI GENERAL_FORMAT_CLASS = general("Format");
 	public static final IRI TEF_ENTRY = tef("Entry");
-	public static final IRI TEF_HEADER = tef("Header");
 	public static final IRI TEF_COMMENT = tef("Comment");
 	public static final IRI TEF_DIRECTIVE = tef("Directive");
 	
@@ -146,7 +143,6 @@ public final class Namespaces {
 	// `tef:content` is [usually] free-form descriptive text for the entry's subject,
 	// not a second resource or a structured value that should be dereferenced.
 	public static final IRI TEF_CONTENT = tef("content");
-	public static final IRI TEF_HEADER_LINK = tef("header");
 	public static final IRI TEF_COMMENT_LINK = tef("comment");
 	public static final IRI TEF_DIRECTIVE_LINK = tef("directive");
 	// TODO: Figure out how these TEF_ terms are used
@@ -210,7 +206,6 @@ public final class Namespaces {
 		aliases.define("3dparts:", PARTS3D_NS);
 		aliases.define("wsitem:", WSITEM_NS);
 		aliases.define("tef:", TEF_NS);
-		aliases.define("org:", ORG_NS);
 		aliases.define("cc:", CC_NS);
 		aliases.define("dc:", DC_NS);
 		aliases.define("dcterms:", DCTERMS_NS);
@@ -226,7 +221,6 @@ public final class Namespaces {
 		aliases.define("prints:", PRINTS_NS);
 		aliases.define("thingies:", THINGIES_NS);
 		aliases.define("jarsb:", JARSB_NS);
-		aliases.define("manifest:", MANIFEST_NS);
 		return aliases;
 	}
 	
@@ -249,12 +243,5 @@ public final class Namespaces {
 	public static IRI tef(String localName) {
 		return IRI.of(TEF_NS + localName);
 	}
-	
-	public static IRI org(String localName) {
-		return IRI.of(ORG_NS + localName);
-	}
-	
-	public static IRI manifest(String localName) {
-		return IRI.of(MANIFEST_NS + localName);
-	}
 }
+

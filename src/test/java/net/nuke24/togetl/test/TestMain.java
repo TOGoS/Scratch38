@@ -1183,10 +1183,9 @@ public final class TestMain {
 		check("file://couch/root/abs/p1.png".equals(abs.getLocationUri())
 				&& abs.getContentUri() != null && abs.getContentUri().startsWith("urn:bitprint:QQQQ"),
 				"absolute URI column names the entry, hash URN stays the blob identity");
-		check(net.nuke24.togetl.manifest.ManifestReader.looksLikeManifest(
-				text.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-				"#format signature sniffed");
 	}
+		// signature recognition is Format.sniff's job now; see
+		// testInterpretationResolution for the manifest #format dispatch
 	
 	/** The parts-rendering manifest scan over one fixture document. */
 	private static void testManifestDialects() throws Exception {

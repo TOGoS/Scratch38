@@ -161,7 +161,10 @@ field	slicing	cost	work:costUsd	quantity	*
 # Planning-state and task-file ingestion, flat
 # by construction - the engine sources `status` from the heading TODO
 # keyword (qualified with the document's title/filename date scope when
-# there is one) or a :STATUS: property alike; `tags` from heading tags.
+# there is one); `tags` from heading tags. A drawer :STATUS: key is
+# deliberately not a second channel - the heading keyword IS the state,
+# and a drawer duplicating it would ask which is true; such keys report
+# unmapped like any other unexpected property.
 # bare=observe: an undecorated status still mints a time-less
 # observation (a "current" claim), keeping one shape for all statuses.
 # ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
