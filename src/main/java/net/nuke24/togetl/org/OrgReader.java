@@ -47,13 +47,7 @@ public final class OrgReader {
 						: Optional.<String>empty());
 			}
 		};
-		final LineChunker chunker = new LineChunker(filename, 0, lines);
-		return new Sink<byte[]>() {
-			@Override
-			public void accept(Optional<byte[]> item) throws IOException {
-				chunker.accept(item);
-			}
-		};
+		return new LineChunker(filename, 0, lines);
 	}
 	
 	public static OrgDocument read(Reader reader) throws IOException {
