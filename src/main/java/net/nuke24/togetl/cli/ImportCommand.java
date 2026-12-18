@@ -17,8 +17,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-import org.xml.sax.helpers.ParserFactory;
-
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.SourceLocation;
 import net.nuke24.togetl.ValueWithLocation;
@@ -321,7 +319,8 @@ public final class ImportCommand {
 			),
 			sourceFileId == null ? null : ValueWithLocation.of(
 				sourceFileId, "indicated on command-line"
-			)
+			),
+			true
 		);
 		FormatGuesser guesser = new FormatGuesser(
 			fromHeaders -> {
@@ -418,7 +417,26 @@ public final class ImportCommand {
 			throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
 					+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
 		}
-		FormatAndDialect interpretation = combined.interpretation();
+		ValueWithLocation<Format> effectiveFormat = combined.format;
+		if (effectiveFormat == null) {
+			Format implied = ValueWithLocation.valueOf(combined.dialect).getImpliedFormat();
+			if (implied == null) {
+				throw new IllegalArgumentException("cannot determine the format from "
+						+ "the first " + FormatGuesser.HEAD_BYTES + " bytes (no #format line, Org "
+						+ "keyword, or TEF header/entry line)");
+			}
+			effectiveFormat = ValueWithLocation.of(implied, "implied by selected dialect");
+		} else if (!fromHeaders.formatInHeadWindow && ValueWithLocation.valueOf(combined.dialect).getImpliedFormat() == null) {
+			throw new IllegalArgumentException("cannot determine the format from "
+					+ "the first " + FormatGuesser.HEAD_BYTES + " bytes (no #format line, Org "
+					+ "keyword, or TEF header/entry line)");
+		}
+		FormatAndDialect interpretation = new SourceFDI(
+			effectiveFormat,
+			combined.dialect,
+			combined.sourceFileId,
+			combined.formatInHeadWindow
+		).interpretation();
 		
 		String declaredId = ValueWithLocation.valueOf(combined.sourceFileId);
 		String sourceFileIri = null;
@@ -661,25 +679,14 @@ public final class ImportCommand {
 		/** Bytes within which the format signal must appear. */
 		static final int HEAD_BYTES = 4096;
 		
-		/** Builds the parser chain for a resolved interpretation. The
-		 *  head is its business, not a parameter: the guesser feeds the
-		 *  returned sink the replayed head as the first block, so the
-		 *  chain stage scans it there - file-level interpretation + headers read,
-		 *  parser setup resolved - before the same bytes go on downstream. */
+		/**
+		 * Builds the parser chain given source interpretation information
+		 * gleaned from the command-line and/or the stream's header
+		 * (already read by the FormatGuesser, but buffered and passed into
+		 * the resulting sink along with everything else in the stream)
+		 */
 		private final ThrowingFunction<SourceFDI,Sink<byte[]>,IOException> parserFactory;
-		private final LineChunker chunker = new LineChunker(null, 0,
-				new Sink<LineChunker.Line>() {
-					@Override
-					public void accept(Optional<LineChunker.Line> line) {
-						if (line.isPresent()) {
-							observe(line.get());
-						}
-					}
-				});
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
-		private ValueWithLocation<Format> format;
-		private ValueWithLocation<Dialect> dialect; // dialect declaration discovered in headers
-		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
 		FormatGuesser(
@@ -688,66 +695,53 @@ public final class ImportCommand {
 			this.parserFactory = parserFactory;
 		}
 		
-		@Override
-		public void accept(Optional<byte[]> item) throws IOException {
-			if (parser != null) {
+		public @Override void accept(Optional<byte[]> item) throws IOException {
+			if( parser != null ) {
 				parser.accept(item);
 				return;
-			}
-			if (!item.isPresent()) {
-				chunker.accept(item); // flush a final unterminated line
-				fire(true); // end of input settles the head by exhaustion
-				return;
-			}
-			if (format == null && head.size() >= HEAD_BYTES) {
-				throw new IllegalArgumentException("cannot determine the format from "
-						+ "the first " + HEAD_BYTES + " bytes (no #format line, Org "
-						+ "keyword, or TEF header/entry line)");
-			}
-			byte[] chunk = item.get();
-			head.write(chunk, 0, chunk.length);
-			chunker.accept(item);
-			if (settled()) {
-				fire(false);
+			} else {
+				if( item.isPresent() ) {
+					byte[] chunk = item.get();
+					head.write(chunk, 0, chunk.length);
+				}
+				
+				boolean atEof = !item.isPresent();
+				if( atEof || head.size() >= HEAD_BYTES ) {
+					fire(atEof);
+				}
 			}
 		}
 		
-		/** Both slots in hand and the header region closed behind them:
-		 *  the head has said everything it can about the
-		 *  interpretation. */
-		private boolean settled() {
-			return format != null && regionEnded;
-		}
-		
-		private void observe(LineChunker.Line line) {
+		private static void observe(LineChunker.Line line, GleanState state) {
 			String raw =
 				line.number == 0 && line.text.startsWith("\uFEFF")
 					? line.text.substring(1) : line.text;
 			String trimmed = raw.trim();
-			if (format == null) {
+			if (state.format == null) {
 				Format signaled = Format.signal(raw);
 				if (signaled != null) {
-					format = ValueWithLocation.of(
+					state.format = ValueWithLocation.of(
 						signaled,
 						SourceLocation.of("source header", Location.at(line.number + 1, 1))
 					);
 				}
 			}
-			if (!regionEnded) {
-				if (dialect == null) {
+			if (!state.regionEnded) {
+				if (state.dialect == null) {
 					String declared = declarationIn(raw, trimmed);
 					if (declared != null) {
 						// The file's one dialect string, normalized at
 						// discovery: an unknown URI refuses the file
 						// right here with the canonical-URI message.
-						dialect = ValueWithLocation.of(
+						state.dialect = ValueWithLocation.of(
 							Dialects.resolve(declared),
 							SourceLocation.of("source header", Location.at(line.number + 1, 1))
 						);
 					}
 				}
-				regionEnded =
-					trimmed.isEmpty() || (format == null || format.value == Format.TEF
+				Format regionFormat = state.format == null ? null : state.format.value;
+				state.regionEnded =
+					trimmed.isEmpty() || (regionFormat == null || regionFormat == Format.TEF
 						? trimmed.startsWith("=")
 						: !trimmed.startsWith("#+"));
 			}
@@ -790,20 +784,37 @@ public final class ImportCommand {
 			return value.isEmpty() ? null : value;
 		}
 		
+		private static SourceFDI gleanFromHead(byte[] bytes) throws IOException {
+			final GleanState state = new GleanState();
+			LineChunker chunker = new LineChunker(null, 0, new Sink<LineChunker.Line>() {
+				@Override
+				public void accept(Optional<LineChunker.Line> line) {
+					if (line.isPresent()) {
+						observe(line.get(), state);
+					}
+				}
+			});
+			chunker.accept(Optional.of(bytes));
+			chunker.accept(Optional.<byte[]>empty());
+			FileHeaders fileHeaders = headersFor(state.format == null ? null : state.format.value, bytes);
+			return new SourceFDI(
+				state.format,
+				state.dialect,
+				valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID),
+				state.format != null
+			);
+		}
+		
+		private static final class GleanState {
+			ValueWithLocation<Format> format;
+			ValueWithLocation<Dialect> dialect;
+			boolean regionEnded;
+		}
+		
 		private void fire(boolean atEndOfInput) throws IOException {
-			if (format == null) {
-				throw new IllegalArgumentException("no format signal in the head "
-						+ "(expected a #format line, an Org keyword, or a TEF "
-						+ "header/entry line)");
-			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			FileHeaders fileHeaders = headersFor(format.value, bytes);
-			SourceFDI fromHeaders = new SourceFDI(
-					format,
-					dialect,
-					valueWithHeaderLocation(fileHeaders, Dialects.HEADER_FILE_ID)
-			);
+			SourceFDI fromHeaders = gleanFromHead(bytes);
 			parser = parserFactory.apply(fromHeaders);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
@@ -816,22 +827,33 @@ public final class ImportCommand {
 		final ValueWithLocation<Format> format;
 		final ValueWithLocation<Dialect> dialect;
 		final ValueWithLocation<String> sourceFileId;
+		final boolean formatInHeadWindow;
 		
-		SourceFDI(ValueWithLocation<Format> format, ValueWithLocation<Dialect> dialect, ValueWithLocation<String> sourceFileId) {
+		SourceFDI(
+			ValueWithLocation<Format> format,
+			ValueWithLocation<Dialect> dialect,
+			ValueWithLocation<String> sourceFileId,
+			boolean formatInHeadWindow
+		) {
 			this.format = format;
 			this.dialect = dialect;
 			this.sourceFileId = sourceFileId;
+			this.formatInHeadWindow = formatInHeadWindow;
 		}
 		
 		FormatAndDialect interpretation() {
-			return FormatAndDialect.resolve(format.value, dialect.value);
+			return FormatAndDialect.resolve(
+				ValueWithLocation.valueOf(format),
+				ValueWithLocation.valueOf(dialect)
+			);
 		}
 		
 		static SourceFDI combine(SourceFDI preferred, SourceFDI fallback) {
 			return new SourceFDI(
 				first(preferred == null ? null : preferred.format, fallback == null ? null : fallback.format),
 				first(preferred == null ? null : preferred.dialect, fallback == null ? null : fallback.dialect),
-				first(preferred == null ? null : preferred.sourceFileId, fallback == null ? null : fallback.sourceFileId)
+				first(preferred == null ? null : preferred.sourceFileId, fallback == null ? null : fallback.sourceFileId),
+				(fallback == null || fallback.formatInHeadWindow)
 			);
 		}
 		
@@ -845,14 +867,15 @@ public final class ImportCommand {
 		// the Org scanner; TEF documents use the key:value file-header
 		// region before their first entry. The head the guesser replayed
 		// always covers that region.
-		FileHeaders headers;
-		InputStream bytes = new ByteArrayInputStream(head);
-		if (format == Format.TEF) {
-			headers = FileHeaders.scan(bytes);
-		} else {
-			headers = FileHeaders.scanOrg(bytes);
+		if (format == null) {
+			FileHeaders tef = FileHeaders.scan(new ByteArrayInputStream(head));
+			if (tef.get(Dialects.HEADER_FILE_ID) != null) {
+				return tef;
+			}
+			return FileHeaders.scanOrg(new ByteArrayInputStream(head));
 		}
-		return headers;
+		InputStream bytes = new ByteArrayInputStream(head);
+		return format == Format.TEF ? FileHeaders.scan(bytes) : FileHeaders.scanOrg(bytes);
 	}
 	
 	private static ValueWithLocation<String> valueWithHeaderLocation(FileHeaders fileHeaders, String key) {
