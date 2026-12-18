@@ -76,7 +76,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		// by #+TOGETL-* keyword or by a date readable from title/filename.
 		// Without either, statuses could only be minted as timeless "now"
 		// claims from an unknown snapshot - refuse instead.
-		String scopeDate = documentScopeDate(document, source);
+		String scopeDate = documentTimeScope(document, source);
 		if (scopeDate.isEmpty() && !declaresTogetlIdentity(document)) {
 			throw new IllegalArgumentException(
 					"unidentifiable org document: no #+TOGETL- keyword and no"
@@ -94,7 +94,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	 * ISO week (2026-W50 plan files), else a full date, else a month.
 	 * Searched in the #+TITLE keyword then the source filename.
 	 */
-	private static String documentScopeDate(OrgDocument document, SourceDocument source) {
+	private static String documentTimeScope(OrgDocument document, SourceDocument source) {
 		StringBuilder hay = new StringBuilder();
 		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
 			if ("TITLE".equalsIgnoreCase(d.getName())) {
@@ -147,13 +147,13 @@ public final class MappingOrgDialect implements OrgDialect {
 			String entryType;
 			if (customId != null && Identifiers.isPrintSlug(customId)) {
 				entryType = "print";
-				int dash = customId.lastIndexOf('-');
-				if (dash >= 10 && !printerCodes.isEmpty()
-						&& !printerCodes.contains(customId.substring(dash + 1))) {
+				String code = Identifiers.printerCode(customId);
+				if (code != null && !printerCodes.isEmpty()
+						&& !printerCodes.contains(code)) {
 					// print slug references a machine the printer_N registry
 					// tables do not know: fix the docs (or the table)
 					report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print",
-							customId.substring(dash + 1),
+							code,
 							net.nuke24.togetl.rdf.Location.at(heading.getLine(), 1));
 				}
 			} else if (customId != null && Identifiers.idKind(customId) != null) {
@@ -492,7 +492,13 @@ public final class MappingOrgDialect implements OrgDialect {
 		if ("printer".equals(kind)) {
 			return Pattern.compile("^WS[A-Z]+-\\d+$");
 		}
-		return Pattern.compile("^S\\d+$"); // slicer_config
+		if ("slicer_config".equals(kind)) {
+			return Pattern.compile("^S\\d+$");
+		}
+		// print kinds are decided in idMatches on the canonical slug form
+		// (not a raw-cell regex); anything else here is a wiring bug, so it
+		// fails loudly instead of silently inheriting the slicer pattern.
+		throw new IllegalArgumentException("no id pattern for registry kind: " + kind);
 	}
 	
 	/**

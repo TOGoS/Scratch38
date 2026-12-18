@@ -496,6 +496,20 @@ public final class Identifiers {
 		return canon != null && PRINT_CANON.matcher(canon).matches();
 	}
 	
+	/**
+	 * The machine code of a print slug (`KM` from `2024-09-28T19:52-KM`),
+	 * read off the canonical form so every separator spelling agrees.
+	 * Null when raw is not a print slug or carries no code.
+	 */
+	public static String printerCode(String raw) {
+		String canon = parseDatedSlug(raw);
+		if (canon == null || !PRINT_CANON.matcher(canon).matches()) {
+			return null;
+		}
+		int dash = canon.lastIndexOf('-');
+		return dash < 0 ? null : canon.substring(dash + 1);
+	}
+	
 	private static String datedSlugIri(String namespace, String rawSlug) {
 		String normalized = parseDatedSlug(rawSlug);
 		if (normalized == null) {

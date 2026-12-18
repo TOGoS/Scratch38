@@ -1473,6 +1473,22 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("tef:content-type"), "refusal names the header");
 		}
+		// A mistyped note option changes nothing silently; the load must
+		// refuse it (barely prose tokens without '=' stay free-form).
+		List<String> badNote = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"part\t${value}\tgeneral:Category\t",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\t*\tnum\tgeneral:name\tplain\t1\tbare-observe yes bares=never");
+		try {
+			net.nuke24.togetl.mapping.MappingTable.parse("badnote", badNote);
+			check(false, "typo note options should be refused");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("bares="),
+					"refusal names the offending token");
+		}
 		// Unknown valueParser names must fail at table load, not at emission.
 		List<String> badParser = Arrays.asList(
 				"#entry",
@@ -1880,6 +1896,11 @@ public final class TestMain {
 				"print-slug classification covers both separator forms");
 		check(!Identifiers.isPrintSlug("2025-08-km-nozzle"),
 				"month precision is a note, not a print");
+		check("KM".equals(Identifiers.printerCode("2024-09-28T19:52-KM"))
+				&& "KM".equals(Identifiers.printerCode("20240928T1952-KM"))
+				&& Identifiers.printerCode("20240928T1952") == null
+				&& Identifiers.printerCode("2025-08-km-nozzle") == null,
+				"printer code agrees across spellings, absent when no code");
 		assertEquals("2026-12-06", Identifiers.isoDateTimeFromQualifier("20261206"),
 				"basic-form date qualifier");
 		assertEquals("2026-12-06T14:30", Identifiers.isoDateTimeFromQualifier("20261206T1430"),

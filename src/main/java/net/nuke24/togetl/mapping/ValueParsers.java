@@ -643,11 +643,7 @@ public final class ValueParsers {
 		// print-event slugs (2024-02-19T22:00-E3, or basic 20240219T2200-E3)
 		// resolve into prints:
 		if (Identifiers.isPrintSlug(fixed)) {
-			try {
-				return IRI.of(Identifiers.printsIri(fixed));
-			} catch (IllegalArgumentException notASlug) {
-				return Literal.of(value);
-			}
+			return IRI.of(Identifiers.printsIri(fixed));
 		}
 		try {
 			return IRI.of(Identifiers.shortNameToUri(fixed));

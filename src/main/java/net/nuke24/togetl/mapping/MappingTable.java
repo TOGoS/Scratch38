@@ -181,6 +181,7 @@ public final class MappingTable {
 		String subjectTemplate = parts[1].trim();
 		String type = parts[2].trim();
 		String note = parts.length > 3 ? parts[3].trim() : "";
+		requireKnownNoteOptions(note, "entry");
 		boolean skip = parseNoteValue(note, "skip=") != null;
 		if (entryType.isEmpty()) {
 			throw new IllegalArgumentException("entry row has an empty entryType");
@@ -230,6 +231,7 @@ public final class MappingTable {
 		String valueParser = parts[4].trim();
 		String cardinality = parts[5].trim();
 		String note = parts.length > 6 ? parts[6].trim() : "";
+		requireKnownNoteOptions(note, "field");
 		if (entryType.isEmpty() || header.isEmpty() || predicate.isEmpty() || valueParser.isEmpty()) {
 			throw new IllegalArgumentException("field row has an empty required column");
 		}
@@ -272,9 +274,26 @@ public final class MappingTable {
 		}
 	}
 	
-	private static String parseAsWritten(String note) {
-		return parseNoteValue(note, "asWritten=");
+	private static void requireKnownNoteOptions(String note, String context) {
+		// Unknown key= tokens (a mistyped "bares=", a "bare-observe") would
+		// be invisible at emit time - the whole point of a note option is
+		// that it changes behavior, so a typo must fail the table load.
+		// Plain prose tokens (no '=') remain free-form commentary.
+		java.util.Set<String> known = "entry".equals(context) ? ENTRY_NOTE_OPTIONS : FIELD_NOTE_OPTIONS;
+		for (String token : note.split("\\s+")) {
+			int eq = token.indexOf('=');
+			if (eq > 0 && !known.contains(token.substring(0, eq + 1))) {
+				throw new IllegalArgumentException("unknown note option \"" + token
+						+ "\" on " + context + " row (known: " + known + ")");
+			}
+		}
 	}
+	
+	private static final java.util.Set<String> ENTRY_NOTE_OPTIONS =
+			new java.util.HashSet<String>(java.util.Arrays.asList("skip=", "content=", "asWritten="));
+	private static final java.util.Set<String> FIELD_NOTE_OPTIONS =
+			new java.util.HashSet<String>(java.util.Arrays.asList(
+					"asWritten=", "bare=", "operation=", "result=", "value="));
 	
 	/** Whitespace-separated key= tokens in the note column. */
 	private static String parseNoteValue(String note, String key) {
