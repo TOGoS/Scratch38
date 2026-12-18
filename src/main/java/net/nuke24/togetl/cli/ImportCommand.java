@@ -311,10 +311,16 @@ public final class ImportCommand {
 		BlobInfo blob = digest(file);
 		String effectiveSourceUri = resolveSourceUri(blob);
 		final ImportOutcome outcome = new ImportOutcome();
+		final SourceFDI commandLineSFDI = new SourceFDI(
+				sourceDialect == null ? null : sourceDialect.getImpliedFormat(),
+				sourceDialect,
+				sourceFileId,
+				sourceFileId == null ? -1 : 0
+		);
 		FormatGuesser guesser = new FormatGuesser(
-			new Function<ResolvedHead, Sink<byte[]>>() {
+			new Function<SourceFDIStack, Sink<byte[]>>() {
 				@Override
-				public Sink<byte[]> apply(final ResolvedHead resolvedHead) {
+				public Sink<byte[]> apply(final SourceFDIStack sfdiStack) {
 					// TODO: S36CR-59: This seems overcomplicated.
 					// Can we just figure out the parser here and return it?
 					// Why is there an additional layer of Sink?
@@ -331,8 +337,7 @@ public final class ImportCommand {
 								// The first block is the replayed head: the
 								// complete file-header region, scanned here.
 								chain = openParser(
-									resolvedHead.interpretation,
-									resolvedHead.fileHeaders,
+									sfdiStack,
 									file,
 									stdinSpec, blob, effectiveSourceUri,
 									report, registry, outcome
@@ -343,8 +348,7 @@ public final class ImportCommand {
 					};
 				}
 			},
-			sourceDialect == null ? null : sourceDialect.getImpliedFormat(),
-			sourceDialect
+			commandLineSFDI
 		);
 		InputStream in = Files.newInputStream(file);
 		try {
@@ -408,15 +412,14 @@ public final class ImportCommand {
 	/**
 	 * Builds the real parser chain, called by the guesser's factory
 	 * stage as its first block arrives: the head bytes are the complete
-	 * file-header region, scanned for the file-id; the interpretation and
-	 * parsed file headers are already resolved (report rows recorded).
+	 * file-header region, scanned for interpretation + source-file-id;
+	 * the combined SourceFDI is already resolved (report rows recorded).
 	 * Works out the source-file
 	 * identity, opens the staging writer and the dialect parser, and
 	 * returns the sink the stage forwards every block into.
 	 */
 	private Sink<byte[]> openParser(
-		FormatAndDialect interpretation,
-		FileHeaders fileHeaders,
+		SourceFDIStack sfdiStack,
 		Path file,
 		boolean stdinSpec,
 		BlobInfo blob,
@@ -425,13 +428,15 @@ public final class ImportCommand {
 		SourceRegistry registry,
 		ImportOutcome outcome
 	) throws IOException {
+		SourceFDI combined = sfdiStack.combined;
+		FormatAndDialect interpretation = combined.interpretation();
 		// Source-file identity: CLI flag > togetl:file-id header
 		// > explicit --source-uri > extension-stripped filename; the registry
 		// translates declared aliases and vetting is a warning, not a failure.
 		// Fallback identities also pass through alias translation, so a
 		// header-less revision of a registered file still groups with it.
-		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
-		int fileIdLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
+		String declaredId = combined.sourceFileId;
+		int fileIdLine = combined.sourceFileIdLine;
 		String sourceFileIri = null;
 		boolean identityUnknown = false;
 		if (declaredId != null && !declaredId.isEmpty()) {
@@ -632,11 +637,12 @@ public final class ImportCommand {
 		/** Builds the parser chain for a resolved interpretation. The
 		 *  head is its business, not a parameter: the guesser feeds the
 		 *  returned sink the replayed head as the first block, so the
-		 *  chain stage scans it there - file-level headers read,
+		 *  chain stage scans it there - file-level interpretation + headers read,
 		 *  DocumentImport built, real parser instantiated - before the
 		 *  same bytes go on downstream. Nothing throws checked IO at
 		 *  apply() time: apply() just wires the stage. */
-		private final Function<ResolvedHead, Sink<byte[]>> factory;
+		private final Function<SourceFDIStack, Sink<byte[]>> factory;
+		private final SourceFDI fromCommandLine;
 		private final LineChunker chunker = new LineChunker(null, 0,
 				new Sink<LineChunker.Line>() {
 					@Override
@@ -652,15 +658,18 @@ public final class ImportCommand {
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
-		FormatGuesser(Function<ResolvedHead, Sink<byte[]>> factory,
-				Format forcedFormat, Dialect forcedDialect) {
+		FormatGuesser(
+			Function<SourceFDIStack, Sink<byte[]>> factory,
+			SourceFDI fromCommandLine
+		) {
 			this.factory = factory;
+			this.fromCommandLine = fromCommandLine;
 			// Pins fill their slots outright: a --dialect's implied
 			// format and named dialect are in hand before any byte is
 			// read, and the file's own lines are then never consulted
 			// on the pinned point.
-			this.format = forcedFormat;
-			this.dialect = forcedDialect;
+			this.format = fromCommandLine.format;
+			this.dialect = fromCommandLine.dialect;
 		}
 		
 		@Override
@@ -774,7 +783,23 @@ public final class ImportCommand {
 			// dialect pins the format, an incompatible pair refuses.
 			FormatAndDialect interpretation = FormatAndDialect.resolve(format, dialect);
 			FileHeaders fileHeaders = headersFor(interpretation.format(), bytes);
-			parser = factory.apply(new ResolvedHead(interpretation, fileHeaders));
+			SourceFDI fromHeaders = new SourceFDI(
+					format,
+					dialect,
+					fileHeaders.get(Dialects.HEADER_FILE_ID),
+					fileHeaders.getLine(Dialects.HEADER_FILE_ID)
+			);
+			SourceFDI combined = new SourceFDI(
+					interpretation.format(),
+					interpretation.dialect(),
+					fromCommandLine.sourceFileId != null
+							? fromCommandLine.sourceFileId
+							: fromHeaders.sourceFileId,
+					fromCommandLine.sourceFileId != null
+							? fromCommandLine.sourceFileIdLine
+							: fromHeaders.sourceFileIdLine
+			);
+			parser = factory.apply(new SourceFDIStack(fromCommandLine, fromHeaders, combined));
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
@@ -782,13 +807,33 @@ public final class ImportCommand {
 		}
 	}
 	
-	private static final class ResolvedHead {
-		final FormatAndDialect interpretation;
-		final FileHeaders fileHeaders;
+	private static final class SourceFDI {
+		final Format format;
+		final Dialect dialect;
+		final String sourceFileId;
+		final int sourceFileIdLine;
 		
-		ResolvedHead(FormatAndDialect interpretation, FileHeaders fileHeaders) {
-			this.interpretation = interpretation;
-			this.fileHeaders = fileHeaders;
+		SourceFDI(Format format, Dialect dialect, String sourceFileId, int sourceFileIdLine) {
+			this.format = format;
+			this.dialect = dialect;
+			this.sourceFileId = sourceFileId;
+			this.sourceFileIdLine = sourceFileIdLine;
+		}
+		
+		FormatAndDialect interpretation() {
+			return FormatAndDialect.resolve(format, dialect);
+		}
+	}
+	
+	private static final class SourceFDIStack {
+		final SourceFDI fromCommandLine;
+		final SourceFDI fromHeaders;
+		final SourceFDI combined;
+		
+		SourceFDIStack(SourceFDI fromCommandLine, SourceFDI fromHeaders, SourceFDI combined) {
+			this.fromCommandLine = fromCommandLine;
+			this.fromHeaders = fromHeaders;
+			this.combined = combined;
 		}
 	}
 	
