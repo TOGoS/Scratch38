@@ -1,6 +1,5 @@
 package net.nuke24.togetl.dialect;
 
-import java.util.Arrays;
 import java.util.EnumSet;
 
 /**
@@ -47,11 +46,6 @@ public enum Dialect {
 	
 	/** The formats this dialect can interpret. */
 	public EnumSet<Format> getSupportedFormats() { return formats.clone(); }
-	
-	/** When the dialect reads exactly one format, that one; else null. */
-	public Format getImpliedFormat() {
-		return formats.size() == 1 ? formats.iterator().next() : null;
-	}
 	
 	/** The canonical IRI, e.g. {@code tag:...:togetl:dialects:BinTypes}. */
 	public String getUri() {

@@ -760,46 +760,6 @@ public final class ImportCommand {
 			}
 		}
 		
-		/**
-		 * Either file-level spelling of the dialect declaration, valued
-		 * as written: the TEF header key (unindented - an indented line
-		 * is a continuation, and the region already ended is checked by
-		 * the caller) or the Org keyword, case-insensitive like the Org
-		 * scanner treats them.
-		 */
-		private static String declarationIn(String raw, String trimmed) {
-			return valueIn(raw, trimmed, Dialects.SOURCE_DIALECT_TEF_HEADER, "TOGETL-SOURCE-DIALECT");
-		}
-		
-		private static String fileIdIn(String raw, String trimmed) {
-			return valueIn(raw, trimmed, Dialects.FILE_ID_TEF_HEADER, "TOGETL-FILE-ID");
-		}
-		
-		private static String valueIn(String raw, String trimmed, String tefHeaderName, String orgKeywordName) {
-			if (raw.startsWith(" ") || raw.startsWith("\t")) {
-				return null; // an indented line is a header continuation
-			}
-			if (trimmed.startsWith(tefHeaderName + ":")) {
-				int after = tefHeaderName.length() + 1;
-				// A value hugging the colon isn't a header line at all
-				// (FileHeaders.headerKey requires ": " or end-of-line) -
-				// it would end the parser's header scan instead.
-				if (after < trimmed.length() && trimmed.charAt(after) != ' '
-						&& trimmed.charAt(after) != '\t') {
-					return null;
-				}
-				return declaredValue(trimmed.substring(after).trim());
-			}
-			if (trimmed.startsWith("#+")) {
-				int colon = trimmed.indexOf(':');
-				if (colon > 2 && orgKeywordName.equals(trimmed.substring(2, colon)
-						.trim().toUpperCase(java.util.Locale.ROOT))) {
-					return declaredValue(trimmed.substring(colon + 1).trim());
-				}
-			}
-			return null;
-		}
-		
 		/** An empty value declares nothing: no candidate to resolve. */
 		private static String declaredValue(String value) {
 			return value == null || value.isEmpty() ? null : value;
