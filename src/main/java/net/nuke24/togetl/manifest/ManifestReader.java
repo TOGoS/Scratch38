@@ -1,5 +1,6 @@
 package net.nuke24.togetl.manifest;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,7 +9,10 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
+
+import net.nuke24.togetl.util.Sink;
 
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.SHA1Scheme;
@@ -23,6 +27,37 @@ import net.nuke24.togetl.hash.SHA1Scheme;
  * in {@link ManifestDocument#getDiagnostics()} instead.</p>
  */
 public final class ManifestReader {
+	/**
+	 * Push stage that collects the manifest's bytes and parses at end of
+	 * input. The document model is materialized whole: full line-level
+	 * push-inversion of this parser is deferred (S36CR-57 note).
+	 */
+	public static final class Buffered implements Sink<byte[]> {
+		private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		private ManifestDocument document;
+		
+		@Override
+		public void accept(Optional<byte[]> item) throws IOException {
+			if (document != null) {
+				throw new IllegalStateException("input already ended");
+			}
+			if (item.isPresent()) {
+				byte[] block = item.get();
+				bytes.write(block, 0, block.length);
+			} else {
+				document = read(new ByteArrayInputStream(bytes.toByteArray()));
+			}
+		}
+		
+		/** The parsed manifest; available only after end of input. */
+		public ManifestDocument document() {
+			if (document == null) {
+				throw new IllegalStateException("input has not ended");
+			}
+			return document;
+		}
+	}
+
 	/** The #format token identifying this file format. */
 	public static final String FORMAT_URI = "http://ns.nuke24.net/Formats/TSVFileManifestV1";
 	

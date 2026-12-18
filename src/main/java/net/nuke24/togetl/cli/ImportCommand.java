@@ -42,6 +42,8 @@ import net.nuke24.togetl.tef.TEFReadException;
 import net.nuke24.togetl.tef.TEFReader;
 import net.nuke24.togetl.tef.TEFSink;
 import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
+import net.nuke24.togetl.util.LineChunker;
+import net.nuke24.togetl.util.Sink;
 
 /**
  * {@code togetl import}: read one or more source documents and write a
@@ -293,117 +295,128 @@ public final class ImportCommand {
 	) throws IOException {
 		BlobInfo blob = digest(file);
 		String effectiveSourceUri = resolveSourceUri(blob);
-		byte[] inputBytes = Files.readAllBytes(file);
 		// Interpretation resolution: leading lines signal the format (a
 		// filename extension never participates), and the dialect comes
-		// from the command line or the file itself - never guessed.
-		Format signalled = Format.sniff(inputBytes);
-		FileHeaders signalledHeaders = scanHeadersFor(signalled, file);
-		FormatAndDialect interpretation =
-				resolveInterpretation(signalled, signalledHeaders, file, report);
-		// The identity pre-scan follows the reader that will actually run;
-		// a single-format dialect may override a markerless TEF signal.
-		FileHeaders fileHeaders = interpretation.format() == signalled
-				? signalledHeaders : scanHeadersFor(interpretation.format(), file);
-		
-		// Source-file identity: CLI flag > togetl:file-id header
-		// > explicit --source-uri > extension-stripped filename; the registry
-		// translates declared aliases and vetting is a warning, not a failure.
-		// Fallback identities also pass through alias translation, so a
-		// header-less revision of a registered file still groups with it.
-		String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
-		int declaredLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
-		String sourceFileIri = null;
-		boolean identityUnknown = false;
-		if (declaredId != null && !declaredId.isEmpty()) {
-			sourceFileIri = registry.canonicalize(declaredId);
-			identityUnknown = sourceFileIri == null;
-			if (identityUnknown) {
-				sourceFileIri = declaredId;
-			}
-		} else if (sourceUri != null) {
-			String canonical = registry.canonicalize(sourceUri);
-			sourceFileIri = canonical != null ? canonical : sourceUri;
-		} else if (!stdinSpec) {
-			String minted = Identifiers.mint("sources", stripExtension(file.getFileName().toString()));
-			String canonical = registry.canonicalize(minted);
-			sourceFileIri = canonical != null ? canonical : minted;
-		}
-		String sourceFilename = stdinSpec ? null : file.getFileName().toString();
-		String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
-		DocumentImport source = DocumentImport.of(
-			blob.withUri(effectiveSourceUri),
-			interpretation.format().tag(),
-			interpretation.format().parserVersion(),
-			Version.VOCAB_VERSION,
-			interpretation.dialectName(),
-			sourceFileIri,
-			sourceFilename,
-			fileHost
-	        );
-		report.setActiveSource(source.getDocumentImportIri());
-		if (identityUnknown && !registry.isEmpty()) {
-			report.record(
-				ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
-				declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
-			System.err.println(
-				"togetl import: warning: " + declaredId +
-				" is not a registered source file (vocab/sources.tef)"
-		        );
-		}
-		
-		int rowsBefore = report.getRowCount();
-		int occurrencesBefore = report.getOccurrenceCount();
-		int syntaxBefore = report.getSyntaxErrorCount();
-		Path stage = Files.createTempFile("togetl-stage-", ".togetltsv");
+		// from the command line or the file itself - never guessed. The
+		// guesser is a push stage on the same stream the parser will
+		// read: it stops at the signal line and replays its buffered
+		// blocks to the parser, so after the digest pass the file is
+		// read exactly once and nothing the size of the document is
+		// materialized.
+		Path stage = null;
+		InputStream in = Files.newInputStream(file);
 		try {
-			CountingConsumer counter = new CountingConsumer();
-			Writer stageWriter = new OutputStreamWriter(
-					Files.newOutputStream(stage), StandardCharsets.UTF_8);
-			long entryCount;
-			try {
-				entryCount = interpretation.format() == Format.MANIFEST
-						? importManifestInto(interpretation, source, stageWriter, inputBytes, report, counter)
-						: interpretation.format() == Format.ORG
-								? importOrgInto(interpretation, source, stageWriter, file, report, counter)
-								: importInto(interpretation, source, stageWriter, file, report, counter);
-			} finally {
-				stageWriter.close();
-			}
-			InputStream staged = Files.newInputStream(stage);
-			try {
-				byte[] block = new byte[65536];
-				int n;
-				while ((n = staged.read(block)) >= 0) {
-					if (n > 0) {
-						finalOut.write(block, 0, n);
-					}
+			HeadGuesser head = new HeadGuesser(stdinSpec ? "-" : file.getFileName().toString());
+			pumpHead(in, head);
+			Format signalled = head.format();
+			FileHeaders signalledHeaders = scanHeadersFor(signalled, file);
+			FormatAndDialect interpretation =
+					resolveInterpretation(signalled, signalledHeaders, file, report);
+			// The identity pre-scan follows the reader that will actually run;
+			// a single-format dialect may override a markerless TEF signal.
+			FileHeaders fileHeaders = interpretation.format() == signalled
+					? signalledHeaders : scanHeadersFor(interpretation.format(), file);
+			
+			// Source-file identity: CLI flag > togetl:file-id header
+			// > explicit --source-uri > extension-stripped filename; the registry
+			// translates declared aliases and vetting is a warning, not a failure.
+			// Fallback identities also pass through alias translation, so a
+			// header-less revision of a registered file still groups with it.
+			String declaredId = sourceFileId != null ? sourceFileId : fileHeaders.get(Dialects.HEADER_FILE_ID);
+			int declaredLine = sourceFileId != null ? 0 : fileHeaders.getLine(Dialects.HEADER_FILE_ID);
+			String sourceFileIri = null;
+			boolean identityUnknown = false;
+			if (declaredId != null && !declaredId.isEmpty()) {
+				sourceFileIri = registry.canonicalize(declaredId);
+				identityUnknown = sourceFileIri == null;
+				if (identityUnknown) {
+					sourceFileIri = declaredId;
 				}
-			} finally {
-				staged.close();
+			} else if (sourceUri != null) {
+				String canonical = registry.canonicalize(sourceUri);
+				sourceFileIri = canonical != null ? canonical : sourceUri;
+			} else if (!stdinSpec) {
+				String minted = Identifiers.mint("sources", stripExtension(file.getFileName().toString()));
+				String canonical = registry.canonicalize(minted);
+				sourceFileIri = canonical != null ? canonical : minted;
 			}
-			say("Imported " + effectiveSourceUri + " from " + file);
-			say("  document " + source.getDocumentIri());
-			if (sourceFileIri != null) {
-					say("  source-file " + sourceFileIri);
+			String sourceFilename = stdinSpec ? null : file.getFileName().toString();
+			String fileHost = sourceFileIri == null ? null : registry.getFileHost(sourceFileIri);
+			DocumentImport source = DocumentImport.of(
+				blob.withUri(effectiveSourceUri),
+				interpretation.format().tag(),
+				interpretation.format().parserVersion(),
+				Version.VOCAB_VERSION,
+				interpretation.dialectName(),
+				sourceFileIri,
+				sourceFilename,
+				fileHost
+		        );
+			report.setActiveSource(source.getDocumentImportIri());
+			if (identityUnknown && !registry.isEmpty()) {
+				report.record(
+					ImportReport.UNKNOWN_SOURCE_FILE, "", declaredId,
+					declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
+				System.err.println(
+					"togetl import: warning: " + declaredId +
+					" is not a registered source file (vocab/sources.tef)"
+			        );
 			}
-			say("  document-import " + source.getDocumentImportIri());
-			say("  entries " + entryCount + ", statements " + counter.count);
-			say("  unmapped " + (report.getOccurrenceCount() - occurrencesBefore)
-					+ " occurrence(s) in " + (report.getRowCount() - rowsBefore) + " row(s)");
-			int fileSyntaxErrors = report.getSyntaxErrorCount() - syntaxBefore;
-			if (fileSyntaxErrors > 0) {
-					say("  source syntax errors: " + fileSyntaxErrors
-							+ " (exit code 2; the output was still written)");
-				return 2;
-			}
-			return 0;
+			
+			int rowsBefore = report.getRowCount();
+			int occurrencesBefore = report.getOccurrenceCount();
+			int syntaxBefore = report.getSyntaxErrorCount();
+			stage = Files.createTempFile("togetl-stage-", ".togetltsv");
+			CountingConsumer counter = new CountingConsumer();
+				Writer stageWriter = new OutputStreamWriter(
+						Files.newOutputStream(stage), StandardCharsets.UTF_8);
+				long entryCount;
+				try {
+					entryCount = interpretation.format() == Format.MANIFEST
+							? importManifestInto(interpretation, source, stageWriter, in, head, report, counter)
+							: interpretation.format() == Format.ORG
+									? importOrgInto(interpretation, source, stageWriter, in, head, file, report, counter)
+									: importInto(interpretation, source, stageWriter, in, head, report, counter);
+				} finally {
+					stageWriter.close();
+				}
+				InputStream staged = Files.newInputStream(stage);
+				try {
+					byte[] block = new byte[65536];
+					int n;
+					while ((n = staged.read(block)) >= 0) {
+						if (n > 0) {
+							finalOut.write(block, 0, n);
+						}
+					}
+				} finally {
+					staged.close();
+				}
+				say("Imported " + effectiveSourceUri + " from " + file);
+				say("  document " + source.getDocumentIri());
+				if (sourceFileIri != null) {
+						say("  source-file " + sourceFileIri);
+				}
+				say("  document-import " + source.getDocumentImportIri());
+				say("  entries " + entryCount + ", statements " + counter.count);
+				say("  unmapped " + (report.getOccurrenceCount() - occurrencesBefore)
+						+ " occurrence(s) in " + (report.getRowCount() - rowsBefore) + " row(s)");
+				int fileSyntaxErrors = report.getSyntaxErrorCount() - syntaxBefore;
+				if (fileSyntaxErrors > 0) {
+						say("  source syntax errors: " + fileSyntaxErrors
+								+ " (exit code 2; the output was still written)");
+					return 2;
+				}
+				return 0;
 		} catch (TEFReadException e) {
 			say("togetl import: " + e.getMessage());
 			say("togetl import: giving up on " + file + "; continuing with remaining inputs");
 			return -1;
 		} finally {
-			Files.deleteIfExists(stage);
+			in.close();
+			if (stage != null) {
+				Files.deleteIfExists(stage);
+			}
 		}
 	}
 	
@@ -411,7 +424,8 @@ public final class ImportCommand {
 			FormatAndDialect interpretation,
 			DocumentImport source,
 			Writer outputWriter,
-			Path file,
+			InputStream in,
+			HeadGuesser head,
 			ImportReport report,
 			CountingConsumer counter
 	) throws IOException, TEFReadException {
@@ -426,12 +440,7 @@ public final class ImportCommand {
 		TEFDocumentSink document = Dialects.byName(interpretation.dialectName())
 				.begin(source, consumer, report);
 		CountingSink entries = new CountingSink(document);
-		InputStream in = Files.newInputStream(file);
-		try {
-			TEFReader.read(source.getSourceIri(), in, entries);
-		} finally {
-			in.close();
-		}
+		head.drainInto(in, TEFReader.parser(source.getSourceIri(), entries));
 		document.finish();
 		tsv.flush();
 		return entries.entryCount;
@@ -441,7 +450,8 @@ public final class ImportCommand {
 		FormatAndDialect interpretation,
 		DocumentImport source,
 		Writer outputWriter,
-		byte[] inputBytes,
+		InputStream in,
+		HeadGuesser head,
 		ImportReport report,
 		CountingConsumer counter
 	) throws IOException {
@@ -453,8 +463,9 @@ public final class ImportCommand {
 				counter.accept(statement);
 			}
 		};
-		net.nuke24.togetl.manifest.ManifestDocument document =
-				ManifestReader.read(new java.io.ByteArrayInputStream(inputBytes));
+		ManifestReader.Buffered buffered = new ManifestReader.Buffered();
+		head.drainInto(in, buffered);
+		net.nuke24.togetl.manifest.ManifestDocument document = buffered.document();
 		net.nuke24.togetl.dialect.ManifestDialect dialect =
 				Dialects.manifestByName(interpretation.dialectName());
 		// Dialect owns metadata emission (explicitly, or via an inner
@@ -466,6 +477,8 @@ public final class ImportCommand {
 		FormatAndDialect interpretation,
 		DocumentImport source,
 		Writer outputWriter,
+		InputStream in,
+		HeadGuesser head,
 		Path file,
 		ImportReport report,
 		CountingConsumer counter
@@ -478,8 +491,10 @@ public final class ImportCommand {
 				counter.accept(statement);
 			}
 		};
-		byte[] bytes = Files.readAllBytes(file);
-		net.nuke24.togetl.org.OrgDocument document = net.nuke24.togetl.org.OrgReader.read(bytes);
+		net.nuke24.togetl.org.OrgParser parser = new net.nuke24.togetl.org.OrgParser();
+		head.drainInto(in, net.nuke24.togetl.org.OrgReader.feeding(
+				parser, file.getFileName().toString()));
+		net.nuke24.togetl.org.OrgDocument document = parser.document();
 		net.nuke24.togetl.dialect.OrgDialect dialect = Dialects.orgByName(interpretation.dialectName());
 		// Dialect owns metadata emission via its inner TEFDialect.begin().
 		long mapped = dialect.map(document, source, consumer, report);
@@ -489,6 +504,93 @@ public final class ImportCommand {
 		}
 		tsv.flush();
 		return mapped;
+	}
+	
+	/** Feeds blocks to the guesser until it reports a format. */
+	private static void pumpHead(InputStream in, HeadGuesser head) throws IOException {
+		byte[] block = new byte[65536];
+		int n;
+		while (!head.decided() && (n = in.read(block)) >= 0) {
+			if (n > 0) {
+				head.accept(Optional.of(Arrays.copyOf(block, n)));
+			}
+		}
+		if (!head.decided()) {
+			head.accept(Optional.<byte[]>empty());
+		}
+	}
+	
+	/**
+	 * The format signal as a push stage. Buffers every block it takes and
+	 * watches the lines they make: the first line bearing a signal decides
+	 * (Format.signal); end of input and the sniff line limit fall back to
+	 * TEF exactly as Format.sniff does. drainInto replays the buffered
+	 * blocks to the parser before the live stream continues, so the parser
+	 * sees the document's bytes from position zero while at most a few
+	 * head blocks are held back.
+	 */
+	private static final class HeadGuesser implements Sink<byte[]> {
+		private final List<byte[]> blocks = new ArrayList<byte[]>();
+		private final LineChunker chunker;
+		private Format decided;
+		
+		HeadGuesser(String filename) {
+			chunker = new LineChunker(filename, 0, new Sink<LineChunker.Line>() {
+				@Override
+				public void accept(Optional<LineChunker.Line> line) throws IOException {
+					if (decided != null) {
+						return;
+					}
+					if (!line.isPresent()) {
+						decided = Format.TEF; // input ended without a signal
+						return;
+					}
+					Format signal = Format.signal(line.get().text);
+					if (signal != null) {
+						decided = signal;
+					} else if (line.get().number >= Format.sniffLineLimit() - 1) {
+						decided = Format.TEF; // no signal within the sniff window
+					}
+				}
+			});
+		}
+		
+		@Override
+		public void accept(Optional<byte[]> block) throws IOException {
+			if (decided != null) {
+				throw new IllegalStateException("format already decided");
+			}
+			if (block.isPresent()) {
+				blocks.add(block.get());
+			}
+			chunker.accept(block);
+		}
+		
+		boolean decided() {
+			return decided != null;
+		}
+		
+		Format format() {
+			if (decided == null) {
+				throw new IllegalStateException("format not decided yet");
+			}
+			return decided;
+		}
+		
+		void drainInto(InputStream in, Sink<byte[]> parser) throws IOException {
+			for (byte[] block : blocks) {
+				parser.accept(Optional.of(block));
+			}
+			blocks.clear();
+			byte[] block = new byte[65536];
+			int n;
+			while ((n = in.read(block)) >= 0) {
+				if (n > 0) {
+					parser.accept(Optional.of(Arrays.copyOf(block, n)));
+				}
+			}
+			parser.accept(Optional.<byte[]>empty());
+		}
 	}
 	
 	private static FileHeaders scanHeadersFor(Format format, Path file) throws IOException {

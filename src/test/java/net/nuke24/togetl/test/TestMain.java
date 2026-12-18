@@ -151,6 +151,8 @@ public final class TestMain {
 		run("mapping table guards", TestMain::testMappingTableGuards);
 		run("dialect uris", TestMain::testDialectUris);
 		run("blob info", TestMain::testBlobInfo);
+		run("line chunker", TestMain::testLineChunker);
+		run("format signal", TestMain::testFormatSignal);
 		run("multi sink order", TestMain::testMultiSinkOrder);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
@@ -2013,6 +2015,81 @@ public final class TestMain {
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
 		assertEquals(statements, read, "mapping dialect statements round trip");
+	}
+	
+	/** util.LineChunker: byte blocks in, numbered lines out. */
+	private static void testLineChunker() throws Exception {
+		final List<Integer> numbers = new ArrayList<Integer>();
+		final List<String> texts = new ArrayList<String>();
+		Sink<net.nuke24.togetl.util.LineChunker.Line> down =
+				new Sink<net.nuke24.togetl.util.LineChunker.Line>() {
+					@Override
+					public void accept(Optional<net.nuke24.togetl.util.LineChunker.Line> line) {
+						if (line.isPresent()) {
+							numbers.add(line.get().number);
+							texts.add(line.get().text);
+						} else {
+							numbers.add(-1); // end of input marker
+						}
+					}
+				};
+		net.nuke24.togetl.util.LineChunker chunker =
+				new net.nuke24.togetl.util.LineChunker("x.org", 3, down);
+		// Byte-at-a-time feeding puts every block boundary inside the
+		// multi-byte character and between the CR and the LF.
+		byte[] input = "ab\r\ncd\u00e9\nlast".getBytes(StandardCharsets.UTF_8);
+		for (int i = 0; i < input.length; i++) {
+			chunker.accept(Optional.of(new byte[] { input[i] }));
+		}
+		chunker.accept(Optional.<byte[]>empty());
+		check(numbers.equals(Arrays.asList(3, 4, 5, -1)),
+				"line numbers start at the offset and end with the EOS marker");
+		check(texts.equals(Arrays.asList("ab", "cd\u00e9", "last")),
+				"CR before LF is dropped, split UTF-8 reassembles, the unterminated tail is a line");
+		try {
+			chunker.accept(Optional.of(new byte[] { (byte) 'x' }));
+			check(false, "feeding past end of input must be refused");
+		} catch (IllegalStateException expected) {
+		}
+	}
+	
+	private static void testFormatSignal() throws Exception {
+		check(net.nuke24.togetl.dialect.Format.signal("") == null,
+				"a blank line carries no signal");
+		check(net.nuke24.togetl.dialect.Format.signal("  \t ") == null,
+				"whitespace is blank");
+		check(net.nuke24.togetl.dialect.Format.signal("# a note") == null,
+				"a plain comment carries no signal");
+		check(net.nuke24.togetl.dialect.Format.signal("#+TITLE: x")
+				== net.nuke24.togetl.dialect.Format.ORG,
+				"an Org keyword line signals ORG");
+		check(net.nuke24.togetl.dialect.Format.signal("#format "
+				+ net.nuke24.togetl.dialect.Format.MANIFEST_FORMAT_URI)
+				== net.nuke24.togetl.dialect.Format.MANIFEST,
+				"the manifest format URI names MANIFEST exactly");
+		check(net.nuke24.togetl.dialect.Format.signal("#format http://example.com/other")
+				== net.nuke24.togetl.dialect.Format.TEF,
+				"any other #format value is still TEF syntax");
+		check(net.nuke24.togetl.dialect.Format.signal("=part p1")
+				== net.nuke24.togetl.dialect.Format.TEF,
+				"a first real line is TEF");
+		// The sniff loop: first positive signal wins, silent heads fall back,
+		// and lines past the window never decide.
+		List<String> quiet = new ArrayList<String>();
+		for (int i = 0; i < net.nuke24.togetl.dialect.Format.sniffLineLimit(); i++) {
+			quiet.add("# comment " + i);
+		}
+		check(net.nuke24.togetl.dialect.Format.sniff(quiet)
+				== net.nuke24.togetl.dialect.Format.TEF,
+				"an all-comment head falls back to TEF");
+		quiet.add("#+TITLE: late");
+		check(net.nuke24.togetl.dialect.Format.sniff(quiet)
+				== net.nuke24.togetl.dialect.Format.TEF,
+				"a signal past the sniff window is not consulted");
+		List<String> mixed = Arrays.asList("# top", "=thing x");
+		check(net.nuke24.togetl.dialect.Format.sniff(mixed)
+				== net.nuke24.togetl.dialect.Format.TEF,
+				"sniff over split lines matches the byte-window form");
 	}
 	
 	private static void testPlantsMapping() throws Exception {

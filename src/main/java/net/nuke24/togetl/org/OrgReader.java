@@ -8,6 +8,9 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
+import net.nuke24.togetl.util.LineChunker;
+import net.nuke24.togetl.util.Sink;
+
 /**
  * Entry points for reading Org documents.
  *
@@ -28,6 +31,29 @@ public final class OrgReader {
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+	}
+	
+	/**
+	 * Returns a stage that takes an Org document's bytes in blocks of any
+	 * size, ending with {@code Optional.empty()}, and feeds the parser line
+	 * by line; the document is then read from {@code parser.document()}.
+	 */
+	public static Sink<byte[]> feeding(final OrgParser parser, String filename) {
+		Sink<LineChunker.Line> lines = new Sink<LineChunker.Line>() {
+			@Override
+			public void accept(Optional<LineChunker.Line> line) {
+				parser.accept(line.isPresent()
+						? Optional.of(line.get().text)
+						: Optional.<String>empty());
+			}
+		};
+		final LineChunker chunker = new LineChunker(filename, 0, lines);
+		return new Sink<byte[]>() {
+			@Override
+			public void accept(Optional<byte[]> item) throws IOException {
+				chunker.accept(item);
+			}
+		};
 	}
 	
 	public static OrgDocument read(Reader reader) throws IOException {

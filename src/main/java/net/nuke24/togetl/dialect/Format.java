@@ -50,21 +50,42 @@ public enum Format {
 	public static Format sniff(byte[] head) {
 		String text = new String(head, 0, Math.min(head.length, 4096),
 				StandardCharsets.UTF_8);
-		String[] lines = text.split("\n", SNIFF_LINES + 1);
-		for (int i = 0; i < lines.length && i < SNIFF_LINES; i++) {
-			String line = lines[i].trim();
-			if (line.isEmpty() || line.startsWith("# ") || line.startsWith("#\t")) {
-				continue; // blank and plain comment lines carry no signal
+		return sniff(java.util.Arrays.asList(text.split("\n", SNIFF_LINES + 1)));
+	}
+	
+	/** The line count {@link #sniff} consults before falling back to TEF. */
+	public static int sniffLineLimit() {
+		return SNIFF_LINES;
+	}
+	
+	/** Sniff over already-split lines (the streaming guesser's shape). */
+	public static Format sniff(java.util.List<String> lines) {
+		for (int i = 0; i < lines.size() && i < SNIFF_LINES; i++) {
+			Format signal = signal(lines.get(i));
+			if (signal != null) {
+				return signal;
 			}
-			if (line.startsWith("#format ")) {
-				return line.substring("#format ".length()).trim().equals(MANIFEST_FORMAT_URI)
-						? MANIFEST : TEF;
-			}
-			if (line.startsWith("#+")) {
-				return ORG;
-			}
-			return TEF;
 		}
 		return TEF; // no signal in the sniff window (empty or all comments)
+	}
+	
+	/**
+	 * The per-line decision: null when the line carries no signal (blank
+	 * or a plain comment); otherwise the format it names. sniff() is the
+	 * loop; the streaming guesser asks line by line.
+	 */
+	public static Format signal(String line) {
+		String text = line.trim();
+		if (text.isEmpty() || text.startsWith("# ") || text.startsWith("#\t")) {
+			return null;
+		}
+		if (text.startsWith("#format ")) {
+			return text.substring("#format ".length()).trim().equals(MANIFEST_FORMAT_URI)
+					? MANIFEST : TEF;
+		}
+		if (text.startsWith("#+")) {
+			return ORG;
+		}
+		return TEF;
 	}
 }
