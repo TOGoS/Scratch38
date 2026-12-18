@@ -315,18 +315,6 @@ public final class ImportCommand {
 		// guesser's 4096-byte limit means exactly what it says.
 		final ImportOutcome outcome = new ImportOutcome();
 		FormatGuesser guesser = new FormatGuesser(
-				new FormatGuesser.Resolver() {
-					@Override
-					public FormatAndDialect resolve(
-							Format signalled, String dialect, int dialectLine
-					) {
-						// '' is the region-ended-without-one sentinel (or an
-						// empty-valued header): either way, undeclared.
-						String declared =
-								dialect != null && !dialect.trim().isEmpty() ? dialect : null;
-						return resolveInterpretation(signalled, declared, dialectLine, report);
-					}
-				},
 				new Function<FormatAndDialect, Sink<byte[]>>() {
 					@Override
 					public Sink<byte[]> apply(final FormatAndDialect interpretation) {
@@ -643,8 +631,8 @@ public final class ImportCommand {
 	 * HEAD_BYTES refuses the file rather than defaulting - every input
 	 * is expected to name itself, and a silent default would import
 	 * it under an interpretation nobody chose. A dialect nobody names
-	 * is left for resolveInterpretation to refuse, with its
-	 * established message.</p>
+	 * is refused outright, with the established message; refusals speak
+	 * on stderr, not in report rows.</p>
 	 */
 	private static final class FormatGuesser implements Sink<byte[]> {
 		/** Bytes within which the format signal must appear. */
@@ -654,19 +642,6 @@ public final class ImportCommand {
 		 *  not a name, just settled knowledge that none exists. */
 		private static final String DECLARED_NONE = "";
 		
-		/** Turns the guesser's settled slots into a resolved
-		 *  interpretation: dialect is a --dialect name, a declared URI
-		 *  ('' means the region held none), and dialectLine is the
-		 *  declaration's 1-based line, 0 without one. Refusals
-		 *  (unknown-dialect, no-dialect) arrive as unchecked
-		 *  IllegalArgumentException, so this is a pure Function-level
-		 *  step: the report rows are recorded here, before any parser
-		 *  exists. */
-		interface Resolver {
-			FormatAndDialect resolve(Format signalled, String dialect, int dialectLine);
-		}
-		
-		private final Resolver resolver;
 		/** Builds the parser chain for a resolved interpretation. The
 		 *  head is its business, not a parameter: the guesser feeds the
 		 *  returned sink the replayed head as the first block, so the
@@ -686,18 +661,12 @@ public final class ImportCommand {
 				});
 		private final ByteArrayOutputStream head = new ByteArrayOutputStream();
 		private Format format;
-		private String dialect;
-		private int dialectLine; // 1-based line of the found declaration, else 0
+		private String dialect; // slot invariant: a registry NAME, once filled
 		private boolean regionEnded;
 		private Sink<byte[]> parser;
 		
-		FormatGuesser(
-				Resolver resolver,
-				Function<FormatAndDialect, Sink<byte[]>> factory,
-				Format forcedFormat,
-				String forcedDialect
-		) {
-			this.resolver = resolver;
+		FormatGuesser(Function<FormatAndDialect, Sink<byte[]>> factory,
+				Format forcedFormat, String forcedDialect) {
 			this.factory = factory;
 			// Pins fill their slots outright: a --dialect's implied
 			// format and named dialect are in hand before any byte is
@@ -748,11 +717,7 @@ public final class ImportCommand {
 			}
 			if (!regionEnded) {
 				if (dialect == null) {
-					String declared = declarationIn(raw, trimmed);
-					if (declared != null) {
-						dialect = declared;
-						dialectLine = line.number + 1; // report rows are 1-based
-					}
+					dialect = declaredName(declarationIn(raw, trimmed));
 				}
 				regionEnded =
 					trimmed.isEmpty() || (format == null || format == Format.TEF
@@ -796,15 +761,44 @@ public final class ImportCommand {
 			return null;
 		}
 		
+		/**
+		 * The slot holds names, so a declaration normalizes through the
+		 * registry at discovery: empty declares nothing (the sentinel),
+		 * unknown refuses the file here with the established message.
+		 * Canonical dialects:<Name> URIs only - trailing-segment
+		 * matching would let unrelated URIs (a sources: entity sharing
+		 * a dialect's name) masquerade as dialect declarations.
+		 */
+		private static String declaredName(String declared) {
+			if (declared == null) {
+				return null;
+			}
+			if (declared.trim().isEmpty()) {
+				return DECLARED_NONE; // an empty value declares nothing
+			}
+			try {
+				return Dialects.nameForUri(declared.trim());
+			} catch (IllegalArgumentException unknown) {
+				throw new IllegalArgumentException(unknown.getMessage()
+						+ " (a declared dialect must be the canonical dialects:<Name> URI)");
+			}
+		}
+		
 		private void fire(boolean atEndOfInput) throws IOException {
 			if (format == null) {
 				throw new IllegalArgumentException("no format signal in the head "
 						+ "(expected a #format line, an Org keyword, or a TEF "
 						+ "header/entry line)");
 			}
+			if (dialect == null || dialect.isEmpty()) {
+				throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
+						+ "or declare " + Dialects.HEADER_SOURCE_DIALECT + " in the file");
+			}
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			parser = factory.apply(resolver.resolve(format, dialect, dialectLine));
+			// The settled pairing rules live in resolve(): a single-format
+			// dialect pins the format, an incompatible pair refuses.
+			parser = factory.apply(FormatAndDialect.resolve(format, dialect));
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {
 				parser.accept(Optional.<byte[]>empty());
@@ -825,42 +819,6 @@ public final class ImportCommand {
 			headers = FileHeaders.scanOrg(bytes);
 		}
 		return headers;
-	}
-	
-	/**
-	 * There is no guessing: every stream needs a named interpretation,
-	 * from the command line or from the file itself. --dialect simply
-	 * wins; a superseded declaration needs no report row of its own -
-	 * the line stands in the bytes, and the parser passes it downstream
-	 * as the document header it is. A declared value must be the
-	 * canonical dialect URI exactly - trailing-segment matching would
-	 * let unrelated URIs (a sources: entity sharing a dialect's name)
-	 * masquerade as dialect declarations.
-	 */
-	private FormatAndDialect resolveInterpretation(
-		Format signalled,
-		String declared,
-		int declaredLine,
-		ImportReport report
-	) {
-		String dialectName;
-		if (sourceDialect != null) {
-			dialectName = sourceDialect;
-		} else if (declared != null) {
-			try {
-				dialectName = Dialects.nameForUri(declared.trim());
-			} catch (IllegalArgumentException unknown) {
-				report.record(ImportReport.UNKNOWN_DIALECT, "", declared,
-						declaredLine > 0 ? Location.at(declaredLine, 1) : Location.none());
-				throw new IllegalArgumentException(unknown.getMessage()
-						+ " (a declared dialect must be the canonical dialects:<Name> URI)");
-			}
-		} else {
-			throw new IllegalArgumentException(
-					"no dialect: pass --dialect=<name|uri> or declare "
-					+ Dialects.HEADER_SOURCE_DIALECT + " in the file");
-		}
-		return FormatAndDialect.resolve(signalled, dialectName);
 	}
 	
 	private static String stripExtension(String filename) {

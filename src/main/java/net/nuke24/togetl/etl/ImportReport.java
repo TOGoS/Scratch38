@@ -35,7 +35,6 @@ public final class ImportReport {
 	public static final String EMPTY_VALUE = "empty-value";
 	public static final String UNPARSED_VALUE = "unparsed-value";
 	public static final String UNKNOWN_SOURCE_FILE = "unknown-source-file";
-	public static final String UNKNOWN_DIALECT = "unknown-dialect";
 	/** urn:oid:...44848 written in a source: typo of the registered 44868
 	 *  (Earthling Interactive); the importer canonicalizes and reports. */
 	public static final String OID_ENTERPRISE_TYPO = "oid-enterprise-typo";

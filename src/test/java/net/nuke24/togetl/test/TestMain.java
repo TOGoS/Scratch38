@@ -1715,15 +1715,28 @@ public final class TestMain {
 		Files.write(bad, ("togetl:source-dialect: urn:whatever:Parts\n\n=part p1\n").getBytes(StandardCharsets.UTF_8));
 		Path out6 = dir.resolve("out6.togetltsv");
 		Path rep6 = dir.resolve("report6.tsv");
-		assertEquals(1, ImportCommand.run(new String[] {
-				"--input", bad.toString(), "--input", declared.toString(),
-				"--output", out6.toString(), "--derive-source-uri", "bitprint",
-				"--report", rep6.toString(),
-		}), "bad declaration must fail the run");
+		java.io.ByteArrayOutputStream err6 = new java.io.ByteArrayOutputStream();
+		java.io.PrintStream originalErr6 = System.err;
+		int code6;
+		try {
+			System.setErr(new java.io.PrintStream(err6, true, "UTF-8"));
+			code6 = ImportCommand.run(new String[] {
+					"--input", bad.toString(), "--input", declared.toString(),
+					"--output", out6.toString(), "--derive-source-uri", "bitprint",
+					"--report", rep6.toString(),
+			});
+		} finally {
+			System.setErr(originalErr6);
+		}
+		assertEquals(1, code6, "bad declaration must fail the run");
+		check(err6.toString("UTF-8").contains("Unknown dialect URI: urn:whatever:Parts"
+				+ " (a declared dialect must be the canonical dialects:<Name> URI)"),
+				"the refusal names the bogus declaration and the canonical-URI rule");
 		String stream6 = new String(Files.readAllBytes(out6), StandardCharsets.UTF_8);
 		check(stream6.contains("name"), "sibling files survive one bad declaration");
 		String rep6text = new String(Files.readAllBytes(rep6), StandardCharsets.UTF_8);
-		check(rep6text.contains("unknown-dialect"), "bad declaration is reported");
+		check(!rep6text.contains("unknown-dialect"),
+				"refusals speak on stderr, not in report rows");
 	}
 
 	private static void testMultiSinkOrder() throws Exception {
