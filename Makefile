@@ -27,9 +27,10 @@ env-check:
 	@command -v "$(JAVA)" >/dev/null 2>&1 \
 		|| { echo "togetl: '$(JAVA)' not found on PATH; install a JDK (1.8, or 9+; see SETUP.md)" >&2; exit 1; }
 
-# Demo fixtures are committed so builds are reproducible.
-# They are syntax-fixed copies of upstream documents; the upstream
-# originals (fetched by scripts/fetch-fixtures.sh) are not used here.
+# Demo fixtures are committed so builds are reproducible. They are
+# syntax-fixed copies of owner corpus documents, curated for the test
+# pipeline (format/dialect resolution never consults filenames or
+# network state, so nothing else is needed).
 DEMO_FIXTURES := fixtures/demo
 
 MAPPINGS := $(shell find mappings -maxdepth 1 -name '*.tsv' ! -name '.#*' 2>/dev/null | sort)

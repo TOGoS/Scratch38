@@ -45,10 +45,11 @@ public final class ImportReport {
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
+	/** --dialect overrode a file's togetl:source-dialect declaration. */
+	public static final String DIALECT_OVERRIDE = "dialect-override";
+	
 	/** Malformed line in a TSVFileManifestV1 document. */
 	public static final String MANIFEST_DIAGNOSTIC = "manifest-diagnostic";
-	/** Manifest line whose relative path grants no entry identity. */
-	public static final String MANIFEST_ENTRY_UNATTRIBUTED = "manifest-entry-unattributed";
 	/** Manifest metadata prefix with no vocabulary expansion registered. */
 	public static final String MANIFEST_METADATA_UNKNOWN = "manifest-metadata-unknown";
 	/** Print slug carries a machine code absent from the printer registries. */

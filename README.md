@@ -11,8 +11,8 @@ streams (a line-oriented RDF-like format: `source location subject predicate obj
 ## Current status
 
 Implemented:
-- TEF reader (streams its input; a syntax error the reader can't continue past gives up on that document but not the run) and generic TEF dialect (source metadata, entries, headers, comments, directives)
-- Declarative mapping dialects (`parts`, `namespaces`) driven by TSV tables under `mappings/`
+- TEF reader (streams its input; a syntax error the reader can't continue past gives up on that document but not the run)
+- Declarative mapping dialects driven by TSV tables under `mappings/` (each dialect names a format plus one table; `Parts` double-duty reads both TEF and manifest streams)
 - TOGETLTSV 202601 writer and reader, with alias handling and round-trip tests
 - Vocabulary reporting (`togetl vocab`)
 
@@ -68,9 +68,15 @@ The commands behind the Makefile rules are:
     --report=out/vocab-report.tsv
 ```
 
-`import` defaults to the `generic` dialect. Source documents are given as
-bare arguments (or `--input`); `-` means standard input, spooled to a temp
-file. A run may process several documents into one concatenated stream (each
+`import` interprets each document through a format+dialect pair: the
+dialect comes from `--dialect` or from the file itself
+(`togetl:source-dialect:` header; `#+TOGETL-SOURCE-DIALECT:` in Org);
+there is no default, and unresolvable documents are refused individually
+while siblings continue. Formats are sniffed from the leading lines (a
+`#format` URI names it exactly; `#+` keyword lines mean Org; otherwise
+TEF); filename extensions never participate.
+Source documents are given as bare arguments (or `--input`); `-` means
+standard input, spooled to a temp file. A run may process several documents into one concatenated stream (each
 document's section is self-contained), but `--source-uri` is limited to a
 single input since it names one document. Every import needs a source URI,
 given as exactly one of:

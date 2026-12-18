@@ -26,9 +26,10 @@ import net.nuke24.togetl.tef.TEFHeader;
 /**
  * Maps TEF entries through a declarative mapping table.
  *
- * <p>This dialect emits mapped domain statements plus provenance metadata. It
- * does not emit TEF-structural statements for mapped subjects; use the generic
- * dialect when structural TEF capture is desired.</p>
+ * <p>This dialect emits mapped domain statements plus provenance metadata.
+ * Unmapped entry types and fields contribute report rows, never statements:
+ * structural TEF capture has no dialect (the mapped interpretation is the
+ * point; the report names whatever it skips).</p>
  */
 public final class MappingTEFDialect implements TEFDialect {
 	// A TEF entry's `tef:content-type` header declares the MIME type of
@@ -71,8 +72,8 @@ public final class MappingTEFDialect implements TEFDialect {
 		// identical triple emitted twice by one document (e.g. the same
 		// slicer profile listed in both the Print-conf and Filmt-conf
 		// columns of one config row) is one statement. Positions of every
-		// occurrence survive in the generic dialects, which stay lossless;
-		// cardinality reporting is upstream of this filter and unaffected.
+		// occurrence is not kept; cardinality reporting is upstream of this
+		// filter and unaffected.
 		final java.util.Set<String> seen = new java.util.HashSet<String>();
 		StatementConsumer dedup = new StatementConsumer() {
 			@Override

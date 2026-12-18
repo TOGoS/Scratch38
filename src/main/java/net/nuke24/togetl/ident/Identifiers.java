@@ -76,14 +76,6 @@ public final class Identifiers {
 						.getBytes(StandardCharsets.UTF_8)));
 	}
 	
-	/** A generic TEF entry resource within a document. */
-	public static String tefEntryIri(String documentIri, int ordinal) {
-		if (ordinal < 0) {
-			throw new IllegalArgumentException("ordinal must be >= 0");
-		}
-		return documentIri + "#tef-entry-" + ordinal;
-	}
-	
 	// Hmm: The optional " p<page>" suffix supports a particular notebook ID + page
 	// number syntax (e.g. "WSITEM-3424 p180") found in 3DPrintingData.tef.
 	// If we decide we like the "#<page>" fragment URI, we might want to change to

@@ -60,10 +60,11 @@ public final class DialectSupport {
 		}
 		
 		/**
-		 * Hook for file-level headers: the generic dialect
-		 * emits them structurally; mapping dialects consume the recognized
-		 * {@code togetl:} configuration keys and report anything else.
-		 * The index counts file-level headers in document order.
+		 * Hook for file-level headers: dialects consume the recognized
+		 * {@code togetl:} configuration keys and report anything else
+		 * (structural capture of unrelated headers is deliberately
+		 * absent - the report is the fix list). The index counts
+		 * file-level headers in document order.
 		 */
 		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
 		}
@@ -209,101 +210,5 @@ public final class DialectSupport {
 		if (!"format".equals(directive.getName()) && !"alias".equals(directive.getName())) {
 			report.unmappedDirective(directive.getName(), location);
 		}
-	}
-	
-	public static IRI emitGenericEntry(
-			SourceDocument source,
-			StatementConsumer out,
-			TEFEntry entry,
-			int entryIndex,
-			ImportReport report
-	) throws IOException {
-		String scope = Identifiers.documentHash(source.getDocumentIri());
-		IRI entryIri = IRI.of(Identifiers.tefEntryIri(source.getDocumentIri(), entryIndex));
-		Location location = locationOf(entry.getSpan());
-		
-		emit(source, out, location, entryIri, Namespaces.RDF_TYPE, Namespaces.TEF_ENTRY);
-		emit(source, out, location, entryIri, Namespaces.TOGETL_DOCUMENT_LINK, IRI.of(source.getDocumentIri()));
-		emit(source, out, location, entryIri, Namespaces.TEF_ENTRY_INDEX,
-				Literal.of(Integer.toString(entryIndex), Namespaces.XSD_INTEGER));
-		if (!entry.getType().isEmpty()) {
-			emit(source, out, location, entryIri, Namespaces.TEF_ENTRY_TYPE, Literal.of(entry.getType()));
-			report.unmappedEntryType(entry.getType(), location);
-		}
-		if (!entry.getValue().isEmpty()) {
-			emit(source, out, location, entryIri, Namespaces.TEF_ENTRY_VALUE, Literal.of(entry.getValue()));
-		}
-		if (!entry.getContent().isEmpty()) {
-			emit(source, out, location, entryIri, Namespaces.TEF_CONTENT, Literal.of(entry.getContent()));
-		}
-		
-		for (int i = 0; i < entry.getHeaders().size(); i++) {
-			TEFHeader header = entry.getHeaders().get(i);
-			emitGenericHeader(source, out, scope, entryIri, entryIndex, i, header);
-			report.unmappedField(entry.getType(), header.getKey(), locationOf(header.getSpan()));
-		}
-		for (int i = 0; i < entry.getComments().size(); i++) {
-			emitGenericComment(source, out, scope, entryIri, entryIndex, i, entry.getComments().get(i));
-		}
-		for (int i = 0; i < entry.getDirectives().size(); i++) {
-			emitGenericDirective(source, out, scope, entryIri, entryIndex, i, entry.getDirectives().get(i));
-		}
-		return entryIri;
-	}
-	
-	public static void emitGenericHeader(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			IRI subject,
-			int entryIndex,
-			int headerIndex,
-			TEFHeader header
-	) throws IOException {
-		Location location = locationOf(header.getSpan());
-		BlankNode node = BlankNode.of(
-				"tef-header-" + scope + "-" + entryIndex + "-" + headerIndex);
-		emit(source, out, location, subject, Namespaces.TEF_HEADER_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_HEADER);
-		emit(source, out, location, node, Namespaces.TEF_KEY, Literal.of(header.getKey()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(header.getValue()));
-		emit(source, out, location, node, Namespaces.TEF_INDEX,
-				Literal.of(Integer.toString(headerIndex), Namespaces.XSD_INTEGER));
-	}
-	
-	public static void emitGenericComment(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			IRI subject,
-			int entryIndex,
-			int commentIndex,
-			TEFComment comment
-	) throws IOException {
-		Location location = locationOf(comment.getSpan());
-		BlankNode node = BlankNode.of(
-				"tef-comment-" + scope + "-" + entryIndex + "-" + commentIndex);
-		emit(source, out, location, subject, Namespaces.TEF_COMMENT_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
-		emit(source, out, location, node, Namespaces.TEF_TEXT, Literal.of(comment.getText()));
-	}
-	
-	public static void emitGenericDirective(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			IRI subject,
-			int entryIndex,
-			int directiveIndex,
-			TEFDirective directive
-	) throws IOException {
-		Location location = locationOf(directive.getSpan());
-		BlankNode node = BlankNode.of(
-				"tef-directive-" + scope + "-" + entryIndex + "-" + directiveIndex);
-		emit(source, out, location, subject, Namespaces.TEF_DIRECTIVE_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);
-		emit(source, out, location, node, Namespaces.TEF_NAME, Literal.of(directive.getName()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(directive.getValue()));
-		emit(source, out, location, node, Namespaces.TEF_RAW, Literal.of(directive.getRaw()));
 	}
 }

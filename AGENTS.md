@@ -18,8 +18,8 @@ Primary references:
 - **TEF**: vaguely MIME-like source document format parsed into entries (`=type value`), headers (`key: value`), content, comments, directives.
 - **TOGETLTSV**: line-oriented RDF-like statement stream:
   `source location subject predicate object`
-- **mapped dialect**: domain/provenance output via TSV mapping tables in [mappings/](./mappings/), not raw TEF structure.
-- **generic dialect**: emits TEF structural data (entry/header/etc.) and unmapped diagnostics.
+- **dialect**: a format+interpretation pair from the `Dialects` registry; every import resolves one via `--dialect` or the document's `togetl:source-dialect` declaration. No defaults, no guessing.
+- **mapped dialect**: domain/provenance output via TSV mapping tables in [mappings/](./mappings/). Unmapped constructs contribute report rows only (`the report is the fix list`); structural capture of raw entry/header data has no dialect and is intentionally absent.
 
 ## Vocabulary and namespaces
 
