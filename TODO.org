@@ -446,3 +446,21 @@ OPEN QUESTIONS for owner (asked, still unanswered - do not guess):
    mapping tables for visualization only? Offered 2026-12-03.
 3. (RESOLVED 2026-12-03: the Orders.tef `coat:` stray was a typo for
    `cost:` - owner fixed the doc; imports confirm no coat lines remain.)
+
+** TODO S36CR-57 - Refactor stream ingestion to avoid redundant reads
+
+And definitely don't readAllBytes into a ~byte[]~!
+
+Currently ~ImportCommand#importStaged~ contains this gem:
+
+#+begin_src java
+  byte[] inputBytes = Files.readAllBytes(file);
+#+end_src
+
+TEF parser is already push-sink-based.
+Let's have all the parsers, and the format guessing, be push-sinks
+(i.e. `Consumer<Optional<ByteSequence>>`; see [ByteSink from S4515007](/home/tog/proj/Scratchier46/.worktrees/c15007-master/src/main/java/net/nuke24/s46/c15007/sink/ByteSink.java) for the idea).
+Format guesser buffers lines until it knows the format/dialect
+(no buffering required if it was explicitly indicated),
+then instantiates the parser and feeds the buffered lines
+and everything that comes later to it.
