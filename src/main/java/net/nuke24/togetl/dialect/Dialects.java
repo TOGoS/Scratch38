@@ -45,7 +45,7 @@ public final class Dialects {
 		String value = nameOrUri.trim();
 		if (value.indexOf(':') < 0) {
 			for (Dialect d : Dialect.values()) {
-				if (d.machineName().equals(value)) {
+				if (d.getBasicName().equals(value)) {
 					return d;
 				}
 			}
@@ -53,7 +53,7 @@ public final class Dialects {
 					"Unknown dialect: " + value + " (expected one of " + names() + ")");
 		}
 		for (Dialect d : Dialect.values()) {
-			if (d.uri().equals(value)) {
+			if (d.getUri().equals(value)) {
 				return d;
 			}
 		}
@@ -65,7 +65,7 @@ public final class Dialects {
 	public static List<String> names() {
 		List<String> all = new ArrayList<String>();
 		for (Dialect d : Dialect.values()) {
-			all.add(d.machineName());
+			all.add(d.getBasicName());
 		}
 		return Collections.unmodifiableList(all);
 	}
@@ -86,30 +86,30 @@ public final class Dialects {
 	 * The canonical IRI for any dialect machine name - no registry
 	 * lookup; provenance strings mint URIs this way without re-resolving.
 	 */
-	public static String uri(String machineName) {
+	public static String basicNameToUri(String machineName) {
 		return Identifiers.mint("dialects", machineName);
 	}
 	
 	public static TEFDialect tef(Dialect dialect) {
 		require(dialect, "a TEF dialect", Format.TEF);
-		return new MappingTEFDialect(dialect.machineName(), MappingTable.load(dialect.tableName()));
+		return new MappingTEFDialect(dialect.getBasicName(), MappingTable.load(dialect.getMappingTableName()));
 	}
 	
 	public static OrgDialect org(Dialect dialect) {
 		require(dialect, "an Org dialect", Format.ORG);
-		return new MappingOrgDialect(dialect.machineName(), MappingTable.load(dialect.tableName()));
+		return new MappingOrgDialect(dialect.getBasicName(), MappingTable.load(dialect.getMappingTableName()));
 	}
 	
 	public static ManifestDialect manifest(Dialect dialect) {
 		require(dialect, "a manifest dialect", Format.MANIFEST);
-		return new PartRenderingsManifestDialect(dialect.machineName(),
-				MappingTable.load(dialect.tableName()));
+		return new PartRenderingsManifestDialect(dialect.getBasicName(),
+				MappingTable.load(dialect.getMappingTableName()));
 	}
 	
 	private static void require(Dialect dialect, String family, Format format) {
-		if (!dialect.formats().contains(format)) {
+		if (!dialect.getSupportedFormats().contains(format)) {
 			throw new IllegalArgumentException(
-					"Dialect \"" + dialect.machineName() + "\" is not " + family);
+					"Dialect \"" + dialect.getBasicName() + "\" is not " + family);
 		}
 	}
 }

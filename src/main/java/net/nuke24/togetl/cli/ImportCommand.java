@@ -344,8 +344,9 @@ public final class ImportCommand {
 						};
 					}
 				},
-				sourceDialect == null ? null : sourceDialect.impliedFormat(),
-				sourceDialect);
+				sourceDialect == null ? null : sourceDialect.getImpliedFormat(),
+				sourceDialect
+		);
 		InputStream in = Files.newInputStream(file);
 		try {
 			byte[] block = new byte[FormatGuesser.HEAD_BYTES];

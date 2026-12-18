@@ -1527,7 +1527,7 @@ public final class TestMain {
 		// singular; owner-named spaces keep their chosen spelling). This
 		// pins the current surface so any change is intentional.
 		for (net.nuke24.togetl.dialect.Dialect d : net.nuke24.togetl.dialect.Dialect.values()) {
-			String uri = d.uri();
+			String uri = d.getUri();
 			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
 							&& nameFor(uri) != null,
 					"dialect URI under the singular dialect directory: " + uri);
@@ -1549,14 +1549,14 @@ public final class TestMain {
 	
 	private static String nameFor(String dialectUri) {
 		try {
-			return net.nuke24.togetl.dialect.Dialects.resolve(dialectUri).machineName();
+			return net.nuke24.togetl.dialect.Dialects.resolve(dialectUri).getBasicName();
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
 	}
 	
 	private static void testDialectUris() {
-		String uri = net.nuke24.togetl.dialect.Dialect.PARTS.uri();
+		String uri = net.nuke24.togetl.dialect.Dialect.PARTS.getUri();
 		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
 		boolean rejected = false;
 		try {
@@ -1604,9 +1604,9 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(true, "manifest signal refuses TEF-only dialects");
 		}
-		check(net.nuke24.togetl.dialect.Dialect.PARTS.formats().size() == 2,
+		check(net.nuke24.togetl.dialect.Dialect.PARTS.getSupportedFormats().size() == 2,
 				"Parts reads two formats");
-		boolean partsManifest = net.nuke24.togetl.dialect.Dialect.PARTS.formats().contains(
+		boolean partsManifest = net.nuke24.togetl.dialect.Dialect.PARTS.getSupportedFormats().contains(
 				net.nuke24.togetl.dialect.Format.MANIFEST);
 		check(partsManifest, "Parts spans TEF and manifest");
 		try {
@@ -1638,10 +1638,10 @@ public final class TestMain {
 			}
 			check(refused, "only canonical dialects: URIs resolve: " + uriish);
 		}
-		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.machineName())
+		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.getBasicName())
 						&& net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG
 								== net.nuke24.togetl.dialect.Dialects.resolve(
-										net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.uri()),
+										net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.getUri()),
 				"alias name round-trips through its own URI");
 	}
 	

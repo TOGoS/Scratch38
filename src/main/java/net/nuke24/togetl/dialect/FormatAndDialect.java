@@ -20,9 +20,9 @@ public final class FormatAndDialect {
 	 * format (the registry is the single source of that rule).
 	 */
 	public FormatAndDialect(Format format, Dialect dialect) {
-		EnumSet<Format> readable = dialect.formats();
+		EnumSet<Format> readable = dialect.getSupportedFormats();
 		if (!readable.contains(format)) {
-			throw new IllegalArgumentException("dialect \"" + dialect.machineName()
+			throw new IllegalArgumentException("dialect \"" + dialect.getBasicName()
 					+ "\" cannot read " + format.name().toLowerCase(java.util.Locale.ROOT)
 					+ " documents (it reads " + readable + ")");
 		}
@@ -40,17 +40,17 @@ public final class FormatAndDialect {
 	
 	/** The provenance string recorded on the import. */
 	public String dialectName() {
-		return dialect.machineName();
+		return dialect.getBasicName();
 	}
 	
 	/** The dialect individual IRI recorded in import provenance. */
 	public String dialectUri() {
-		return dialect.uri();
+		return dialect.getUri();
 	}
 	
 	@Override
 	public String toString() {
-		return format + "/" + dialect.machineName();
+		return format + "/" + dialect.getBasicName();
 	}
 	
 	/**
@@ -64,14 +64,14 @@ public final class FormatAndDialect {
 	 * a stream of the signalled format.
 	 */
 	public static FormatAndDialect resolve(Format signalled, Dialect dialect) {
-		EnumSet<Format> readable = dialect.formats();
+		EnumSet<Format> readable = dialect.getSupportedFormats();
 		if (signalled != Format.MANIFEST && readable.size() == 1) {
 			return new FormatAndDialect(readable.iterator().next(), dialect);
 		}
 		if (readable.contains(signalled)) {
 			return new FormatAndDialect(signalled, dialect);
 		}
-		throw new IllegalArgumentException("dialect \"" + dialect.machineName() + "\" (reads " + readable
+		throw new IllegalArgumentException("dialect \"" + dialect.getBasicName() + "\" (reads " + readable
 				+ ") cannot interpret a stream signalled as "
 				+ signalled.name().toLowerCase(java.util.Locale.ROOT));
 	}
