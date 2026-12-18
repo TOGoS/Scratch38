@@ -747,8 +747,8 @@ public final class ImportCommand {
 				String k = m.group(1).toLowerCase();
 				String v = declaredValue(m.group(2));
 				switch( k ) {
-				case "togetl:source-dialect": lineIndicatedDialectName = v; break;
-				case "togetl:file-id": lineIndicatedFileId = v; break;
+				case Dialects.SOURCE_DIALECT_TEF_HEADER: lineIndicatedDialectName = v; break;
+				case Dialects.FILE_ID_TEF_HEADER       : lineIndicatedFileId      = v; break;
 				}
 			} else if( (m = TEF_HEADER_CONTINUATION_PAT.matcher(text)).matches() ) {
 				// Don't try to continue continuation lines, but
