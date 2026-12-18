@@ -450,7 +450,7 @@ public final class ImportCommand {
 				fileHost
 		);
 		return new ImportPlan(
-				new SourceFDIStack(fromCommandLine, fromHeaders, combined),
+				combined,
 				interpretation,
 				declaredId,
 				identityUnknown && !registry.isEmpty(),
@@ -469,7 +469,7 @@ public final class ImportCommand {
 		if (plan.identityUnknown) {
 			report.record(
 				ImportReport.UNKNOWN_SOURCE_FILE, "", plan.declaredId,
-				locationOf(plan.sfdiStack.combined.sourceFileId)
+				locationOf(plan.sourceFdi.sourceFileId)
 			);
 			System.err.println(
 					"togetl import: warning: " + plan.declaredId +
@@ -608,7 +608,7 @@ public final class ImportCommand {
 	}
 	
 	private static final class ImportPlan {
-		final SourceFDIStack sfdiStack;
+		final SourceFDI sourceFdi;
 		final FormatAndDialect interpretation;
 		final String declaredId;
 		final boolean identityUnknown;
@@ -616,14 +616,14 @@ public final class ImportCommand {
 		final DocumentImport source;
 		
 		ImportPlan(
-			SourceFDIStack sfdiStack,
+			SourceFDI sourceFdi,
 			FormatAndDialect interpretation,
 			String declaredId,
 			boolean identityUnknown,
 			String sourceFileIri,
 			DocumentImport source
 		) {
-			this.sfdiStack = sfdiStack;
+			this.sourceFdi = sourceFdi;
 			this.interpretation = interpretation;
 			this.declaredId = declaredId;
 			this.identityUnknown = identityUnknown;
@@ -837,18 +837,6 @@ public final class ImportCommand {
 		
 		private static <T> ValueWithLocation<T> first(ValueWithLocation<T> a, ValueWithLocation<T> b) {
 			return a != null ? a : b;
-		}
-	}
-	
-	private static final class SourceFDIStack {
-		final SourceFDI fromCommandLine;
-		final SourceFDI fromHeaders;
-		final SourceFDI combined;
-		
-		SourceFDIStack(SourceFDI fromCommandLine, SourceFDI fromHeaders, SourceFDI combined) {
-			this.fromCommandLine = fromCommandLine;
-			this.fromHeaders = fromHeaders;
-			this.combined = combined;
 		}
 	}
 	
