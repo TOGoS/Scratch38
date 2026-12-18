@@ -16,7 +16,7 @@ import net.nuke24.togetl.SourcePosition;
  * (multi-byte UTF-8 sequences may straddle blocks), then
  * {@code Optional.empty()} exactly once at end of input. It emits one
  * {@code Optional.of(line)} per line - the text without its terminator,
- * located at zero-based offsets within the source name - then
+ * located at zero-based offsets within the source URI - then
  * {@code Optional.empty()}.</p>
  *
  * <p>Only LF ends a line, as in Org. A CR immediately before an LF is
@@ -29,17 +29,17 @@ import net.nuke24.togetl.SourcePosition;
 public final class LineChunker implements Sink<byte[]> {
 	private static final Charset UTF8 = Charset.forName("UTF-8");
 	
-	private final String sourceName; // nullable context carried into emitted locations
+	private final String sourceUri; // nullable, carried into emitted locations
 	private final Sink<ValueWithLocation<String>> downstream;
 	private final ByteArrayOutputStream pending = new ByteArrayOutputStream();
 	private int emitted;
 	private boolean ended;
 	
-	public LineChunker(String sourceName, Sink<ValueWithLocation<String>> downstream) {
+	public LineChunker(String sourceUri, Sink<ValueWithLocation<String>> downstream) {
 		if (downstream == null) {
 			throw new IllegalArgumentException("downstream must not be null");
 		}
-		this.sourceName = sourceName;
+		this.sourceUri = sourceUri;
 		this.downstream = downstream;
 	}
 	
@@ -47,7 +47,7 @@ public final class LineChunker implements Sink<byte[]> {
 	public void accept(Optional<byte[]> item) throws IOException {
 		if (ended) {
 			throw new IllegalStateException("input already ended"
-					+ (sourceName == null ? "" : " for " + sourceName));
+					+ (sourceUri == null ? "" : " for " + sourceUri));
 		}
 		if (item.isPresent()) {
 			byte[] chunk = item.get();
@@ -86,6 +86,6 @@ public final class LineChunker implements Sink<byte[]> {
 		// matching InputStreamReader's behavior on the whole-buffer paths.
 		String text = new String(bytes, 0, textLength, UTF8);
 		downstream.accept(Optional.of(ValueWithLocation.of(
-				text, SourceLocation.of(sourceName, SourcePosition.atOffset(emitted++, 0)))));
+				text, SourceLocation.of(sourceUri, SourcePosition.atOffset(emitted++, 0)))));
 	}
 }

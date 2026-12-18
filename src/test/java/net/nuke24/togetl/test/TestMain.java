@@ -2050,7 +2050,7 @@ public final class TestMain {
 					public void accept(Optional<net.nuke24.togetl.ValueWithLocation<String>> line) {
 						if (line.isPresent()) {
 							numbers.add(line.get().location.position.getLineOffset());
-							sources.add(line.get().location.sourceName);
+							sources.add(line.get().location.sourceUri);
 							texts.add(line.get().value);
 						} else {
 							numbers.add(-1); // end of input marker
