@@ -153,6 +153,7 @@ public final class TestMain {
 		run("blob info", TestMain::testBlobInfo);
 		run("line chunker", TestMain::testLineChunker);
 		run("format signal", TestMain::testFormatSignal);
+		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
@@ -1188,7 +1189,7 @@ public final class TestMain {
 				&& abs.getContentUri() != null && abs.getContentUri().startsWith("urn:bitprint:QQQQ"),
 				"absolute URI column names the entry, hash URN stays the blob identity");
 	}
-		// signature recognition is Format.sniff's job now; see
+		// signature recognition is Format.signal's job now; see
 		// testInterpretationResolution for the manifest #format dispatch
 	
 	/** The parts-rendering manifest scan over one fixture document. */
@@ -2073,23 +2074,47 @@ public final class TestMain {
 		check(net.nuke24.togetl.dialect.Format.signal("=part p1")
 				== net.nuke24.togetl.dialect.Format.TEF,
 				"a first real line is TEF");
-		// The sniff loop: first positive signal wins, silent heads fall back,
-		// and lines past the window never decide.
-		List<String> quiet = new ArrayList<String>();
-		for (int i = 0; i < net.nuke24.togetl.dialect.Format.sniffLineLimit(); i++) {
-			quiet.add("# comment " + i);
+		// No signal is not a format: the guesser refuses such heads
+		// (see testFormatHeadWindow) rather than defaulting them to TEF.
+		for (int i = 0; i < 40; i++) {
+			check(net.nuke24.togetl.dialect.Format.signal("# comment " + i) == null,
+					"comment line " + i + " carries no signal");
 		}
-		check(net.nuke24.togetl.dialect.Format.sniff(quiet)
-				== net.nuke24.togetl.dialect.Format.TEF,
-				"an all-comment head falls back to TEF");
-		quiet.add("#+TITLE: late");
-		check(net.nuke24.togetl.dialect.Format.sniff(quiet)
-				== net.nuke24.togetl.dialect.Format.TEF,
-				"a signal past the sniff window is not consulted");
-		List<String> mixed = Arrays.asList("# top", "=thing x");
-		check(net.nuke24.togetl.dialect.Format.sniff(mixed)
-				== net.nuke24.togetl.dialect.Format.TEF,
-				"sniff over split lines matches the byte-window form");
+	}
+	
+	/** The guesser's head window: fail fast, never default. */
+	private static void testFormatHeadWindow() throws Exception {
+		Path dir = tempDir();
+		StringBuilder comments = new StringBuilder();
+		while (comments.length() <= 4096) {
+			comments.append("# a note that says nothing about the format\n");
+		}
+		comments.append("=part p1\nname: Late\n");
+		Path blind = dir.resolve("blind.tef");
+		Files.write(blind, comments.toString().getBytes(StandardCharsets.UTF_8));
+		Path out = dir.resolve("blind.togetltsv");
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--dialect", "Parts", "--derive-source-uri", "bitprint",
+				"-o", out.toString(), blind.toString()
+		}), "a format unnamed within the head window is refused");
+		check(!Files.exists(out) || Files.size(out) == 0,
+				"the refusal contributes no statements");
+		
+		// The same head is fine when --dialect names a single-format
+		// interpretation outright: nothing was left to glean.
+		StringBuilder orgText = new StringBuilder();
+		while (orgText.length() <= 4096) {
+			orgText.append("# filler prose before the title\n");
+		}
+		orgText.append("#+TITLE: 2026-12-17-window\n* Done thing\n");
+		Path titled = dir.resolve("titled.org");
+		Files.write(titled, orgText.toString().getBytes(StandardCharsets.UTF_8));
+		Path out2 = dir.resolve("titled.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
+				"-o", out2.toString(), titled.toString()
+		}), "an explicit single-format dialect needs no signal");
+		check(Files.size(out2) > 0, "the forced interpretation parsed past the window");
 	}
 	
 	private static void testPlantsMapping() throws Exception {
