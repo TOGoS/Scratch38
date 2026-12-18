@@ -641,29 +641,16 @@ public final class ImportCommand {
 	}
 	
 	/**
-	 * Push stage over the whole document stream. Its state is three
-	 * nullable slots and the buffer they need: the format, the dialect,
-	 * and once both are settled at the end of the file-level header
-	 * region, the parser. Values arrive from either half of the same
-	 * slot: handed in by the constructor (--dialect), or set here when
-	 * the head lines reveal them.
+	 * Push stage over the whole document stream. Buffers blocks to
+	 * HEAD_BYTES (or end of input), gleans what their lines reveal into
+	 * a {@link SourceFDI} (see {@link #gleanFromHead}), hands it to the
+	 * parser factory, replays the buffered head to the resulting sink,
+	 * and forwards every later block untouched - the file is read once
+	 * and nothing its size is materialized.
 	 *
-	 * <p>While unresolved it buffers blocks, watching the lines they
-	 * make: Format.signal for the format slot, a header key or Org
-	 * keyword for the dialect slot, and the header region's end - the
-	 * last line a declaration can live on, which also keeps the
-	 * replayed head covering the file-id the callback reads for
-	 * identity. When settled it instantiates the parser through
-	 * the callback, replays the buffered head to it, and every later
-	 * block passes straight through. Nobody queries it: its only
-	 * output is the sink it feeds.</p>
-	 *
-	 * <p>Fail-fast: a format no signal line names within the first
-	 * HEAD_BYTES refuses the file rather than defaulting - every input
-	 * is expected to name itself, and a silent default would import
-	 * it under an interpretation nobody chose. A dialect nobody names
-	 * is refused outright, with the established message; refusals speak
-	 * on stderr, not in report rows.</p>
+	 * <p>Fail-fast lives downstream: a format or dialect nobody named
+	 * by the window's end is refused by buildImportPlan, on stderr,
+	 * with the established messages.</p>
 	 */
 	private static final class FormatGuesser implements Sink<byte[]> {
 		/** Bytes within which the format signal must appear. */
@@ -703,7 +690,7 @@ public final class ImportCommand {
 		}
 		
 		static final Pattern ORG_FILE_HEADER_PAT = Pattern.compile("^#\\+([^:]+):\\s*(.*)$");
-		static final Pattern TEF_FILE_HEADER_PAT = Pattern.compile("^([^#\\s].*?):(?:\\s+(.*))?$");
+		static final Pattern TEF_FILE_HEADER_PAT = Pattern.compile("^([^#=\\s].*?):(?:\\s+(.*))?$");
 		static final Pattern TEF_HEADER_CONTINUATION_PAT = Pattern.compile("^\\s+");
 		
 		private static void observe(LineChunker.Line line, GleanState state) {
@@ -815,7 +802,7 @@ public final class ImportCommand {
 		
 		/** An empty value declares nothing: no candidate to resolve. */
 		private static String declaredValue(String value) {
-			return value.isEmpty() ? null : value;
+			return value == null || value.isEmpty() ? null : value;
 		}
 		
 		private static SourceFDI gleanFromHead(byte[] bytes) throws IOException {
