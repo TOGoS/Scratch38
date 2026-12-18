@@ -76,11 +76,11 @@ public final class MappingOrgDialect implements OrgDialect {
 		// by #+TOGETL-* keyword or by a date readable from title/filename.
 		// Without either, statuses could only be minted as timeless "now"
 		// claims from an unknown snapshot - refuse instead.
-		String scopeDate = documentTimeScope(document, source);
+		String scopeDate = documentTimeScope(document);
 		if (scopeDate.isEmpty() && !declaresTogetlIdentity(document)) {
 			throw new IllegalArgumentException(
 					"unidentifiable org document: no #+TOGETL- keyword and no"
-					+ " date found in title or filename");
+					+ " date found in #+TITLE");
 		}
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
 		int mapped = mapHeadings(document, sink, report, printerCodes, scopeDate);
@@ -92,18 +92,17 @@ public final class MappingOrgDialect implements OrgDialect {
 	/**
 	 * Time scope of the whole document, newest-granularity-wins: an
 	 * ISO week (2026-W50 plan files), else a full date, else a month.
-	 * Searched in the #+TITLE keyword then the source filename.
+	 * Searched in the #+TITLE keyword only: a filename is where bytes
+	 * were parked, not part of the document, so it never informs
+	 * interpretation (identity resolution may consult it; scope may not).
 	 */
-	private static String documentTimeScope(OrgDocument document, SourceDocument source) {
+	private static String documentTimeScope(OrgDocument document) {
 		StringBuilder hay = new StringBuilder();
 		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
 			if ("TITLE".equalsIgnoreCase(d.getName())) {
 				hay.append(d.getValue()).append(' ');
 				break;
 			}
-		}
-		if (source.getSourceFilename() != null) {
-			hay.append(source.getSourceFilename());
 		}
 		String text = hay.toString();
 		java.util.regex.Matcher m = java.util.regex.Pattern

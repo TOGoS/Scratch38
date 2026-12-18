@@ -1578,6 +1578,21 @@ public final class TestMain {
 			check(expected.getMessage().contains("nope"), "unknown dialect name is reported");
 		}
 		check(net.nuke24.togetl.dialect.Dialects.byName("Parts") != null, "byName builds a dialect");
+		check(net.nuke24.togetl.dialect.FormatAndDialect.resolve(
+						net.nuke24.togetl.dialect.Format.TEF, "TOGProjectOrg").format()
+				== net.nuke24.togetl.dialect.Format.ORG,
+				"single-format dialect overrides a weak signal");
+		boolean manifestSignalSticks = net.nuke24.togetl.dialect.FormatAndDialect.resolve(
+						net.nuke24.togetl.dialect.Format.MANIFEST, "Parts").format()
+				== net.nuke24.togetl.dialect.Format.MANIFEST;
+		check(manifestSignalSticks, "the #format signal selects the Parts reading");
+		try {
+			net.nuke24.togetl.dialect.FormatAndDialect.resolve(
+					net.nuke24.togetl.dialect.Format.MANIFEST, "Namespaces");
+			check(false, "manifest bytes must not be forceable into a TEF-only dialect");
+		} catch (IllegalArgumentException expected) {
+			check(true, "manifest signal refuses TEF-only dialects");
+		}
 		check(net.nuke24.togetl.dialect.Dialects.formats("Parts").size() == 2,
 				"Parts reads two formats");
 		boolean partsManifest = net.nuke24.togetl.dialect.Dialects.formats("Parts").contains(
@@ -1674,18 +1689,20 @@ public final class TestMain {
 		String stream4 = new String(Files.readAllBytes(out4), StandardCharsets.UTF_8);
 		check(stream4.contains("openscadRendering"), "manifest rows scanned through Parts");
 
-		// (e) a single-format dialect overrides the signal: org content
-		// with no leading #+ line, named .tef, still reads as Org (the
-		// filename's date satisfies identifiability, never its extension)
-		Path orgish = dir.resolve("2026-12-06-nudge.tef");
-		Files.write(orgish, ("** TODO Nudge the thing\nbody text\n").getBytes(StandardCharsets.UTF_8));
+		// (e) filenames are meaningless: a markerless name still imports
+		// when the document self-identifies by title; the identity
+		// fallback mints from the stem, which is a name, not a date
+		Path orgish = dir.resolve("nudge-stream.markdown");
+		Files.write(orgish, ("#+TITLE: 2026-12-06 nudge\n"
+				+ "** TODO Nudge the thing\nbody text\n").getBytes(StandardCharsets.UTF_8));
 		Path out5 = dir.resolve("out5.togetltsv");
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", orgish.toString(), "--output", out5.toString(),
 				"--dialect", "TOGProjectOrg", "--derive-source-uri", "bitprint",
-		}), "Org dialect must override a markerless stream");
+		}), "Org dialect must import a stream with any name");
 		String stream5 = new String(Files.readAllBytes(out5), StandardCharsets.UTF_8);
-		check(stream5.contains("anchor:2026-12-06-nudge:"), "stream parsed as Org");
+		check(stream5.contains("anchor:nudge-stream:"), "stream parsed as Org");
+		check(stream5.contains("2026-12-06"), "title dated the statuses");
 
 		// (f) a bogus dialect URI in the file refuses that file only
 		Path bad = dir.resolve("bad.tef");
