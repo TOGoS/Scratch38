@@ -153,7 +153,6 @@ public final class TestMain {
 		run("dialect uris", TestMain::testDialectUris);
 		run("blob info", TestMain::testBlobInfo);
 		run("line chunker", TestMain::testLineChunker);
-		run("weak format signal", TestMain::testWeakFormatSignals);
 		run("strong format signal", TestMain::testStrongFormatSignals);
 		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
@@ -2057,25 +2056,6 @@ public final class TestMain {
 			"`#format "+Format.TEF_FORMAT_URI+"` explicitly indicates the TEF format");
 		check(Format.parseFormatLine("#format http://example.com/YouDontKnowMe") == null,
 			"`#format` with unrecognized format URI does not explicitly indicate one of our Formats");
-	}
-	
-	private static void testWeakFormatSignals() throws Exception {
-		check(Format.gleanImplicitFormatFromHeaderLine("") == null,
-			"a blank line does not imply a format");
-		check(Format.gleanImplicitFormatFromHeaderLine("  \t ") == null,
-			"whitespace-only line does not imply a format");
-		check(Format.gleanImplicitFormatFromHeaderLine("# a note") == null,
-			"a plain comment does not imply a format");
-		check(Format.gleanImplicitFormatFromHeaderLine("#+TITLE: x") == Format.ORG,
-			"an Org keyword line weakly implies ORG");
-		check(Format.gleanImplicitFormatFromHeaderLine("=part p1") == Format.TEF,
-			"line starting with `=` weakly implies TEF");
-		// No signal is not a format: the guesser refuses such heads
-		// (see testFormatHeadWindow) rather than defaulting them to TEF.
-		for (int i = 0; i < 40; i++) {
-			check(Format.parseFormatLine("# comment " + i) == null,
-				"comment line " + i + " does not imply a format");
-		}
 	}
 	
 	/** The guesser's head window: fail fast, never default. */

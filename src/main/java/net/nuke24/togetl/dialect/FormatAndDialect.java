@@ -53,6 +53,7 @@ public final class FormatAndDialect {
 		return format + "/" + dialect.getBasicName();
 	}
 	
+	// TODO: Move to some header-parsing utility
 	/**
 	 * Resolves the pair from a format signal and a dialect name: a
 	 * single-format dialect pins the format (overriding a weak TEF/Org

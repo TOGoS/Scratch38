@@ -34,6 +34,7 @@ public enum Format {
 	public String tag() { return tag; }
 	public String parserVersion() { return parserVersion; }
 	
+	// TODO: Move to some header-parsing utility
 	/**
 	 * Attempt to parse line as an explicit #format line,
 	 * returing recognized formats, and returning null
@@ -48,20 +49,6 @@ public enum Format {
 		case MANIFEST_FORMAT_URI: return MANIFEST;
 		case TEF_FORMAT_URI     : return TEF;
 		}
-		return null;
-	}
-	
-	static final Pattern PROBABLY_TEF_HEADER_PAT = Pattern.compile("^togetl:[^\\s]+:\\s+(.+)");
-	
-	/**
-	 * Check a header line for implicit format hints,
-	 * returning the hinted-at format if we found one.
-	 */
-	public static Format gleanImplicitFormatFromHeaderLine(String line) {
-		if( line == null ) throw new IllegalArgumentException("line must not be null");
-		if( line.startsWith("#+") ) return ORG;
-		if( line.startsWith("=") ) return TEF;
-		if( PROBABLY_TEF_HEADER_PAT.matcher(line).matches() ) return TEF;
 		return null;
 	}
 }
