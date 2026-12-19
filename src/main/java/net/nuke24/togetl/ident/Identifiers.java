@@ -269,14 +269,14 @@ public final class Identifiers {
 	 * whether a value may be <i>typed</i> as an xsd date is a separate,
 	 * stricter decision (see isIsoTypedValueValid), made at emission.
 	 */
-	public static final class IsoPeriod {
+	public static final class ISO8601Period {
 		public final PeriodKind kind;
 		/** ISO basic form, padded: 20241206, 2026W05, 2025Q2, 202512, 2024. */
 		public final String canonical;
 		/** Text following the period, unmodified. */
 		public final String remainder;
 		
-		IsoPeriod(PeriodKind kind, String canonical, String remainder) {
+		ISO8601Period(PeriodKind kind, String canonical, String remainder) {
 			this.kind = kind;
 			this.canonical = canonical;
 			this.remainder = remainder;
@@ -290,33 +290,33 @@ public final class Identifiers {
 	 * this; extraction from prose (document time scopes, value asides)
 	 * searches with the same shapes.
 	 */
-	public static IsoPeriod parseIsoPeriod(String text) {
+	public static ISO8601Period parseIsoPeriod(String text) {
 		if (text == null) {
 			throw new IllegalArgumentException("text must not be null");
 		}
 		Matcher m = DASHED_DATE.matcher(text);
 		if (m.find()) {
-			return new IsoPeriod(PeriodKind.DAY,
+			return new ISO8601Period(PeriodKind.DAY,
 					m.group(1) + m.group(2) + m.group(3), text.substring(m.end()));
 		}
 		if ((m = RUNON_DATE.matcher(text)).find()) {
-			return new IsoPeriod(PeriodKind.DAY,
+			return new ISO8601Period(PeriodKind.DAY,
 					m.group(1) + m.group(2) + m.group(3), text.substring(m.end()));
 		}
 		if ((m = WEEK_PERIOD.matcher(text)).find()) {
-			return new IsoPeriod(PeriodKind.WEEK,
+			return new ISO8601Period(PeriodKind.WEEK,
 					m.group(1) + "W" + pad2(m.group(2)), text.substring(m.end()));
 		}
 		if ((m = QUARTER_PERIOD.matcher(text)).find()) {
-			return new IsoPeriod(PeriodKind.QUARTER,
+			return new ISO8601Period(PeriodKind.QUARTER,
 					m.group(1) + "Q" + m.group(2), text.substring(m.end()));
 		}
 		if ((m = MONTH_PERIOD.matcher(text)).find()) {
-			return new IsoPeriod(PeriodKind.MONTH,
+			return new ISO8601Period(PeriodKind.MONTH,
 					m.group(1) + m.group(2), text.substring(m.end()));
 		}
 		if ((m = BARE_YEAR.matcher(text)).find()) {
-			return new IsoPeriod(PeriodKind.YEAR, m.group(1), text.substring(m.end()));
+			return new ISO8601Period(PeriodKind.YEAR, m.group(1), text.substring(m.end()));
 		}
 		return null;
 	}
@@ -348,7 +348,7 @@ public final class Identifiers {
 			s = s.substring(0, s.length() - 1); // trailing prose junk
 		}
 		
-		IsoPeriod period = parseIsoPeriod(s);
+		ISO8601Period period = parseIsoPeriod(s);
 		if (period == null) {
 			return null;
 		}

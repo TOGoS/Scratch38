@@ -788,7 +788,7 @@ public final class ValueParsers {
 			if (qualifier.isEmpty()) {
 				return;
 			}
-			Identifiers.IsoPeriod period = Identifiers.parseIsoPeriod(qualifier);
+			Identifiers.ISO8601Period period = Identifiers.parseIsoPeriod(qualifier);
 			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
 			if (iso != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, isoDatatype(iso)));
