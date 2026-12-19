@@ -703,18 +703,25 @@ public final class ImportCommand {
 		/**
 		 * Reads one preamble line into the glean state.
 		 *
-		 * TODO(review R2): this scanner and FileHeaders (now test-only)
-		 * disagree, and the disagreements are load-bearing: the region end
-		 * should be format-aware (a blank line must not end an Org keyword
-		 * block); the head window can cut a line mid-way and glean from the
-		 * fragment as though complete (the window should gate the format
-		 * signal only, or consider complete lines only); a declared dialect
-		 * resolves eagerly, so bogus garbage under an overriding --dialect
-		 * still refuses the file (resolve lazily, only where it's used);
-		 * Dialects.resolve accepts bare names, but headers must carry the
-		 * canonical dialects:<Name> URI (AGENTS.md); and an empty-valued
-		 * declaration is ignored in the TEF spelling yet refused in the
-		 * Org one. Consolidate onto one format-aware preamble scanner.
+		 * TODO: ensure there is only one scanner used.
+		 * There is also FileHeaders, but it might be unused,
+		 * in which case we can delete it and keep this.
+		 * 
+		 * TODO: Make sure the constraints on our generic
+		 * metadata extractor are good enough.
+		 * (e.g. that a blank line terminates headers is fine
+		 * for everything we read, which I think it *is*,
+		 * but we should document this somewhere so the Clankers
+		 * stop treating it as a bug).
+		 * 
+		 * TODO: Don't try to glean info from incomplete lines at the end of the block.
+		 * 
+		 * TODO: Dialects.resolve accepts bare names, but headers are supposed
+		 * to have the full URI.  Complain if anything but a full dialect URI is found.
+		 * 
+		 * All this means we could use some unit tests.
+		 * 
+		 * TODO: Give it a better name.  gleanInfoFromHeaderLine, maybe.
 		 */
 		private static void observe(ValueWithLocation<String> located, GleanState state) {
 			if( state.headerEnded ) return; // Nothing more to read!
@@ -724,22 +731,28 @@ public final class ImportCommand {
 			if( text.startsWith("\uFEFF") ) text = text.substring(1);
 			// TODO: Trim right whitespace, but not left whitespace
 			
-			// Format handled separately, since it has a different...format
+			// Format handled separately, since it has a different...format.
+			// lineIndicatedFormat could be from a #format directive,
+			// or hinted-at by presense of Org-like `#+` directives.
+			// TODO: There might be a more straightforward way to represent this;
+			// Separate explicitFormat and hintedAtFormat variables, maybe.
 			Format lineIndicatedFormat = Format.signal(text);
 			boolean explicitFormatLine = text.trim().startsWith("#format ");
 			if( lineIndicatedFormat != null && (
-				state.format == null || explicitFormatLine || lineIndicatedFormat != Format.TEF
-			) ) {
+				// Explicit #format overrides hinted-at formats,
 				// SharpFormat convention sort of allows for multiple formats
 				// to be indicated, with the last one being the most specific.
-				// So we'll just keep overwriting whatever we have.
+				// So as long as there's an explicit #format line,
+			        // we'll just keep overwriting whatever we have.
+				state.format == null || explicitFormatLine || lineIndicatedFormat != Format.TEF
+			) ) {
 				state.format = ValueWithLocation.of(lineIndicatedFormat, sLoc);
 			}
 			
 			// Other headers get a somewhat uniform treatment
 			
 			String lineIndicatedDialectName = null;
-			String lineIndicatedFileId = null;
+			String lineIndicatedFileId      = null;
 			
 			Matcher m;
 			if( (m = ORG_FILE_HEADER_PAT.matcher(text)).matches() ) {
@@ -761,8 +774,10 @@ public final class ImportCommand {
 				// Don't try to continue continuation lines, but
 				// don't call this end of region, either.
 			} else if( text.startsWith("#") ) {
-				// TEF or Org comment.  Ignore.  Still in header.
+				// TEF or Org comment or directive.  Ignore.  Still in header.
 			} else {
+				// Anything else terminates the header block.
+				// Yes, even for Org files.
 				state.headerEnded = true;
 			}
 			
