@@ -63,19 +63,30 @@ public final class FormatAndDialect {
 	 * @throws IllegalArgumentException when the dialect cannot interpret
 	 * a stream of the signalled format.
 	 */
-	public static FormatAndDialect resolve(Format signalled, Dialect dialect) {
-		if (signalled == null) {
-			throw new IllegalArgumentException("signalled format must not be null");
+	public static FormatAndDialect resolve(Format explicitFormat, Format implicitFormat, Dialect dialect) {
+		if (dialect == null) {
+			throw new IllegalArgumentException("dialect passed to FormatAndDialect#resolve must not be null");
 		}
-		EnumSet<Format> readable = dialect.getSupportedFormats();
-		if (signalled != Format.MANIFEST && readable.size() == 1) {
-			return new FormatAndDialect(readable.iterator().next(), dialect);
+		EnumSet<Format> supportedFormats = dialect.getSupportedFormats();
+		if( explicitFormat == null ) {
+			if( dialect.getSupportedFormats().size() == 1 ) {
+				explicitFormat = dialect.getSupportedFormats().iterator().next();
+			}
 		}
-		if (readable.contains(signalled)) {
-			return new FormatAndDialect(signalled, dialect);
+		if( explicitFormat != null ) {
+			if( !supportedFormats.contains(explicitFormat) ) {
+				throw new IllegalArgumentException(
+					"dialect \"" + dialect.getBasicName() + "\" (reads " + supportedFormats + ") " +
+					"cannot interpret a stream signalled as " + explicitFormat.name().toLowerCase(java.util.Locale.ROOT)
+				);
+			}
+			return new FormatAndDialect(explicitFormat, dialect);
 		}
-		throw new IllegalArgumentException("dialect \"" + dialect.getBasicName() + "\" (reads " + readable
-				+ ") cannot interpret a stream signalled as "
-				+ signalled.name().toLowerCase(java.util.Locale.ROOT));
+		if( implicitFormat != null ) {
+			if( supportedFormats.contains(implicitFormat) ) {
+				return new FormatAndDialect(implicitFormat, dialect);
+			}
+		}
+		throw new IllegalArgumentException("Couldn't determine valid format given explicit format="+explicitFormat+", implicit format="+implicitFormat+", dialect="+dialect);
 	}
 }

@@ -68,6 +68,9 @@ public final class ImportCommand {
 		}
 	};
 	
+	/** Return first non-null arg */
+	static final <T> T coalesce(T a, T b) { return a != null ? a : b; }
+	
 	/** Name of command for error-reporting purposes */
 	static final String SELF_NAME = "togetl import";
 	
@@ -124,6 +127,8 @@ public final class ImportCommand {
 			return 1;
 		} catch (IllegalArgumentException e) {
 			System.err.println(SELF_NAME + ": " + e.getMessage());
+			// TODO: say stack trace properly
+			e.printStackTrace(System.err);
 			return 1;
 		}
 	}
@@ -317,6 +322,7 @@ public final class ImportCommand {
 		// order is all the precedence they need.
 		final SourceFDI commandLineSfdi = new SourceFDI(
 			null,
+			null,
 			sourceDialect == null ? null : ValueWithLocation.of(sourceDialect),
 			sourceFileId == null ? null : ValueWithLocation.of(sourceFileId)
 		);
@@ -371,6 +377,8 @@ public final class ImportCommand {
 			return 0;
 		} catch (TEFReadException e) {
 			say("togetl import: " + e.getMessage());
+			// TODO: '#'-prefix lines of the stack trace!
+			e.printStackTrace(System.err);
 			say("togetl import: giving up on " + file + "; continuing with remaining inputs");
 			return -1;
 		} finally {
@@ -416,14 +424,10 @@ public final class ImportCommand {
 			throw new IllegalArgumentException("no dialect: pass --dialect=<name|uri> "
 					+ "or declare " + Dialects.SOURCE_DIALECT_TEF_HEADER + " in the file");
 		}
-		ValueWithLocation<Format> effectiveFormat = combined.format;
-		if (effectiveFormat == null) {
-			throw new IllegalArgumentException("cannot determine the format from "
-					+ "the first " + FormatGuesser.HEAD_BYTES + " bytes (no #format line, Org "
-					+ "keyword, or TEF header/entry line)");
-		}
+		// Let dialect guide format if not explicitly specified
 		FormatAndDialect interpretation = new SourceFDI(
-			effectiveFormat,
+			combined.format,
+			combined.implicitFormat,
 			combined.dialect,
 			combined.sourceFileId
 		).interpretation();
@@ -696,6 +700,14 @@ public final class ImportCommand {
 			}
 		}
 		
+		static final Pattern TRIMMY = Pattern.compile("^[\\uFEFF]?(.*?)\\s*$");
+		
+		/** Return text without leading BOM or trailing whitespace */
+		static final String bomAndRtrim(String text) {
+			Matcher m = TRIMMY.matcher(text);
+			return m.matches() ? m.group(1) : text;
+		}
+		
 		static final Pattern ORG_FILE_HEADER_PAT = Pattern.compile("^#\\+([^:]+):\\s*(.*)$");
 		static final Pattern TEF_FILE_HEADER_PAT = Pattern.compile("^([^#=\\s].*?):(?:\\s+(.*))?$");
 		static final Pattern TEF_HEADER_CONTINUATION_PAT = Pattern.compile("^\\s+");
@@ -716,42 +728,29 @@ public final class ImportCommand {
 		 * to have the full URI.  Complain if anything but a full dialect URI is found.
 		 * 
 		 * All this means we could use some unit tests.
-		 * 
-		 * TODO: Give it a better name.  gleanInfoFromHeaderLine, maybe.
 		 */
-		private static void observe(ValueWithLocation<String> located, GleanState state) {
+		private static void gleanInfoFromHeaderLine(ValueWithLocation<String> located, GleanState state) {
 			if( state.headerEnded ) return; // Nothing more to read!
 			
 			SourceLocation sLoc = located.location;
-			String text = located.value;
-			if( text.startsWith("\uFEFF") ) text = text.substring(1);
-			// TODO: Trim right whitespace, but not left whitespace
+			String text = bomAndRtrim(located.value);
 			
-			// Format handled separately, since it has a different...format.
-			// lineIndicatedFormat could be from a #format directive,
-			// or hinted-at by presense of Org-like `#+` directives.
-			// TODO: There might be a more straightforward way to represent this;
-			// Separate explicitFormat and hintedAtFormat variables, maybe.
-			Format lineIndicatedFormat = Format.signal(text);
-			boolean explicitFormatLine = text.trim().startsWith("#format ");
-			if( lineIndicatedFormat != null && (
-				// Explicit #format overrides hinted-at formats,
-				// SharpFormat convention sort of allows for multiple formats
-				// to be indicated, with the last one being the most specific.
-				// So as long as there's an explicit #format line,
-			        // we'll just keep overwriting whatever we have.
-				state.format == null || explicitFormatLine || lineIndicatedFormat != Format.TEF
-			) ) {
-				state.format = ValueWithLocation.of(lineIndicatedFormat, sLoc);
+			Format explicitFormat = Format.parseFormatLine(text);
+			if( explicitFormat != null ) {
+				// Last #format wins, since that's kind of how HashFormat is supposed to work,
+				// more specific formats coming after more general ones.
+				state.explicitFormat = ValueWithLocation.of(explicitFormat, sLoc);
 			}
 			
 			// Other headers get a somewhat uniform treatment
 			
 			String lineIndicatedDialectName = null;
 			String lineIndicatedFileId      = null;
+			Format implicitFormat           = null;
 			
 			Matcher m;
 			if( (m = ORG_FILE_HEADER_PAT.matcher(text)).matches() ) {
+				implicitFormat = Format.ORG;
 				String k = m.group(1).toUpperCase();
 				String v = m.group(2);
 				while( k.startsWith("+") ) k = k.substring(1);
@@ -760,6 +759,7 @@ public final class ImportCommand {
 				case "TOGETL-FILE-ID": lineIndicatedFileId = v; break;
 				}
 			} else if( (m = TEF_FILE_HEADER_PAT.matcher(text)).matches() ) {
+				implicitFormat = Format.TEF;
 				String k = m.group(1).toLowerCase();
 				String v = declaredValue(m.group(2));
 				switch( k ) {
@@ -771,12 +771,21 @@ public final class ImportCommand {
 				// don't call this end of region, either.
 			} else if( text.startsWith("#") ) {
 				// TEF or Org comment or directive.  Ignore.  Still in header.
+			} else if( text.startsWith("=") ) {
+				// Looks like TEF (or POD, lmao).  Also ends region.
+				implicitFormat = Format.TEF;
+				state.headerEnded = true;
 			} else {
 				// Anything else terminates the header block.
 				// Yes, even for Org files.
 				state.headerEnded = true;
 			}
 			
+			if( implicitFormat != null ) {
+				if( state.implicitFormat == null ) {
+					state.implicitFormat = ValueWithLocation.of(implicitFormat, sLoc);
+				}
+			}
 			if( lineIndicatedDialectName != null ) {
 				if( state.dialect != null ) {
 					// TODO: Maybe emit a warning
@@ -802,21 +811,23 @@ public final class ImportCommand {
 				@Override
 				public void accept(Optional<ValueWithLocation<String>> line) {
 					if (line.isPresent()) {
-						observe(line.get(), state);
+						gleanInfoFromHeaderLine(line.get(), state);
 					}
 				}
 			});
 			chunker.accept(Optional.of(bytes));
 			chunker.accept(Optional.<byte[]>empty());
 			return new SourceFDI(
-				state.format,
+				state.explicitFormat,
+				state.implicitFormat,
 				state.dialect,
 				state.fileId
 			);
 		}
 		
 		private static final class GleanState {
-			ValueWithLocation<Format> format;
+			ValueWithLocation<Format> explicitFormat;
+			ValueWithLocation<Format> implicitFormat;
 			ValueWithLocation<Dialect> dialect;
 			ValueWithLocation<String> fileId;
 			boolean headerEnded;
@@ -836,15 +847,18 @@ public final class ImportCommand {
 	
 	private static final class SourceFDI {
 		final ValueWithLocation<Format> format;
+		final ValueWithLocation<Format> implicitFormat;
 		final ValueWithLocation<Dialect> dialect;
 		final ValueWithLocation<String> sourceFileId;
 		
 		SourceFDI(
 			ValueWithLocation<Format> format,
+			ValueWithLocation<Format> implicitFormat,
 			ValueWithLocation<Dialect> dialect,
 			ValueWithLocation<String> sourceFileId
 		) {
 			this.format = format;
+			this.implicitFormat = implicitFormat;
 			this.dialect = dialect;
 			this.sourceFileId = sourceFileId;
 		}
@@ -852,20 +866,20 @@ public final class ImportCommand {
 		FormatAndDialect interpretation() {
 			return FormatAndDialect.resolve(
 				ValueWithLocation.valueOf(format),
+				ValueWithLocation.valueOf(implicitFormat),
 				ValueWithLocation.valueOf(dialect)
 			);
 		}
 		
 		static SourceFDI combine(SourceFDI preferred, SourceFDI fallback) {
+			if( preferred == null ) return fallback;
+			if( fallback == null ) return preferred;
 			return new SourceFDI(
-				first(preferred == null ? null : preferred.format, fallback == null ? null : fallback.format),
-				first(preferred == null ? null : preferred.dialect, fallback == null ? null : fallback.dialect),
-				first(preferred == null ? null : preferred.sourceFileId, fallback == null ? null : fallback.sourceFileId)
+				coalesce(preferred.format        , fallback.format        ),
+				coalesce(preferred.implicitFormat, fallback.implicitFormat),
+				coalesce(preferred.dialect       , fallback.dialect       ),
+				coalesce(preferred.sourceFileId  , fallback.sourceFileId  )
 			);
-		}
-		
-		private static <T> ValueWithLocation<T> first(ValueWithLocation<T> a, ValueWithLocation<T> b) {
-			return a != null ? a : b;
 		}
 	}
 	

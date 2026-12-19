@@ -1,5 +1,8 @@
 package net.nuke24.togetl.dialect;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * Input document formats TOGETL knows how to parse. A format is a
  * property of the stream; a dialect (see {@link FormatAndDialect}) is
@@ -15,6 +18,9 @@ public enum Format {
 	/** TSVFileManifestV1 documents always open by declaring this. */
 	public static final String MANIFEST_FORMAT_URI =
 			net.nuke24.togetl.manifest.ManifestReader.FORMAT_URI;
+	public static final String TEF_FORMAT_URI = "http://ns.nuke24.net/TEF/Formats/SyntaxV0.3";
+	
+	static final Pattern FORMAT_LINE_PAT = Pattern.compile("^#format\\s+(.*)");
 	
 	private final String tag;
 	private final String parserVersion;
@@ -25,42 +31,37 @@ public enum Format {
 	}
 	
 	/** Provenance string recorded as the source document's format. */
-	public String tag() {
-		return tag;
-	}
-	
-	public String parserVersion() {
-		return parserVersion;
-	}
+	public String tag() { return tag; }
+	public String parserVersion() { return parserVersion; }
 	
 	/**
-	 * The per-line format decision - the sole sniffing primitive. The
-	 * import command's FormatGuesser applies it line by line and refuses
-	 * a stream whose leading window names nothing; there is no silent
-	 * fallback format.
-	 *
-	 * <p>A #format line names its format exactly (the manifest URI means
-	 * manifest; the line is TEF syntax otherwise, so anything else on it
-	 * is TEF), and a "#+KEY: value" line is Org keyword syntax - corpus
-	 * org files open with one (#+TITLE/#+TOGETL-*, ...). Any other line
-	 * is TEF grammar (entry lines, header blocks). Blank and plain
-	 * comment lines carry no signal: null.</p>
+	 * Attempt to parse line as an explicit #format line,
+	 * returing recognized formats, and returning null
+	 * when not a #format line or named format not recognized.
+	*/
+	public static Format parseFormatLine(String line) {
+		if (line == null) throw new IllegalArgumentException("line must not be null");
+		Matcher m = FORMAT_LINE_PAT.matcher(line);
+		if( !m.matches() ) return null;
+		String formatUri = m.group(1).trim();
+		switch( formatUri ) {
+		case MANIFEST_FORMAT_URI: return MANIFEST;
+		case TEF_FORMAT_URI     : return TEF;
+		}
+		return null;
+	}
+	
+	static final Pattern PROBABLY_TEF_HEADER_PAT = Pattern.compile("^togetl:[^\\s]+:\\s+(.+)");
+	
+	/**
+	 * Check a header line for implicit format hints,
+	 * returning the hinted-at format if we found one.
 	 */
-	public static Format signal(String line) {
-		if (line == null) {
-			throw new IllegalArgumentException("line must not be null");
-		}
-		String text = line.trim();
-		if (text.isEmpty() || text.startsWith("# ") || text.startsWith("#\t")) {
-			return null;
-		}
-		if (text.startsWith("#format ")) {
-			return text.substring("#format ".length()).trim().equals(MANIFEST_FORMAT_URI)
-					? MANIFEST : TEF;
-		}
-		if (text.startsWith("#+")) {
-			return ORG;
-		}
-		return TEF;
+	public static Format gleanImplicitFormatFromHeaderLine(String line) {
+		if( line == null ) throw new IllegalArgumentException("line must not be null");
+		if( line.startsWith("#+") ) return ORG;
+		if( line.startsWith("=") ) return TEF;
+		if( PROBABLY_TEF_HEADER_PAT.matcher(line).matches() ) return TEF;
+		return null;
 	}
 }

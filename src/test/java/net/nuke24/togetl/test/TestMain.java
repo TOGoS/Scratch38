@@ -1,12 +1,9 @@
 package net.nuke24.togetl.test;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PrintStream;
-import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.lang.reflect.Field;
@@ -26,6 +23,9 @@ import java.util.Set;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.cli.ImportCommand;
 import net.nuke24.togetl.cli.VocabCommand;
+import net.nuke24.togetl.dialect.Dialect;
+import net.nuke24.togetl.dialect.Format;
+import net.nuke24.togetl.dialect.FormatAndDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
@@ -71,6 +71,10 @@ import net.nuke24.togetl.util.PercentCoder;
 import net.nuke24.togetl.vocab.Vocabulary;
 import net.nuke24.togetl.vocab.VocabularyLoader;
 import net.nuke24.togetl.vocab.VocabularyReport;
+
+// TODO: Store test inputs in the repo instead of
+// writing a bunch of temp files every run.
+// Alternatively, use in-memory virtual files.
 
 /**
  * Minimal test runner. Keeps the build dependency-free.
@@ -149,7 +153,8 @@ public final class TestMain {
 		run("dialect uris", TestMain::testDialectUris);
 		run("blob info", TestMain::testBlobInfo);
 		run("line chunker", TestMain::testLineChunker);
-		run("format signal", TestMain::testFormatSignal);
+		run("weak format signal", TestMain::testWeakFormatSignals);
+		run("strong format signal", TestMain::testStrongFormatSignals);
 		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
 		run("identifiers", TestMain::testIdentifiers);
@@ -1523,23 +1528,20 @@ public final class TestMain {
 			check(expected.getMessage().contains("nope"), "unknown dialect name is reported");
 		}
 		check(net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.PARTS) != null, "Dialects.tef() builds a dialect");
-		check(net.nuke24.togetl.dialect.FormatAndDialect.resolve(
-						net.nuke24.togetl.dialect.Format.TEF,
-						net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).format()
-				== net.nuke24.togetl.dialect.Format.ORG,
+		check(FormatAndDialect.resolve(null, Format.TEF, Dialect.TOGPROJECTORG).format() == net.nuke24.togetl.dialect.Format.ORG,
 				"single-format dialect overrides a weak signal");
-		boolean manifestSignalSticks = net.nuke24.togetl.dialect.FormatAndDialect.resolve(
-						net.nuke24.togetl.dialect.Format.MANIFEST,
-						net.nuke24.togetl.dialect.Dialect.PARTS).format()
-				== net.nuke24.togetl.dialect.Format.MANIFEST;
+		boolean manifestSignalSticks = FormatAndDialect.resolve(
+			Format.MANIFEST,null, Dialect.PARTS
+		).format() == Format.MANIFEST;
 		check(manifestSignalSticks, "the #format signal selects the Parts reading");
 		try {
 			net.nuke24.togetl.dialect.FormatAndDialect.resolve(
 					net.nuke24.togetl.dialect.Format.MANIFEST,
+					null,
 					net.nuke24.togetl.dialect.Dialect.NAMESPACES);
-			check(false, "manifest bytes must not be forceable into a TEF-only dialect");
+			check(false, "manifest format not valid for TEF-only dialect");
 		} catch (IllegalArgumentException expected) {
-			check(true, "manifest signal refuses TEF-only dialects");
+			check(true, "manifest format not valid for TEF-only dialect");
 		}
 		check(net.nuke24.togetl.dialect.Dialect.PARTS.getSupportedFormats().size() == 2,
 				"Parts reads two formats");
@@ -2048,31 +2050,31 @@ public final class TestMain {
 		return parser.document();
 	}
 	
-	private static void testFormatSignal() throws Exception {
-		check(net.nuke24.togetl.dialect.Format.signal("") == null,
-				"a blank line carries no signal");
-		check(net.nuke24.togetl.dialect.Format.signal("  \t ") == null,
-				"whitespace is blank");
-		check(net.nuke24.togetl.dialect.Format.signal("# a note") == null,
-				"a plain comment carries no signal");
-		check(net.nuke24.togetl.dialect.Format.signal("#+TITLE: x")
-				== net.nuke24.togetl.dialect.Format.ORG,
-				"an Org keyword line signals ORG");
-		check(net.nuke24.togetl.dialect.Format.signal("#format "
-				+ net.nuke24.togetl.dialect.Format.MANIFEST_FORMAT_URI)
-				== net.nuke24.togetl.dialect.Format.MANIFEST,
-				"the manifest format URI names MANIFEST exactly");
-		check(net.nuke24.togetl.dialect.Format.signal("#format http://example.com/other")
-				== net.nuke24.togetl.dialect.Format.TEF,
-				"any other #format value is still TEF syntax");
-		check(net.nuke24.togetl.dialect.Format.signal("=part p1")
-				== net.nuke24.togetl.dialect.Format.TEF,
-				"a first real line is TEF");
+	private static void testStrongFormatSignals() throws Exception {
+		check(Format.parseFormatLine("#format " + Format.MANIFEST_FORMAT_URI) == Format.MANIFEST,
+			"`#format "+Format.MANIFEST_FORMAT_URI+"` explicitly indicates the MANIFEST format");
+		check(Format.parseFormatLine("#format "+Format.TEF_FORMAT_URI) == Format.TEF,
+			"`#format "+Format.TEF_FORMAT_URI+"` explicitly indicates the TEF format");
+		check(Format.parseFormatLine("#format http://example.com/YouDontKnowMe") == null,
+			"`#format` with unrecognized format URI does not explicitly indicate one of our Formats");
+	}
+	
+	private static void testWeakFormatSignals() throws Exception {
+		check(Format.gleanImplicitFormatFromHeaderLine("") == null,
+			"a blank line does not imply a format");
+		check(Format.gleanImplicitFormatFromHeaderLine("  \t ") == null,
+			"whitespace-only line does not imply a format");
+		check(Format.gleanImplicitFormatFromHeaderLine("# a note") == null,
+			"a plain comment does not imply a format");
+		check(Format.gleanImplicitFormatFromHeaderLine("#+TITLE: x") == Format.ORG,
+			"an Org keyword line weakly implies ORG");
+		check(Format.gleanImplicitFormatFromHeaderLine("=part p1") == Format.TEF,
+			"line starting with `=` weakly implies TEF");
 		// No signal is not a format: the guesser refuses such heads
 		// (see testFormatHeadWindow) rather than defaulting them to TEF.
 		for (int i = 0; i < 40; i++) {
-			check(net.nuke24.togetl.dialect.Format.signal("# comment " + i) == null,
-					"comment line " + i + " carries no signal");
+			check(Format.parseFormatLine("# comment " + i) == null,
+				"comment line " + i + " does not imply a format");
 		}
 	}
 	
@@ -2104,12 +2106,12 @@ public final class TestMain {
 		Path titled = dir.resolve("titled.org");
 		Files.write(titled, orgText.toString().getBytes(StandardCharsets.UTF_8));
 		Path out2 = dir.resolve("titled.togetltsv");
-		assertEquals(1, ImportCommand.run(new String[] {
+		assertEquals(0, ImportCommand.run(new String[] {
 				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
 				"-o", out2.toString(), titled.toString()
-		}), "a single-format dialect still requires an in-head format signal");
-		check(!Files.exists(out2) || Files.size(out2) == 0,
-				"the refusal contributes no statements");
+		}), "#+TITLE: is enough of a hint that it's org");
+		//check(!Files.exists(out2) || Files.size(out2) == 0,
+		//		"the refusal contributes no statements");
 		
 		// This stream also places its #format line past the head window,
 		// so it is refused at the format gate before parse-level mismatch
