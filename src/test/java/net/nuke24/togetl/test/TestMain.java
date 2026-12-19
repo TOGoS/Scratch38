@@ -1859,12 +1859,24 @@ public final class TestMain {
 				Identifiers.parseDatedSlug("2026-W50-gridbeam"), "year+week dash smashes");
 		assertEquals("2026W05-pad",
 				Identifiers.parseDatedSlug("2026W5-pad"), "week number zero-padded");
+		assertEquals("20241301", Identifiers.parseDatedSlug("2024-13-01"),
+				"shape-only: month 13 stays a DAY, it is not re-read as year plus note");
+		assertEquals("20241301", Identifiers.parseDatedSlug("20241301"),
+				"dashed and basic misspellings canonicalize identically");
+		assertEquals("2026W05", Identifiers.parseIsoPeriod("2026-W5").canonical,
+				"the shared recognizer pads weeks");
+		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
+						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
+				"observation identity ignores period spelling");
+		check(!Identifiers.observationIri("feat", "prop", "2026-W50", "v")
+						.equals(Identifiers.observationIri("feat", "prop", "2026-W51", "v")),
+				"different weeks stay different observations");
 		assertEquals("2026Q1-roadmap",
 				Identifiers.parseDatedSlug("2026-Q1-roadmap"), "year+quarter dash smashes");
 		assertEquals("2026Q4-basics",
 				Identifiers.parseDatedSlug("2026q4-basics"), "lowercase q uppercases");
-		check(Identifiers.parseDatedSlug("2026Q5-x") == null,
-				"impossible quarter is not a slug");
+		assertEquals("2026Q5-x", Identifiers.parseDatedSlug("2026Q5-x"),
+				"shape-only: an impossible quarter is still date-like; typing is the strict gate's job");
 		assertEquals("2026-cat-stuff",
 				Identifiers.parseDatedSlug("2026-cat-stuff"), "bare year plus note");
 		assertEquals("20261202T2017-hi-there-note",
@@ -1877,8 +1889,9 @@ public final class TestMain {
 				"hedge glued to year blocks recognition");
 		check(Identifiers.parseDatedSlug("2024ish-11-30-poopy-butts") == null,
 				"date-ish prefix is not an obvious period");
-		check(Identifiers.parseDatedSlug("202613-x") == null,
-				"impossible basic month is not a slug");
+		assertEquals("202613-x", Identifiers.parseDatedSlug("202613-x"),
+				"shape-only: a six-digit prefix is a month like any other; "
+				+ "calendar impossibility is the typing gate's concern");
 		check(Identifiers.parseDatedSlug("2026T15") == null,
 				"time needs a day-level period");
 		check(Identifiers.parseDatedSlug("no-date-here") == null, "undated is not a dated slug");

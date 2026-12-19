@@ -105,18 +105,19 @@ public final class MappingOrgDialect implements OrgDialect {
 		String text = hay.toString();
 		java.util.regex.Matcher m = java.util.regex.Pattern
 				.compile("(\\d{4})-?[Ww](\\d{1,2})(?![0-9])").matcher(text);
+		// Shape grammar mirrors Identifiers.parseIsoPeriod (digit counts in
+		// period slots, no calendar checks) - extraction from prose searches
+		// where the slug recognizer anchors, hence this separate path.
 		if (m.find()) {
 			int week = Integer.parseInt(m.group(2));
-			if (week >= 1 && week <= 53) {
-				return m.group(1) + "-W" + (week < 10 ? "0" + week : "" + week);
-			}
+			return m.group(1) + "-W" + (week < 10 ? "0" + week : "" + week);
 		}
 		m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})(?![0-9])").matcher(text);
-		if (m.find() && Integer.parseInt(m.group(2)) <= 12 && Integer.parseInt(m.group(3)) <= 31) {
+		if (m.find()) {
 			return m.group(0);
 		}
 		m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})(?![0-9-])").matcher(text);
-		if (m.find() && Integer.parseInt(m.group(2)) >= 1 && Integer.parseInt(m.group(2)) <= 12) {
+		if (m.find()) {
 			return m.group(0);
 		}
 		return "";

@@ -485,10 +485,14 @@ public final class ValueParsers {
 	private static final java.util.regex.Pattern PAREN_GROUP =
 		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
 	
-	/** True when an aside fragment denotes an instant (ISO-ish or quarter). */
+	/**
+	 * True when an aside fragment begins with a date-like period. Shape
+	 * grammar is the slug canonicalizer's (Identifiers.parseIsoPeriod),
+	 * so weeks, months, and years count too, not just calendar-valid
+	 * instants - an aside is recognized, never parsed.
+	 */
 	private static boolean isDateAside(String part) {
-		return Identifiers.isoDateTimeFromQualifier(part) != null
-				|| part.matches("\\d{4}-?[Qq][1-4]");
+		return Identifiers.parseIsoPeriod(part.trim()) != null;
 	}
 	
 	/** True for hedge tokens ("ish", "~", "?") - asWritten territory, not comment. */
@@ -784,6 +788,7 @@ public final class ValueParsers {
 			if (qualifier.isEmpty()) {
 				return;
 			}
+			Identifiers.IsoPeriod period = Identifiers.parseIsoPeriod(qualifier);
 			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
 			if (iso != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, isoDatatype(iso)));
@@ -795,14 +800,12 @@ public final class ValueParsers {
 				if (!iso.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
-			} else if (qualifier.matches("\\d{4}-?[Ww](0?[1-9]|[1-4][0-9]|5[0-3])")) {
-				String week = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+			} else if (period != null && period.kind == Identifiers.PeriodKind.WEEK) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(week, Namespaces.TOGETL_WEEK));
-			} else if (qualifier.matches("\\d{4}-?[Qq][1-4]")) {
-				String quarter = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
+						Literal.of(period.canonical, Namespaces.TOGETL_WEEK));
+			} else if (period != null && period.kind == Identifiers.PeriodKind.QUARTER) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(quarter, Namespaces.TOGETL_QUARTER));
+						Literal.of(period.canonical, Namespaces.TOGETL_QUARTER));
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
 				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));
