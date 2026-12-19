@@ -1537,7 +1537,7 @@ public final class TestMain {
 			check(!individual.isEmpty() && !Character.isLowerCase(individual.charAt(0)),
 					"dialect individual is not lowercase: " + uri);
 		}
-		check(Identifiers.documentImportIri("urn:sha1:ABC", "test/1", "vocab/1")
+		check(Identifiers.documentImportIri("urn:sha1:ABC", "tef", "Parts", "test/1", "vocab/1")
 						.startsWith(Namespaces.TOGETL_NS + "document-imports:"),
 				"document-imports directory plural per round-12 rule");
 		check(Identifiers.observationIri("urn:x", "tag:y", "", "v")
@@ -1844,15 +1844,30 @@ public final class TestMain {
 	private static void testIdentifiers() throws Exception {
 		String uri = "https://example.com/a b.tef";
 		String documentIri = Identifiers.documentIri(uri);
-		String documentImportIri = Identifiers.documentImportIri(documentIri, "test/1", "vocab/1");
+		String documentImportIri = Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/1", "vocab/1");
 		assertEquals(uri, documentIri, "document IRI is the source URI");
 		assertEquals(documentIri, Identifiers.documentIri(uri), "document IRI is deterministic");
-		assertEquals(documentImportIri, Identifiers.documentImportIri(documentIri, "test/1", "vocab/1"),
+		assertEquals(documentImportIri, Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/1", "vocab/1"),
 				"document import IRI is deterministic");
-		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/2", "vocab/1")),
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/2", "vocab/1")),
 				"parser versions produce different document imports");
-		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/1", "vocab/2")),
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/1", "vocab/2")),
 				"vocab versions produce different document imports");
+		// The node asserts togetl:dialect and togetl:format edges, so both
+		// belong to its identity: one IRI can never claim two readings.
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", "Namespaces", "test/1", "vocab/1")),
+				"differing dialects produce different document imports");
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "org", "Parts", "test/1", "vocab/1")),
+				"differing formats produce different document imports");
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", null, "test/1", "vocab/1")),
+				"a dialect-less import differs from one naming Parts");
 		check(!documentIri.equals(Identifiers.documentIri(uri + "x")), "different URIs differ");
 		
 		assertEquals(

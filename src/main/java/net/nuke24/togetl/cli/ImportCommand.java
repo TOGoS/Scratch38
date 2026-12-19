@@ -588,10 +588,16 @@ public final class ImportCommand {
 	
 	private static Sink<byte[]> onEnd(final Sink<byte[]> parser, final OnEnd action) {
 		return new Sink<byte[]>() {
+			private boolean done;
+			
 			@Override
 			public void accept(Optional<byte[]> item) throws IOException {
+				if (done) {
+					throw new IllegalStateException("input already ended");
+				}
 				parser.accept(item);
 				if (!item.isPresent()) {
+					done = true;
 					action.run();
 				}
 			}
@@ -694,6 +700,22 @@ public final class ImportCommand {
 		static final Pattern TEF_FILE_HEADER_PAT = Pattern.compile("^([^#=\\s].*?):(?:\\s+(.*))?$");
 		static final Pattern TEF_HEADER_CONTINUATION_PAT = Pattern.compile("^\\s+");
 		
+		/**
+		 * Reads one preamble line into the glean state.
+		 *
+		 * TODO(review R2): this scanner and FileHeaders (now test-only)
+		 * disagree, and the disagreements are load-bearing: the region end
+		 * should be format-aware (a blank line must not end an Org keyword
+		 * block); the head window can cut a line mid-way and glean from the
+		 * fragment as though complete (the window should gate the format
+		 * signal only, or consider complete lines only); a declared dialect
+		 * resolves eagerly, so bogus garbage under an overriding --dialect
+		 * still refuses the file (resolve lazily, only where it's used);
+		 * Dialects.resolve accepts bare names, but headers must carry the
+		 * canonical dialects:<Name> URI (AGENTS.md); and an empty-valued
+		 * declaration is ignored in the TEF spelling yet refused in the
+		 * Org one. Consolidate onto one format-aware preamble scanner.
+		 */
 		private static void observe(ValueWithLocation<String> located, GleanState state) {
 			if( state.headerEnded ) return; // Nothing more to read!
 			

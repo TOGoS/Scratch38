@@ -112,6 +112,7 @@ public final class TEFReader {
 		private DucerState2<Chunk[], Chunk[]> merger = LLChunkMerger.FULL;
 		private byte[] head = new byte[0];
 		private boolean started;
+		private boolean ended;
 		
 		Pipeline(String sourceIri, TEFSink sink) {
 			this.sourceIri = sourceIri;
@@ -120,9 +121,13 @@ public final class TEFReader {
 		
 		@Override
 		public void accept(Optional<byte[]> item) throws IOException, TEFReadException {
+			if (ended) {
+				throw new IllegalStateException("input already ended");
+			}
 			if (!started) {
 				if (!item.isPresent()) {
 					start(head, true);
+					ended = true;
 					return;
 				}
 				head = concat(head, item.get());
@@ -137,6 +142,7 @@ public final class TEFReader {
 			} else {
 				step(new byte[0], true);
 				assembler.finish();
+				ended = true;
 			}
 		}
 		

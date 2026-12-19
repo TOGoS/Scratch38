@@ -82,6 +82,9 @@ public final class BlobInfo {
 		
 		@Override
 		public void accept(Optional<byte[]> item) {
+			if (result != null) {
+				throw new IllegalStateException("input already ended");
+			}
 			if (!item.isPresent()) {
 				boolean bom = headLength == 3
 						&& head[0] == (byte) 0xEF && head[1] == (byte) 0xBB && head[2] == (byte) 0xBF;

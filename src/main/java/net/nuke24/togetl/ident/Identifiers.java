@@ -56,10 +56,19 @@ public final class Identifiers {
 		return source;
 	}
 	
-	/** A deterministic identifier for one document import. against one document. */
-	public static String documentImportIri(String documentIri, String parserVersion, String vocabVersion) {
+	/** A deterministic identifier for one interpretation of one document. */
+	public static String documentImportIri(
+			String documentIri,
+			String formatTag,
+			String dialectName,
+			String parserVersion,
+			String vocabVersion
+	) {
 		if (documentIri == null || documentIri.isEmpty()) {
 			throw new IllegalArgumentException("documentIri must not be empty");
+		}
+		if (formatTag == null || formatTag.isEmpty()) {
+			throw new IllegalArgumentException("formatTag must not be empty");
 		}
 		if (parserVersion == null || parserVersion.isEmpty()) {
 			throw new IllegalArgumentException("parserVersion must not be empty");
@@ -67,12 +76,17 @@ public final class Identifiers {
 		if (vocabVersion == null || vocabVersion.isEmpty()) {
 			throw new IllegalArgumentException("vocabVersion must not be empty");
 		}
-		// Vocab version included: a reinterpretation change that
-		// crosses all parsers must rotate import IDs even when no parser
-		// version string changed.
+		// An import node asserts togetl:dialect and togetl:format edges, so
+		// both belong in its identity: one node can never claim two. A null
+		// dialect (unrecorded) hashes through the empty-string sentinel.
+		// Vocab version included: a reinterpretation change that crosses all
+		// parsers must rotate import IDs even when no parser version string
+		// changed.
 		return mint(
 				"document-imports",
-				shortSha256((documentIri + "\n" + parserVersion + "\n" + vocabVersion)
+				shortSha256((documentIri + "\n" + formatTag + "\n"
+						+ (dialectName == null ? "" : dialectName) + "\n"
+						+ parserVersion + "\n" + vocabVersion)
 						.getBytes(StandardCharsets.UTF_8)));
 	}
 	

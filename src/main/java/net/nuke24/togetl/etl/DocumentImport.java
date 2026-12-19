@@ -40,7 +40,7 @@ public final class DocumentImport {
 		this.vocabVersion = vocabVersion;
 		this.dialectName = dialectName;
 		this.documentImportIri = Identifiers.documentImportIri(
-				blob.getDocumentIri(), parserVersion, vocabVersion);
+				blob.getDocumentIri(), format, dialectName, parserVersion, vocabVersion);
 		this.sourceFileIri = sourceFileIri;
 		this.sourceFilename = sourceFilename;
 		this.fileHost = fileHost;

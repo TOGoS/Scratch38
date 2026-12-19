@@ -64,6 +64,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			"CANCELLED", "CANCELED", "IDEA", "PROJ");
 	
 	private boolean bom;
+	private boolean ended;
 	private int lineIndex = -1; // fallback counting starts before line 0
 	private final List<OrgHeading> headings = new ArrayList<OrgHeading>();
 	private final List<OrgDirective> directives = new ArrayList<OrgDirective>();
@@ -93,9 +94,13 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 	
 	@Override
 	public void accept(Optional<ValueWithLocation<String>> item) throws IOException {
+		if (ended) {
+			throw new IllegalStateException("input already ended");
+		}
 		if (item.isPresent()) {
 			acceptLine(item.get());
 		} else {
+			ended = true;
 			finish();
 		}
 	}
