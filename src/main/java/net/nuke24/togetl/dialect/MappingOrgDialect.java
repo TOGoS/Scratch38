@@ -7,7 +7,6 @@ import java.util.regex.Pattern;
 
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.DocumentImport;
-import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
@@ -198,7 +197,7 @@ public final class MappingOrgDialect implements OrgDialect {
 			}
 			if (!heading.getContentLines().isEmpty()) {
 				headers.add(new TEFHeader("tef:content-type", "text/org",
-						TEFSpan.point(0, heading.getFirstContentLine(), 1)));
+						TEFSpan.point(0, heading.getFirstContentLine(), 0)));
 			}
 			// Flat org->RDF sourcing: the heading's state word IS
 			// a status claim, qualified by the document's time scope when it
@@ -357,10 +356,12 @@ public final class MappingOrgDialect implements OrgDialect {
 		if (slug == null || printerCodes.isEmpty()) {
 			return;
 		}
-		int dash = slug.lastIndexOf('-');
-		if (dash > 10 && !printerCodes.contains(slug.substring(dash + 1))) {
+		// Same extraction rule as heading classification: the code is
+		// read off the canonical slug, so separator spellings agree.
+		String code = Identifiers.printerCode(slug);
+		if (code != null && !printerCodes.contains(code)) {
 			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
-					slug.substring(dash + 1), net.nuke24.togetl.SourcePosition.atOffset(lineIndex, 0));
+					code, net.nuke24.togetl.SourcePosition.atOffset(lineIndex, 0));
 		}
 	}
 	

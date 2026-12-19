@@ -64,6 +64,9 @@ public final class FormatAndDialect {
 	 * a stream of the signalled format.
 	 */
 	public static FormatAndDialect resolve(Format signalled, Dialect dialect) {
+		if (signalled == null) {
+			throw new IllegalArgumentException("signalled format must not be null");
+		}
 		EnumSet<Format> readable = dialect.getSupportedFormats();
 		if (signalled != Format.MANIFEST && readable.size() == 1) {
 			return new FormatAndDialect(readable.iterator().next(), dialect);

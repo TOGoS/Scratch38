@@ -2,6 +2,7 @@ package net.nuke24.togetl.dialect;
 
 import java.io.IOException;
 
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.tef.TEFSink;
 
 /**

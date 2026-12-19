@@ -87,6 +87,9 @@ public final class SourcePosition {
 	}
 	
 	public static SourcePosition parse(String text) {
+		if (text == null) {
+			throw new IllegalArgumentException("location text must not be null");
+		}
 		if ("-".equals(text)) {
 			return NONE;
 		}

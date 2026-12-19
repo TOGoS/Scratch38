@@ -1530,7 +1530,7 @@ public final class TestMain {
 			String uri = d.getUri();
 			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
 							&& nameFor(uri) != null,
-					"dialect URI under the singular dialect directory: " + uri);
+					"dialect URI under the plural dialects directory: " + uri);
 			String individual = uri.substring(uri.lastIndexOf(':') + 1);
 			// "Capitalized" in the owner's sense: not lowercase. Digits are
 			// legal openers (3DPrintingLog reads as a name, not a version).

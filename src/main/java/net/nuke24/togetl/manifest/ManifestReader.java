@@ -45,7 +45,7 @@ public final class ManifestReader {
 				byte[] block = item.get();
 				bytes.write(block, 0, block.length);
 			} else {
-				document = read(new ByteArrayInputStream(bytes.toByteArray()));
+				document = read(bytes.toByteArray());
 			}
 		}
 		
@@ -67,7 +67,10 @@ public final class ManifestReader {
 	}
 	
 	public static ManifestDocument read(InputStream in) throws IOException {
-		byte[] all = readAll(in);
+		return read(readAll(in));
+	}
+	
+	public static ManifestDocument read(byte[] all) throws IOException {
 		String text = new String(all, StandardCharsets.UTF_8);
 		ManifestDocument doc = new ManifestDocument();
 		ManifestEntry pending = null;

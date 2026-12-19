@@ -47,6 +47,9 @@ public enum Format {
 	 * comment lines carry no signal: null.</p>
 	 */
 	public static Format signal(String line) {
+		if (line == null) {
+			throw new IllegalArgumentException("line must not be null");
+		}
 		String text = line.trim();
 		if (text.isEmpty() || text.startsWith("# ") || text.startsWith("#\t")) {
 			return null;

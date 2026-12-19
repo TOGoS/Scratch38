@@ -17,7 +17,6 @@ Implemented:
 - Vocabulary reporting (`togetl vocab`)
 
 Not yet implemented:
-- Org importer (an Org parser library with tests exists, but no domain mapping to TOGETLTSV)
 - Music importer
 - Batch ontology formalization
 

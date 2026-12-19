@@ -64,7 +64,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			"CANCELLED", "CANCELED", "IDEA", "PROJ");
 	
 	private boolean bom;
-	private int lineIndex;
+	private int lineIndex = -1; // fallback counting starts before line 0
 	private final List<OrgHeading> headings = new ArrayList<OrgHeading>();
 	private final List<OrgDirective> directives = new ArrayList<OrgDirective>();
 	private final List<OrgTable> tables = new ArrayList<OrgTable>();
@@ -424,7 +424,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 					linkMatcher.group(1),
 					linkMatcher.group(2),
 					lineIndex,
-					linkMatcher.start() + 1));
+					linkMatcher.start()));
 		}
 		
 		Matcher timestampMatcher = TIMESTAMP.matcher(line);
@@ -432,7 +432,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			heading.addTimestamp(new OrgTimestamp(
 					timestampMatcher.group(1),
 					lineIndex,
-					timestampMatcher.start() + 1));
+					timestampMatcher.start()));
 		}
 		
 		Matcher checkboxMatcher = CHECKBOX.matcher(line);

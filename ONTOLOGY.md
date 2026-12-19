@@ -4,7 +4,7 @@ Reference form of the settled modeling rules.
 
 ## Sourcing predicates
 
-- Borrow standard vocabularies where applicable to avoid minding new terms:
+- Borrow standard vocabularies where applicable to avoid minting new terms:
   dcterms, foaf, skos, sosa, prov, plus `schema:keywords` and `sioc:content`.
   Every borrowed term is registered in `vocab/external.tef` as it gets used.
 
