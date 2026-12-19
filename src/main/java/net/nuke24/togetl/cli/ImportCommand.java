@@ -702,10 +702,6 @@ public final class ImportCommand {
 		
 		/**
 		 * Reads one preamble line into the glean state.
-		 *
-		 * TODO: ensure there is only one scanner used.
-		 * There is also FileHeaders, but it might be unused,
-		 * in which case we can delete it and keep this.
 		 * 
 		 * TODO: Make sure the constraints on our generic
 		 * metadata extractor are good enough.

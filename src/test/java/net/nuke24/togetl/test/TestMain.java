@@ -136,7 +136,6 @@ public final class TestMain {
 		run("tef invalid utf-8 split across blocks", TestMain::testTefInvalidUtf8SplitAcrossBlocks);
 		run("tef entries arrive before end of input", TestMain::testTefEntriesArriveBeforeEnd);
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
-		run("file headers scan", TestMain::testFileHeadersScan);
 		run("rdf exporter", TestMain::testRDFExporter);
 		run("mapping org dialect", TestMain::testMappingOrgDialect);
 		run("TOGProjectOrg ingestion", TestMain::testTogProjectOrg);
@@ -145,7 +144,6 @@ public final class TestMain {
 		run("manifest dialects", TestMain::testManifestDialects);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
-		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
 		run("asWritten notes", TestMain::testAsWrittenNotes);
 		run("mapping table guards", TestMain::testMappingTableGuards);
 		run("dialect uris", TestMain::testDialectUris);
@@ -733,25 +731,6 @@ public final class TestMain {
 				"preamble prose remains an implicit entry");
 		assertEquals("part", document.getEntries().get(1).getType(), "real entry follows");
 		
-	}
-	
-	private static void testFileHeadersScan() throws Exception {
-		String text =
-				"﻿togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:First\r\n"
-				+ "togetl:file-id: tag:ignored:Second\r\n"
-				+ "# not a header\r\n"
-				+ "\r\n"
-				+ "togetl:file-id: tag:after-blank:Third\n";
-		net.nuke24.togetl.tef.FileHeaders headers = net.nuke24.togetl.tef.FileHeaders.scan(
-				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
-		assertEquals("tag:nuke24.net,2026-11:togetl:sources:First", headers.get("togetl:file-id"),
-				"first occurrence wins, BOM and CRLF handled");
-		assertEquals(0, headers.getLineIndex("togetl:file-id"), "header line recorded");
-		assertEquals(null, net.nuke24.togetl.tef.FileHeaders.scan(
-						new java.io.ByteArrayInputStream(
-								("x: 1\n\ny: 2\n").getBytes(StandardCharsets.UTF_8)))
-						.get("y"),
-				"scan stops at the first blank line");
 	}
 	
 	private static void testSourceRegistry() throws Exception {
@@ -1390,48 +1369,6 @@ public final class TestMain {
 		check(!px.contains("tag:nuke24.net,2026-11"), "no tag: survives the proxy: " + px);
 		check(px.contains("togetl:count \"42\"^^xsd:integer"),
 				"qnames still used through the proxy: " + px);
-	}
-	
-	private static void testFileHeadersMatchLexer() throws Exception {
-		// Both implementations must agree on which headers are file-level.
-		String afterEntry =
-				"=part p1\n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Hijack\n"
-				+ "\n"
-				+ "body\n";
-		TEFDocument doc = TEFReader.read(DOC, afterEntry.getBytes(StandardCharsets.UTF_8));
-		assertEquals(0, doc.getHeaders().size(), "lexer keeps entry headers out of the file block");
-		assertEquals(null, scanHeadersText(afterEntry).get("togetl:file-id"),
-				"pre-scan agrees: an entry line ends the file-level block");
-		
-		String whitespaceContinues =
-				"key: v\n"
-				+ "   \n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Kept\n";
-		TEFDocument wsDoc = TEFReader.read(DOC, whitespaceContinues.getBytes(StandardCharsets.UTF_8));
-		boolean lexerHasIt = false;
-		for (TEFHeader header : wsDoc.getHeaders()) {
-			if ("togetl:file-id".equals(header.getKey())) {
-				lexerHasIt = true;
-			}
-		}
-		check(lexerHasIt, "lexer: a whitespace-only line continues the block");
-		assertEquals("tag:nuke24.net,2026-11:togetl:sources:Kept",
-				scanHeadersText(whitespaceContinues).get("togetl:file-id"),
-				"pre-scan sees the same header");
-		
-		String wrapped = "togetl:source-dialect:\n"
-				+ "  tag:nuke24.net,2026-11:togetl:dialect:parts\n"
-				+ "\n"
-				+ "=part p1\n";
-		String fromScan = scanHeadersText(wrapped).get("togetl:source-dialect");
-		check(fromScan != null && fromScan.contains("togetl:dialect:parts"),
-				"pre-scan joins continuation values like the lexer does");
-	}
-	
-	private static net.nuke24.togetl.tef.FileHeaders scanHeadersText(String text) throws Exception {
-		return net.nuke24.togetl.tef.FileHeaders.scan(
-				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
 	}
 	
 	private static void testAsWrittenNotes() throws Exception {
