@@ -588,38 +588,32 @@ public final class Identifiers {
 		return datedSlugIri(Namespaces.PRINTS_NS, rawSlug);
 	}
 	
+	private static boolean isPrinterCode(String suffix) {
+		return suffix.matches("[A-Z][A-Z0-9]");
+	}
+	
 	/**
-	 * The machine code of a print slug (`KM` from `2024-09-28T19:52-KM`).
+	 * Extract printer code from print slug,
+	 * e.g. `2024-09-28T19:52-KM` => `KM`.
 	 * Null when raw is not a print slug or carries no code.
+	 *
+	 * TODO: This could be named better.  How does one 'printer code' a 'String raw'?
 	 */
 	public static String printerCode(String raw) {
 		DatedSlug slug = parseDatedSlug(raw);
 		return (
 			slug != null &&
 			!slug.getTimePart().isEmpty() &&
-			isMachineCode(slug.suffix)
+			isPrinterCode(slug.suffix)
 		) ? slug.suffix : null;
 	}
-
+	
 	/**
-	 * Whether raw is a print-event date+note slug: day-level period plus
-	 * time, optional machine-code suffix. Decided on the parsed parts, so
-	 * the extended and basic spellings (`2024-09-28T19:52-KM` and
-	 * `20240928T1952-KM`) always agree on both classification and IRI.
+	 * Whether raw is a print-event slug, i.e. date+time + `-` + printer code.
+	 * Accepts expanded and compact spellings, e.g. `2024-09-28T19:52-KM` and `20240928T1952-KM`.
 	 */
 	public static boolean isPrintSlug(String raw) {
-		DatedSlug slug = parseDatedSlug(raw);
-		// HMM: Can we just ask printerCode(raw) != null?
-		// I'm not sure why we'd allow suffix.isEmpty() to be a print code.
-		return (
-			slug != null &&
-			!slug.getTimePart().isEmpty() &&
-			(slug.suffix.isEmpty() || isMachineCode(slug.suffix))
-	        );
-	}
-	
-	private static boolean isMachineCode(String suffix) {
-		return suffix.matches("[A-Z][A-Z0-9]");
+		return printerCode(raw) != null;
 	}
 	
 	private static String datedSlugIri(String namespace, String rawSlug) {

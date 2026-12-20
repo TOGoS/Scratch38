@@ -1982,6 +1982,8 @@ public final class TestMain {
 				"print-slug classification covers both separator forms");
 		check(!Identifiers.isPrintSlug("2025-08-km-nozzle"),
 				"month precision is a note, not a print");
+		check(!Identifiers.isPrintSlug("20240928T1952"),
+				"a timestamp without a machine code is not a print");
 		check("KM".equals(Identifiers.printerCode("2024-09-28T19:52-KM"))
 				&& "KM".equals(Identifiers.printerCode("20240928T1952-KM"))
 				&& Identifiers.printerCode("20240928T1952") == null
