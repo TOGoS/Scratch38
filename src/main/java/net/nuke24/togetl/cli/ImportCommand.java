@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -988,27 +989,27 @@ public final class ImportCommand {
 		}
 	}
 	
-	public static void printUsageInstructions(java.io.PrintStream err) {
-		err.println("Usage: togetl import [options] <file|->...");
-		err.println();
-		err.println("  <file|->...            Source documents (or use --input; - = stdin)");
-		err.println("  -i, --input=<file|->   Source document (repeatable; legacy form)");
-		err.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
-		err.println("  --source-uri=<uri>     Source URI of the document");
-		err.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
-		err.println("  --dialect=<name|uri>  " + Dialects.names() + " (no default;");
-		err.println("                       without it each file must declare togetl:source-dialect)");
-		err.println("  format: sniffed from leading lines (#format URI names it; #+");
-		err.println("                       keyword lines mean Org; else TEF); never from filenames");
-		err.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
-		err.println("  --report=<file|->      Write the unmapped-construct report as TSV");
-		err.println("                       (- = stderr)");
-		err.println();
-		err.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
-		err.println("or a document the reader could not parse; for file outputs a");
-		err.println("failed input means no output at all; a - output keeps whatever");
-		err.println("was streamed before the failure), 2 = output written, but the");
-		err.println("source material had syntax errors worth fixing.");
+	public static void printUsageInstructions(PrintStream out) {
+		out.println("Usage: togetl import [options] <file|->...");
+		out.println();
+		out.println("  <file|->...            Source documents (or use --input; - = stdin)");
+		out.println("  -i, --input=<file|->   Source document (repeatable; legacy form)");
+		out.println("  -o, --output=<file|->  TOGETLTSV output (default: -)");
+		out.println("  --source-uri=<uri>     Source URI of the document");
+		out.println("  --derive-source-uri=<method>  Derive the source URI from the content (bitprint, sha1)");
+		out.println("  --dialect=<name|uri>  " + Dialects.names() + " (no default;");
+		out.println("                       without it each file must declare togetl:source-dialect)");
+		out.println("  format: sniffed from leading lines (#format URI names it; #+");
+		out.println("                       keyword lines mean Org; else TEF); never from filenames");
+		out.println("  --source-file-id=<uri> Override the source-file entity (single input only)");
+		out.println("  --report=<file|->      Write the unmapped-construct report as TSV");
+		out.println("                       (- = stderr)");
+		out.println();
+		out.println("Exit codes: 0 = clean (warnings allowed), 1 = failed (usage, I/O,");
+		out.println("or a document the reader could not parse; for file outputs a");
+		out.println("failed input means no output at all; a - output keeps whatever");
+		out.println("was streamed before the failure), 2 = output written, but the");
+		out.println("source material had syntax errors worth fixing.");
 	}
 	
 	private static final class CountingSink implements TEFSink {
