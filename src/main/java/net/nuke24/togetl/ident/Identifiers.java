@@ -265,7 +265,7 @@ public final class Identifiers {
 	/**
 	 * Temporal precision of a recognized date-like slug, coarsest to
 	 * finest. The finest component present wins: a slug with a time is
-	 * HOUR, MINUTE, or SECOND, and {@link DatedSlug#datePart} is still
+	 * HOUR, MINUTE, or SECOND, and {@link DatedSlug#getDatePart} is still
 	 * the day that time falls in.
 	 */
 	public enum Precision { YEAR, MONTH, WEEK, QUARTER, DAY, HOUR, MINUTE, SECOND }
@@ -295,7 +295,7 @@ public final class Identifiers {
 		}
 		
 		/** Date part only: 20241206, 2026W05, 202512, 2024. */
-		public String datePart() {
+		public String getDatePart() {
 			switch (precision) {
 			case YEAR: return dateTime.substring(0, 4);
 			case MONTH:
@@ -306,8 +306,8 @@ public final class Identifiers {
 		}
 		
 		/** Time part, "" or "hh[mm[ss[.fff]]]". */
-		public String timePart() {
-			String rest = dateTime.substring(datePart().length());
+		public String getTimePart() {
+			String rest = dateTime.substring(getDatePart().length());
 			return rest.isEmpty() ? rest : rest.substring(1); // drop the 'T'
 		}
 		
@@ -318,6 +318,18 @@ public final class Identifiers {
 		
 		public @Override String toString() {
 			return "DatedSlug{" + toCanonicalSlug() + "}";
+		}
+		
+		public @Override boolean equals(Object other) {
+			if( !(other instanceof DatedSlug) ) return false;
+			DatedSlug that = (DatedSlug)other;
+			return precision == that.precision    &&
+			       dateTime.equals(that.dateTime) &&
+			       suffix  .equals(that.suffix)   ;
+		}
+		
+		public @Override int hashCode() {
+			return java.util.Objects.hash(precision, dateTime, suffix);
 		}
 	}
 	
@@ -525,7 +537,7 @@ public final class Identifiers {
 		DatedSlug slug = parseDatedSlug(raw);
 		return (
 			slug != null &&
-			!slug.timePart().isEmpty() &&
+			!slug.getTimePart().isEmpty() &&
 			isMachineCode(slug.suffix)
 		) ? slug.suffix : null;
 	}
@@ -542,7 +554,7 @@ public final class Identifiers {
 		// I'm not sure why we'd allow suffix.isEmpty() to be a print code.
 		return (
 			slug != null &&
-			!slug.timePart().isEmpty() &&
+			!slug.getTimePart().isEmpty() &&
 			(slug.suffix.isEmpty() || isMachineCode(slug.suffix))
 	        );
 	}

@@ -487,17 +487,17 @@ public final class ValueParsers {
 		String isoDateString = toIsoDateString(slug);
 		switch (slug.precision) {
 		case YEAR:
-			if (Integer.parseInt(slug.datePart()) < 1) return null;
-			return Literal.of(slug.datePart(), Namespaces.XSD_GYEAR);
+			if (Integer.parseInt(slug.getDatePart()) < 1) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.XSD_GYEAR);
 		case MONTH:
 			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
 			return Literal.of(isoDateString, Namespaces.XSD_GYEAR_MONTH);
 		case WEEK:
-			if (!isRealWeek(slug.datePart())) return null;
-			return Literal.of(slug.datePart(), Namespaces.TOGETL_WEEK);
+			if (!isRealWeek(slug.getDatePart())) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.TOGETL_WEEK);
 		case QUARTER:
-			if (!isRealQuarter(slug.datePart())) return null;
-			return Literal.of(slug.datePart(), Namespaces.TOGETL_QUARTER);
+			if (!isRealQuarter(slug.getDatePart())) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.TOGETL_QUARTER);
 		case DAY:
 			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
 			return Literal.of(isoDateString, Namespaces.XSD_DATE);
@@ -518,7 +518,7 @@ public final class ValueParsers {
 	 * or null for week and quarter, which have no xsd form.
 	 */
 	private static String toIsoDateString(Identifiers.DatedSlug slug) {
-		String p = slug.datePart();
+		String p = slug.getDatePart();
 		String date;
 		switch (slug.precision) {
 		case HOUR:
@@ -530,10 +530,10 @@ public final class ValueParsers {
 		case YEAR: date = p; break;
 		default: return null;
 		}
-		if (slug.timePart().isEmpty()) {
+		if (slug.getTimePart().isEmpty()) {
 			return date;
 		}
-		String t = slug.timePart();
+		String t = slug.getTimePart();
 		StringBuilder out = new StringBuilder(date).append('T');
 		out.append(t, 0, 2);
 		if (t.length() >= 4) out.append(':').append(t, 2, 4);

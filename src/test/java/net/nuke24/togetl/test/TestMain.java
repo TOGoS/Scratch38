@@ -1898,6 +1898,11 @@ public final class TestMain {
 				mcdtSlug("2024-09-28T19:52-KM"), "dash/colon strip");
 		assertEquals("20240928T1952-KM",
 				mcdtSlug("20240928T1952-KM"), "basic form is idempotent");
+		Identifiers.DatedSlug dateSlug = Identifiers.parseDatedSlug("2024-09-28T19:52-KM");
+		assertEquals(Identifiers.parseDatedSlug("20240928T1952-KM"), dateSlug,
+				"spelling variants are equal slugs");
+		check(Identifiers.parseDatedSlug("20240928T1952-KM").hashCode() == dateSlug.hashCode(),
+				"equal slugs hash alike");
 		assertEquals("20260103",
 				mcdtSlug("2026-01-03"), "date-only slug");
 		assertEquals("20240928T13",
