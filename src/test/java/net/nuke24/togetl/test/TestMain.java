@@ -1927,6 +1927,20 @@ public final class TestMain {
 				Identifiers.parseDatedSlug("2026-12-06T14:30").precision, "minute precision is a kind");
 		assertEquals(Identifiers.Precision.SECOND,
 				Identifiers.parseDatedSlug("2026-12-06T14:30:15.123").precision, "second precision is a kind");
+		assertEquals("2026-12-06T14:30:15.123",
+				Identifiers.parseDatedSlug("20261206T143015.123").toIso8601String(),
+				"extended ISO 8601 rendering of seconds and fraction");
+		assertEquals("2026-12-06T14",
+				Identifiers.findDatedSlug("Plan 2026-12-06T14 review").toIso8601String(),
+				"search form finds a datetime inside prose");
+		assertEquals("2026-Q2",
+				Identifiers.findDatedSlug("Q2 planning 2026-Q2").toIso8601String(),
+				"search form accepts quarter");
+		assertEquals("2026",
+				Identifiers.findDatedSlug("the 2026 budget").toIso8601String(),
+				"search form accepts year");
+		check(Identifiers.parseDatedSlug("Plan 2026-12-06") == null,
+				"strict form still requires the whole text");
 		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
 				"observation identity ignores period spelling");

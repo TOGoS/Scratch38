@@ -311,6 +311,42 @@ public final class Identifiers {
 			return rest.isEmpty() ? rest : rest.substring(1); // drop the 'T'
 		}
 		
+		/**
+		 * Extended-form rendering: 2024, 2024-12, 2024-W50, 2024-12-06,
+		 * 2024-12-06T14, ... (quarter, which ISO 8601 does not define,
+		 * renders as 2024-Q2). Unlike {@link #toCanonicalSlug} this is the
+		 * human/xsd spelling.
+		 */
+		public String toIso8601String() {
+			switch (precision) {
+			case YEAR:
+				return dateTime;
+			case MONTH:
+				return dateTime.substring(0, 4) + "-" + dateTime.substring(4, 6);
+			case WEEK:
+				return dateTime.substring(0, 4) + "-W" + dateTime.substring(5, 7);
+			case QUARTER:
+				return dateTime.substring(0, 4) + "-Q" + dateTime.substring(5, 6);
+			default:
+				String dayStr = dateTime.substring(0, 4) + "-"
+				              + dateTime.substring(4, 6) + "-"
+				              + dateTime.substring(6, 8);
+				switch( precision ) {
+				case DAY   : return dayStr                     ;
+				case HOUR  : return dayStr                     + "T"
+				                  + dateTime.substring( 9, 11) ;
+				case MINUTE: return dayStr                     + "T"
+				                  + dateTime.substring( 9, 11) + ":"
+				                  + dateTime.substring(11, 13) ;
+				case SECOND: return dayStr                     + "T"
+				                  + dateTime.substring( 9, 11) + ":"
+				                  + dateTime.substring(11, 13) + ":"
+				                  + dateTime.substring(13    ) ;
+				default: throw new IllegalArgumentException("Unrecognised precision: "+precision);
+				}
+			}
+		}
+		
 		/** Fixed-width, chronologically sortable: dateTime[-suffix]. */
 		public String toCanonicalSlug() {
 			return dateTime + (suffix.isEmpty() ? "" : "-" + suffix);
@@ -403,6 +439,26 @@ public final class Identifiers {
 	 * text that is neither an optional time nor a '-note'.
 	 */
 	public static DatedSlug parseDatedSlug(String raw) {
+		return parseDatedSlug(raw, true);
+	}
+	
+	/**
+	 * The first date-like run in text, or null. Unlike {@link #parseDatedSlug}
+	 * the run need not be the whole text - prose may follow - so this is the
+	 * search form used for document time scopes. A day-level time is consumed
+	 * when present; a trailing '-note' is not part of the result.
+	 */
+	public static DatedSlug findDatedSlug(String text) {
+		if( text == null ) return null;
+		for( int i = 0; i < text.length(); i++ ) {
+			if( !Character.isDigit(text.charAt(i)) ) continue;
+			DatedSlug slug = parseDatedSlug(text.substring(i), false);
+			if( slug != null ) return slug;
+		}
+		return null;
+	}
+	
+	private static DatedSlug parseDatedSlug(String raw, boolean requireEnd) {
 		if (raw == null) {
 			return null;
 		}
@@ -416,10 +472,11 @@ public final class Identifiers {
 			return null;
 		}
 		s = match.remainder;
+		Precision precision = match.precision;
 		String time = "";
 		
 		// Optional time, introduced by 'T' or whitespace, day level only.
-		if (match.precision == Precision.DAY && !s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
+		if (precision == Precision.DAY && !s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
 			String rest = s.substring(1);
 			Matcher tm = TIME.matcher(rest);
 			if (tm.find()) {
@@ -428,22 +485,24 @@ public final class Identifiers {
 				if (tm.group(3) != null) t.append(tm.group(3));
 				if (tm.group(4) != null) t.append(tm.group(4));
 				time = t.toString();
+				precision =
+					tm.group(3) != null ? Precision.SECOND :
+					tm.group(2) != null ? Precision.MINUTE :
+					                     Precision.HOUR   ;
 				s = rest.substring(tm.end());
 			}
 		}
 		
-		// Optional note: everything after the first '-', verbatim.
+		// Optional note: everything after the first '-', verbatim. In search
+		// mode whatever follows the period/time is prose and is ignored.
 		String suffix = "";
-		if (s.startsWith("-")) {
-			suffix = s.substring(1);
-		} else if (!s.isEmpty()) {
-			return null; // leftover garbage after the date/time; not a clean slug
+		if (requireEnd) {
+			if (s.startsWith("-")) {
+				suffix = s.substring(1);
+			} else if (!s.isEmpty()) {
+				return null; // leftover garbage after the date/time; not a clean slug
+			}
 		}
-		Precision precision =
-			time.isEmpty()     ? match.precision  :
-			time.length() == 3 ? Precision.HOUR   :
-			time.length() == 5 ? Precision.MINUTE :
-			                     Precision.SECOND ;
 		return new DatedSlug(precision, match.date + time, suffix);
 	}
 	

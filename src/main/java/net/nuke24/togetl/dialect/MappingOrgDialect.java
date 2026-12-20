@@ -88,37 +88,18 @@ public final class MappingOrgDialect implements OrgDialect {
 	}
 	
 	/**
-	 * Time scope of the whole document, newest-granularity-wins: an
-	 * ISO week (2026-W50 plan files), else a full date, else a month.
-	 * Searched in the #+TITLE keyword only: a filename is where bytes
-	 * were parked, not part of the document, so it never informs
-	 * interpretation (identity resolution may consult it; scope may not).
+	 * Time scope of the whole document: the first date-like run in the
+	 * #+TITLE keyword, at whatever precision it was written. A filename is
+	 * where bytes were parked, not part of the document, so it never
+	 * informs interpretation (identity resolution may consult it; scope
+	 * may not).
 	 */
 	private static String documentTimeScope(OrgDocument document) {
-		StringBuilder hay = new StringBuilder();
 		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
 			if ("TITLE".equalsIgnoreCase(d.getName())) {
-				hay.append(d.getValue()).append(' ');
-				break;
+				Identifiers.DatedSlug slug = Identifiers.findDatedSlug(d.getValue());
+				return slug == null ? "" : slug.toIso8601String();
 			}
-		}
-		String text = hay.toString();
-		java.util.regex.Matcher m = java.util.regex.Pattern
-				.compile("(\\d{4})-?[Ww](\\d{1,2})(?![0-9])").matcher(text);
-		// Shape grammar mirrors Identifiers.parseDatedSlug (digit counts in
-		// period slots, no calendar checks) - extraction from prose searches
-		// where the slug recognizer anchors, hence this separate path.
-		if (m.find()) {
-			int week = Integer.parseInt(m.group(2));
-			return m.group(1) + "-W" + (week < 10 ? "0" + week : "" + week);
-		}
-		m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})(?![0-9])").matcher(text);
-		if (m.find()) {
-			return m.group(0);
-		}
-		m = java.util.regex.Pattern.compile("(\\d{4})-(\\d{2})(?![0-9-])").matcher(text);
-		if (m.find()) {
-			return m.group(0);
 		}
 		return "";
 	}

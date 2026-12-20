@@ -484,7 +484,7 @@ public final class ValueParsers {
 		if (slug == null || slug.hasSuffix()) {
 			return null;
 		}
-		String isoDateString = toIsoDateString(slug);
+		String isoDateString = slug.toIso8601String();
 		switch (slug.precision) {
 		case YEAR:
 			return Literal.of(slug.getDatePart(), Namespaces.XSD_GYEAR);
@@ -510,35 +510,6 @@ public final class ValueParsers {
 		default:
 			throw new IllegalStateException("Unhandled precision: " + slug.precision);
 		}
-	}
-	
-	/**
-	 * Dashed ISO 8601 date string of a period+time slug (the xsd shape),
-	 * or null for week and quarter, which have no xsd form.
-	 */
-	private static String toIsoDateString(Identifiers.DatedSlug slug) {
-		String p = slug.getDatePart();
-		String date;
-		switch (slug.precision) {
-		case HOUR:
-		case MINUTE:
-		case SECOND:
-		case DAY:
-			date = p.substring(0, 4) + "-" + p.substring(4, 6) + "-" + p.substring(6, 8); break;
-		case MONTH: date = p.substring(0, 4) + "-" + p.substring(4, 6); break;
-		case YEAR: date = p; break;
-		default: return null;
-		}
-		if (slug.getTimePart().isEmpty()) {
-			return date;
-		}
-		String t = slug.getTimePart();
-		StringBuilder out = new StringBuilder(date).append('T');
-		out.append(t, 0, 2);
-		if (t.length() >= 4) out.append(':').append(t, 2, 4);
-		if (t.length() >= 6) out.append(':').append(t, 4, 6);
-		if (t.length() > 6) out.append(t.substring(6)); // fractional seconds
-		return out.toString();
 	}
 	
 	private static boolean isRealWeek(String canonicalWeek) {
@@ -849,7 +820,7 @@ public final class ValueParsers {
 				// deterministic IRI. A qualifier that is neither date nor
 				// clean slug is reported below.
 				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
-				String isoDateString = slug == null ? null : toIsoDateString(slug);
+				String isoDateString = slug == null ? null : slug.toIso8601String();
 				if (isoDateString != null && !isoDateString.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
