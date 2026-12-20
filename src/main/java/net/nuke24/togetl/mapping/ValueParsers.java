@@ -284,26 +284,13 @@ public final class ValueParsers {
 					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
 					.matcher(raw);
 			if (m.find()) {
-				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
-				if (iso != null) {
-					context.emitRaw(actIri, IRI.of(Namespaces.PROV_NS + "atTime"),
-							Literal.of(iso, isoDatatype(iso)));
+				Literal atTime = parseTemporalLiteral(m.group(1));
+				if (atTime != null) {
+					context.emitRaw(actIri, IRI.of(Namespaces.PROV_NS + "atTime"), atTime);
 				}
 			}
 			context.report(ImportReport.AS_WRITTEN_FIELD);
 		}
-	}
-	
-	// TODO: 'ISO' is a bit vague; call it 'ISO 8601' or 'ISO temporal' or something
-	/** xsd datatype for an ISO value of any precision (year/gYearMonth/date/dateTime). */
-	static IRI isoDatatype(String iso) {
-		if (iso.matches("\\d{4}")) {
-			return Namespaces.XSD_GYEAR;
-		}
-		if (iso.matches("\\d{4}-\\d{2}")) {
-			return Namespaces.XSD_GYEAR_MONTH;
-		}
-		return iso.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE;
 	}
 	
 	private static final class PlainParser implements ValueParser {
@@ -487,27 +474,42 @@ public final class ValueParsers {
 		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
 	
 	/**
-	 * Parse a date/time/period string into a date-typed Literal.
+	 * Parses text that must be a whole date/time/period into a typed
+	 * literal, or returns null when it is not one. Shape recognition is
+	 * Identifiers.parseDatedSlug; this is the emission gate that applies
+	 * calendar and range checks and picks the datatype.
 	 */
-	private static Literal parseTemporalLiteral(String qualifier) {
-		if (Identifiers.parseDatedSlug(qualifier) == null) {
+	public static Literal parseTemporalLiteral(String text) {
+		Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(text);
+		if (slug == null || slug.hasSuffix()) {
 			return null;
 		}
-		String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
-		if (iso != null) {
-			return Literal.of(iso, isoDatatype(iso));
+		String isoDateString = slug.toIso8601String();
+		switch (slug.precision) {
+		case YEAR:
+			return Literal.of(slug.getDatePart(), Namespaces.XSD_GYEAR);
+		case MONTH:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_GYEAR_MONTH);
+		case WEEK:
+			if (!isRealWeek(slug.getDatePart())) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.TOGETL_WEEK);
+		case QUARTER:
+			if (!isRealQuarter(slug.getDatePart())) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.TOGETL_QUARTER);
+		case DAY:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_DATE);
+		case HOUR:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.TOGETL_HOUR_DATE_TIME);
+		case MINUTE:
+		case SECOND:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_DATE_TIME);
+		default:
+			throw new IllegalStateException("Unhandled precision: " + slug.precision);
 		}
-		Identifiers.ISO8601Period period = Identifiers.parseIsoPeriod(qualifier);
-		if (period == null || !period.remainder.isEmpty()) {
-			return null;
-		}
-		if (period.kind == Identifiers.PeriodKind.WEEK && isRealWeek(period.canonical)) {
-			return Literal.of(period.canonical, Namespaces.TOGETL_WEEK);
-		}
-		if (period.kind == Identifiers.PeriodKind.QUARTER && isRealQuarter(period.canonical)) {
-			return Literal.of(period.canonical, Namespaces.TOGETL_QUARTER);
-		}
-		return null;
 	}
 	
 	private static boolean isRealWeek(String canonicalWeek) {
@@ -584,9 +586,9 @@ public final class ValueParsers {
 					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
 					.matcher(raw);
 			if (m.find()) {
-				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
-				if (iso != null) {
-					context.emitRaw(actIri, Namespaces.PROV_AT_TIME, Literal.of(iso, isoDatatype(iso)));
+				Literal atTime = parseTemporalLiteral(m.group(1));
+				if (atTime != null) {
+					context.emitRaw(actIri, Namespaces.PROV_AT_TIME, atTime);
 				}
 			}
 			context.report(ImportReport.AS_WRITTEN_FIELD);
@@ -771,14 +773,13 @@ public final class ValueParsers {
 			if (fixed != null) {
 				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
 				// the claim is the row's value= token (status "conceived").
-				String iso = Identifiers.isoDateTimeFromQualifier(aside.core);
-				if (iso == null) {
+				Literal asideTime = parseTemporalLiteral(aside.core);
+				if (asideTime == null) {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
 				} else {
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(fixed));
-					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-							Literal.of(iso, isoDatatype(iso)));
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, asideTime);
 				}
 				return;
 			}
@@ -814,13 +815,13 @@ public final class ValueParsers {
 			Literal qualifierDate = parseTemporalLiteral(qualifier);
 			if (qualifierDate != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
-				// A date + trailing token (notes/2025-11-13-<variantId>) is a
-				// meaningful sub-scope, NOT a defect: resultTime records the
-				// date, the full qualifier stays in the deterministic IRI, and
-				// asWritten keeps it visible. Only a qualifier that is neither
-				// date nor clean slug is reported below.
-				String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
-				if (iso != null && !iso.equals(qualifier)) {
+				// A non-canonical spelling (basic form, space-separated time)
+				// keeps its asWritten; the full qualifier stays in the
+				// deterministic IRI. A qualifier that is neither date nor
+				// clean slug is reported below.
+				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
+				String isoDateString = slug == null ? null : slug.toIso8601String();
+				if (isoDateString != null && !isoDateString.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
@@ -843,17 +844,9 @@ public final class ValueParsers {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
 			}
-			if (value.matches("\\d{4}") && Integer.parseInt(value) >= 1) {
-				context.emit(Literal.of(value, Namespaces.XSD_GYEAR));
-			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}")
-					&& Identifiers.isIsoTypedValueValid(value.substring(0, 10) + "T00:00")) {
-				// hour-precision log entries (legacy item_0 "Print started")
-				context.emit(Literal.of(value, Namespaces.TOGETL_HOUR_DATE_TIME));
-			} else if (Identifiers.isIsoTypedValueValid(value)) {
-				IRI datatype = value.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME
-						: value.length() == 7 ? Namespaces.XSD_GYEAR_MONTH
-								: Namespaces.XSD_DATE;
-				context.emit(Literal.of(value, datatype));
+			Literal typed = parseTemporalLiteral(value);
+			if (typed != null) {
+				context.emit(typed);
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));

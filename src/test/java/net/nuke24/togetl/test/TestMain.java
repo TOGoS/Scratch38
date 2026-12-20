@@ -1895,27 +1895,52 @@ public final class TestMain {
 		// Date+note slugs canonicalize to
 		// ISO 8601 basic form; every period/time separator smashes away.
 		assertEquals("20240928T1952-KM",
-				Identifiers.parseDatedSlug("2024-09-28T19:52-KM"), "dash/colon strip");
+				mcdtSlug("2024-09-28T19:52-KM"), "dash/colon strip");
 		assertEquals("20240928T1952-KM",
-				Identifiers.parseDatedSlug("20240928T1952-KM"), "basic form is idempotent");
+				mcdtSlug("20240928T1952-KM"), "basic form is idempotent");
+		Identifiers.DatedSlug dateSlug = Identifiers.parseDatedSlug("2024-09-28T19:52-KM");
+		assertEquals(Identifiers.parseDatedSlug("20240928T1952-KM"), dateSlug,
+				"spelling variants are equal slugs");
+		check(Identifiers.parseDatedSlug("20240928T1952-KM").hashCode() == dateSlug.hashCode(),
+				"equal slugs hash alike");
 		assertEquals("20260103",
-				Identifiers.parseDatedSlug("2026-01-03"), "date-only slug");
+				mcdtSlug("2026-01-03"), "date-only slug");
 		assertEquals("20240928T13",
-				Identifiers.parseDatedSlug("2024-09-28T13"), "hour-only precision kept");
+				mcdtSlug("2024-09-28T13"), "hour-only precision kept");
 		assertEquals("202508-km-nozzle",
-				Identifiers.parseDatedSlug("2025-08-km-nozzle"), "year+month dashes smash");
+				mcdtSlug("2025-08-km-nozzle"), "year+month dashes smash");
 		assertEquals("202508-km-nozzle",
-				Identifiers.parseDatedSlug("202508-km-nozzle"), "basic year+month");
+				mcdtSlug("202508-km-nozzle"), "basic year+month");
 		assertEquals("2026W50-gridbeam",
-				Identifiers.parseDatedSlug("2026-W50-gridbeam"), "year+week dash smashes");
+				mcdtSlug("2026-W50-gridbeam"), "year+week dash smashes");
 		assertEquals("2026W05-pad",
-				Identifiers.parseDatedSlug("2026W5-pad"), "week number zero-padded");
-		assertEquals("20241301", Identifiers.parseDatedSlug("2024-13-01"),
+				mcdtSlug("2026W5-pad"), "week number zero-padded");
+		assertEquals("20241301", mcdtSlug("2024-13-01"),
 				"shape-only: month 13 stays a DAY, it is not re-read as year plus note");
-		assertEquals("20241301", Identifiers.parseDatedSlug("20241301"),
+		assertEquals("20241301", mcdtSlug("20241301"),
 				"dashed and basic misspellings canonicalize identically");
-		assertEquals("2026W05", Identifiers.parseIsoPeriod("2026-W5").canonical,
+		assertEquals("2026W05", mcdtSlug("2026-W5"),
 				"the shared recognizer pads weeks");
+		assertEquals(Identifiers.Precision.HOUR,
+				Identifiers.parseDatedSlug("2026-12-06T14").precision, "hour precision is a kind");
+		assertEquals(Identifiers.Precision.MINUTE,
+				Identifiers.parseDatedSlug("2026-12-06T14:30").precision, "minute precision is a kind");
+		assertEquals(Identifiers.Precision.SECOND,
+				Identifiers.parseDatedSlug("2026-12-06T14:30:15.123").precision, "second precision is a kind");
+		assertEquals("2026-12-06T14:30:15.123",
+				Identifiers.parseDatedSlug("20261206T143015.123").toIso8601String(),
+				"extended ISO 8601 rendering of seconds and fraction");
+		assertEquals("2026-12-06T14",
+				Identifiers.findDatedSlug("Plan 2026-12-06T14 review").toIso8601String(),
+				"search form finds a datetime inside prose");
+		assertEquals("2026-Q2",
+				Identifiers.findDatedSlug("Q2 planning 2026-Q2").toIso8601String(),
+				"search form accepts quarter");
+		assertEquals("2026",
+				Identifiers.findDatedSlug("the 2026 budget").toIso8601String(),
+				"search form accepts year");
+		check(Identifiers.parseDatedSlug("Plan 2026-12-06") == null,
+				"strict form still requires the whole text");
 		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
 				"observation identity ignores period spelling");
@@ -1923,29 +1948,29 @@ public final class TestMain {
 						.equals(Identifiers.observationIri("feat", "prop", "2026-W51", "v")),
 				"different weeks stay different observations");
 		assertEquals("2026Q1-roadmap",
-				Identifiers.parseDatedSlug("2026-Q1-roadmap"), "year+quarter dash smashes");
+				mcdtSlug("2026-Q1-roadmap"), "year+quarter dash smashes");
 		assertEquals("2026Q4-basics",
-				Identifiers.parseDatedSlug("2026q4-basics"), "lowercase q uppercases");
-		assertEquals("2026Q5-x", Identifiers.parseDatedSlug("2026Q5-x"),
+				mcdtSlug("2026q4-basics"), "lowercase q uppercases");
+		assertEquals("2026Q5-x", mcdtSlug("2026Q5-x"),
 				"shape-only: an impossible quarter is still date-like; typing is the strict gate's job");
 		assertEquals("2026-cat-stuff",
-				Identifiers.parseDatedSlug("2026-cat-stuff"), "bare year plus note");
+				mcdtSlug("2026-cat-stuff"), "bare year plus note");
 		assertEquals("20261202T2017-hi-there-note",
-				Identifiers.parseDatedSlug("2026-12-02T20:17-hi-there-note."),
+				mcdtSlug("2026-12-02T20:17-hi-there-note."),
 				"trailing prose junk trimmed");
 		assertEquals("20240928-KM?",
-				Identifiers.parseDatedSlug("2024-09-28-KM?"),
+				mcdtSlug("2024-09-28-KM?"),
 				"junk after a note stays in the note (no hedge parsing)");
-		check(Identifiers.parseDatedSlug("2023ish-recipe") == null,
+		check(mcdtSlug("2023ish-recipe") == null,
 				"hedge glued to year blocks recognition");
-		check(Identifiers.parseDatedSlug("2024ish-11-30-poopy-butts") == null,
+		check(mcdtSlug("2024ish-11-30-poopy-butts") == null,
 				"date-ish prefix is not an obvious period");
-		assertEquals("202613-x", Identifiers.parseDatedSlug("202613-x"),
+		assertEquals("202613-x", mcdtSlug("202613-x"),
 				"shape-only: a six-digit prefix is a month like any other; "
 				+ "calendar impossibility is the typing gate's concern");
-		check(Identifiers.parseDatedSlug("2026T15") == null,
+		check(mcdtSlug("2026T15") == null,
 				"time needs a day-level period");
-		check(Identifiers.parseDatedSlug("no-date-here") == null, "undated is not a dated slug");
+		check(mcdtSlug("no-date-here") == null, "undated is not a dated slug");
 		check(Identifiers.notesIri("2026-01-03-status").equals("tag:nuke24.net,2026-11:notes:20260103-status"),
 				"notes IRI mint");
 		check(Identifiers.notesIri("2026-12-06-cat").equals(Identifiers.notesIri("20261206-cat")),
@@ -1962,14 +1987,26 @@ public final class TestMain {
 				&& Identifiers.printerCode("20240928T1952") == null
 				&& Identifiers.printerCode("2025-08-km-nozzle") == null,
 				"printer code agrees across spellings, absent when no code");
-		assertEquals("2026-12-06", Identifiers.isoDateTimeFromQualifier("20261206"),
+		assertEquals(Literal.of("2026-12-06", Namespaces.XSD_DATE).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206").toString(),
 				"basic-form date qualifier");
-		assertEquals("2026-12-06T14:30", Identifiers.isoDateTimeFromQualifier("20261206T1430"),
+		assertEquals(Literal.of("2026-12-06T14:30", Namespaces.XSD_DATE_TIME).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206T1430").toString(),
 				"basic-form datetime qualifier");
-		assertEquals("2026-12", Identifiers.isoDateTimeFromQualifier("202612-cat"),
-				"basic-form month qualifier, note tail allowed");
-		check(Identifiers.isoDateTimeFromQualifier("2026-W50") == null,
-				"weeks stay on the caller's togetl:week branch");
+		assertEquals(Literal.of("2026-12-06T14:30:15.123", Namespaces.XSD_DATE_TIME).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206T143015.123").toString(),
+				"fractional seconds survive the shared grammar");
+		assertEquals(Literal.of("2026-12-06T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206T14").toString(),
+				"hour-only precision gets the hour datatype, not xsd:dateTime");
+		check(net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("202612-cat") == null,
+				"a note tail means the value is not purely temporal");
+		assertEquals(Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("2026-W50").toString(),
+				"weeks are temporal literals with their own datatype");
+		assertEquals(Literal.of("0000", Namespaces.XSD_GYEAR).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("0000").toString(),
+				"year 0000 is a year like any other (ISO 8601 / XSD 1.1)");
 	}
 	
 	private static void testUnmappedReporting() throws Exception {
@@ -2397,7 +2434,7 @@ public final class TestMain {
 		String noteObs = Identifiers.observationIri(order, Namespaces.WORK_NS + "note",
 				"2025-11-26T13", "arrived wet");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
-				Literal.of("2025-11-26T13", Namespaces.XSD_DATE_TIME).toString()),
+				Literal.of("2025-11-26T13", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
 				"note/DATE reifies with hour-precision resultTime");
 		check(!reportHas(report, "conflict", "order", "amazon-order-id"),
 				"multi ids are legit, not conflicts");
@@ -3992,6 +4029,12 @@ public final class TestMain {
 		return statements;
 	}
 	
+	
+	/** Maybe canonicalize date/time slug; return null if it's not a valid date/time slug at all */
+	private static String mcdtSlug(String raw) {
+		Identifiers.DatedSlug parsed = Identifiers.parseDatedSlug(raw);
+		return parsed == null ? null : parsed.toCanonicalSlug();
+	}
 	
 	private static boolean has(List<Statement> statements, String subject, IRI predicate, String object) {
 		for (Statement statement : statements) {
