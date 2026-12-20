@@ -105,7 +105,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		String text = hay.toString();
 		java.util.regex.Matcher m = java.util.regex.Pattern
 				.compile("(\\d{4})-?[Ww](\\d{1,2})(?![0-9])").matcher(text);
-		// Shape grammar mirrors Identifiers.parseIsoPeriod (digit counts in
+		// Shape grammar mirrors Identifiers.parseDatedSlug (digit counts in
 		// period slots, no calendar checks) - extraction from prose searches
 		// where the slug recognizer anchors, hence this separate path.
 		if (m.find()) {
