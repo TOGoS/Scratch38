@@ -1916,6 +1916,12 @@ public final class TestMain {
 				"dashed and basic misspellings canonicalize identically");
 		assertEquals("2026W05", mcdtSlug("2026-W5"),
 				"the shared recognizer pads weeks");
+		assertEquals(Identifiers.Precision.HOUR,
+				Identifiers.parseDatedSlug("2026-12-06T14").precision, "hour precision is a kind");
+		assertEquals(Identifiers.Precision.MINUTE,
+				Identifiers.parseDatedSlug("2026-12-06T14:30").precision, "minute precision is a kind");
+		assertEquals(Identifiers.Precision.SECOND,
+				Identifiers.parseDatedSlug("2026-12-06T14:30:15.123").precision, "second precision is a kind");
 		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
 				"observation identity ignores period spelling");

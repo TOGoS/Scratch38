@@ -484,47 +484,56 @@ public final class ValueParsers {
 		if (slug == null || slug.hasSuffix()) {
 			return null;
 		}
-		String dashed = dashedIso(slug);
-		switch (slug.kind) {
+		String isoDateString = toIsoDateString(slug);
+		switch (slug.precision) {
 		case YEAR:
-			if (Integer.parseInt(slug.period) < 1) return null;
-			return Literal.of(slug.period, Namespaces.XSD_GYEAR);
+			if (Integer.parseInt(slug.datePart()) < 1) return null;
+			return Literal.of(slug.datePart(), Namespaces.XSD_GYEAR);
 		case MONTH:
-			if (!Identifiers.isIsoTypedValueValid(dashed)) return null;
-			return Literal.of(dashed, Namespaces.XSD_GYEAR_MONTH);
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_GYEAR_MONTH);
 		case WEEK:
-			if (!isRealWeek(slug.period)) return null;
-			return Literal.of(slug.period, Namespaces.TOGETL_WEEK);
+			if (!isRealWeek(slug.datePart())) return null;
+			return Literal.of(slug.datePart(), Namespaces.TOGETL_WEEK);
 		case QUARTER:
-			if (!isRealQuarter(slug.period)) return null;
-			return Literal.of(slug.period, Namespaces.TOGETL_QUARTER);
+			if (!isRealQuarter(slug.datePart())) return null;
+			return Literal.of(slug.datePart(), Namespaces.TOGETL_QUARTER);
 		case DAY:
-			if (!Identifiers.isIsoTypedValueValid(dashed)) return null;
-			if (slug.time.isEmpty()) return Literal.of(dashed, Namespaces.XSD_DATE);
-			if (slug.time.length() == 3) return Literal.of(dashed, Namespaces.TOGETL_HOUR_DATE_TIME);
-			return Literal.of(dashed, Namespaces.XSD_DATE_TIME);
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_DATE);
+		case HOUR:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.TOGETL_HOUR_DATE_TIME);
+		case MINUTE:
+		case SECOND:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_DATE_TIME);
 		default:
-			throw new IllegalStateException("Unhandled period kind: " + slug.kind);
+			throw new IllegalStateException("Unhandled precision: " + slug.precision);
 		}
 	}
 	
 	/**
-	 * Dashed ISO lexical form of a period+time slug (the xsd shape), or
-	 * null for week and quarter, which have no xsd form.
+	 * Dashed ISO 8601 date string of a period+time slug (the xsd shape),
+	 * or null for week and quarter, which have no xsd form.
 	 */
-	private static String dashedIso(Identifiers.DatedSlug slug) {
-		String p = slug.period;
+	private static String toIsoDateString(Identifiers.DatedSlug slug) {
+		String p = slug.datePart();
 		String date;
-		switch (slug.kind) {
-		case DAY: date = p.substring(0, 4) + "-" + p.substring(4, 6) + "-" + p.substring(6, 8); break;
+		switch (slug.precision) {
+		case HOUR:
+		case MINUTE:
+		case SECOND:
+		case DAY:
+			date = p.substring(0, 4) + "-" + p.substring(4, 6) + "-" + p.substring(6, 8); break;
 		case MONTH: date = p.substring(0, 4) + "-" + p.substring(4, 6); break;
 		case YEAR: date = p; break;
 		default: return null;
 		}
-		if (slug.time.isEmpty()) {
+		if (slug.timePart().isEmpty()) {
 			return date;
 		}
-		String t = slug.time.substring(1);
+		String t = slug.timePart();
 		StringBuilder out = new StringBuilder(date).append('T');
 		out.append(t, 0, 2);
 		if (t.length() >= 4) out.append(':').append(t, 2, 4);
@@ -841,8 +850,8 @@ public final class ValueParsers {
 				// deterministic IRI. A qualifier that is neither date nor
 				// clean slug is reported below.
 				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
-				String dashed = slug == null ? null : dashedIso(slug);
-				if (dashed != null && !dashed.equals(qualifier)) {
+				String isoDateString = slug == null ? null : toIsoDateString(slug);
+				if (isoDateString != null && !isoDateString.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {

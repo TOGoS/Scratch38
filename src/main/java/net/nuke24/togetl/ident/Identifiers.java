@@ -252,6 +252,8 @@ public final class Identifiers {
 	// and times are meaningless on sub-day precisions. Structural parsing
 	// (not one mega-regex) keeps numeric suffixes from being mistaken for
 	// date parts; calendar validity is decided at typing, not here.
+	//
+	// HMM: Could we maybe do all this with one regex, dashes optional? -- TOG/2026-12-20T13
 	private static final Pattern DASHED_DATE = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})");
 	private static final Pattern RUNON_DATE = Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})(?!\\d)");
 	private static final Pattern WEEK_PERIOD = Pattern.compile("^(\\d{4})-?[Ww](\\d{1,2})(?!\\d)");
@@ -260,28 +262,31 @@ public final class Identifiers {
 	private static final Pattern BARE_YEAR = Pattern.compile("^(\\d{4})(?!\\d)");
 	private static final Pattern TIME = Pattern.compile("^(\\d{2})(?::?(\\d{2})(?::?(\\d{2})(\\.\\d+)?)?)?");
 	
-	/** Granularity of a recognized date-like period. */
-	public enum PeriodKind { DAY, WEEK, QUARTER, MONTH, YEAR }
+	/**
+	 * Temporal precision of a recognized date-like slug, coarsest to
+	 * finest. The finest component present wins: a slug with a time is
+	 * HOUR, MINUTE, or SECOND, and {@link DatedSlug#datePart} is still
+	 * the day that time falls in.
+	 */
+	public enum Precision { YEAR, MONTH, WEEK, QUARTER, DAY, HOUR, MINUTE, SECOND }
 	
 	/**
-	 * A date-like slug parsed by shape alone: period, optional time, and
+	 * A date-like slug parsed by shape alone: canonical date+time and an
 	 * optional note suffix. `2024-13-45` is as much a DAY slug as
 	 * `2024-12-06`; whether a value may be <i>typed</i> as an xsd date is a
-	 * separate, stricter decision (see isIsoTypedValueValid).
+	 * separate, stricter decision (see isIso8601DateStringValid).
 	 */
 	public static final class DatedSlug {
-		public final PeriodKind kind;
-		/** ISO basic form, padded: 20241206, 2026W05, 2025Q2, 202512, 2024. */
-		public final String period;
-		/** Canonical time, "" or "Thh[mm[ss[.fff]]]". */
-		public final String time;
+		/** Finest precision present in this slug. */
+		public final Precision precision;
+		/** Canonical date+time: 20241206, 2026W05, 20261206T1430. */
+		public final String dateTime;
 		/** Verbatim text after the first '-', without the dash; "" when absent. */
 		public final String suffix;
 		
-		DatedSlug(PeriodKind kind, String period, String time, String suffix) {
-			this.kind = kind;
-			this.period = period;
-			this.time = time;
+		DatedSlug(Precision precision, String dateTime, String suffix) {
+			this.precision = precision;
+			this.dateTime = dateTime;
 			this.suffix = suffix;
 		}
 		
@@ -289,9 +294,26 @@ public final class Identifiers {
 			return !suffix.isEmpty();
 		}
 		
-		/** Fixed-width, chronologically sortable: period+time[-suffix]. */
+		/** Date part only: 20241206, 2026W05, 202512, 2024. */
+		public String datePart() {
+			switch (precision) {
+			case YEAR: return dateTime.substring(0, 4);
+			case MONTH:
+			case QUARTER: return dateTime.substring(0, 6);
+			case WEEK: return dateTime.substring(0, 7);
+			default: return dateTime.substring(0, 8);
+			}
+		}
+		
+		/** Time part, "" or "hh[mm[ss[.fff]]]". */
+		public String timePart() {
+			String rest = dateTime.substring(datePart().length());
+			return rest.isEmpty() ? rest : rest.substring(1); // drop the 'T'
+		}
+		
+		/** Fixed-width, chronologically sortable: dateTime[-suffix]. */
 		public String toCanonicalSlug() {
-			return period + time + (suffix.isEmpty() ? "" : "-" + suffix);
+			return dateTime + (suffix.isEmpty() ? "" : "-" + suffix);
 		}
 		
 		@Override
@@ -301,13 +323,13 @@ public final class Identifiers {
 	}
 	
 	private static final class PeriodMatch {
-		final PeriodKind kind;
-		final String period;
+		final Precision precision;
+		final String date;
 		final String remainder;
 		
-		PeriodMatch(PeriodKind kind, String period, String remainder) {
-			this.kind = kind;
-			this.period = period;
+		PeriodMatch(Precision precision, String date, String remainder) {
+			this.precision = precision;
+			this.date = date;
 			this.remainder = remainder;
 		}
 	}
@@ -319,29 +341,36 @@ public final class Identifiers {
 	 */
 	private static PeriodMatch matchPeriod(String text) {
 		Matcher m = DASHED_DATE.matcher(text);
-		if (m.find()) {
-			return new PeriodMatch(PeriodKind.DAY,
-					m.group(1) + m.group(2) + m.group(3), text.substring(m.end()));
-		}
-		if ((m = RUNON_DATE.matcher(text)).find()) {
-			return new PeriodMatch(PeriodKind.DAY,
-					m.group(1) + m.group(2) + m.group(3), text.substring(m.end()));
-		}
-		if ((m = WEEK_PERIOD.matcher(text)).find()) {
-			return new PeriodMatch(PeriodKind.WEEK,
-					m.group(1) + "W" + pad2(m.group(2)), text.substring(m.end()));
-		}
-		if ((m = QUARTER_PERIOD.matcher(text)).find()) {
-			return new PeriodMatch(PeriodKind.QUARTER,
-					m.group(1) + "Q" + m.group(2), text.substring(m.end()));
-		}
-		if ((m = MONTH_PERIOD.matcher(text)).find()) {
-			return new PeriodMatch(PeriodKind.MONTH,
-					m.group(1) + m.group(2), text.substring(m.end()));
-		}
-		if ((m = BARE_YEAR.matcher(text)).find()) {
-			return new PeriodMatch(PeriodKind.YEAR, m.group(1), text.substring(m.end()));
-		}
+		if( m.find() ) return new PeriodMatch(
+		        Precision.DAY,
+			m.group(1) + m.group(2) + m.group(3),
+			text.substring(m.end())
+	        );
+		if( (m = RUNON_DATE.matcher(text)).find() ) return new PeriodMatch(
+			Precision.DAY,
+			m.group(1) + m.group(2) + m.group(3),
+			text.substring(m.end())
+	        );
+		if( (m = WEEK_PERIOD.matcher(text)).find() ) return new PeriodMatch(
+			Precision.WEEK,
+			m.group(1) + "W" + pad2(m.group(2)),
+			text.substring(m.end())
+	        );
+		if( (m = QUARTER_PERIOD.matcher(text)).find() ) return new PeriodMatch(
+			Precision.QUARTER,
+			m.group(1) + "Q" + m.group(2),
+			text.substring(m.end())
+	        );
+		if( (m = MONTH_PERIOD.matcher(text)).find() ) return new PeriodMatch(
+			Precision.MONTH,
+			m.group(1) + m.group(2),
+			text.substring(m.end())
+	        );
+		if( (m = BARE_YEAR.matcher(text)).find() ) return new PeriodMatch(
+		        Precision.YEAR,
+			m.group(1),
+			text.substring(m.end())
+		);
 		return null;
 	}
 	
@@ -358,7 +387,7 @@ public final class Identifiers {
 	 * Parses a date-prefixed slug into its parts
 	 * (`(YYYY|YYYYMM|YYYYWww|YYYYQq|YYYYMMDD[Thh[mm[ss]]])[-note]`).
 	 * Recognition is by shape only; calendar validity is the typing
-	 * decision's job (isIsoTypedValueValid). Returns null when the input
+	 * decision's job (isIso8601DateStringValid). Returns null when the input
 	 * does not begin with a recognizable ISO-shaped period, or carries
 	 * text that is neither an optional time nor a '-note'.
 	 */
@@ -371,15 +400,15 @@ public final class Identifiers {
 			s = s.substring(0, s.length() - 1); // trailing prose junk
 		}
 		
-		PeriodMatch period = matchPeriod(s);
-		if (period == null) {
+		PeriodMatch match = matchPeriod(s);
+		if (match == null) {
 			return null;
 		}
-		s = period.remainder;
+		s = match.remainder;
 		String time = "";
 		
 		// Optional time, introduced by 'T' or whitespace, day level only.
-		if (period.kind == PeriodKind.DAY && !s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
+		if (match.precision == Precision.DAY && !s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
 			String rest = s.substring(1);
 			Matcher tm = TIME.matcher(rest);
 			if (tm.find()) {
@@ -397,9 +426,14 @@ public final class Identifiers {
 		if (s.startsWith("-")) {
 			suffix = s.substring(1);
 		} else if (!s.isEmpty()) {
-			return null; // leftover garbage after the period/time; not a clean slug
+			return null; // leftover garbage after the date/time; not a clean slug
 		}
-		return new DatedSlug(period.kind, period.period, time, suffix);
+		Precision precision =
+			time.isEmpty()     ? match.precision  :
+			time.length() == 3 ? Precision.HOUR   :
+			time.length() == 5 ? Precision.MINUTE :
+			                     Precision.SECOND ;
+		return new DatedSlug(precision, match.date + time, suffix);
 	}
 	
 	private static String pad2(String digits) {
@@ -412,13 +446,13 @@ public final class Identifiers {
 	}
 	
 	/**
-	 * Whether value is a calendar-valid ISO lexical form safe to type as
+	 * Whether value is a calendar-valid ISO 8601 date string safe to type as
 	 * xsd:date / xsd:gYearMonth / xsd:dateTime (hour-only times included).
 	 * Guards against regex-only acceptance of `2025-02-30` or
 	 * `2025-07-02T14, 2025-07-03T10` reaching typed literals: a mis-typed
 	 * literal is worse than a reported-unparsed one.
 	 */
-	public static boolean isIsoTypedValueValid(String value) {
+	public static boolean isIso8601DateStringValid(String value) {
 		try {
 			if (value.matches("\\d{4}-\\d{2}-\\d{2}")) {
 				java.time.LocalDate.parse(value);
@@ -485,6 +519,19 @@ public final class Identifiers {
 	}
 	
 	/**
+	 * The machine code of a print slug (`KM` from `2024-09-28T19:52-KM`).
+	 * Null when raw is not a print slug or carries no code.
+	 */
+	public static String printerCode(String raw) {
+		DatedSlug slug = parseDatedSlug(raw);
+		return (
+			slug != null &&
+			!slug.timePart().isEmpty() &&
+			isMachineCode(slug.suffix)
+		) ? slug.suffix : null;
+	}
+
+	/**
 	 * Whether raw is a print-event date+note slug: day-level period plus
 	 * time, optional machine-code suffix. Decided on the parsed parts, so
 	 * the extended and basic spellings (`2024-09-28T19:52-KM` and
@@ -492,20 +539,13 @@ public final class Identifiers {
 	 */
 	public static boolean isPrintSlug(String raw) {
 		DatedSlug slug = parseDatedSlug(raw);
-		return slug != null
-				&& slug.kind == PeriodKind.DAY
-				&& !slug.time.isEmpty()
-				&& (slug.suffix.isEmpty() || isMachineCode(slug.suffix));
-	}
-	
-	/**
-	 * The machine code of a print slug (`KM` from `2024-09-28T19:52-KM`).
-	 * Null when raw is not a print slug or carries no code.
-	 */
-	public static String printerCode(String raw) {
-		DatedSlug slug = parseDatedSlug(raw);
-		return slug != null && slug.kind == PeriodKind.DAY && !slug.time.isEmpty()
-				&& isMachineCode(slug.suffix) ? slug.suffix : null;
+		// HMM: Can we just ask printerCode(raw) != null?
+		// I'm not sure why we'd allow suffix.isEmpty() to be a print code.
+		return (
+			slug != null &&
+			!slug.timePart().isEmpty() &&
+			(slug.suffix.isEmpty() || isMachineCode(slug.suffix))
+	        );
 	}
 	
 	private static boolean isMachineCode(String suffix) {
