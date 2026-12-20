@@ -108,7 +108,7 @@ public final class ImportCommand {
 	public static int run(String[] args) {
 		for (String arg : args) {
 			if ("--help".equals(arg) || "-h".equals(arg)) {
-				usage(System.out);
+				printUsageInstructions(System.out);
 				return 0;
 			}
 		}
@@ -117,18 +117,16 @@ public final class ImportCommand {
 			return command.execute();
 		} catch (UsageException e) {
 			System.err.println(SELF_NAME + ": " + e.getMessage());
-			usage(System.err);
+			printUsageInstructions(System.err);
 			return 1;
 		} catch (TEFReadException e) {
-			System.err.println(SELF_NAME + ": " + e.getMessage());
+			say(SELF_NAME + ": oops: ", e);
 			return 1;
 		} catch (IOException e) {
-			System.err.println(SELF_NAME + ": " + e.getMessage());
+			say(SELF_NAME + ": oops: ", e);
 			return 1;
 		} catch (IllegalArgumentException e) {
-			System.err.println(SELF_NAME + ": " + e.getMessage());
-			// TODO: say stack trace properly
-			e.printStackTrace(System.err);
+			say(SELF_NAME+": oops: ", e);
 			return 1;
 		}
 	}
@@ -376,9 +374,7 @@ public final class ImportCommand {
 			}
 			return 0;
 		} catch (TEFReadException e) {
-			say("togetl import: " + e.getMessage());
-			// TODO: '#'-prefix lines of the stack trace!
-			e.printStackTrace(System.err);
+			say(SELF_NAME + ": oops: ", e);
 			say("togetl import: giving up on " + file + "; continuing with remaining inputs");
 			return -1;
 		} finally {
@@ -949,8 +945,18 @@ public final class ImportCommand {
 		return digester.result();
 	}
 	
-	private void say(String message) {
+	private static void say(String message) {
 		System.err.println("# " + message);
+	}
+	private static void say(String prefix, Throwable t) {
+		while( t != null ) {
+			say(prefix + t.getClass().getName() + ": " + t.getMessage());
+			for( StackTraceElement ste : t.getStackTrace() ) {
+				say("  "+ste.getFileName()+":"+ste.getLineNumber()+" "+ste.getClassName()+"."+ste.getMethodName());
+			}
+			t = t.getCause();
+			prefix = "Caused by: ";
+		}
 	}
 	
 	private static void writeReport(String path, ImportReport report) throws IOException {
@@ -982,7 +988,7 @@ public final class ImportCommand {
 		}
 	}
 	
-	public static void usage(java.io.PrintStream err) {
+	public static void printUsageInstructions(java.io.PrintStream err) {
 		err.println("Usage: togetl import [options] <file|->...");
 		err.println();
 		err.println("  <file|->...            Source documents (or use --input; - = stdin)");
