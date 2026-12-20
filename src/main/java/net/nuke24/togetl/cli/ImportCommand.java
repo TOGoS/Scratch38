@@ -802,7 +802,7 @@ public final class ImportCommand {
 			return value == null || value.isEmpty() ? null : value;
 		}
 		
-		private SourceFDI gleanFromHead(byte[] bytes) throws IOException {
+		private SourceFDI gleanFromHead(byte[] bytes, boolean atEndOfInput) throws IOException {
 			final GleanState state = new GleanState();
 			LineChunker chunker = new LineChunker(sourceUri, new Sink<ValueWithLocation<String>>() {
 				@Override
@@ -813,7 +813,11 @@ public final class ImportCommand {
 				}
 			});
 			chunker.accept(Optional.of(bytes));
-			chunker.accept(Optional.<byte[]>empty());
+			if( atEndOfInput ) chunker.accept(Optional.empty());
+			else {
+				// DON'T pass on a fake EoF, since that would result
+				// in the line chunker giving us a partial last line.
+			}
 			return new SourceFDI(
 				state.explicitFormat,
 				state.implicitFormat,
@@ -833,7 +837,7 @@ public final class ImportCommand {
 		private void fire(boolean atEndOfInput) throws IOException {
 			byte[] bytes = head.toByteArray();
 			head.reset();
-			SourceFDI fromHeaders = gleanFromHead(bytes);
+			SourceFDI fromHeaders = gleanFromHead(bytes, atEndOfInput);
 			parser = parserFactory.apply(fromHeaders);
 			parser.accept(Optional.of(bytes));
 			if (atEndOfInput) {

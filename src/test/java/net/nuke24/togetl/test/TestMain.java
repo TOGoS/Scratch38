@@ -2125,6 +2125,43 @@ public final class TestMain {
 		}), "a format declaration past the head window is refused");
 		check(!Files.exists(out3) || Files.size(out3) == 0,
 				"the refusal contributes no statements");
+		
+		// A declaration line straddling the window edge is never gleaned
+		// from its fragment: cut noise is not an unknown URI, so the
+		// command-line dialect imports the file cleanly instead of the
+		// cut prefix refusing it.
+		String formatLine = "#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3\n";
+		int declStart = 4096 - "togetl:source-dialect: tag:n".length();
+		StringBuilder edge = new StringBuilder(formatLine);
+		
+		while (declStart - edge.length() > 64) {
+			edge.append("# a filler comment line of no particular interest\n");
+		}
+		while (edge.length() < declStart - 1) edge.append('#');
+		edge.append('\n');
+		
+		edge.append("togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts\n");
+		edge.append("\n=part p1\nname: AcrossTheEdge\n");
+		Path straddling = dir.resolve("straddling.tef");
+		Files.write(straddling, edge.toString().getBytes(StandardCharsets.UTF_8));
+		Path outEdge = dir.resolve("straddling.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+			"--dialect", "Parts", "--derive-source-uri", "bitprint",
+			"-o", outEdge.toString(), straddling.toString()
+		}), "a declaration cut by the window edge is ignored, not resolved from fragments");
+		
+		// A file short enough to fit the window entirely is at true end
+		// of input: its unterminated last line is the document's last
+		// line, and a declaration there must still count.
+		String noFinalNewline = "#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3\n" +
+			"togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts";
+		Path stub = dir.resolve("stub.tef");
+		Files.write(stub, noFinalNewline.getBytes(StandardCharsets.UTF_8));
+		Path outStub = dir.resolve("stub.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+			"--derive-source-uri", "bitprint",
+			"-o", outStub.toString(), stub.toString()
+		}), "an unterminated final line at true end of input is still gleaned");
 	}
 	
 	private static void testPlantsMapping() throws Exception {
