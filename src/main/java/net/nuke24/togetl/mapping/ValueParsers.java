@@ -294,6 +294,7 @@ public final class ValueParsers {
 		}
 	}
 	
+	// TODO: 'ISO' is a bit vague; call it 'ISO 8601' or 'ISO temporal' or something
 	/** xsd datatype for an ISO value of any precision (year/gYearMonth/date/dateTime). */
 	static IRI isoDatatype(String iso) {
 		if (iso.matches("\\d{4}")) {
@@ -486,13 +487,37 @@ public final class ValueParsers {
 		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
 	
 	/**
-	 * True when an aside fragment begins with a date-like period. Shape
-	 * grammar is the slug canonicalizer's (Identifiers.parseIsoPeriod),
-	 * so weeks, months, and years count too, not just calendar-valid
-	 * instants - an aside is recognized, never parsed.
+	 * Parse a date/time/period string into a date-typed Literal.
 	 */
-	private static boolean isDateAside(String part) {
-		return Identifiers.parseIsoPeriod(part.trim()) != null;
+	private static Literal parseTemporalLiteral(String qualifier) {
+		if (Identifiers.parseDatedSlug(qualifier) == null) {
+			return null;
+		}
+		String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
+		if (iso != null) {
+			return Literal.of(iso, isoDatatype(iso));
+		}
+		Identifiers.ISO8601Period period = Identifiers.parseIsoPeriod(qualifier);
+		if (period == null || !period.remainder.isEmpty()) {
+			return null;
+		}
+		if (period.kind == Identifiers.PeriodKind.WEEK && isRealWeek(period.canonical)) {
+			return Literal.of(period.canonical, Namespaces.TOGETL_WEEK);
+		}
+		if (period.kind == Identifiers.PeriodKind.QUARTER && isRealQuarter(period.canonical)) {
+			return Literal.of(period.canonical, Namespaces.TOGETL_QUARTER);
+		}
+		return null;
+	}
+	
+	private static boolean isRealWeek(String canonicalWeek) {
+		int week = Integer.parseInt(canonicalWeek.substring(canonicalWeek.indexOf('W') + 1));
+		return week >= 1 && week <= 53;
+	}
+	
+	private static boolean isRealQuarter(String canonicalQuarter) {
+		int quarter = canonicalQuarter.charAt(canonicalQuarter.length() - 1) - '0';
+		return quarter >= 1 && quarter <= 4;
 	}
 	
 	/** True for hedge tokens ("ish", "~", "?") - asWritten territory, not comment. */
@@ -687,15 +712,16 @@ public final class ValueParsers {
 			// hedges (asWritten), and comments (rdfs:comment on the record).
 			Asides aside = splitAsides(value);
 			StringBuilder asideDate = new StringBuilder();
-			java.util.List<String> extraDates = new java.util.ArrayList<String>();
+			java.util.List<Literal> extraDates = new java.util.ArrayList<Literal>();
 			java.util.List<String> comments = new java.util.ArrayList<String>();
 			boolean hedged = false;
 			for (String part : aside.parts) {
-				if (isDateAside(part)) {
+				Literal date = parseTemporalLiteral(part.trim());
+				if (date != null) {
 					if (asideDate.length() == 0) {
 						asideDate.append(part);
 					} else {
-						extraDates.add(part);
+						extraDates.add(date);
 					}
 				} else if (isHedgeAside(part)) {
 					hedged = true;
@@ -769,43 +795,34 @@ public final class ValueParsers {
 			}
 			// A date both in the header and in an aside: accept both, warn
 			// same-ISO duplicates collapse in the set.
-			for (String extra : extraDates) {
+			for (Literal extra : extraDates) {
 				context.report(ImportReport.ASIDE_DATE_CONFLICT);
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(Identifiers.isoDateTimeFromQualifier(extra), isoDatatype(extra)));
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, extra);
 			}
-			if (!keyQualifier.isEmpty() && asideDate.length() > 0
-					&& Identifiers.isoDateTimeFromQualifier(keyQualifier) != null) {
-				context.report(ImportReport.ASIDE_DATE_CONFLICT);
-				// the aside date also gets its claim (both accepted)
-				String asideIso = Identifiers.isoDateTimeFromQualifier(asideDate.toString());
-				if (asideIso != null && !asideIso.equals(
-							Identifiers.isoDateTimeFromQualifier(keyQualifier))) {
-					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-							Literal.of(asideIso, isoDatatype(asideIso)));
+			if (!keyQualifier.isEmpty() && asideDate.length() > 0) {
+				Literal keyDate = parseTemporalLiteral(keyQualifier);
+				Literal asideLit = parseTemporalLiteral(asideDate.toString());
+				if (keyDate != null && asideLit != null && !keyDate.equals(asideLit)) {
+					context.report(ImportReport.ASIDE_DATE_CONFLICT);
+					// the aside date also gets its claim (both accepted)
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, asideLit);
 				}
 			}
 			if (qualifier.isEmpty()) {
 				return;
 			}
-			Identifiers.ISO8601Period period = Identifiers.parseIsoPeriod(qualifier);
-			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
-			if (iso != null) {
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, isoDatatype(iso)));
+			Literal qualifierDate = parseTemporalLiteral(qualifier);
+			if (qualifierDate != null) {
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
 				// A date + trailing token (notes/2025-11-13-<variantId>) is a
 				// meaningful sub-scope, NOT a defect: resultTime records the
 				// date, the full qualifier stays in the deterministic IRI, and
 				// asWritten keeps it visible. Only a qualifier that is neither
 				// date nor clean slug is reported below.
-				if (!iso.equals(qualifier)) {
+				String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
+				if (iso != null && !iso.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
-			} else if (period != null && period.kind == Identifiers.PeriodKind.WEEK) {
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(period.canonical, Namespaces.TOGETL_WEEK));
-			} else if (period != null && period.kind == Identifiers.PeriodKind.QUARTER) {
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(period.canonical, Namespaces.TOGETL_QUARTER));
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
 				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));

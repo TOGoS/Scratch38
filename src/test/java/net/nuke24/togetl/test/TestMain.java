@@ -1051,7 +1051,22 @@ public final class TestMain {
 				+ ":END:\n"
 				+ "Printed fine.\n"
 				+ "*** COULDDO Unanchored gizmo idea\n"
-				+ "Loose prose.\n";
+				+ "Loose prose.\n"
+				+ "*** COULDDO Prose aside\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-281\n"
+				+ ":status: done (2026 budget)\n"
+				+ ":END:\n"
+				+ "*** COULDDO Out-of-range week\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-282\n"
+				+ ":status/2026W99: done\n"
+				+ ":END:\n"
+				+ "*** COULDDO Two date asides\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-283\n"
+				+ ":status: done (2026-12-06; 2026-W50)\n"
+				+ ":END:\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
 		net.nuke24.togetl.etl.BlobInfo blob =
@@ -1107,6 +1122,42 @@ public final class TestMain {
 		check(!statements.toString().contains("Idea_Dump")
 				&& !statements.toString().contains("Idea%20Dump"),
 				"pure section headings are skipped, not minted");
+		
+		// A period prefix followed by prose is not a date: the text stays a
+		// comment instead of being dropped into an unparsed date claim.
+		String proseTask = Namespaces.M4909T_NS + "281";
+		String proseObs = Identifiers.observationIri(proseTask, Namespaces.WORK_NS + "status", "", "done");
+		check(
+			has(statements, proseObs, Namespaces.RDFS_COMMENT, Literal.of("2026 budget").toString()),
+			"a year followed by prose stays a comment, not a date"
+		);
+		
+		// Shape-only recognition is not enough to type a custom period
+		// datatype: togetl:week promises yyyyWnn, so W99 is reported.
+		String badWeekTask = Namespaces.M4909T_NS + "282";
+		String badWeekObs = Identifiers.observationIri(
+			badWeekTask, Namespaces.WORK_NS + "status",
+			"2026W99", "done"
+		);
+		check(
+			(  !has(statements, badWeekObs, Namespaces.SOSA_RESULT_TIME,
+			        Literal.of("2026W99", Namespaces.TOGETL_WEEK).toString())
+			&&  has(statements, badWeekObs, Namespaces.TOGETL_AS_WRITTEN,
+			        Literal.of("status/2026W99").toString())),
+			"out-of-range week is reported, not typed as togetl:week"
+		);
+		
+		// A second date aside is typed like the first instead of being fed
+		// to a null literal.
+		String twoTask = Namespaces.M4909T_NS + "283";
+		String twoObs = Identifiers.observationIri(twoTask, Namespaces.WORK_NS + "status", "2026-12-06", "done");
+		check(
+			(   has(statements, twoObs, Namespaces.SOSA_RESULT_TIME,
+			        Literal.of("2026-12-06", Namespaces.XSD_DATE).toString())
+			&&  has(statements, twoObs, Namespaces.SOSA_RESULT_TIME,
+			        Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString())),
+			"a second date aside is typed, not crashed on"
+		);
 		
 		// Identifiability error: no TOGETL keyword, no date anywhere.
 		String nameless = "* COULDDO Undated wander\nprose\n";
