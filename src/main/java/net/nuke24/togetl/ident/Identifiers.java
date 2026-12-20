@@ -316,9 +316,8 @@ public final class Identifiers {
 			return dateTime + (suffix.isEmpty() ? "" : "-" + suffix);
 		}
 		
-		@Override
-		public String toString() {
-			return toCanonicalSlug();
+		public @Override String toString() {
+			return "DatedSlug{" + toCanonicalSlug() + "}";
 		}
 	}
 	
