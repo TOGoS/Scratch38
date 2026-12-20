@@ -487,7 +487,6 @@ public final class ValueParsers {
 		String isoDateString = toIsoDateString(slug);
 		switch (slug.precision) {
 		case YEAR:
-			if (Integer.parseInt(slug.getDatePart()) < 1) return null;
 			return Literal.of(slug.getDatePart(), Namespaces.XSD_GYEAR);
 		case MONTH:
 			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;

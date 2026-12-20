@@ -1990,6 +1990,9 @@ public final class TestMain {
 		assertEquals(Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString(),
 				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("2026-W50").toString(),
 				"weeks are temporal literals with their own datatype");
+		assertEquals(Literal.of("0000", Namespaces.XSD_GYEAR).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("0000").toString(),
+				"year 0000 is a year like any other (ISO 8601 / XSD 1.1)");
 	}
 	
 	private static void testUnmappedReporting() throws Exception {
