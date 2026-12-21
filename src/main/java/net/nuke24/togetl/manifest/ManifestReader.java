@@ -1,6 +1,5 @@
 package net.nuke24.togetl.manifest;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,7 +29,7 @@ public final class ManifestReader {
 	/**
 	 * Push stage that collects the manifest's bytes and parses at end of
 	 * input. The document model is materialized whole: full line-level
-	 * push-inversion of this parser is deferred (S36CR-57 note).
+	 * push-inversion of this parser is deferred.
 	 */
 	public static final class Buffered implements Sink<byte[]> {
 		private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -70,7 +69,7 @@ public final class ManifestReader {
 		return read(readAll(in));
 	}
 	
-	public static ManifestDocument read(byte[] all) throws IOException {
+	public static ManifestDocument read(byte[] all) {
 		String text = new String(all, StandardCharsets.UTF_8);
 		ManifestDocument doc = new ManifestDocument();
 		ManifestEntry pending = null;

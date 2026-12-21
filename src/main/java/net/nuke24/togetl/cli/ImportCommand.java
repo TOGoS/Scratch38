@@ -712,14 +712,10 @@ public final class ImportCommand {
 		/**
 		 * Reads one preamble line into the glean state.
 		 * 
-		 * TODO: Make sure the constraints on our generic
-		 * metadata extractor are good enough.
-		 * (e.g. that a blank line terminates headers is fine
-		 * for everything we read, which I think it *is*,
-		 * but we should document this somewhere so the Clankers
-		 * stop treating it as a bug).
-		 * 
-		 * TODO: Don't try to glean info from incomplete lines at the end of the block.
+		 * Known accepted constraint: a blank line terminates the header
+		 * region for every format we read, so the extractor gleans
+		 * nothing after the first blank line. (Document this in the
+		 * format specs too, so the Clankers stop treating it as a bug.)
 		 * 
 		 * TODO: Dialects.resolve accepts bare names, but headers are supposed
 		 * to have the full URI.  Complain if anything but a full dialect URI is found.

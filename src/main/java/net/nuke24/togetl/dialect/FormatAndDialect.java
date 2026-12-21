@@ -43,11 +43,6 @@ public final class FormatAndDialect {
 		return dialect.getBasicName();
 	}
 	
-	/** The dialect individual IRI recorded in import provenance. */
-	public String dialectUri() {
-		return dialect.getUri();
-	}
-	
 	@Override
 	public String toString() {
 		return format + "/" + dialect.getBasicName();

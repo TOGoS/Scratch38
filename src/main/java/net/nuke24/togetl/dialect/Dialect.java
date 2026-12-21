@@ -11,8 +11,8 @@ import java.util.EnumSet;
  * is an alias entry sharing {@code TOGProjectOrg}'s table and engine while
  * minting its own {@code dialects:3DPrintingLog} URI. Resolution never
  * canonicalizes an alias away - an import records the spelling it was read
- * under, as declared - so entries that are aliases carry a non-null
- * {@link #getAliasOf()} to keep the relationship visible in the type.</p>
+ * under, as declared - so alias entries name the dialect they alias in
+ * their constructor, keeping the relationship visible in the data.</p>
  *
  * <p>Pure data and identity. Building mapping engines from these entries,
  * and crossing from name/URI strings into them, is the registry's job -
@@ -49,11 +49,6 @@ public enum Dialect {
 		this.tableName   = tableName;
 		this.formats     = formats;
 		this.aliasOf = aliasOf;
-	}
-	
-	/** When this entry is an alternate spelling of another dialect, that one; else null. */
-	public Dialect getAliasOf() {
-		return aliasOf;
 	}
 	
 	/** The registry spelling: CLI, report, and URI individual. */

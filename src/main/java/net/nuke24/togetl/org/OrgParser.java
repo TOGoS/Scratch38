@@ -153,8 +153,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		if (headingMatch.matches()) {
 			if (inDrawer) {
 				// A heading opens its section regardless; report the unclosed
-				// drawer and keep parsing so one run lists every such problem
-				//.
+				// drawer and keep parsing so one run lists every such problem.
 				diagnostics.add(new OrgDiagnostic(drawerLineIndex, unclosedDrawerMessage(drawerName)));
 			}
 			currentHeading = parseHeading(headingMatch, lineIndex);

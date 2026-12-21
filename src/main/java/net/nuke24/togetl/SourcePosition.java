@@ -127,7 +127,7 @@ public final class SourcePosition {
 		if (value < 0) throw new IllegalArgumentException(what + " must be >= 0");
 	}
 	
-    	public boolean isNone() { return this == NONE; }
+	public boolean isNone() { return this == NONE; }
 	
 	/** The zero-based line offset, or null for {@link #none()}. */
 	public Integer getLineOffset() { return lineOffset; }

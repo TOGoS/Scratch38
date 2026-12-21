@@ -595,8 +595,6 @@ public final class Identifiers {
 	 * Extract printer code from print slug,
 	 * e.g. `2024-09-28T19:52-KM` => `KM`.
 	 * Null when raw is not a print slug or carries no code.
-	 *
-	 * TODO: This could be named better.  How does one 'printer code' a 'String raw'?
 	 */
 	public static String extractPrinterCodeFromSlug(String raw) {
 		DatedSlug slug = parseDatedSlug(raw);

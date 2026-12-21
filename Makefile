@@ -5,7 +5,7 @@ export TOGETL_ROOT := .
 # pipeline. The environment must already provide mvn + a JVM/JDK (1.8, or 9+
 # which can target Java 8 via --release). We verify that shape and never
 # fetch toolchains: provisioning belongs to the devcontainer, Nix, host
-# package manager, etc. (S36CR-28)
+# package manager, etc.
 MVN ?= mvn
 JAVA ?= java
 BUILD_SENTINEL := target/.maven-built
@@ -62,7 +62,7 @@ run-tests: $(BUILD_SENTINEL)
 # Grouped targets (&:) need GNU Make 4.3 or later.
 # The OpenSCADRenderings manifest (TSVFileManifestV1) rides along with the Parts TEF:
 # --dialect=Parts reads the .manifest input through the part-rendering scan,
-# adding <part> 3dparts:openscadRendering gateway-URL edges to the same stream (S36CR-44).
+# adding <part> 3dparts:openscadRendering gateway-URL edges to the same stream.
 out/3DPrintingData.togetltsv out/3DPrintingData.report.tsv &: $(DEMO_FIXTURES)/3DPrintingData.tef $(DEMO_FIXTURES)/OpenSCADRenderings.manifest $(MAPPINGS) $(BUILD_SENTINEL)
 	./togetl import --dialect=Parts \
 		--derive-source-uri=bitprint \

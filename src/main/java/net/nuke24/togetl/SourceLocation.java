@@ -24,9 +24,6 @@ public class SourceLocation {
 	public static SourceLocation of(String sourceUri, SourcePosition pos) {
 		return new SourceLocation(sourceUri, pos);
 	}
-	public static SourceLocation of(String sourceUri) {
-		return of(sourceUri, SourcePosition.none());
-	}
 	
 	public static final SourceLocation NONE = new SourceLocation(null, SourcePosition.none());
 }

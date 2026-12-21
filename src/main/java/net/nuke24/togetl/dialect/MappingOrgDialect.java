@@ -323,7 +323,7 @@ public final class MappingOrgDialect implements OrgDialect {
 			int lineIndex,
 			ImportReport report,
 			java.util.Set<String> printerCodes
-	) throws IOException {
+	) {
 		String slug = null;
 		if ("print".equals(kind)) {
 			slug = id;

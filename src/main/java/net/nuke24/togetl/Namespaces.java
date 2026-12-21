@@ -244,4 +244,3 @@ public final class Namespaces {
 		return IRI.of(TEF_NS + localName);
 	}
 }
-
