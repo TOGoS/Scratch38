@@ -121,13 +121,13 @@ public final class ImportCommand {
 			printUsageInstructions(System.err);
 			return 1;
 		} catch (TEFReadException e) {
-			say(SELF_NAME + ": oops: ", e);
+			log(SELF_NAME + ": oops: ", e);
 			return 1;
 		} catch (IOException e) {
-			say(SELF_NAME + ": oops: ", e);
+			log(SELF_NAME + ": oops: ", e);
 			return 1;
 		} catch (IllegalArgumentException e) {
-			say(SELF_NAME+": oops: ", e);
+			log(SELF_NAME+": oops: ", e);
 			return 1;
 		}
 	}
@@ -358,25 +358,25 @@ public final class ImportCommand {
 			} finally {
 				staged.close();
 			}
-			say("Imported " + effectiveSourceUri + " from " + file);
-			say("  document " + outcome.source.getDocumentIri());
+			log("Imported " + effectiveSourceUri + " from " + file);
+			log("  document " + outcome.source.getDocumentIri());
 			if (outcome.sourceFileIri != null) {
-				say("  source-file " + outcome.sourceFileIri);
+				log("  source-file " + outcome.sourceFileIri);
 			}
-			say("  document-import " + outcome.source.getDocumentImportIri());
-			say("  entries " + outcome.entryCount + ", statements " + outcome.counter.count);
-			say("  unmapped " + (report.getOccurrenceCount() - outcome.occurrencesBefore)
+			log("  document-import " + outcome.source.getDocumentImportIri());
+			log("  entries " + outcome.entryCount + ", statements " + outcome.counter.count);
+			log("  unmapped " + (report.getOccurrenceCount() - outcome.occurrencesBefore)
 					+ " occurrence(s) in " + (report.getRowCount() - outcome.rowsBefore) + " row(s)");
 			int fileSyntaxErrors = report.getSyntaxErrorCount() - outcome.syntaxBefore;
 			if (fileSyntaxErrors > 0) {
-				say("  source syntax errors: " + fileSyntaxErrors
+				log("  source syntax errors: " + fileSyntaxErrors
 						+ " (exit code 2; the output was still written)");
 				return 2;
 			}
 			return 0;
 		} catch (TEFReadException e) {
-			say(SELF_NAME + ": oops: ", e);
-			say("togetl import: giving up on " + file + "; continuing with remaining inputs");
+			log(SELF_NAME + ": oops: ", e);
+			log("togetl import: giving up on " + file + "; continuing with remaining inputs");
 			return -1;
 		} finally {
 			in.close();
@@ -504,15 +504,15 @@ public final class ImportCommand {
 		};
 		FormatAndDialect interpretation = plan.interpretation;
 		if (interpretation.format() == Format.MANIFEST) {
-			return manifestParser(interpretation, plan.source, tsv, consumer, report, outcome);
+			return openManifestParser(interpretation, plan.source, tsv, consumer, report, outcome);
 		}
 		if (interpretation.format() == Format.ORG) {
-			return makeOrgParser(interpretation, plan.source, tsv, consumer, report, outcome);
+			return openOrgParser(interpretation, plan.source, tsv, consumer, report, outcome);
 		}
-		return tefParser(interpretation, plan.source, tsv, consumer, report, outcome);
+		return openTefParser(interpretation, plan.source, tsv, consumer, report, outcome);
 	}
 	
-	private Sink<byte[]> tefParser(
+	private Sink<byte[]> openTefParser(
 			FormatAndDialect interpretation,
 			final DocumentImport source,
 			final TOGETLTSVWriter tsv,
@@ -534,7 +534,7 @@ public final class ImportCommand {
 		});
 	}
 	
-	private Sink<byte[]> makeOrgParser(
+	private Sink<byte[]> openOrgParser(
 		FormatAndDialect interpretation,
 		final DocumentImport source,
 		final TOGETLTSVWriter tsv,
@@ -560,7 +560,7 @@ public final class ImportCommand {
 		});
 	}
 	
-	private Sink<byte[]> manifestParser(
+	private Sink<byte[]> openManifestParser(
 		FormatAndDialect interpretation,
 		final DocumentImport source,
 		final TOGETLTSVWriter tsv,
@@ -700,7 +700,7 @@ public final class ImportCommand {
 		static final Pattern TRIMMY = Pattern.compile("^[\\uFEFF]?(.*?)\\s*$");
 		
 		/** Return text without leading BOM or trailing whitespace */
-		static final String bomAndRtrim(String text) {
+		static final String stripBomAndTrim(String text) {
 			Matcher m = TRIMMY.matcher(text);
 			return m.matches() ? m.group(1) : text;
 		}
@@ -726,7 +726,7 @@ public final class ImportCommand {
 			if( state.headerEnded ) return; // Nothing more to read!
 			
 			SourceLocation sLoc = located.location;
-			String text = bomAndRtrim(located.value);
+			String text = stripBomAndTrim(located.value);
 			
 			Format explicitFormat = Format.parseFormatLine(text);
 			if( explicitFormat != null ) {
@@ -908,7 +908,7 @@ public final class ImportCommand {
 						+ blob.getSha1Uri() + " but got " + sourceUri);
 			}
 		} else {
-			say("togetl import: warning: source URI is not a recognized "
+			log("togetl import: warning: source URI is not a recognized "
 					+ "content-hash URN (urn:bitprint:/urn:sha1:) ("
 					+ sourceUri + "); this may cause problems downstream");
 		}
@@ -946,14 +946,14 @@ public final class ImportCommand {
 		return digester.result();
 	}
 	
-	private static void say(String message) {
+	private static void log(String message) {
 		System.err.println("# " + message);
 	}
-	private static void say(String prefix, Throwable t) {
+	private static void log(String prefix, Throwable t) {
 		while( t != null ) {
-			say(prefix + t.getClass().getName() + ": " + t.getMessage());
+			log(prefix + t.getClass().getName() + ": " + t.getMessage());
 			for( StackTraceElement ste : t.getStackTrace() ) {
-				say("  "+ste.getFileName()+":"+ste.getLineNumber()+" "+ste.getClassName()+"."+ste.getMethodName());
+				log("  "+ste.getFileName()+":"+ste.getLineNumber()+" "+ste.getClassName()+"."+ste.getMethodName());
 			}
 			t = t.getCause();
 			prefix = "Caused by: ";

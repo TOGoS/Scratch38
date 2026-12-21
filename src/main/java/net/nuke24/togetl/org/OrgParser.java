@@ -295,7 +295,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 			return;
 		}
 		
-		parseMarkers(currentHeading, line, lineIndex);
+		extractInlineElements(currentHeading, line, lineIndex);
 		currentHeading.addContentLine(lineIndex, line);
 	}
 	
@@ -354,7 +354,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		for (String tag : tags) {
 			heading.addTag(tag);
 		}
-		parseMarkers(heading, rest, lineIndex);
+		extractInlineElements(heading, rest, lineIndex);
 		return heading;
 	}
 	
@@ -421,7 +421,7 @@ public final class OrgParser implements Sink<ValueWithLocation<String>> {
 		return trimmed.startsWith("#") && !trimmed.startsWith("#+");
 	}
 	
-	private static void parseMarkers(OrgHeading heading, String line, int lineIndex) {
+	private static void extractInlineElements(OrgHeading heading, String line, int lineIndex) {
 		Matcher linkMatcher = LINK.matcher(line);
 		while (linkMatcher.find()) {
 			heading.addLink(new OrgLink(

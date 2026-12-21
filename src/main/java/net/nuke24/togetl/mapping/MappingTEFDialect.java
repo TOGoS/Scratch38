@@ -120,7 +120,7 @@ public final class MappingTEFDialect implements TEFDialect {
 					ImportReport.UNMAPPED_FIELD,
 					"",
 					key,
-					DialectSupport.locationOf(header.getSpan()));
+					DialectSupport.positionOf(header.getSpan()));
 		}
 		
 		/** Last URI segment of the stable source-file entity, for
@@ -150,28 +150,28 @@ public final class MappingTEFDialect implements TEFDialect {
 			        );
 					
 			if (subjectText == null) {
-				SourcePosition location = DialectSupport.locationOf(entry.getSpan());
+				SourcePosition position = DialectSupport.positionOf(entry.getSpan());
 				if (!entry.getType().isEmpty()) {
-					report.unmappedEntryType(entry.getType(), location);
+					report.unmappedEntryType(entry.getType(), position);
 				}
 				for (int headerIndex = 0; headerIndex < entry.getHeaders().size(); headerIndex++) {
 					TEFHeader header = entry.getHeaders().get(headerIndex);
 					report.unmappedField(
-							entry.getType(), header.getKey(), DialectSupport.locationOf(header.getSpan()));
+							entry.getType(), header.getKey(), DialectSupport.positionOf(header.getSpan()));
 				}
 				return;
 			}
 			
 			IRI subject = IRI.of(subjectText);
-			SourcePosition entryLocation = DialectSupport.locationOf(entry.getSpan());
+			SourcePosition entryPosition = DialectSupport.positionOf(entry.getSpan());
 			
 			if (entryRule.getTypeIri() != null) {
-				DialectSupport.emit(source, out, entryLocation, subject,
+				DialectSupport.emit(source, out, entryPosition, subject,
 						Namespaces.RDF_TYPE, IRI.of(entryRule.getTypeIri()));
 			}
 			if (entryRule.getAsWritten() != null) {
-				report.record(ImportReport.AS_WRITTEN_ENTRY, entry.getType(), "", entryLocation);
-				DialectSupport.emit(source, out, entryLocation, subject,
+				report.record(ImportReport.AS_WRITTEN_ENTRY, entry.getType(), "", entryPosition);
+				DialectSupport.emit(source, out, entryPosition, subject,
 						Namespaces.TOGETL_AS_WRITTEN, Literal.of(entryRule.getAsWritten()));
 			}
 			
@@ -183,7 +183,7 @@ public final class MappingTEFDialect implements TEFDialect {
 				String[] inline = EntryRule.splitInlineTitle(rawValue);
 				if (inline != null && !resolvesAsReference(rawValue) && resolvesAsReference(inline[0])
 						&& !hasHeader(entry, "title")) {
-					DialectSupport.emit(source, out, entryLocation, subject,
+					DialectSupport.emit(source, out, entryPosition, subject,
 							IRI.of(Namespaces.DCTERMS_NS + "title"), Literal.of(inline[1]));
 				}
 			}
@@ -195,7 +195,7 @@ public final class MappingTEFDialect implements TEFDialect {
 						: Namespaces.RDFS_COMMENT;
 				conflicts.emit(source, out, report, subject, contentPredicate,
 						Literal.of(entry.getContent(), null, bodyContentType(entry, report)), "1",
-						entry.getType(), "content", entryLocation);
+						entry.getType(), "content", entryPosition);
 			}
 			
 			for (int headerIndex = 0; headerIndex < entry.getHeaders().size(); headerIndex++) {
@@ -205,14 +205,14 @@ public final class MappingTEFDialect implements TEFDialect {
 					continue;
 				}
 				FieldRule fieldRule = table.fieldRule(entry.getType(), header.getKey());
-				SourcePosition location = DialectSupport.locationOf(header.getSpan());
+				SourcePosition position = DialectSupport.positionOf(header.getSpan());
 				if (fieldRule == null) {
-					report.unmappedField(entry.getType(), header.getKey(), location);
+					report.unmappedField(entry.getType(), header.getKey(), position);
 					continue;
 				}
 				if (fieldRule.getAsWritten() != null) {
-					report.record(ImportReport.AS_WRITTEN_FIELD, entry.getType(), header.getKey(), location);
-					DialectSupport.emit(source, out, location, subject,
+					report.record(ImportReport.AS_WRITTEN_FIELD, entry.getType(), header.getKey(), position);
+					DialectSupport.emit(source, out, position, subject,
 							Namespaces.TOGETL_AS_WRITTEN, Literal.of(fieldRule.getAsWritten()));
 				}
 				ValueParser parser = ValueParsers.byName(fieldRule.getValueParser());
@@ -243,17 +243,17 @@ public final class MappingTEFDialect implements TEFDialect {
 				if (!CONTENT_TYPE_HEADER.equals(header.getKey())) {
 					continue;
 				}
-				SourcePosition location = DialectSupport.locationOf(header.getSpan());
+				SourcePosition position = DialectSupport.positionOf(header.getSpan());
 				String candidate = Literal.normalizeMediaType(header.getValue());
 				if (candidate == null) {
 					report.record(
-							ImportReport.UNPARSED_VALUE, entry.getType(), CONTENT_TYPE_HEADER, location);
+							ImportReport.UNPARSED_VALUE, entry.getType(), CONTENT_TYPE_HEADER, position);
 					continue;
 				}
 				if (found == null) {
 					found = candidate;
 				} else if (!found.equals(candidate)) {
-					report.conflict(entry.getType(), CONTENT_TYPE_HEADER, location);
+					report.conflict(entry.getType(), CONTENT_TYPE_HEADER, position);
 				}
 			}
 			return found;
@@ -277,10 +277,10 @@ public final class MappingTEFDialect implements TEFDialect {
 				String cardinality,
 				String entryType,
 				String field,
-				SourcePosition location
+				SourcePosition position
 		) throws IOException {
 			if ("*".equals(cardinality)) {
-				DialectSupport.emit(source, out, location, subject, predicate, object);
+				DialectSupport.emit(source, out, position, subject, predicate, object);
 				return;
 			}
 			String key = subject.toString() + '\u0000' + predicate.toString();
@@ -294,10 +294,10 @@ public final class MappingTEFDialect implements TEFDialect {
 				return;
 			}
 			if (!objects.isEmpty()) {
-				report.conflict(entryType, field, location);
+				report.conflict(entryType, field, position);
 			}
 			objects.add(canonical);
-			DialectSupport.emit(source, out, location, subject, predicate, object);
+			DialectSupport.emit(source, out, position, subject, predicate, object);
 		}
 	}
 	
@@ -324,7 +324,7 @@ public final class MappingTEFDialect implements TEFDialect {
 					context.getRule().getCardinality(),
 					context.getEntryType(),
 					context.getRule().getHeader(),
-					context.getLocation());
+					context.getPosition());
 			// (parent= dual-emission retired 2026-12-10: broader predicates
 			// live only as rdfs:subPropertyOf headers in vocab/domain.tef.)
 		}

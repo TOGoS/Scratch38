@@ -6,7 +6,7 @@ statement streams.
 ## Architecture
 
 Source documents (TEF, Org, music) are parsed into TOGETLTSV 202601 statement
-streams (a line-oriented RDF-like format: `source location subject predicate object`).
+streams (a line-oriented RDF-like format: `source position subject predicate object`).
 
 ## Current status
 

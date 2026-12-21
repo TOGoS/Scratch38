@@ -247,9 +247,9 @@ public final class TestMain {
 	}
 	
 	private static void testLocations() {
-		assertEquals("l0c0", SourcePosition.atOffset(0, 0).toString(), "zero-based location");
+		assertEquals("l0c0", SourcePosition.atOffset(0, 0).toString(), "zero-based position");
 		assertEquals("l0c0...l1c2", SourcePosition.spanOffsets(0, 0, 1, 2).toString(), "line span");
-		assertEquals("-", SourcePosition.none().toString(), "none location");
+		assertEquals("-", SourcePosition.none().toString(), "none position");
 		assertEquals(SourcePosition.atOffset(0, 0), SourcePosition.parse("l0c0"), "zero-based parse");
 		assertEquals(SourcePosition.atOffset(1, 2), SourcePosition.parse("L2C3"), "one-based parse");
 		assertEquals("b42...b99", SourcePosition.byteSpan(42, 99).toString(), "byte span");
@@ -1765,8 +1765,8 @@ public final class TestMain {
 		assertEquals(0, entry.getSpan().startColumnOffset, "entry start column offset");
 		check(entry.getSpan().endLineOffset >= 3, "entry span should cover content");
 		check(
-				entry.getSpan().toLocation().toString().startsWith("l0c0..."),
-				"entry location should be a span starting at the origin");
+				entry.getSpan().toPosition().toString().startsWith("l0c0..."),
+				"entry position should be a span starting at the origin");
 				
 		TEFHeader header = entry.getHeaders().get(0);
 		assertEquals(1, header.getSpan().startLineOffset, "header start line offset");
@@ -3013,8 +3013,8 @@ public final class TestMain {
 					"round-trip entry type");
 			assertEquals(expectedRow.getField(), actualRow.getField(), "round-trip field");
 			assertEquals(expectedRow.getCount(), actualRow.getCount(), "round-trip count");
-			assertEquals(expectedRow.getFirstLocation(), actualRow.getFirstLocation(),
-					"round-trip first location");
+			assertEquals(expectedRow.getFirstPosition(), actualRow.getFirstPosition(),
+					"round-trip first position");
 		}
 		
 		List<ImportReport.Row> kindRows = ImportReport.readTsv(new StringReader(
@@ -3024,10 +3024,10 @@ public final class TestMain {
 		assertEquals(2, kindRows.size(), "header is recognized structurally");
 		assertEquals("kind", kindRows.get(0).getKind(),
 				"a data row whose kind is 'kind' is not treated as a header");
-		assertEquals(SourcePosition.atOffset(0, 0), kindRows.get(0).getFirstLocation(),
-				"single location parsed");
-		assertEquals(SourcePosition.spanOffsets(1, 0, 1, 4), kindRows.get(1).getFirstLocation(),
-				"span location parsed");
+		assertEquals(SourcePosition.atOffset(0, 0), kindRows.get(0).getFirstPosition(),
+				"single position parsed");
+		assertEquals(SourcePosition.spanOffsets(1, 0, 1, 4), kindRows.get(1).getFirstPosition(),
+				"span position parsed");
 		
 		checkReportParseError(
 				ImportReport.TSV_HEADER + "\n"
@@ -3044,7 +3044,7 @@ public final class TestMain {
 		checkReportParseError(
 				ImportReport.TSV_HEADER + "\n"
 				+ "conflict\tpart\tname\t1\t\n",
-				2, "invalid report location");
+				2, "invalid report position");
 	}
 	
 	private static void checkReportParseError(String text, int line, String fragment)

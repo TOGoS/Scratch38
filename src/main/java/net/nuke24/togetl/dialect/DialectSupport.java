@@ -96,16 +96,16 @@ public final class DialectSupport {
 	public static void emit(
 			DocumentImport source,
 			StatementConsumer out,
-			SourcePosition location,
+			SourcePosition position,
 			Node subject,
 			IRI predicate,
 			Node object
 	) throws IOException {
-		out.accept(new Statement(source.getDocumentImportIri(), location, subject, predicate, object));
+		out.accept(new Statement(source.getDocumentImportIri(), position, subject, predicate, object));
 	}
 	
-	public static SourcePosition locationOf(TEFSpan span) {
-		return span == null ? SourcePosition.none() : span.toLocation();
+	public static SourcePosition positionOf(TEFSpan span) {
+		return span == null ? SourcePosition.none() : span.toPosition();
 	}
 	
 	/**
@@ -177,11 +177,11 @@ public final class DialectSupport {
 			TEFComment comment
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
-		SourcePosition location = locationOf(comment.getSpan());
+		SourcePosition position = positionOf(comment.getSpan());
 		BlankNode node = BlankNode.of("tef-doc-comment-" + scope + "-" + index);
-		emit(source, out, location, doc, Namespaces.TEF_COMMENT_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
-		emit(source, out, location, node, Namespaces.TEF_TEXT, Literal.of(comment.getText()));
+		emit(source, out, position, doc, Namespaces.TEF_COMMENT_LINK, node);
+		emit(source, out, position, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
+		emit(source, out, position, node, Namespaces.TEF_TEXT, Literal.of(comment.getText()));
 	}
 	
 	public static void emitDocumentDirective(
@@ -193,15 +193,15 @@ public final class DialectSupport {
 			ImportReport report
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
-		SourcePosition location = locationOf(directive.getSpan());
+		SourcePosition position = positionOf(directive.getSpan());
 		BlankNode node = BlankNode.of("tef-doc-directive-" + scope + "-" + index);
-		emit(source, out, location, doc, Namespaces.TEF_DIRECTIVE_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);
-		emit(source, out, location, node, Namespaces.TEF_NAME, Literal.of(directive.getName()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(directive.getValue()));
-		emit(source, out, location, node, Namespaces.TEF_RAW, Literal.of(directive.getRaw()));
+		emit(source, out, position, doc, Namespaces.TEF_DIRECTIVE_LINK, node);
+		emit(source, out, position, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);
+		emit(source, out, position, node, Namespaces.TEF_NAME, Literal.of(directive.getName()));
+		emit(source, out, position, node, Namespaces.TEF_VALUE, Literal.of(directive.getValue()));
+		emit(source, out, position, node, Namespaces.TEF_RAW, Literal.of(directive.getRaw()));
 		if (!"format".equals(directive.getName()) && !"alias".equals(directive.getName())) {
-			report.unmappedDirective(directive.getName(), location);
+			report.unmappedDirective(directive.getName(), position);
 		}
 	}
 }

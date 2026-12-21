@@ -88,11 +88,11 @@ public final class TOGETLTSVReader {
 		}
 		try {
 			String source = "-".equals(columns[0]) ? "-" : aliases.expand(columns[0]);
-			SourcePosition location = SourcePosition.parse(columns[1]);
+			SourcePosition position = SourcePosition.parse(columns[1]);
 			Node subject = parseResource(columns[2], aliases);
 			IRI predicate = IRI.of(aliases.expand(columns[3]));
 			Node object = parseObject(columns[4], aliases);
-			return new Statement(source, location, subject, predicate, object);
+			return new Statement(source, position, subject, predicate, object);
 		} catch (IllegalArgumentException e) {
 			throw new TOGETLTSVParseException(lineNumber, e.getMessage(), e);
 		}

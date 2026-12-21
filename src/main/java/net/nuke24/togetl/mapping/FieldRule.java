@@ -12,7 +12,7 @@ public final class FieldRule {
 	private final String asWritten;
 	// note "value=<literal>": fixed statement value, used by observation rows
 	// whose header text encodes the claim (ideated -> status "conceived").
-	private final String fixedResult;
+	private final String valueLiteral;
 	// note "operation=<alias:iri>": activity class minted by the operation
 	// parser for this header's values (sanded -> work:SandingOperation).
 	private final String operationClass;
@@ -35,7 +35,7 @@ public final class FieldRule {
 			String asWritten,
 			boolean bareObserve,
 			String resultParser,
-			String fixedResult,
+			String valueLiteral,
 			String operationClass
 	) {
 		this.entryType = entryType;
@@ -46,7 +46,7 @@ public final class FieldRule {
 		this.asWritten = asWritten;
 		this.bareObserve = bareObserve;
 		this.resultParser = resultParser;
-		this.fixedResult = fixedResult;
+		this.valueLiteral = valueLiteral;
 		this.operationClass = operationClass;
 	}
 	
@@ -54,8 +54,8 @@ public final class FieldRule {
 		return operationClass;
 	}
 	
-	public String getFixedResult() {
-		return fixedResult;
+	public String getValueLiteral() {
+		return valueLiteral;
 	}
 	
 	public String getEntryType() {

@@ -3,7 +3,7 @@ package net.nuke24.togetl.dialect;
 import java.util.EnumSet;
 
 /**
- * One registered interpretation name: the entry pairs a machine name (the
+ * One registered interpretation name: the entry pairs a basic name (the
  * CLI spelling, report string, and {@code dialects:} URI individual) with
  * the mapping table it reads and the formats it can interpret.
  *

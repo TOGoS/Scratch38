@@ -338,13 +338,13 @@ public final class RDFExporter {
 				} else if (!OWL_CLASS.equals(type) && !OWL_OBJECT_PROPERTY.equals(type)) {
 					continue; // togetl:Namespace / SourceFile bookkeeping etc.
 				}
-				kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+				kept.add(new Statement("-", statement.getPosition(), statement.getSubject(),
 						statement.getPredicate(), object));
 				continue;
 			}
 			if (SUBCLASS.equals(pred) || SUBPROP.equals(pred) || DOMAIN.equals(pred)
 					|| RANGE.equals(pred) || LABEL.equals(pred) || COMMENT.equals(pred)) {
-				kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+				kept.add(new Statement("-", statement.getPosition(), statement.getSubject(),
 						statement.getPredicate(), object));
 				continue;
 			}
@@ -354,10 +354,10 @@ public final class RDFExporter {
 					Namespaces.GENERAL_NS.length())))) {
 				String local = pred.substring(Namespaces.GENERAL_NS.length());
 				if ("shortDescription".equals(local) && object instanceof Literal) {
-					kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+					kept.add(new Statement("-", statement.getPosition(), statement.getSubject(),
 							IRI.of(Namespaces.RDFS_NS + "comment"), object));
 				} else if ("name".equals(local) && object instanceof Literal) {
-					kept.add(new Statement("-", statement.getLocation(), statement.getSubject(),
+					kept.add(new Statement("-", statement.getPosition(), statement.getSubject(),
 							IRI.of(Namespaces.RDFS_NS + "label"), object));
 				}
 			}

@@ -93,23 +93,23 @@ public final class ImportReport {
 		return total;
 	}
 	
-	public void unmappedEntryType(String entryType, SourcePosition location) {
-		record(UNMAPPED_ENTRY_TYPE, entryType, "", location);
+	public void unmappedEntryType(String entryType, SourcePosition position) {
+		record(UNMAPPED_ENTRY_TYPE, entryType, "", position);
 	}
 	
-	public void unmappedField(String entryType, String field, SourcePosition location) {
-		record(UNMAPPED_FIELD, entryType, field, location);
+	public void unmappedField(String entryType, String field, SourcePosition position) {
+		record(UNMAPPED_FIELD, entryType, field, position);
 	}
 	
-	public void unmappedDirective(String name, SourcePosition location) {
-		record(UNMAPPED_DIRECTIVE, "", name, location);
+	public void unmappedDirective(String name, SourcePosition position) {
+		record(UNMAPPED_DIRECTIVE, "", name, position);
 	}
 	
-	public void conflict(String entryType, String field, SourcePosition location) {
-		record(CONFLICT, entryType, field, location);
+	public void conflict(String entryType, String field, SourcePosition position) {
+		record(CONFLICT, entryType, field, position);
 	}
 	
-	public void record(String kind, String entryType, String field, SourcePosition location) {
+	public void record(String kind, String entryType, String field, SourcePosition position) {
 		// The source prefix keeps multi-file runs from merging counts across
 		// documents (and keeps each document's rows contiguous in the sections
 		// written by writeTsv).
@@ -121,7 +121,7 @@ public final class ImportReport {
 					entryType,
 					field,
 					1,
-					location == null ? SourcePosition.none() : location,
+					position == null ? SourcePosition.none() : position,
 					activeSource));
 		} else {
 			row.count++;
@@ -170,7 +170,7 @@ public final class ImportReport {
 			out.write('\t');
 			out.write(Integer.toString(row.count));
 			out.write('\t');
-			out.write(row.firstLocation.toString());
+			out.write(row.firstPosition.toString());
 			out.write('\n');
 		}
 	}
@@ -221,17 +221,17 @@ public final class ImportReport {
 						lineNumber,
 						"invalid report count: " + columns[3]);
 			}
-			SourcePosition location;
+			SourcePosition position;
 			try {
-				location = SourcePosition.parse(columns[4]);
+				position = SourcePosition.parse(columns[4]);
 			} catch (IllegalArgumentException e) {
 				throw new ReportParseException(
 						sourceName,
 						lineNumber,
-						"invalid report location: " + columns[4]);
+						"invalid report position: " + columns[4]);
 			}
 			try {
-				rows.add(new Row(columns[0], columns[1], columns[2], count, location, currentSource));
+				rows.add(new Row(columns[0], columns[1], columns[2], count, position, currentSource));
 			} catch (IllegalArgumentException e) {
 				throw new ReportParseException(sourceName, lineNumber, e.getMessage());
 			}
@@ -251,7 +251,7 @@ public final class ImportReport {
 		private final String kind;
 		private final String entryType;
 		private final String field;
-		private final SourcePosition firstLocation;
+		private final SourcePosition firstPosition;
 		private final String source;
 		private int count;
 		
@@ -260,9 +260,9 @@ public final class ImportReport {
 				String entryType,
 				String field,
 				int count,
-				SourcePosition firstLocation
+				SourcePosition firstPosition
 		) {
-			this(kind, entryType, field, count, firstLocation, "");
+			this(kind, entryType, field, count, firstPosition, "");
 		}
 		
 		public Row(
@@ -270,7 +270,7 @@ public final class ImportReport {
 				String entryType,
 				String field,
 				int count,
-				SourcePosition firstLocation,
+				SourcePosition firstPosition,
 				String source
 		) {
 			if (kind == null || kind.isEmpty()) {
@@ -283,7 +283,7 @@ public final class ImportReport {
 			this.entryType = entryType == null ? "" : entryType;
 			this.field = field == null ? "" : field;
 			this.count = count;
-			this.firstLocation = firstLocation == null ? SourcePosition.none() : firstLocation;
+			this.firstPosition = firstPosition == null ? SourcePosition.none() : firstPosition;
 			this.source = source == null ? "" : source;
 		}
 		
@@ -308,8 +308,8 @@ public final class ImportReport {
 			return count;
 		}
 		
-		public SourcePosition getFirstLocation() {
-			return firstLocation;
+		public SourcePosition getFirstPosition() {
+			return firstPosition;
 		}
 	}
 }

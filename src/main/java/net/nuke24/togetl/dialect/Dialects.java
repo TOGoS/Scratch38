@@ -30,7 +30,7 @@ public final class Dialects {
 	}
 	
 	/**
-	 * The one string-to-dialect conversion. Accepts a machine name or a
+	 * The one string-to-dialect conversion. Accepts a basic name or a
 	 * canonical {@code dialects:<Name>} URI; URIs are matched whole -
 	 * never by trailing segment, which would let unrelated URIs (a
 	 * sources: entity sharing a dialect's name) masquerade as dialects.
@@ -61,7 +61,7 @@ public final class Dialects {
 				+ " (a declared dialect must be the canonical dialects:<Name> URI)");
 	}
 	
-	/** All registered dialect machine names. */
+	/** All registered dialect basic names. */
 	public static List<String> names() {
 		List<String> all = new ArrayList<String>();
 		for (Dialect d : Dialect.values()) {
@@ -78,16 +78,16 @@ public final class Dialects {
 	// are capitalized (owner habit); lowercase machine tokens (file names,
 	// CLI, short header forms) are unaffected. Sub-key segments
 	// (thingies:procedure:<slug>) are internal key grammar, not
-	// directories. Machine names ARE the URI last-bit (PascalCase), so
+	// directories. Basic names ARE the URI last-bit (PascalCase), so
 	// only two spellings exist per dialect: the full URI and this short
 	// name.
 	
 	/**
-	 * The canonical IRI for any dialect machine name - no registry
+	 * The canonical IRI for any dialect basic name - no registry
 	 * lookup; provenance strings mint URIs this way without re-resolving.
 	 */
-	public static String basicNameToUri(String machineName) {
-		return Identifiers.mint("dialects", machineName);
+	public static String basicNameToUri(String basicName) {
+		return Identifiers.mint("dialects", basicName);
 	}
 	
 	public static TEFDialect tef(Dialect dialect) {

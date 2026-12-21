@@ -20,11 +20,11 @@ public final class ValueParserContext {
 	private final DocumentImport source;
 	private final String documentHash;
 	private final String entryType;
-	private final int entryOrdinal;
+	private final int entryIndex;
 	private final IRI subject;
 	private final FieldRule rule;
 	private final TEFHeader header;
-	private final int fieldOrdinal;
+	private final int headerIndex;
 	private final StatementConsumer out;
 	private final ImportReport report;
 	private final ValueEmitter emitter;
@@ -32,11 +32,11 @@ public final class ValueParserContext {
 	public ValueParserContext(
 			DocumentImport source,
 			String entryType,
-			int entryOrdinal,
+			int entryIndex,
 			IRI subject,
 			FieldRule rule,
 			TEFHeader header,
-			int fieldOrdinal,
+			int headerIndex,
 			StatementConsumer out,
 			ImportReport report,
 			ValueEmitter emitter
@@ -44,11 +44,11 @@ public final class ValueParserContext {
 		this.source = source;
 		this.documentHash = Identifiers.documentHash(source.getDocumentIri());
 		this.entryType = entryType;
-		this.entryOrdinal = entryOrdinal;
+		this.entryIndex = entryIndex;
 		this.subject = subject;
 		this.rule = rule;
 		this.header = header;
-		this.fieldOrdinal = fieldOrdinal;
+		this.headerIndex = headerIndex;
 		this.out = out;
 		this.report = report;
 		this.emitter = emitter;
@@ -74,8 +74,8 @@ public final class ValueParserContext {
 		return header;
 	}
 	
-	public SourcePosition getLocation() {
-		return DialectSupport.locationOf(header.getSpan());
+	public SourcePosition getPosition() {
+		return DialectSupport.positionOf(header.getSpan());
 	}
 	
 	/** Emits through the dialect's cardinality and conflict handling. */
@@ -85,20 +85,20 @@ public final class ValueParserContext {
 	
 	/** Emits a supporting statement without cardinality handling. */
 	public void emitRaw(IRI subjectIri, IRI predicate, Node object) throws IOException {
-		DialectSupport.emit(source, out, getLocation(), subjectIri, predicate, object);
+		DialectSupport.emit(source, out, getPosition(), subjectIri, predicate, object);
 	}
 	
 	/** Emits a supporting statement about any node (an IRI or blank node). */
 	public void emitRaw(Node subjectNode, IRI predicate, Node object) throws IOException {
-		DialectSupport.emit(source, out, getLocation(), subjectNode, predicate, object);
+		DialectSupport.emit(source, out, getPosition(), subjectNode, predicate, object);
 	}
 	
 	public BlankNode blankNode(String kind, int index) {
 		return BlankNode.of(
-				kind + "-" + documentHash + "-" + entryOrdinal + "-" + fieldOrdinal + "-" + index);
+				kind + "-" + documentHash + "-" + entryIndex + "-" + headerIndex + "-" + index);
 	}
 	
 	public void report(String kind) {
-		report.record(kind, entryType, rule.getHeader(), getLocation());
+		report.record(kind, entryType, rule.getHeader(), getPosition());
 	}
 }

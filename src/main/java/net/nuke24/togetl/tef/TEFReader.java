@@ -32,7 +32,7 @@ import net.nuke24.togetl.util.Sink;
  * Nothing is retained after it has been handed to the sink.</p>
  *
  * <p>Syntax errors are fatal. The read stops at the first one, and the
- * resulting {@link TEFReadException} names its location.</p>
+ * resulting {@link TEFReadException} names its position.</p>
  */
 public final class TEFReader {
 	private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -174,7 +174,7 @@ public final class TEFReader {
 				}
 			} catch (TEFSyntaxException e) {
 				throw new TEFReadException(
-						sourceIri + " " + e.getSpan().toLocation() + ": " + e.getMessage());
+						sourceIri + " " + e.getSpan().toPosition() + ": " + e.getMessage());
 			} catch (RuntimeException e) {
 				throw new TEFReadException("TEF parse failed: " + e.getMessage(), e);
 			}

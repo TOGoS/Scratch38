@@ -4,24 +4,24 @@ import net.nuke24.togetl.SourcePosition;
 import java.util.Objects;
 
 /**
- * One statement: "$subject $predicate $object, according to $source at $location".
+ * One statement: "$subject $predicate $object, according to $source at $position".
  */
 public final class Statement {
 	private final String source;
-	private final SourcePosition location;
+	private final SourcePosition position;
 	private final Node subject;
 	private final IRI predicate;
 	private final Node object;
 	
-	public Statement(String source, SourcePosition location, Node subject, IRI predicate, Node object) {
+	public Statement(String source, SourcePosition position, Node subject, IRI predicate, Node object) {
 		if (source == null || source.isEmpty()) {
 			throw new IllegalArgumentException("Statement source must not be empty");
 		}
 		if (!"-".equals(source)) {
 			checkNoWhitespace(source, "source");
 		}
-		if (location == null) {
-			throw new IllegalArgumentException("Statement location must not be null");
+		if (position == null) {
+			throw new IllegalArgumentException("Statement position must not be null");
 		}
 		if (!(subject instanceof IRI) && !(subject instanceof BlankNode)) {
 			throw new IllegalArgumentException("Statement subject must be an IRI or blank node");
@@ -33,7 +33,7 @@ public final class Statement {
 			throw new IllegalArgumentException("Statement object must not be null");
 		}
 		this.source = source;
-		this.location = location;
+		this.position = position;
 		this.subject = subject;
 		this.predicate = predicate;
 		this.object = object;
@@ -51,8 +51,8 @@ public final class Statement {
 		return source;
 	}
 	
-	public SourcePosition getLocation() {
-		return location;
+	public SourcePosition getPosition() {
+		return position;
 	}
 	
 	public Node getSubject() {
@@ -72,7 +72,7 @@ public final class Statement {
 		if (!(other instanceof Statement)) return false;
 		Statement that = (Statement) other;
 		return source.equals(that.source)
-				&& location.equals(that.location)
+				&& position.equals(that.position)
 				&& subject.equals(that.subject)
 				&& predicate.equals(that.predicate)
 				&& object.equals(that.object);
@@ -80,11 +80,11 @@ public final class Statement {
 	
 	@Override
 	public int hashCode() {
-		return Objects.hash(source, location, subject, predicate, object);
+		return Objects.hash(source, position, subject, predicate, object);
 	}
 	
 	@Override
 	public String toString() {
-		return source + " " + location + " " + subject + " " + predicate + " " + object;
+		return source + " " + position + " " + subject + " " + predicate + " " + object;
 	}
 }

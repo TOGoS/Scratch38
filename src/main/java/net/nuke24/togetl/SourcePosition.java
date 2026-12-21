@@ -88,7 +88,7 @@ public final class SourcePosition {
 	
 	public static SourcePosition parse(String text) {
 		if (text == null) {
-			throw new IllegalArgumentException("location text must not be null");
+			throw new IllegalArgumentException("position text must not be null");
 		}
 		if ("-".equals(text)) {
 			return NONE;
@@ -120,7 +120,7 @@ public final class SourcePosition {
 			}
 			return byteSpan(start, Long.parseLong(m.group(2)));
 		}
-		throw new IllegalArgumentException("Invalid location: " + text);
+		throw new IllegalArgumentException("Invalid position: " + text);
 	}
 	
 	private static void checkNonNegative(int value, String what) {

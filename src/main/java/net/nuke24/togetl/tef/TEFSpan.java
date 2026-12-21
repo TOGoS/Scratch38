@@ -51,7 +51,7 @@ public final class TEFSpan {
 				end.endColumnOffset);
 	}
 	
-	public SourcePosition toLocation() {
+	public SourcePosition toPosition() {
 		if (this == NONE || startLineOffset < 0 || startColumnOffset < 0) {
 			return SourcePosition.none();
 		}

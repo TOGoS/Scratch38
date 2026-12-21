@@ -708,7 +708,7 @@ public final class ValueParsers {
 			String keyQualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
 			String property = context.getRule().getPredicate();
 			String subject = context.getSubject().toString();
-			String fixed = context.getRule().getFixedResult();
+			String fixed = context.getRule().getValueLiteral();
 			
 			// Value decorations split into dates (claim time),
 			// hedges (asWritten), and comments (rdfs:comment on the record).
