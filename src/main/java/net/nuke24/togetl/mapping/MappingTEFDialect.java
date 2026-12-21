@@ -12,12 +12,12 @@ import net.nuke24.togetl.dialect.Dialects;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFEntry;
@@ -26,12 +26,13 @@ import net.nuke24.togetl.tef.TEFHeader;
 /**
  * Maps TEF entries through a declarative mapping table.
  *
- * <p>This dialect emits mapped domain statements plus provenance metadata. It
- * does not emit TEF-structural statements for mapped subjects; use the generic
- * dialect when structural TEF capture is desired.</p>
+ * <p>This dialect emits mapped domain statements plus provenance metadata.
+ * Unmapped entry types and fields contribute report rows, never statements:
+ * structural TEF capture has no dialect (the mapped interpretation is the
+ * point; the report names whatever it skips).</p>
  */
 public final class MappingTEFDialect implements TEFDialect {
-	// S36CR-18: a TEF entry's `tef:content-type` header declares the MIME type of
+	// A TEF entry's `tef:content-type` header declares the MIME type of
 	// the entry's lexical content (the body after the headers). Mapped dialects
 	// translate it into the media type of the content literal's data: URI (which
 	// natively carries one), instead of stating anything about the domain subject.
@@ -63,7 +64,7 @@ public final class MappingTEFDialect implements TEFDialect {
 	
 	@Override
 	public TEFDocumentSink begin(
-		SourceDocument source,
+		DocumentImport source,
 		StatementConsumer out,
 		ImportReport report
 	) throws IOException {
@@ -71,8 +72,8 @@ public final class MappingTEFDialect implements TEFDialect {
 		// identical triple emitted twice by one document (e.g. the same
 		// slicer profile listed in both the Print-conf and Filmt-conf
 		// columns of one config row) is one statement. Positions of every
-		// occurrence survive in the generic dialects, which stay lossless;
-		// cardinality reporting is upstream of this filter and unaffected.
+		// occurrence is not kept; cardinality reporting is upstream of this
+		// filter and unaffected.
 		final java.util.Set<String> seen = new java.util.HashSet<String>();
 		StatementConsumer dedup = new StatementConsumer() {
 			@Override
@@ -94,7 +95,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		private final ConflictTracker conflicts = new ConflictTracker();
 		private final CardinalityEmitter emitter = new CardinalityEmitter(out, report, conflicts);
 		
-		Session(SourceDocument source, StatementConsumer out, ImportReport report) {
+		Session(DocumentImport source, StatementConsumer out, ImportReport report) {
 			super(source, out, report);
 			this.documentIri = source.getDocumentIri();
 			this.documentHash = Identifiers.documentHash(documentIri);
@@ -108,18 +109,18 @@ public final class MappingTEFDialect implements TEFDialect {
 		@Override
 		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
 			// The two config keys are consumed by the import command's
-			// pre-scan (keys homed in Dialects, S36CR-026). Anything else
+			// pre-scan (keys homed in Dialects). Anything else
 			// starting with "togetl:" is likely a typo of one of them and
 			// must not vanish silently.
 			String key = header.getKey();
-			if (Dialects.HEADER_FILE_ID.equals(key) || Dialects.HEADER_SOURCE_DIALECT.equals(key)) {
+			if (Dialects.FILE_ID_TEF_HEADER.equals(key) || Dialects.SOURCE_DIALECT_TEF_HEADER.equals(key)) {
 				return;
 			}
 			report.record(
 					ImportReport.UNMAPPED_FIELD,
 					"",
 					key,
-					DialectSupport.locationOf(header.getSpan()));
+					DialectSupport.positionOf(header.getSpan()));
 		}
 		
 		/** Last URI segment of the stable source-file entity, for
@@ -138,7 +139,7 @@ public final class MappingTEFDialect implements TEFDialect {
 			EntryRule entryRule = table.entryRule(entry.getType());
 			if (entryRule != null && entryRule.isSkip()) {
 				// Deliberately-ignored editing scaffolding (e.g. =available-ids):
-				// emit nothing, report nothing (S36CR-34 round 13).
+				// emit nothing, report nothing.
 				return;
 			}
 			String subjectText =
@@ -149,28 +150,28 @@ public final class MappingTEFDialect implements TEFDialect {
 			        );
 					
 			if (subjectText == null) {
-				Location location = DialectSupport.locationOf(entry.getSpan());
+				SourcePosition position = DialectSupport.positionOf(entry.getSpan());
 				if (!entry.getType().isEmpty()) {
-					report.unmappedEntryType(entry.getType(), location);
+					report.unmappedEntryType(entry.getType(), position);
 				}
 				for (int headerIndex = 0; headerIndex < entry.getHeaders().size(); headerIndex++) {
 					TEFHeader header = entry.getHeaders().get(headerIndex);
 					report.unmappedField(
-							entry.getType(), header.getKey(), DialectSupport.locationOf(header.getSpan()));
+							entry.getType(), header.getKey(), DialectSupport.positionOf(header.getSpan()));
 				}
 				return;
 			}
 			
 			IRI subject = IRI.of(subjectText);
-			Location entryLocation = DialectSupport.locationOf(entry.getSpan());
+			SourcePosition entryPosition = DialectSupport.positionOf(entry.getSpan());
 			
 			if (entryRule.getTypeIri() != null) {
-				DialectSupport.emit(source, out, entryLocation, subject,
+				DialectSupport.emit(source, out, entryPosition, subject,
 						Namespaces.RDF_TYPE, IRI.of(entryRule.getTypeIri()));
 			}
 			if (entryRule.getAsWritten() != null) {
-				report.record(ImportReport.AS_WRITTEN_ENTRY, entry.getType(), "", entryLocation);
-				DialectSupport.emit(source, out, entryLocation, subject,
+				report.record(ImportReport.AS_WRITTEN_ENTRY, entry.getType(), "", entryPosition);
+				DialectSupport.emit(source, out, entryPosition, subject,
 						Namespaces.TOGETL_AS_WRITTEN, Literal.of(entryRule.getAsWritten()));
 			}
 			
@@ -182,36 +183,36 @@ public final class MappingTEFDialect implements TEFDialect {
 				String[] inline = EntryRule.splitInlineTitle(rawValue);
 				if (inline != null && !resolvesAsReference(rawValue) && resolvesAsReference(inline[0])
 						&& !hasHeader(entry, "title")) {
-					DialectSupport.emit(source, out, entryLocation, subject,
+					DialectSupport.emit(source, out, entryPosition, subject,
 							IRI.of(Namespaces.DCTERMS_NS + "title"), Literal.of(inline[1]));
 				}
 			}
 			
 			if (!entry.getContent().isEmpty()) {
-				// round 21: object-ish entries describe; text artifacts comment
+				// object-ish entries describe; text artifacts comment
 				IRI contentPredicate = entryRule != null && entryRule.getContentPredicate() != null
 						? IRI.of(entryRule.getContentPredicate())
 						: Namespaces.RDFS_COMMENT;
 				conflicts.emit(source, out, report, subject, contentPredicate,
 						Literal.of(entry.getContent(), null, bodyContentType(entry, report)), "1",
-						entry.getType(), "content", entryLocation);
+						entry.getType(), "content", entryPosition);
 			}
 			
 			for (int headerIndex = 0; headerIndex < entry.getHeaders().size(); headerIndex++) {
 				TEFHeader header = entry.getHeaders().get(headerIndex);
 				if (CONTENT_TYPE_HEADER.equals(header.getKey())) {
-					// Consumed as the body's data: URI media type (see S36CR-18).
+					// Consumed as the body's data: URI media type.
 					continue;
 				}
 				FieldRule fieldRule = table.fieldRule(entry.getType(), header.getKey());
-				Location location = DialectSupport.locationOf(header.getSpan());
+				SourcePosition position = DialectSupport.positionOf(header.getSpan());
 				if (fieldRule == null) {
-					report.unmappedField(entry.getType(), header.getKey(), location);
+					report.unmappedField(entry.getType(), header.getKey(), position);
 					continue;
 				}
 				if (fieldRule.getAsWritten() != null) {
-					report.record(ImportReport.AS_WRITTEN_FIELD, entry.getType(), header.getKey(), location);
-					DialectSupport.emit(source, out, location, subject,
+					report.record(ImportReport.AS_WRITTEN_FIELD, entry.getType(), header.getKey(), position);
+					DialectSupport.emit(source, out, position, subject,
 							Namespaces.TOGETL_AS_WRITTEN, Literal.of(fieldRule.getAsWritten()));
 				}
 				ValueParser parser = ValueParsers.byName(fieldRule.getValueParser());
@@ -231,7 +232,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		}
 		
 		/**
-		 * The declared MIME type of this entry's body content (S36CR-18), or
+		 * The declared MIME type of this entry's body content, or
 		 * null when the entry has no valid {@code tef:content-type} header.
 		 * Invalid values are reported; differing values are a conflict, with the
 		 * first valid value winning rather than the last.
@@ -242,17 +243,17 @@ public final class MappingTEFDialect implements TEFDialect {
 				if (!CONTENT_TYPE_HEADER.equals(header.getKey())) {
 					continue;
 				}
-				Location location = DialectSupport.locationOf(header.getSpan());
+				SourcePosition position = DialectSupport.positionOf(header.getSpan());
 				String candidate = Literal.normalizeMediaType(header.getValue());
 				if (candidate == null) {
 					report.record(
-							ImportReport.UNPARSED_VALUE, entry.getType(), CONTENT_TYPE_HEADER, location);
+							ImportReport.UNPARSED_VALUE, entry.getType(), CONTENT_TYPE_HEADER, position);
 					continue;
 				}
 				if (found == null) {
 					found = candidate;
 				} else if (!found.equals(candidate)) {
-					report.conflict(entry.getType(), CONTENT_TYPE_HEADER, location);
+					report.conflict(entry.getType(), CONTENT_TYPE_HEADER, position);
 				}
 			}
 			return found;
@@ -267,7 +268,7 @@ public final class MappingTEFDialect implements TEFDialect {
 		private final Map<String, Set<String>> seen = new HashMap<String, Set<String>>();
 		
 		void emit(
-				SourceDocument source,
+				DocumentImport source,
 				StatementConsumer out,
 				ImportReport report,
 				IRI subject,
@@ -276,10 +277,10 @@ public final class MappingTEFDialect implements TEFDialect {
 				String cardinality,
 				String entryType,
 				String field,
-				Location location
+				SourcePosition position
 		) throws IOException {
 			if ("*".equals(cardinality)) {
-				DialectSupport.emit(source, out, location, subject, predicate, object);
+				DialectSupport.emit(source, out, position, subject, predicate, object);
 				return;
 			}
 			String key = subject.toString() + '\u0000' + predicate.toString();
@@ -293,10 +294,10 @@ public final class MappingTEFDialect implements TEFDialect {
 				return;
 			}
 			if (!objects.isEmpty()) {
-				report.conflict(entryType, field, location);
+				report.conflict(entryType, field, position);
 			}
 			objects.add(canonical);
-			DialectSupport.emit(source, out, location, subject, predicate, object);
+			DialectSupport.emit(source, out, position, subject, predicate, object);
 		}
 	}
 	
@@ -323,7 +324,7 @@ public final class MappingTEFDialect implements TEFDialect {
 					context.getRule().getCardinality(),
 					context.getEntryType(),
 					context.getRule().getHeader(),
-					context.getLocation());
+					context.getPosition());
 			// (parent= dual-emission retired 2026-12-10: broader predicates
 			// live only as rdfs:subPropertyOf headers in vocab/domain.tef.)
 		}

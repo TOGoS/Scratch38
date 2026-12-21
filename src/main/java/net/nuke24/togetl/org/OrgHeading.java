@@ -10,7 +10,7 @@ import java.util.List;
 public final class OrgHeading {
 	private final int level;
 	private String title;
-	private final int line;
+	private final int lineIndex;
 	private String todoKeyword;
 	private String priority;
 	private String customId;
@@ -26,7 +26,7 @@ public final class OrgHeading {
 	private int lastContentLine;
 	
 	/** Body lines of this section: not headings, drawer properties,
-	 *  #+ directives, or table rows (S36CR-42: lossless harvest). */
+	 *  #+ directives, or table rows (lossless harvest). */
 	public List<String> getContentLines() { return contentLines; }
 	public int getFirstContentLine() { return firstContentLine; }
 	public int getLastContentLine() { return lastContentLine; }
@@ -39,16 +39,16 @@ public final class OrgHeading {
 		if (sb.length() > 0) sb.append('\n');
 		return sb.toString();
 	}
-	public void addContentLine(int line, String text) {
-		if (contentLines.isEmpty()) firstContentLine = line;
-		lastContentLine = line;
+	public void addContentLine(int lineIndex, String text) {
+		if (contentLines.isEmpty()) firstContentLine = lineIndex;
+		lastContentLine = lineIndex;
 		contentLines.add(text);
 	}
 	
-	public OrgHeading(int level, String title, int line) {
+	public OrgHeading(int level, String title, int lineIndex) {
 		this.level = level;
 		this.title = title;
-		this.line = line;
+		this.lineIndex = lineIndex;
 	}
 	
 	public int getLevel() {
@@ -64,8 +64,8 @@ public final class OrgHeading {
 		this.title = title;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
 	/** The leading TODO-style keyword, or null when the heading has none. */

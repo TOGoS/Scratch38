@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.SHA1Scheme;
 import net.nuke24.togetl.ident.Identifiers;
@@ -34,12 +34,12 @@ public final class ValueParsers {
 	private static final String WHEREVER_GATEWAY_PREFIX = "http://wherever-files.nuke24.net/uri-res/raw/";
 	private static final String THREEDP_GATEWAY_PREFIX = "http://3dp-files.nuke24.net/uri-res/raw/";
 	private static final String PICTURE_GATEWAY_PREFIX = "http://picture-files.nuke24.net/uri-res/raw/";
-	// File name suffixes that unambiguously denote an image (S36CR-22).
+	// File name suffixes that unambiguously denote an image.
 	private static final String[] IMAGE_SUFFIXES = {
 			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
 	};
 	// Any uri-res gateway on nuke24.net counts as canonical, including
-	// registry hosts (S36CR-026) not named below; hosts are validated at
+	// registry hosts not named below; hosts are validated at
 	// registry load (SourceRegistry), so this need not enumerate them.
 	private static final Pattern GATEWAY_URI_PATTERN = Pattern.compile(
 			"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
@@ -70,13 +70,13 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * The uri-res gateway prefix for a filename (S36CR-20, S36CR-22): STLs
+	 * The uri-res gateway prefix for a filename: STLs
 	 * belong on `3dp-files` and image files on `picture-files`; anything else
 	 * defaults to `wherever-files`. A source document with a registered
-	 * `file-host` (S36CR-026) overrides the suffix rules entirely: its whole
+	 * `file-host` overrides the suffix rules entirely: its whole
 	 * corpus lives under one host.
 	 */
-	private static String fileGatewayPrefix(SourceDocument source, String filename) {
+	private static String fileGatewayPrefix(DocumentImport source, String filename) {
 		String host = source == null ? null : source.getFileHost();
 		if (host != null && !host.isEmpty()) {
 			return "http://" + host + ".nuke24.net/uri-res/raw/";
@@ -237,14 +237,13 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification
-	 * (S36CR-30 slice 3, owner D2): mints a hash-keyed work:CoatApplication
+	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification: mints a hash-keyed work:CoatApplication
 	 * activity (prov:Activity lineage) attached to the entry via
 	 * work:appliedTo; extracts the leading substance phrase as a
-	 * work:substanceName LITERAL (never guessed into a WSTYPE - owner
-	 * round 8: "let's not try to make the program guess"); a cleanly
-	 * extractable date becomes prov:atTime; the entire raw string is always
-	 * preserved as togetl:asWritten. Parentheticals (method/location/count,
+	 * work:substanceName LITERAL (never guessed into a WSTYPE - no structure
+	 * guessing); a cleanly extractable date becomes prov:atTime; the entire
+	 * raw string is always preserved as togetl:asWritten. Parentheticals
+	 * (method/location/count,
 	 * ~94% dates per corpus analysis) are NOT parsed into structure yet -
 	 * deliberately, pending owner review of the taxonomy.
 	 */
@@ -285,25 +284,13 @@ public final class ValueParsers {
 					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
 					.matcher(raw);
 			if (m.find()) {
-				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
-				if (iso != null) {
-					context.emitRaw(actIri, IRI.of(Namespaces.PROV_NS + "atTime"),
-							Literal.of(iso, isoDatatype(iso)));
+				Literal atTime = parseTemporalLiteral(m.group(1));
+				if (atTime != null) {
+					context.emitRaw(actIri, IRI.of(Namespaces.PROV_NS + "atTime"), atTime);
 				}
 			}
 			context.report(ImportReport.AS_WRITTEN_FIELD);
 		}
-	}
-	
-	/** xsd datatype for an ISO value of any precision (year/gYearMonth/date/dateTime). */
-	static IRI isoDatatype(String iso) {
-		if (iso.matches("\\d{4}")) {
-			return Namespaces.XSD_GYEAR;
-		}
-		if (iso.matches("\\d{4}-\\d{2}")) {
-			return Namespaces.XSD_GYEAR_MONTH;
-		}
-		return iso.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME : Namespaces.XSD_DATE;
 	}
 	
 	private static final class PlainParser implements ValueParser {
@@ -325,8 +312,8 @@ public final class ValueParsers {
 		public void parse(ValueParserContext context) throws IOException {
 			FileRef ref = parseFileRef(referenceValue(context.getHeader().getValue()));
 			if (ref.uri == null && ref.name == null) {
-				// Nothing to describe: emit no dangling file node (S36CR-26
-				// review); the empty value itself is the reportable fact.
+				// Nothing to describe: emit no dangling file node;
+				// The empty value itself is the reportable fact.
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
 			}
@@ -360,7 +347,7 @@ public final class ValueParsers {
 			}
 		}
 		
-		private static String gatewayUri(SourceDocument source, FileRef ref) {
+		private static String gatewayUri(DocumentImport source, FileRef ref) {
 			return fileGatewayPrefix(source, ref.name)
 					+ Identifiers.encodeKey(ref.uri)
 					+ "/"
@@ -416,8 +403,8 @@ public final class ValueParsers {
 	/**
 	 * Measurement values kept as compact {@code togetl:quantity}-typed
 	 * literals (mixed fractions, units, hedges and all): the stream carries
-	 * exactly what was written; parsing to value+unit is the loader's job
-	 * (S36CR-30). Empty values report like other parsers instead of typing
+	 * exactly what was written; parsing to value+unit is the loader's job.
+	 * Empty values report like other parsers instead of typing
 	 * an empty quantity.
 	 */
 	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
@@ -429,7 +416,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Decomposes decorated claim values (round 30, owner): `done (2022-12)`,
+	 * Decomposes decorated claim values: `done (2022-12)`,
 	 * `done (a; 2023-07-08) ; though more could be done` - every parenthesized
 	 * group and every top-level semicolon segment beyond the first is an
 	 * aside; parts are returned in source order. Asides are classified by
@@ -439,7 +426,7 @@ public final class ValueParsers {
 	private static Asides splitAsides(String raw) {
 		Asides out = new Asides();
 		// NB: raw here, unlike referenceValue()'s legacy drop-the-semicolon-
-		// tail behavior - round 30 says that tail IS information (a comment).
+		// tail behavior - that tail IS information (a comment).
 		String value = raw.trim();
 		out.stripped = !value.equals(raw);
 		java.util.List<String> parenParts = new java.util.ArrayList<String>();
@@ -486,15 +473,62 @@ public final class ValueParsers {
 	private static final java.util.regex.Pattern PAREN_GROUP =
 		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
 	
-	/** True when an aside fragment denotes an instant (ISO-ish or quarter). */
-	private static boolean isDateAside(String part) {
-		return Identifiers.isoDateTimeFromQualifier(part) != null
-				|| part.matches("\\d{4}-?[Qq][1-4]");
+	/**
+	 * Parses text that must be a whole date/time/period into a typed
+	 * literal, or returns null when it is not one. Shape recognition is
+	 * Identifiers.parseDatedSlug; this is the emission gate that applies
+	 * calendar and range checks and picks the datatype.
+	 */
+	public static Literal parseTemporalLiteral(String text) {
+		Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(text);
+		if (slug == null || slug.hasSuffix()) {
+			return null;
+		}
+		String isoDateString = slug.toIso8601String();
+		switch (slug.precision) {
+		case YEAR:
+			return Literal.of(slug.getDatePart(), Namespaces.XSD_GYEAR);
+		case MONTH:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_GYEAR_MONTH);
+		case WEEK:
+			if (!isRealWeek(slug.getDatePart())) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.TOGETL_WEEK);
+		case QUARTER:
+			if (!isRealQuarter(slug.getDatePart())) return null;
+			return Literal.of(slug.getDatePart(), Namespaces.TOGETL_QUARTER);
+		case DAY:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_DATE);
+		case HOUR:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.TOGETL_HOUR_DATE_TIME);
+		case MINUTE:
+		case SECOND:
+			if (!Identifiers.isIso8601DateStringValid(isoDateString)) return null;
+			return Literal.of(isoDateString, Namespaces.XSD_DATE_TIME);
+		default:
+			throw new IllegalStateException("Unhandled precision: " + slug.precision);
+		}
 	}
+	
+	private static boolean isRealWeek(String canonicalWeek) {
+		int week = Integer.parseInt(canonicalWeek.substring(canonicalWeek.indexOf('W') + 1));
+		return week >= 1 && week <= 53;
+	}
+	
+	private static boolean isRealQuarter(String canonicalQuarter) {
+		int quarter = canonicalQuarter.charAt(canonicalQuarter.length() - 1) - '0';
+		return quarter >= 1 && quarter <= 4;
+	}
+	
+	/** Tail token marking a hedge aside ("big~ish", "done?", "3d~"). */
+	private static final Pattern HEDGE_TOKEN_PAT = Pattern.compile("(?:ish|[?~])");
+	private static final Pattern HEDGE_TOKEN_AT_END_PAT = Pattern.compile(HEDGE_TOKEN_PAT.pattern() + "$");
 	
 	/** True for hedge tokens ("ish", "~", "?") - asWritten territory, not comment. */
 	private static boolean isHedgeAside(String part) {
-		return part.matches("(?:ish|[?~])");
+		return HEDGE_TOKEN_PAT.matcher(part).matches();
 	}
 	
 	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
@@ -505,7 +539,7 @@ public final class ValueParsers {
 			value = value.substring(0, paren).trim();
 			cut = true;
 		}
-		String unhedged = value.replaceAll("(?:ish|[?~])$", "");
+		String unhedged = HEDGE_TOKEN_AT_END_PAT.matcher(value).replaceAll("");
 		if (!unhedged.equals(value)) {
 			value = unhedged;
 			cut = true;
@@ -525,7 +559,7 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Lifecycle-verb headers reified like `coat:` (S36CR-34 round 14):
+	 * Lifecycle-verb headers reify like the `coat:` pattern:
 	 * `sanded: 220 grit with palm sander (2018-11-28)` becomes
 	 * `item work:sanded <activity>` with <activity> typed by the row's
 	 * `operation=` note (work:SandingOperation), a prov:atTime when the
@@ -556,9 +590,9 @@ public final class ValueParsers {
 					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
 					.matcher(raw);
 			if (m.find()) {
-				String iso = Identifiers.isoDateTimeFromQualifier(m.group(1));
-				if (iso != null) {
-					context.emitRaw(actIri, Namespaces.PROV_AT_TIME, Literal.of(iso, isoDatatype(iso)));
+				Literal atTime = parseTemporalLiteral(m.group(1));
+				if (atTime != null) {
+					context.emitRaw(actIri, Namespaces.PROV_AT_TIME, atTime);
 				}
 			}
 			context.report(ImportReport.AS_WRITTEN_FIELD);
@@ -578,7 +612,7 @@ public final class ValueParsers {
 	}
 	
 	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
-	 *  (round 5 four-slot grammar; the print-settings slot is what these
+	 *  (four-slot grammar; the print-settings slot is what these
 	 *  registry columns and GCODE drawer notes reference). */
 	private static final class SlicerRefParser implements ValueParser {
 		@Override
@@ -641,13 +675,10 @@ public final class ValueParsers {
 		if (!fixed.matches("\\S+")) {
 			return Literal.of(value);
 		}
-		// print-event slugs (2024-02-19T22:00-E3) resolve into prints:
-		if (fixed.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}(:\\d{2})*(-[A-Z][A-Z0-9])?")) {
-			try {
-				return IRI.of(Identifiers.printsIri(fixed));
-			} catch (IllegalArgumentException notASlug) {
-				return Literal.of(value);
-			}
+		// print-event slugs (2024-02-19T22:00-E3, or basic 20240219T2200-E3)
+		// resolve into prints:
+		if (Identifiers.isPrintSlug(fixed)) {
+			return IRI.of(Identifiers.printsIri(fixed));
 		}
 		try {
 			return IRI.of(Identifiers.shortNameToUri(fixed));
@@ -658,7 +689,7 @@ public final class ValueParsers {
 	
 	/**
 	 * Reifies a qualified header as a {@code sosa:Observation} node
-	 * (S36CR-34 slice 2): `width/without-lid: 20 inch` becomes a deterministically
+	 * `width/without-lid: 20 inch` becomes a deterministically
 	 * minted {@code togetl:observations:<hash>} standing between the entry
 	 * (hasFeatureOfInterest), the property (observedProperty = the row predicate,
 	 * the two-roles pun in action) and the value (hasSimpleResult, parsed via
@@ -681,21 +712,22 @@ public final class ValueParsers {
 			String keyQualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
 			String property = context.getRule().getPredicate();
 			String subject = context.getSubject().toString();
-			String fixed = context.getRule().getFixedResult();
+			String fixed = context.getRule().getValueLiteral();
 			
-			// Round 30 (owner): value decorations split into dates (claim time),
+			// Value decorations split into dates (claim time),
 			// hedges (asWritten), and comments (rdfs:comment on the record).
 			Asides aside = splitAsides(value);
 			StringBuilder asideDate = new StringBuilder();
-			java.util.List<String> extraDates = new java.util.ArrayList<String>();
+			java.util.List<Literal> extraDates = new java.util.ArrayList<Literal>();
 			java.util.List<String> comments = new java.util.ArrayList<String>();
 			boolean hedged = false;
 			for (String part : aside.parts) {
-				if (isDateAside(part)) {
+				Literal date = parseTemporalLiteral(part.trim());
+				if (date != null) {
 					if (asideDate.length() == 0) {
 						asideDate.append(part);
 					} else {
-						extraDates.add(part);
+						extraDates.add(date);
 					}
 				} else if (isHedgeAside(part)) {
 					hedged = true;
@@ -703,18 +735,19 @@ public final class ValueParsers {
 					comments.add(part);
 				}
 			}
-			// status: done (2022-12-28) == status/2022-12-28: done (round 22
-			// merge equivalence); a header qualifier keeps precedence for the
-			// identity seed, an aside date only fills an absent one.
+			// status: done (2022-12-28) == status/2022-12-28: done; a header
+			// qualifier keeps precedence for the identity seed, an aside
+			// date only fills an absent one.
 			String qualifier = keyQualifier.isEmpty() ? asideDate.toString() : keyQualifier;
 			// result=plain marks attribute-style rows (bare status): undecorated
 			// values stay direct claims. Rows with result=quantity/refOrPlain
 			// (measured durations) reify even without decorations.
 			String rpGate = context.getRule().getResultParser();
 			boolean bareUndecorated = fixed == null && slash < 0 && qualifier.isEmpty()
-					&& comments.isEmpty() && !hedged && "plain".equals(rpGate);
+					&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
+					&& !context.getRule().isBareObserve();
 			if (bareUndecorated) {
-				// Bare, undecorated status stays a DIRECT claim (round 2).
+				// Bare, undecorated status stays a DIRECT claim.
 				if (value.isEmpty()) {
 					context.report(ImportReport.EMPTY_VALUE);
 					return;
@@ -729,7 +762,7 @@ public final class ValueParsers {
 			IRI obsIri = IRI.of(obs);
 			// The entry subject OBSERVES this node - without emitting the
 			// main predicate link the whole observation cluster floats
-			// unconnected (round 16: Projects had 736 orphaned nodes).
+			// unconnected.
 			context.emit(obsIri);
 			context.emitRaw(obsIri, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION);
 			context.emitRaw(obsIri, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, context.getSubject());
@@ -744,14 +777,13 @@ public final class ValueParsers {
 			if (fixed != null) {
 				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
 				// the claim is the row's value= token (status "conceived").
-				String iso = Identifiers.isoDateTimeFromQualifier(aside.core);
-				if (iso == null) {
+				Literal asideTime = parseTemporalLiteral(aside.core);
+				if (asideTime == null) {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
 				} else {
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(fixed));
-					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-							Literal.of(iso, isoDatatype(iso)));
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, asideTime);
 				}
 				return;
 			}
@@ -767,41 +799,35 @@ public final class ValueParsers {
 				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
 			}
 			// A date both in the header and in an aside: accept both, warn
-			// (owner, round 30) - same-ISO duplicates collapse in the set.
-			for (String extra : extraDates) {
+			// same-ISO duplicates collapse in the set.
+			for (Literal extra : extraDates) {
 				context.report(ImportReport.ASIDE_DATE_CONFLICT);
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(Identifiers.isoDateTimeFromQualifier(extra), isoDatatype(extra)));
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, extra);
 			}
-			if (!keyQualifier.isEmpty() && asideDate.length() > 0
-					&& Identifiers.isoDateTimeFromQualifier(keyQualifier) != null) {
-				context.report(ImportReport.ASIDE_DATE_CONFLICT);
-				// the aside date also gets its claim (both accepted)
-				String asideIso = Identifiers.isoDateTimeFromQualifier(asideDate.toString());
-				if (asideIso != null && !asideIso.equals(
-							Identifiers.isoDateTimeFromQualifier(keyQualifier))) {
-					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-							Literal.of(asideIso, isoDatatype(asideIso)));
+			if (!keyQualifier.isEmpty() && asideDate.length() > 0) {
+				Literal keyDate = parseTemporalLiteral(keyQualifier);
+				Literal asideLit = parseTemporalLiteral(asideDate.toString());
+				if (keyDate != null && asideLit != null && !keyDate.equals(asideLit)) {
+					context.report(ImportReport.ASIDE_DATE_CONFLICT);
+					// the aside date also gets its claim (both accepted)
+					context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, asideLit);
 				}
 			}
 			if (qualifier.isEmpty()) {
 				return;
 			}
-			String iso = Identifiers.isoDateTimeFromQualifier(qualifier);
-			if (iso != null) {
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, Literal.of(iso, isoDatatype(iso)));
-				// A date + trailing token (notes/2025-11-13-<variantId>) is a
-				// meaningful sub-scope, NOT a defect: resultTime records the
-				// date, the full qualifier stays in the deterministic IRI, and
-				// asWritten keeps it visible. Only a qualifier that is neither
-				// date nor clean slug is reported below.
-				if (!iso.equals(qualifier)) {
+			Literal qualifierDate = parseTemporalLiteral(qualifier);
+			if (qualifierDate != null) {
+				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
+				// A non-canonical spelling (basic form, space-separated time)
+				// keeps its asWritten; the full qualifier stays in the
+				// deterministic IRI. A qualifier that is neither date nor
+				// clean slug is reported below.
+				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
+				String isoDateString = slug == null ? null : slug.toIso8601String();
+				if (isoDateString != null && !isoDateString.equals(qualifier)) {
 					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 				}
-			} else if (qualifier.matches("\\d{4}-?[Qq][1-4]")) {
-				String quarter = qualifier.replace("-", "").toUpperCase(java.util.Locale.ROOT);
-				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME,
-						Literal.of(quarter, Namespaces.TOGETL_QUARTER));
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
 				context.emitRaw(obsIri, Namespaces.SOSA_USED_PROCEDURE, IRI.of(proc));
@@ -822,17 +848,9 @@ public final class ValueParsers {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
 			}
-			if (value.matches("\\d{4}") && Integer.parseInt(value) >= 1) {
-				context.emit(Literal.of(value, Namespaces.XSD_GYEAR));
-			} else if (value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}")
-					&& Identifiers.isIsoTypedValueValid(value.substring(0, 10) + "T00:00")) {
-				// hour-precision log entries (legacy item_0 "Print started")
-				context.emit(Literal.of(value, Namespaces.TOGETL_HOUR_DATE_TIME));
-			} else if (Identifiers.isIsoTypedValueValid(value)) {
-				IRI datatype = value.indexOf('T') >= 0 ? Namespaces.XSD_DATE_TIME
-						: value.length() == 7 ? Namespaces.XSD_GYEAR_MONTH
-								: Namespaces.XSD_DATE;
-				context.emit(Literal.of(value, datatype));
+			Literal typed = parseTemporalLiteral(value);
+			if (typed != null) {
+				context.emit(typed);
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emit(Literal.of(value));

@@ -28,7 +28,7 @@ import net.nuke24.togetl.tef.util.ArrayUtil;
  * source spans, comments, and directives.
  *
  * <p>Offsets are absolute byte offsets into the (BOM-stripped) input.
- * Columns are one-based byte columns.</p>
+ * Columns are zero-based byte offsets.</p>
  */
 public final class TEFParser
 		implements Function<DucerChunk<byte[]>, DucerState2<byte[], Chunk[]>> {
@@ -38,7 +38,7 @@ public final class TEFParser
 	private static final DucerChunk<byte[]> PASSED = new DucerChunk<byte[]>(EMPTY_BYTES, true);
 	
 	public static final DucerState2<byte[], Chunk[]> INIT = new DucerState2<byte[], Chunk[]>(
-			new TEFParser(State.HEADER, 1, 0, 0, null, EMPTY_BYTES, 0),
+			new TEFParser(State.HEADER, 0, 0, 0, null, EMPTY_BYTES, 0),
 			PASSED,
 			new DucerChunk<Chunk[]>(EMPTY_CHUNKS, false));
 			
@@ -136,22 +136,22 @@ public final class TEFParser
 			long baseOffset,
 			int localStart,
 			int localEnd,
-			int startLine,
+			int startLineOffset,
 			long lineStartOffset
 	) {
 		long globalStart = baseOffset + localStart;
-		int column = (int) (globalStart - lineStartOffset) + 1;
-		int endLine = startLine;
+		int column = (int) (globalStart - lineStartOffset);
+		int endLineOffset = startLineOffset;
 		int endColumn = column;
 		for (int i = localStart; i < localEnd; i++) {
 			if (remaining[i] == '\n') {
-				endLine++;
-				endColumn = 1;
+				endLineOffset++;
+				endColumn = 0;
 			} else {
 				endColumn++;
 			}
 		}
-		return new TEFSpan(globalStart, baseOffset + localEnd, startLine, column, endLine, endColumn);
+		return new TEFSpan(globalStart, baseOffset + localEnd, startLineOffset, column, endLineOffset, endColumn);
 	}
 	
 	@Override
@@ -213,7 +213,7 @@ public final class TEFParser
 				case HEADER_OR_CONTINUATION_CRLF: {
 					if (isHorizontalWhitespace(char0)) {
 						if (state == State.HEADER) {
-							int column = (int) (baseOffset + remainingOffset - lineStartOffset) + 1;
+							int column = (int) (baseOffset + remainingOffset - lineStartOffset);
 							throw new TEFSyntaxException(
 									"Unexpected indented line; headers must not be indented, "
 									+ "and content must follow a blank line",
@@ -223,7 +223,7 @@ public final class TEFParser
 							output.add(new HeaderValuePiece(joiner(state), pendingNewlineSpan));
 							pendingNewlineSpan = null;
 						} else {
-							int column = (int) (baseOffset + remainingOffset - lineStartOffset) + 1;
+							int column = (int) (baseOffset + remainingOffset - lineStartOffset);
 							output.add(new HeaderValuePiece(
 									joiner(state),
 									TEFSpan.point(baseOffset + remainingOffset, lineNum, column)));
@@ -317,7 +317,7 @@ public final class TEFParser
 							}
 						} else if (remaining[i] == '\n') {
 							if (looksLikeTightHeader(remaining, remainingOffset, firstColon)) {
-								int column = (int) (baseOffset + firstColon - lineStartOffset) + 1;
+								int column = (int) (baseOffset + firstColon - lineStartOffset);
 								throw new TEFSyntaxException(
 										"Missing space after header colon; write 'key: value'",
 										TEFSpan.point(baseOffset + firstColon, lineNum, column));
@@ -336,7 +336,7 @@ public final class TEFParser
 					}
 					if (isEnd) {
 						if (looksLikeTightHeader(remaining, remainingOffset, firstColon)) {
-							int column = (int) (baseOffset + firstColon - lineStartOffset) + 1;
+							int column = (int) (baseOffset + firstColon - lineStartOffset);
 							throw new TEFSyntaxException(
 									"Missing space after header colon; write 'key: value'",
 									TEFSpan.point(baseOffset + firstColon, lineNum, column));

@@ -3,12 +3,14 @@ package net.nuke24.togetl.manifest;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
+
+import net.nuke24.togetl.util.PercentCoder;
+import net.nuke24.togetl.util.Sink;
 
 import net.nuke24.togetl.hash.BitprintScheme;
 import net.nuke24.togetl.hash.SHA1Scheme;
@@ -17,12 +19,43 @@ import net.nuke24.togetl.hash.SHA1Scheme;
  * TSVFileManifestV1 reader (the line format described at
  * http://www.nuke24.net/docs/2024/TSVFileManifestV1.html).
  *
- * <p>Pure format layer (S36CR-44): no statement emission, no domain
+ * <p>Pure format layer: no statement emission, no domain
  * knowledge - dialects consume {@link ManifestDocument}. Best-effort like
  * the other parsers: a malformed line never aborts the document; it lands
  * in {@link ManifestDocument#getDiagnostics()} instead.</p>
  */
 public final class ManifestReader {
+	/**
+	 * Push stage that collects the manifest's bytes and parses at end of
+	 * input. The document model is materialized whole: full line-level
+	 * push-inversion of this parser is deferred.
+	 */
+	public static final class Buffered implements Sink<byte[]> {
+		private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		private ManifestDocument document;
+		
+		@Override
+		public void accept(Optional<byte[]> item) throws IOException {
+			if (document != null) {
+				throw new IllegalStateException("input already ended");
+			}
+			if (item.isPresent()) {
+				byte[] block = item.get();
+				bytes.write(block, 0, block.length);
+			} else {
+				document = read(bytes.toByteArray());
+			}
+		}
+		
+		/** The parsed manifest; available only after end of input. */
+		public ManifestDocument document() {
+			if (document == null) {
+				throw new IllegalStateException("input has not ended");
+			}
+			return document;
+		}
+	}
+
 	/** The #format token identifying this file format. */
 	public static final String FORMAT_URI = "http://ns.nuke24.net/Formats/TSVFileManifestV1";
 	
@@ -31,14 +64,11 @@ public final class ManifestReader {
 	private ManifestReader() {
 	}
 	
-	/** Cheap first-line sniff for dispatching before full parsing. */
-	public static boolean looksLikeManifest(byte[] head) {
-		String prefix = new String(head, 0, Math.min(head.length, 128), StandardCharsets.UTF_8);
-		return prefix.startsWith("#format " + FORMAT_URI);
+	public static ManifestDocument read(InputStream in) throws IOException {
+		return read(readAll(in));
 	}
 	
-	public static ManifestDocument read(InputStream in) throws IOException {
-		byte[] all = readAll(in);
+	public static ManifestDocument read(byte[] all) {
 		String text = new String(all, StandardCharsets.UTF_8);
 		ManifestDocument doc = new ManifestDocument();
 		ManifestEntry pending = null;
@@ -54,17 +84,17 @@ public final class ManifestReader {
 			if (first.startsWith(":")) {
 				// metadata-only continuation line
 				if (pending == null) {
-					doc.diagnose("L" + (i + 1) + ": metadata before any entry");
+					doc.diagnose("line " + (i + 1) + ": metadata before any entry");
 					continue;
 				}
-				pending.addMetadata(parseMetadata(first, i + 1, doc));
+				pending.addMetadata(parseMetadata(first, i, doc));
 				continue;
 			}
-			ManifestEntry entry = new ManifestEntry(i + 1);
+			ManifestEntry entry = new ManifestEntry(i);
 			if (P_URI_TOKEN.matcher(first).matches()) {
-				classifyUri(entry, first, i + 1, doc);
+				classifyUri(entry, first, i, doc);
 			} else {
-				entry.setPath(first, decodePath(first, i + 1, doc));
+				entry.setPath(first, decodePath(first, i, doc));
 			}
 			for (int t = 1; t < tokens.length; t++) {
 				String token = tokens[t].trim();
@@ -72,11 +102,11 @@ public final class ManifestReader {
 					continue;
 				}
 				if (token.startsWith(":")) {
-					entry.addMetadata(parseMetadata(token, i + 1, doc));
+					entry.addMetadata(parseMetadata(token, i, doc));
 				} else if (P_URI_TOKEN.matcher(token).matches()) {
-					classifyUri(entry, token, i + 1, doc);
+					classifyUri(entry, token, i, doc);
 				} else {
-					doc.diagnose("L" + (i + 1) + ": unclassified token ignored: " + token);
+					doc.diagnose("line " + (i + 1) + ": unclassified token ignored: " + token);
 				}
 			}
 			doc.add(entry);
@@ -86,11 +116,11 @@ public final class ManifestReader {
 	}
 	
 	/**
-	 * Routes a URI token by scheme, per the spec's naming rules (round 20):
+	 * Routes a URI token by scheme, per the spec's naming rules:
 	 * hash URNs identify the blob; an absolute non-hash URI (file://, http://)
 	 * names the filesystem ENTRY; data: carries bytes inline.
 	 */
-	private static void classifyUri(ManifestEntry entry, String uri, int line, ManifestDocument doc) {
+	private static void classifyUri(ManifestEntry entry, String uri, int lineIndex, ManifestDocument doc) {
 		if (uri.startsWith("data:")) {
 			entry.setInlineUri(uri);
 		} else if (uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
@@ -98,13 +128,13 @@ public final class ManifestReader {
 			if (entry.getContentUri() == null) {
 				entry.setContentUri(uri);
 			} else {
-				doc.diagnose("L" + line + ": extra content URI ignored: " + uri);
+				doc.diagnose("line " + (lineIndex + 1) + ": extra content URI ignored: " + uri);
 			}
 		} else {
 			if (entry.getLocationUri() == null) {
 				entry.setLocationUri(uri);
 			} else {
-				doc.diagnose("L" + line + ": extra location URI ignored: " + uri);
+				doc.diagnose("line " + (lineIndex + 1) + ": extra location URI ignored: " + uri);
 			}
 		}
 	}
@@ -114,7 +144,7 @@ public final class ManifestReader {
 	 * colons (dc:modified), so segments divide at " : " runs; a trailing
 	 * dangling ":" (seen in walk output) yields no pair and no fuss.
 	 */
-	private static List<ManifestEntry.Meta> parseMetadata(String token, int line, ManifestDocument doc) {
+	private static List<ManifestEntry.Meta> parseMetadata(String token, int lineIndex, ManifestDocument doc) {
 		List<ManifestEntry.Meta> out = new ArrayList<ManifestEntry.Meta>();
 		String body = token.startsWith(":") ? token.substring(1) : token;
 		for (String segment : body.split("\\s+:\\s+|:\\s+")) {
@@ -124,22 +154,22 @@ public final class ManifestReader {
 			}
 			int at = s.indexOf('@');
 			if (at < 1) {
-				doc.diagnose("L" + line + ": metadata without value: \"" + s + "\"");
+				doc.diagnose("line " + (lineIndex + 1) + ": metadata without value: \"" + s + "\"");
 				continue;
 			}
 			String prop = s.substring(0, at).trim();
 			String value = s.substring(at + 1).trim();
 			if (value.isEmpty()) {
-				doc.diagnose("L" + line + ": metadata without value: \"" + prop + " @\"");
+				doc.diagnose("line " + (lineIndex + 1) + ": metadata without value: \"" + prop + " @\"");
 				continue;
 			}
-			out.add(new ManifestEntry.Meta(prop, value, line));
+			out.add(new ManifestEntry.Meta(prop, value, lineIndex));
 		}
 		return out;
 	}
 	
 	/** Percent-decodes each path component; the raw form is always kept. */
-	private static String decodePath(String raw, int line, ManifestDocument doc) {
+	private static String decodePath(String raw, int lineIndex, ManifestDocument doc) {
 		String[] parts = raw.split("/", -1);
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < parts.length; i++) {
@@ -147,11 +177,9 @@ public final class ManifestReader {
 				sb.append('/');
 			}
 			try {
-				sb.append(URLDecoder.decode(parts[i], "UTF-8"));
-			} catch (UnsupportedEncodingException impossible) {
-				throw new IllegalStateException(impossible);
+				sb.append(PercentCoder.decode(parts[i]));
 			} catch (IllegalArgumentException badEscape) {
-				doc.diagnose("L" + line + ": undecodable path component \"" + parts[i] + "\"");
+				doc.diagnose("line " + (lineIndex + 1) + ": undecodable path component \"" + parts[i] + "\"");
 				sb.append(parts[i]);
 			}
 		}

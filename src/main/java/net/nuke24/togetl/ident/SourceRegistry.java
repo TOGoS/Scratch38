@@ -14,7 +14,7 @@ import net.nuke24.togetl.tef.TEFReadException;
 import net.nuke24.togetl.tef.TEFReader;
 
 /**
- * The registry of source-file entities (S36CR-026), read from
+ * The registry of source-file entities, read from
  * {@code vocab/sources.tef}.
  *
  * <p>Each {@code =source} entry declares a canonical URI for one source

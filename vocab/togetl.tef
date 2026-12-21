@@ -22,7 +22,7 @@ short-description: a narrative note attached to project data
 short-description: a measurement kept as the author wrote it (value+unit+precision/hedge)
  The literal value is verbatim source text such as `4+9/16 in`, `27 gallon`,
  or `110.0mm`; normalizing to a numeric value with a unit code is the
- loader's job, not the stream's (S36CR-30 quantity-literals ruling).
+ loader's job, not the stream's.
 
 =type tag:nuke24.net,2026-11:togetl:Namespace
 short-description: an RDF namespace or ontology
@@ -31,7 +31,7 @@ short-description: an RDF namespace or ontology
 short-description: a source file entity, identified across content revisions
  The database groups version documents (identified by content hash or
  explicit source URI) under a stable file identity so that repeated loads
- of the same file can be recognized (S36CR-026). Canonical URIs and their
+ of the same file can be recognized. Canonical URIs and their
  aliases are declared in vocab/sources.tef; documents may self-declare
  `togetl:file-id:` as a file-level header.
 
@@ -48,7 +48,7 @@ short-description: the stable source-file entity a version document is a revisio
 short-description: the stable source-file (work) entity a DocumentImport is an import of
 
 =attribute tag:nuke24.net,2026-11:togetl:sourceFilename
-short-description: the filename a source document was read from, as import-time evidence
+short-description: the filename an import read its document from, as identity evidence
 
 =attribute tag:nuke24.net,2026-11:togetl:dialect
 short-description: the dialect a document import used
@@ -57,13 +57,13 @@ short-description: the dialect a document import used
 short-description: the detected or declared source format
 
 =attribute tag:nuke24.net,2026-11:togetl:vocabVersion
-short-description: interpretation version of vocab/ and mapping tables in effect, part of the document-import identity (cross-parser changes rotate import IDs via this, S36CR-48)
+short-description: interpretation version of vocab/ and mapping tables in effect, part of the document-import identity (cross-parser changes rotate import IDs via this)
 
 =attribute tag:nuke24.net,2026-11:togetl:parserVersion
 short-description: version of the parser used by a document import
 
 =attribute tag:nuke24.net,2026-11:togetl:hasBom
-short-description: whether a document import observed a UTF-8 byte order mark
+short-description: whether a document's bytes begin with a UTF-8 byte order mark
 
 =attribute tag:nuke24.net,2026-11:togetl:document
 short-description: links a derived resource to its source document
@@ -98,10 +98,13 @@ short-description: a content type declaration
 For use when talking about the source resource itself (e.g. a file or a
 TEF entry), not about mapped domain subjects. A mapped dialect translates
 a TEF entry's `tef:content-type` header into the media type of the entry
-body's literal, which a data: URI can carry natively (S36CR-18).
+body's literal, which a data: URI can carry natively.
 
 =attribute tag:nuke24.net,2026-11:togetl:ignored
 short-description: reserved sink predicate for ignore-parser rows; never actually emitted, exists so mapping guards stay honest
+
+=datatype tag:nuke24.net,2026-11:togetl:week
+short-description: a calendar week ("2026W50"), normalized form yyyyWnn; xsd lacks this precision
 
 =datatype tag:nuke24.net,2026-11:togetl:quarter
 short-description: a year-quarter date ("2024Q2"), normalized form yyyyQn; xsd lacks this precision

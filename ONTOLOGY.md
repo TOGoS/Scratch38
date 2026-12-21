@@ -1,40 +1,40 @@
 # Ontology rules
 
-Reference form of the settled modeling rules. Provenance is the round-by-
-round decision log in [ONTOLOGY-BRAINSTORM.md](./ONTOLOGY-BRAINSTORM.md)
-(the log is authoritative about *why*, and later rounds win over earlier
-ones; if this page drifts from it, this page is the bug). Term
-definitions themselves are canonical in `vocab/*.tef` per AGENTS.md.
+Reference form of the settled modeling rules.
 
 ## Sourcing predicates
 
-- Borrow standard vocabularies instead of minting: dcterms, foaf, skos,
-  sosa, prov, plus `schema:keywords` and `sioc:content`. Every borrowed
-  term is registered in `vocab/external.tef` as it gets used.
-  (rounds 2-3)
-- Ontology-level assertions (subclasses, subproperties) travel in the
-  OWL export only; the statement stream stays instance-level. (rounds 2, 12)
+- Borrow standard vocabularies where applicable to avoid minting new terms:
+  dcterms, foaf, skos, sosa, prov, plus `schema:keywords` and `sioc:content`.
+  Every borrowed term is registered in `vocab/external.tef` as it gets used.
 
 ## Naming
 
-- Individual directories are plural segments — `notes:`, `prints:`,
-  `thingies:`, `sources:`, `dialects:`, `document-imports:` (and
-  `togetl:manifest:`) — because a class name is never plural: structural
-  type/individual disambiguation without relying on case. We-minted
-  individuals are capitalized (`dialects:BinTypes`); author-slug keys
-  stay verbatim. Machine tokens (table file names, CLI) are unaffected.
-  A lint test pins this. (round 12, after 11's veto of 10 — read all
-  three before changing it again)
+- Namespaces that represent collections are named with a plural word,
+  e.g. `notes:`, `prints:`, `thingies:`, `sources:`, `dialects:`, `document-imports:`.
+  (and `togetl:manifest:`).
+  e.g. `binWorld:tubs:LargePlasticTub` probably names a specific tub instance.
+- Namespaces that contain types or other terms are named with a singular word.
+  e.g. `binWorld:tub:LargePlasticTub` probably names a type.
+- Things named based on a kebab-case date+other-words identifier,
+  e.g. `2026-04-12-notes-on-butterflies`, get normalized by
+  squishing the date parts together and keeping the rest as is,
+  e.g. `...anchor:20260412-notes-on-butterflies`.
 
 ## Identity
 
-- All OID arcs live under enterprise 44868; 44848 was a typo, rewritten
-  on emit with an `oid-enterprise-typo` report. (round 9)
-- Entity-shaped CUSTOM_IDs are that entity, never an anchor:
-  `WS{ITEM,BATCH,TASK}-N`, part bases, gcode variants, `S####` profiles
+- All OID arcs live under enterprise 44868.
+  If you see "44848" anywhere, it's probably a typo for "44868".
+- An entry with an entity-name-shaped CUSTOM_IDs can be interpreted to be providing
+  information about that entity itself rather than about the TEF entry or Org-section
+  document that describes it.
+  `WS{ITEM,BATCH,TASK}-N`, part bases, gcode variants, `S####` slicer settings
   (the latter two staged in `thingies:` until a minting scheme is ruled).
   Compound ids are their own thing; dated-slug id tails mean nothing —
-  aboutness is explicit (`:SUBJECT_ID:` → foaf:primaryTopic) only.
+  aboutness is explicit (`:SUBJECT_ID:`/`:ABOUT_PROJECT_ID:` →
+  foaf:primaryTopic) only, and stays distinct from participation
+  (`:PROJECT_ID:` → work:forProject) and task-tree membership
+  (`:SUBTASK_OF:` → work:subtaskOf) (rounds 17-18, 36).
   (rounds 17, 18)
 - Unidentified slugs (no date, no id shape) are FILE-LOCAL by
   assumption: mint as `<SourceName>:<slug>` inside the kind's staging

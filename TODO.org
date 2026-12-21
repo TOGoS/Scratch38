@@ -1,95 +1,7 @@
-** DONE S36CR-012 - ~WSITEM-~ maps to ~urn:oid:1.3.6.1.4.1.44848.260.~
-
-We can update that in the importers.
-
-** DONE S36CR-016 - Harvest org-parsing rules proven in Scratchier46-C15005
-
-C15005 (/home/tog/proj/Scratchier46, branch subtrees/c15005/master,
-worktree .worktrees/c15005-master) now parses org bodies with a
-PHP7.4 array-node model and has hammered out rules S0036 only sketched:
-- affiliated keywords: #+NAME/#+TBLNAME/#+CAPTION/#+LABEL/ATTR_* attach
-  to the ADJACENT following block (blank line breaks it); #+TBLFM
-  attaches AFTER the preceding table and CONSECUTIVE TBLFM lines chain
-  (org concatenates multi-line formulas) -- see Parser_OrgTransform.php
-  and AGENT-DEVLOG.md there, incl. pickle-review rationale
-- :PROPERTIES: drawers: delimiter lines case-insensitive, spelling kept
-  verbatim (':eND:' re-emits as-is); every interior line must be
-  ':key: value' or the whole run demotes to prose -- but structure-
-  defining delimiters (headlines inside the run still open sections)
-- recoverable malformed input: keep verbatim content AND emit a
-  Warning annotation node (span over the offending region) so
-  importers can report/escalate; org/md emission renders them as
-  nothing, html visibly
-- corpus warnings found in 3DPrintingLog.org via this: L12541 drawer
-  with no :END: (doubled :PROPERTIES:), L17661 Z_OFFSET line missing a
-  leading colon -- likely worth fixing in the source docs too
-Worth folding into the TEF->org import path when we get serious about
-org semantics here.
-
-** DONE S36CR-18 - Put content-type in the right place
-
-In the case of literal data, it can go right there in the ~data:~ URL.
-
-~uri-res~ URLs can hint at it with a filename extension,
-or give it explicitly with ~?type=...~ (see ~PHPN2R/lib/TOGoS/PHPN2R/Server.php~).
-
-** DONE S36CR-20 - Use 3dp-files.nuke24.net instead of wherever-files.nuke24.net for STL links
-
-** DONE S36CR-22 - Image fileRefs canonicalize to picture-files
-
-Requested in conversation 2026-11-30 (p1489.png rendering was landing on
-wherever-files). Follow-up to S36CR-20's extension-based host split.
-
-** DONE S36CR-24 - Positional source files for `togetl import`
-
-Requested in conversation 2026-12-01: bare file arguments (and `-` for
-stdin) so multi-file runs don't need flag/value pairing; prerequisite
-for per-file config living in the files themselves (S36CR-26).
-
-** DONE S36CR-26 - Source-file identity: togetl:sourceFile, file-level headers, vocab/sources.tef
-
-Design settled in conversation 2025-11-30..2026-12-01 with TOGoS. Registry
-header for corpus hosting is `file-host:` (the `togetl:default-file-host`
-name idea was retracted; it was conflating file-level headers with registry
-entries). `--file-host` intentionally not exposed as a CLI option (YAGNI).
-
-** DONE S36CR-28 - Replace vendored Ducer with its Maven package; let Maven build Java
-
-The net.nuke24.togetl.ducer classes (DucerChunk, DucerState2, Function) are
-a vendored copy derived from TScript34-P0014 (MIT, see the license header
-on TEFParser.java and NOTICE). Consume them from their published Maven
-artifact instead (confirm coordinates; publish from upstream first if none
-exists). Deleting the vendored package, tef/util/DucerUtil was already
-done in the review cleanup.
-
-Owner-stated constraints:
-- Using Maven for dependency installation and building the Java code is
-  acceptable IF:
-  - `make` still drives everything (build, test, processing targets; the
-    Makefile shells out to mvn or wraps it as appropriate), and
-  - we stay on JDK 1.8 (source/target bytecode 8; toolchain Java must
-    remain 1.8-compatible).
-- Maven 3.9.9 is installed system-wide (/usr/bin/mvn, runs on Debian's
-  Java 21 by default); `JAVA_HOME=.toolchain/jdk8u512-b09/ mvn --version`
-  was verified working.
-- Since the JDK lives in .toolchain/, Maven should probably be made
-  available there too for reproducibility: a .toolchain/maven distribution
-  plus a scripts/get-maven.sh fetcher, with scripts/java-env.sh-style
-  discovery (JAVA_HOME/toolchain/PATH fallback order).
-
-Do this after the current branch cleanup pass settles.
-
-Implemented 2026-12-01: `net.nuke24.tscript34:tscript34-p0010:0.0.8` is on
-Maven Central with API-identical DucerChunk/DucerState2/Function; the
-vendored `net.nuke24.togetl.ducer` package is gone. Maven now compiles
-(pom.xml), `make` drives and verifies-but-does-not-provision the toolchain
-(SETUP.md), and `.toolchain`/`java-env.sh`/`get-jdk.sh` are retired. Demo
-artifacts byte-identical across both build systems.
-
 ** TODO S36CR-34 - Adopt existing standard terms instead of inventing where possible
 
-Findings from S36CR-30 corpus analysis (ONTOLOGY-BRAINSTORM.md on that
-branch), pending owner read-through of the SOSA section:
+Findings from the ProjectNotes2 corpus analysis, pending owner
+read-through of the SOSA section:
 
 - Borrow, don't mint (canonical URIs in vocab/external.tef + alias table):
   - foaf:isPrimaryTopicOf / primaryTopic  -> log `subject:`/`object:` headers
@@ -166,16 +78,7 @@ which have two fragment separators; RFC 3987 allows one, and strict RDF 1.2
 parsers (Oxigraph) refuse to load them. RDFExporter now sanitizes on output
 (%23), but the stream itself should be valid: mint with the path/param
 separators percent-encoded at generation time, and audit other multi-part
-mints (bitprint data URIs are already safe). Found while implementing
-S36CR-36 (export), 2026-12-02.
-
-** DONE S36CR-36 (export half) - togetl export nt|nq|ttl, validated with rdflib + Oxigraph
-
-Implemented on subtrees/s0036/s36cr-30: RDFExporter + `togetl export`
-command; source column -> named graph; 58 tests incl. exporter cases.
-See DEVLOG 2026-12-02 for the serializability gotcha list. Remaining half
-of S36CR-36: pick the visualization front-end once owner tries WebVOWL /
-an Oxigraph-backed browser against the exported files.
+mints (bitprint data URIs are already safe).
 
 ** TODO S36CR-40 - Rework x-git-object scheme (LOW PRIORITY: leaf-node URIs)
 
@@ -292,6 +195,11 @@ too, and the registry gets a human-readable home.
 
 ** TODO S36CR-51 - Canonical dialect spelling: full URI, PascalCase
 
+DONE-ish 2026-12-13 (round 35): new org dialect named
+`dialects:TOGProjectOrg` (PascalCase individual per the rule),
+`dialects:3DPrintingLog` retained as alias of it.
+
+
 Three spellings currently coexist: lowercase/kebab short names
 ("parts", "generic-org", "3dprintinglog") as machine tokens,
 PascalCase individuals in URIs (dialects:Parts), and legacy
@@ -335,6 +243,8 @@ inline-title idiom, subtask-of, status: - shape matches projects.tsv.
 Known snag (now answered): task/project ids like M4909T-91 did not
 resolve through shortNameToUri, so ${fullUri} dropped subjects. Owner
 ruling: M4909T-x = urn:oid:1.3.6.1.4.1.44868.257.x - add the shape to
+(DONE 2026-12-13 round 38: literal M4909T- pattern in Identifiers,
+m4909t: alias, .257 declared; probe against the real file still open.)
 Identifiers (literal "M4909T-" prefix ONLY - do not generalize to
 M\d+T-\d+: an unproven prefix must force its own arc ruling rather
 than silently borrowing .257), declare the .257 arc in
@@ -368,8 +278,13 @@ drawer properties, M4909T-* CUSTOM_IDs (resolved by the S36CR-53
 .257-arc ruling - once Identifiers knows the shape, round-17's
 entity-shaped-CUSTOM_ID classification picks them up automatically),
 proposed :ABOUT_PROJECT_ID:/:SUBTASK_OF: keys, and tag grammar.
-Decide which are generic org-dialect features vs this-file
-conventions; feed mappings tables accordingly.
+ROUND 35-36 design + ROUND 38 IMPLEMENTATION landed 2026-12-13:
+TOGProjectOrg table (3DPrintingLog alias), keyword/tags flat sourcing,
+togetl:week + document scope dates, bare=observe, identifiability
+refusal, file-local title anchors. Real W50 file ingests (110 lines,
+8 week observations, 7 anchors). Remaining here: DEADLINE/SCHEDULED
+planning cookies have no rows yet; DAILY/recurring semantics deferred
+to upstream M4909T-281.
 
 ** TODO S36CR-48 - Vocabulary version in the document-import identity
 
@@ -458,7 +373,7 @@ Owner priority after TEF stopping points.
     #+TOGETL-SOURCE-DIALECT: tag:nuke24.net,2026-11:togetl:dialects:3DPrintingLog
   (mirror of TEF's togetl:file-id:/togetl:source-dialect: line headers;
   canonical full URIs, capitalized dialect individuals; the existing org
-  reader's keyword scan (S36CR-016 lineage) is the hook.)
+  reader's keyword scan is the hook.)
 - Existing org parsing (headings, drawers, tables, custom ids) already
   feeds 3DPrintingData.tef generation; reuse for a direct org dialect.
 - Dialect content per earlier rulings: drawers -> prints: events
@@ -488,7 +403,8 @@ Owner priority after TEF stopping points.
 - PHASE 2d DONE 2026-12-03 (round 17): entity-shaped CUSTOM_IDs (item/
   batch/task/part/gcode/S####) attach drawers to the entity, anchors ~50->7;
   S#### resolves in shortNameToUri; heading/table IRIs co-define.
-  OPEN: the three round-17 questions in ONTOLOGY-BRAINSTORM.md.
+  RESOLVED 2026-12-03 (round 18): owner's answers, archived in the
+  ONTOLOGY-BRAINSTORM.md git history.
 - DONE 2026-12-10 (round 34, VOCAB_VERSION 0.5 -> 0.6): anchors are
   source-scoped - thingies:anchor:3DPrintingLog:qtip-holder etc.
   EntryRule ${anchorIri} takes the source-file entity's last URI
@@ -530,3 +446,21 @@ OPEN QUESTIONS for owner (asked, still unanswered - do not guess):
    mapping tables for visualization only? Offered 2026-12-03.
 3. (RESOLVED 2026-12-03: the Orders.tef `coat:` stray was a typo for
    `cost:` - owner fixed the doc; imports confirm no coat lines remain.)
+
+** TODO S36CR-57 - Refactor stream ingestion to avoid redundant reads
+
+And definitely don't readAllBytes into a ~byte[]~!
+
+Currently ~ImportCommand#importStaged~ contains this gem:
+
+#+begin_src java
+  byte[] inputBytes = Files.readAllBytes(file);
+#+end_src
+
+TEF parser is already push-sink-based.
+Let's have all the parsers, and the format guessing, be push-sinks
+(i.e. `Consumer<Optional<ByteSequence>>`; see [ByteSink from S4515007](/home/tog/proj/Scratchier46/.worktrees/c15007-master/src/main/java/net/nuke24/s46/c15007/sink/ByteSink.java) for the idea).
+Format guesser buffers lines until it knows the format/dialect
+(no buffering required if it was explicitly indicated),
+then instantiates the parser and feeds the buffered lines
+and everything that comes later to it.

@@ -4,13 +4,13 @@ import java.io.IOException;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
@@ -33,7 +33,7 @@ public final class DialectSupport {
 	 * Subclasses supply the per-entry mapping.
 	 */
 	public abstract static class DocumentSession implements TEFDocumentSink {
-		protected final SourceDocument source;
+		protected final DocumentImport source;
 		protected final StatementConsumer out;
 		protected final ImportReport report;
 		private final String scope;
@@ -42,7 +42,7 @@ public final class DialectSupport {
 		private int headerCount;
 		private int entryCount;
 		
-		protected DocumentSession(SourceDocument source, StatementConsumer out, ImportReport report) {
+		protected DocumentSession(DocumentImport source, StatementConsumer out, ImportReport report) {
 			this.source = source;
 			this.out = out;
 			this.report = report;
@@ -50,8 +50,8 @@ public final class DialectSupport {
 		}
 		
 		@Override
-		public final void finish(SourceProvenance provenance) throws IOException {
-			emitDocumentMetadata(source, provenance, out, dialectName());
+		public final void finish() throws IOException {
+			emitDocumentMetadata(source, out, dialectName());
 		}
 		
 		@Override
@@ -60,17 +60,18 @@ public final class DialectSupport {
 		}
 		
 		/**
-		 * Hook for file-level headers (S36CR-026): the generic dialect
-		 * emits them structurally; mapping dialects consume the recognized
-		 * {@code togetl:} configuration keys and report anything else.
-		 * The index counts file-level headers in document order.
+		 * Hook for file-level headers: dialects consume the recognized
+		 * {@code togetl:} configuration keys and report anything else
+		 * (structural capture of unrelated headers is deliberately
+		 * absent - the report is the fix list). The index counts
+		 * file-level headers in document order.
 		 */
 		protected void onDocumentHeader(TEFHeader header, int index) throws IOException {
 		}
 		
 		/** Name of the dialect producing this session, or null; recorded on the import. */
 		protected String dialectName() {
-			return null;
+			return source.getDialectName();
 		}
 		
 		@Override
@@ -93,48 +94,53 @@ public final class DialectSupport {
 	}
 	
 	public static void emit(
-			SourceDocument source,
+			DocumentImport source,
 			StatementConsumer out,
-			Location location,
+			SourcePosition position,
 			Node subject,
 			IRI predicate,
 			Node object
 	) throws IOException {
-		out.accept(new Statement(source.getDocumentImportIri(), location, subject, predicate, object));
+		out.accept(new Statement(source.getDocumentImportIri(), position, subject, predicate, object));
 	}
 	
-	public static Location locationOf(TEFSpan span) {
-		return span == null ? Location.none() : span.toLocation();
+	public static SourcePosition positionOf(TEFSpan span) {
+		return span == null ? SourcePosition.none() : span.toPosition();
 	}
 	
+	/**
+	 * The document/import metadata edges. Subjects follow the data:
+	 * byte-intrinsic facts (sha256, byte length, BOM) attach to the
+	 * document; decisions and encounter observations (format, dialect,
+	 * versions, filename) attach to the import node.
+	 */
 	public static void emitDocumentMetadata(
-			SourceDocument source,
-			SourceProvenance provenance,
+			DocumentImport source,
 			StatementConsumer out,
 			String dialectName
 	) throws IOException {
+		BlobInfo blob = source.getBlob();
 		IRI doc = IRI.of(source.getDocumentIri());
 		IRI documentImport = IRI.of(source.getDocumentImportIri());
-		Location none = Location.none();
+		SourcePosition none = SourcePosition.none();
 		emit(source, out, none, doc, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT);
 		emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_URI, Literal.of(source.getSourceIri()));
-		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(provenance.getSha256()));
+		emit(source, out, none, doc, Namespaces.GENERAL_SHA256, Literal.of(blob.getSha256()));
 		emit(source, out, none, doc, Namespaces.GENERAL_BYTE_LENGTH,
-				Literal.of(Long.toString(provenance.getByteLength()), Namespaces.XSD_INTEGER));
-		// Stable file-entity identity beside the content-hash version identity
-		// (S36CR-026); consumers group versions on the sourceFile edge.
+				Literal.of(Long.toString(blob.getByteLength()), Namespaces.XSD_INTEGER));
+		// BOM presence is a fact about the bytes, not about the reading.
+		emit(source, out, none, doc, Namespaces.TOGETL_HAS_BOM,
+				Literal.of(blob.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
+		// Stable file-entity identity beside the content-hash version identity.
+		// Consumers group versions on the sourceFile edge.
 		if (source.getSourceFileIri() != null) {
 			IRI sourceFile = IRI.of(source.getSourceFileIri());
 			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILE, sourceFile);
 			emit(source, out, none, sourceFile, Namespaces.RDF_TYPE, Namespaces.TOGETL_SOURCE_FILE_TYPE);
 		}
-		if (source.getSourceFilename() != null) {
-			emit(source, out, none, doc, Namespaces.TOGETL_SOURCE_FILENAME,
-					Literal.of(source.getSourceFilename()));
-		}
 		emit(source, out, none, documentImport, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT_IMPORT);
 		emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_DOCUMENT, doc);
-		// Direct import -> entity edge (S36CR-56 phase 1): the blob node's
+		// Direct import -> entity edge (phase 1): the blob node's
 		// ->sourceFile-> entity chain stays untouched, but the import - a
 		// record about the WORK, not the bytes - speaks with its own
 		// predicate so consumers never type-match their way around a blob.
@@ -143,55 +149,43 @@ public final class DialectSupport {
 					IRI.of(source.getSourceFileIri()));
 		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_FORMAT, Literal.of(source.getFormat()));
+		// The filename was an observation of the encounter, not a property
+		// of the document: it rides the import node as identity evidence.
+		if (source.getSourceFilename() != null) {
+			emit(source, out, none, documentImport, Namespaces.TOGETL_SOURCE_FILENAME,
+					Literal.of(source.getSourceFilename()));
+		}
 		if (dialectName != null) {
 			emit(source, out, none, documentImport, Namespaces.TOGETL_DIALECT,
-					IRI.of(Dialects.uri(dialectName)));
+					IRI.of(Dialects.basicNameToUri(dialectName)));
 		}
 		emit(source, out, none, documentImport, Namespaces.TOGETL_PARSER_VERSION,
 				Literal.of(source.getParserVersion()));
 		emit(source, out, none, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
 				Literal.of(source.getVocabVersion()));
-		emit(source, out, none, documentImport, Namespaces.TOGETL_HAS_BOM,
-				Literal.of(provenance.hasBom() ? "true" : "false", Namespaces.XSD_BOOLEAN));
 	}
 	
 	/**
 	 * Structured emission of a file-level header: attached to the document
-	 * node like entry headers attach to entries (S36CR-026).
+	 * node like entry headers attach to entries.
 	 */
-	public static void emitDocumentHeader(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			int index,
-			TEFHeader header
-	) throws IOException {
-		IRI doc = IRI.of(source.getDocumentIri());
-		Location location = locationOf(header.getSpan());
-		BlankNode node = BlankNode.of("tef-doc-header-" + scope + "-" + index);
-		emit(source, out, location, doc, Namespaces.TEF_HEADER_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_HEADER);
-		emit(source, out, location, node, Namespaces.TEF_KEY, Literal.of(header.getKey()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(header.getValue()));
-	}
-	
 	public static void emitDocumentComment(
-			SourceDocument source,
+			DocumentImport source,
 			StatementConsumer out,
 			String scope,
 			int index,
 			TEFComment comment
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
-		Location location = locationOf(comment.getSpan());
+		SourcePosition position = positionOf(comment.getSpan());
 		BlankNode node = BlankNode.of("tef-doc-comment-" + scope + "-" + index);
-		emit(source, out, location, doc, Namespaces.TEF_COMMENT_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
-		emit(source, out, location, node, Namespaces.TEF_TEXT, Literal.of(comment.getText()));
+		emit(source, out, position, doc, Namespaces.TEF_COMMENT_LINK, node);
+		emit(source, out, position, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
+		emit(source, out, position, node, Namespaces.TEF_TEXT, Literal.of(comment.getText()));
 	}
 	
 	public static void emitDocumentDirective(
-			SourceDocument source,
+			DocumentImport source,
 			StatementConsumer out,
 			String scope,
 			int index,
@@ -199,111 +193,15 @@ public final class DialectSupport {
 			ImportReport report
 	) throws IOException {
 		IRI doc = IRI.of(source.getDocumentIri());
-		Location location = locationOf(directive.getSpan());
+		SourcePosition position = positionOf(directive.getSpan());
 		BlankNode node = BlankNode.of("tef-doc-directive-" + scope + "-" + index);
-		emit(source, out, location, doc, Namespaces.TEF_DIRECTIVE_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);
-		emit(source, out, location, node, Namespaces.TEF_NAME, Literal.of(directive.getName()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(directive.getValue()));
-		emit(source, out, location, node, Namespaces.TEF_RAW, Literal.of(directive.getRaw()));
+		emit(source, out, position, doc, Namespaces.TEF_DIRECTIVE_LINK, node);
+		emit(source, out, position, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);
+		emit(source, out, position, node, Namespaces.TEF_NAME, Literal.of(directive.getName()));
+		emit(source, out, position, node, Namespaces.TEF_VALUE, Literal.of(directive.getValue()));
+		emit(source, out, position, node, Namespaces.TEF_RAW, Literal.of(directive.getRaw()));
 		if (!"format".equals(directive.getName()) && !"alias".equals(directive.getName())) {
-			report.unmappedDirective(directive.getName(), location);
+			report.unmappedDirective(directive.getName(), position);
 		}
-	}
-	
-	public static IRI emitGenericEntry(
-			SourceDocument source,
-			StatementConsumer out,
-			TEFEntry entry,
-			int entryIndex,
-			ImportReport report
-	) throws IOException {
-		String scope = Identifiers.documentHash(source.getDocumentIri());
-		IRI entryIri = IRI.of(Identifiers.tefEntryIri(source.getDocumentIri(), entryIndex));
-		Location location = locationOf(entry.getSpan());
-		
-		emit(source, out, location, entryIri, Namespaces.RDF_TYPE, Namespaces.TEF_ENTRY);
-		emit(source, out, location, entryIri, Namespaces.TOGETL_DOCUMENT_LINK, IRI.of(source.getDocumentIri()));
-		emit(source, out, location, entryIri, Namespaces.TEF_ENTRY_INDEX,
-				Literal.of(Integer.toString(entryIndex), Namespaces.XSD_INTEGER));
-		if (!entry.getType().isEmpty()) {
-			emit(source, out, location, entryIri, Namespaces.TEF_ENTRY_TYPE, Literal.of(entry.getType()));
-			report.unmappedEntryType(entry.getType(), location);
-		}
-		if (!entry.getValue().isEmpty()) {
-			emit(source, out, location, entryIri, Namespaces.TEF_ENTRY_VALUE, Literal.of(entry.getValue()));
-		}
-		if (!entry.getContent().isEmpty()) {
-			emit(source, out, location, entryIri, Namespaces.TEF_CONTENT, Literal.of(entry.getContent()));
-		}
-		
-		for (int i = 0; i < entry.getHeaders().size(); i++) {
-			TEFHeader header = entry.getHeaders().get(i);
-			emitGenericHeader(source, out, scope, entryIri, entryIndex, i, header);
-			report.unmappedField(entry.getType(), header.getKey(), locationOf(header.getSpan()));
-		}
-		for (int i = 0; i < entry.getComments().size(); i++) {
-			emitGenericComment(source, out, scope, entryIri, entryIndex, i, entry.getComments().get(i));
-		}
-		for (int i = 0; i < entry.getDirectives().size(); i++) {
-			emitGenericDirective(source, out, scope, entryIri, entryIndex, i, entry.getDirectives().get(i));
-		}
-		return entryIri;
-	}
-	
-	public static void emitGenericHeader(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			IRI subject,
-			int entryIndex,
-			int headerIndex,
-			TEFHeader header
-	) throws IOException {
-		Location location = locationOf(header.getSpan());
-		BlankNode node = BlankNode.of(
-				"tef-header-" + scope + "-" + entryIndex + "-" + headerIndex);
-		emit(source, out, location, subject, Namespaces.TEF_HEADER_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_HEADER);
-		emit(source, out, location, node, Namespaces.TEF_KEY, Literal.of(header.getKey()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(header.getValue()));
-		emit(source, out, location, node, Namespaces.TEF_INDEX,
-				Literal.of(Integer.toString(headerIndex), Namespaces.XSD_INTEGER));
-	}
-	
-	public static void emitGenericComment(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			IRI subject,
-			int entryIndex,
-			int commentIndex,
-			TEFComment comment
-	) throws IOException {
-		Location location = locationOf(comment.getSpan());
-		BlankNode node = BlankNode.of(
-				"tef-comment-" + scope + "-" + entryIndex + "-" + commentIndex);
-		emit(source, out, location, subject, Namespaces.TEF_COMMENT_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_COMMENT);
-		emit(source, out, location, node, Namespaces.TEF_TEXT, Literal.of(comment.getText()));
-	}
-	
-	public static void emitGenericDirective(
-			SourceDocument source,
-			StatementConsumer out,
-			String scope,
-			IRI subject,
-			int entryIndex,
-			int directiveIndex,
-			TEFDirective directive
-	) throws IOException {
-		Location location = locationOf(directive.getSpan());
-		BlankNode node = BlankNode.of(
-				"tef-directive-" + scope + "-" + entryIndex + "-" + directiveIndex);
-		emit(source, out, location, subject, Namespaces.TEF_DIRECTIVE_LINK, node);
-		emit(source, out, location, node, Namespaces.RDF_TYPE, Namespaces.TEF_DIRECTIVE);
-		emit(source, out, location, node, Namespaces.TEF_NAME, Literal.of(directive.getName()));
-		emit(source, out, location, node, Namespaces.TEF_VALUE, Literal.of(directive.getValue()));
-		emit(source, out, location, node, Namespaces.TEF_RAW, Literal.of(directive.getRaw()));
 	}
 }

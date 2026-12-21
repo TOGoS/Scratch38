@@ -1,13 +1,9 @@
 package net.nuke24.togetl.test;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FilterReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PrintStream;
-import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.lang.reflect.Field;
@@ -27,13 +23,15 @@ import java.util.Set;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.cli.ImportCommand;
 import net.nuke24.togetl.cli.VocabCommand;
-import net.nuke24.togetl.dialect.GenericTEFDialect;
+import net.nuke24.togetl.dialect.Dialect;
+import net.nuke24.togetl.dialect.Format;
+import net.nuke24.togetl.dialect.FormatAndDialect;
 import net.nuke24.togetl.dialect.TEFDialect;
 import net.nuke24.togetl.dialect.TEFDocumentSink;
 import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.etl.ReportParseException;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
+import net.nuke24.togetl.etl.BlobInfo;
 import net.nuke24.togetl.hash.Base32;
 import net.nuke24.togetl.hash.BitprintDigest;
 import net.nuke24.togetl.hash.SHA1Scheme;
@@ -47,13 +45,12 @@ import net.nuke24.togetl.org.OrgDiagnostic;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
 import net.nuke24.togetl.org.OrgParser;
-import net.nuke24.togetl.org.OrgReader;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Statement;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFComment;
@@ -68,11 +65,16 @@ import net.nuke24.togetl.togetltsv.AliasTable;
 import net.nuke24.togetl.togetltsv.TOGETLTSVReader;
 import net.nuke24.togetl.togetltsv.TOGETLTSVWriter;
 import net.nuke24.togetl.util.MultiSink;
+import net.nuke24.togetl.util.LineChunker;
 import net.nuke24.togetl.util.Sink;
 import net.nuke24.togetl.util.PercentCoder;
 import net.nuke24.togetl.vocab.Vocabulary;
 import net.nuke24.togetl.vocab.VocabularyLoader;
 import net.nuke24.togetl.vocab.VocabularyReport;
+
+// TODO: Store test inputs in the repo instead of
+// writing a bunch of temp files every run.
+// Alternatively, use in-memory virtual files.
 
 /**
  * Minimal test runner. Keeps the build dependency-free.
@@ -138,24 +140,26 @@ public final class TestMain {
 		run("tef invalid utf-8 split across blocks", TestMain::testTefInvalidUtf8SplitAcrossBlocks);
 		run("tef entries arrive before end of input", TestMain::testTefEntriesArriveBeforeEnd);
 		run("tef file-level headers", TestMain::testTefFileLevelHeaders);
-		run("file headers scan", TestMain::testFileHeadersScan);
 		run("rdf exporter", TestMain::testRDFExporter);
-		run("generic org dialect", TestMain::testGenericOrgDialect);
 		run("mapping org dialect", TestMain::testMappingOrgDialect);
+		run("TOGProjectOrg ingestion", TestMain::testTogProjectOrg);
+		run("interpretation resolution", TestMain::testInterpretationResolution);
 		run("manifest reader", TestMain::testManifestReader);
 		run("manifest dialects", TestMain::testManifestDialects);
 		run("individual naming", TestMain::testIndividualNamingInvariant);
 		run("source registry", TestMain::testSourceRegistry);
-		run("file headers match lexer", TestMain::testFileHeadersMatchLexer);
 		run("asWritten notes", TestMain::testAsWrittenNotes);
 		run("mapping table guards", TestMain::testMappingTableGuards);
 		run("dialect uris", TestMain::testDialectUris);
-		run("source provenance", TestMain::testSourceProvenance);
+		run("blob info", TestMain::testBlobInfo);
+		run("line chunker", TestMain::testLineChunker);
+		run("strong format signal", TestMain::testStrongFormatSignals);
+		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
-		run("generic dialect", TestMain::testGenericDialect);
-		run("generic dialect round trip", TestMain::testGenericDialectRoundTrip);
+		run("unmapped reporting and provenance", TestMain::testUnmappedReporting);
+		run("dialect statements round trip", TestMain::testMappingDialectRoundTrip);
 		run("parts mapping", TestMain::testPartsMapping);
 		run("bintypes mapping", TestMain::testBintypesMapping);
 		run("bintypes similar-to", TestMain::testBintypesSimilarToNoInherit);
@@ -171,7 +175,7 @@ public final class TestMain {
 		run("vocabulary report", TestMain::testVocabularyReport);
 		run("namespace catalog", TestMain::testNamespaceCatalog);
 		run("vocab command", TestMain::testVocabCommand);
-		run("org reader", TestMain::testOrgReader);
+		run("org parser", TestMain::testOrgParser);
 		run("org heading metadata", TestMain::testOrgHeadingMetadata);
 		run("org directives and tables", TestMain::testOrgDirectivesAndTables);
 		run("org recovery", TestMain::testOrgRecovery);
@@ -243,13 +247,13 @@ public final class TestMain {
 	}
 	
 	private static void testLocations() {
-		assertEquals("L1C1", Location.at(1, 1).toString(), "one-based location");
-		assertEquals("L1C1...L2C3", Location.span(1, 1, 2, 3).toString(), "line span");
-		assertEquals("-", Location.none().toString(), "none location");
-		assertEquals(Location.at(1, 1), Location.parse("l0c0"), "zero-based parse");
-		assertEquals(Location.at(2, 3), Location.parse("L2C3"), "one-based parse");
-		assertEquals("b42...b99", Location.byteSpan(42, 99).toString(), "byte span");
-		assertEquals(Location.byteSpan(42, 99), Location.parse("b42...b99"), "byte span parse");
+		assertEquals("l0c0", SourcePosition.atOffset(0, 0).toString(), "zero-based position");
+		assertEquals("l0c0...l1c2", SourcePosition.spanOffsets(0, 0, 1, 2).toString(), "line span");
+		assertEquals("-", SourcePosition.none().toString(), "none position");
+		assertEquals(SourcePosition.atOffset(0, 0), SourcePosition.parse("l0c0"), "zero-based parse");
+		assertEquals(SourcePosition.atOffset(1, 2), SourcePosition.parse("L2C3"), "one-based parse");
+		assertEquals("b42...b99", SourcePosition.byteSpan(42, 99).toString(), "byte span");
+		assertEquals(SourcePosition.byteSpan(42, 99), SourcePosition.parse("b42...b99"), "byte span parse");
 	}
 	
 	private static void testAliases() {
@@ -267,7 +271,7 @@ public final class TestMain {
 		assertEquals("http://example.com/sub/x", aliases.expand("ex-sub:x"), "longest alias wins");
 		assertEquals("ex-sub:x", aliases.compress("http://example.com/sub/x"), "longest target wins");
 		
-		// S36CR-34/30 catalog entries: external borrows + instance spaces.
+		// Catalog entries: external borrows + instance spaces.
 		assertEquals("http://www.w3.org/ns/sosa/Observation", aliases.expand("sosa:Observation"), "sosa alias");
 		assertEquals("http://schema.org/keywords", aliases.expand("schema:keywords"), "schema alias");
 		assertEquals("tag:nuke24.net,2026-11:work:CoatApplication", aliases.expand("work:CoatApplication"), "work alias");
@@ -282,16 +286,16 @@ public final class TestMain {
 	
 	private static void testRoundTrip() throws Exception {
 		Statement type = new Statement(
-				DOC, Location.at(12, 1), IRI.of(PART), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part"));
+				DOC, SourcePosition.atOffset(11, 0), IRI.of(PART), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part"));
 		Statement name = new Statement(
-				DOC, Location.at(13, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("Bob Hope"));
+				DOC, SourcePosition.atOffset(12, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("Bob Hope"));
 		Statement count = new Statement(
-				DOC, Location.at(14, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+				DOC, SourcePosition.atOffset(13, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer")));
 		Statement note = new Statement(
-				DOC, Location.at(15, 1), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
+				DOC, SourcePosition.atOffset(14, 0), IRI.of(PART), IRI.of(TOGETL + "note"), BlankNode.of("h1"));
 		Statement body = new Statement(
-				DOC, Location.at(16, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+				DOC, SourcePosition.atOffset(15, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
 				Literal.of("Hi there", null, "text/org"));
 				
 		String text = write(type, name, count, note, body);
@@ -310,9 +314,9 @@ public final class TestMain {
 	
 	private static void testConcatenation() throws Exception {
 		Statement a = new Statement(
-				DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
+				DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
 		Statement b = new Statement(
-				DOC, Location.at(2, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("B"));
+				DOC, SourcePosition.atOffset(1, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("B"));
 		String first = write(a);
 		String second = write(b);
 		
@@ -324,7 +328,7 @@ public final class TestMain {
 	
 	private static void testDeterminism() throws Exception {
 		Statement statement = new Statement(
-				DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
+				DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "name"), Literal.of("A"));
 		assertEquals(write(statement), write(statement), "identical input produces identical output");
 	}
 	
@@ -344,12 +348,12 @@ public final class TestMain {
 		assertEquals(2, read.size(), "hand-written statement count");
 		assertEquals(
 				new Statement(
-						DOC, Location.at(1, 14), IRI.of(DOC), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part")),
+						DOC, SourcePosition.atOffset(0, 13), IRI.of(DOC), IRI.of(RDF + "type"), IRI.of(TOGETL + "Part")),
 				read.get(0),
 				"hand-written type statement");
 		assertEquals(
 				new Statement(
-						DOC, Location.at(1, 1), IRI.of(DOC), IRI.of(TOGETL + "name"), Literal.of("Bob Hope")),
+						DOC, SourcePosition.atOffset(0, 0), IRI.of(DOC), IRI.of(TOGETL + "name"), Literal.of("Bob Hope")),
 				read.get(1),
 				"hand-written name statement");
 	}
@@ -675,29 +679,29 @@ public final class TestMain {
 		assertEquals(2, sink.entries.size(), "second entry is delivered at end of input");
 	}
 	
-	private static void testSourceProvenance() throws Exception {
+	private static void testBlobInfo() throws Exception {
 		byte[] plain = "=part p1\n".getBytes(StandardCharsets.UTF_8);
 		byte[] withBom = concat(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}, plain);
 		
-		SourceProvenance p = SourceProvenance.of(withBom);
+		BlobInfo p = BlobInfo.of(withBom);
 		assertEquals(Identifiers.sha256(withBom), p.getSha256(), "sha256 of all bytes including BOM");
 		assertEquals((long) withBom.length, p.getByteLength(), "byte length includes BOM");
 		check(p.hasBom(), "BOM detected");
-		check(!SourceProvenance.of(plain).hasBom(), "no BOM in plain input");
+		check(!BlobInfo.of(plain).hasBom(), "no BOM in plain input");
 		
-		SourceProvenance.Digester digester = new SourceProvenance.Digester();
+		BlobInfo.Digester digester = new BlobInfo.Digester();
 		for (byte b : withBom) {
 			digester.accept(Optional.of(new byte[] {b}));
 		}
 		digester.accept(Optional.<byte[]>empty());
-		SourceProvenance streamed = digester.result();
+		BlobInfo streamed = digester.result();
 		assertEquals(p.getSha256(), streamed.getSha256(), "streamed sha256");
 		assertEquals(p.getByteLength(), streamed.getByteLength(), "streamed length");
 		check(streamed.hasBom(), "BOM detected when split across blocks");
 		
 		boolean threw = false;
 		try {
-			new SourceProvenance.Digester().result();
+			new BlobInfo.Digester().result();
 		} catch (IllegalStateException expected) {
 			threw = true;
 		}
@@ -723,7 +727,7 @@ public final class TestMain {
 				document.getHeaders().get(0).getValue(), "header value");
 		assertEquals("plain-header", document.getHeaders().get(1).getKey(), "plain header key");
 		// The prose after the blank line still forms an implicit entry, but the
-		// file-level headers belong to the document, not to it (S36CR-026).
+		// file-level headers belong to the document, not to it.
 		assertEquals(2, document.getEntries().size(), "entry count");
 		assertEquals(0, document.getEntries().get(0).getHeaders().size(),
 				"implicit preamble entry keeps no file-level headers");
@@ -731,35 +735,6 @@ public final class TestMain {
 				"preamble prose remains an implicit entry");
 		assertEquals("part", document.getEntries().get(1).getType(), "real entry follows");
 		
-		// The generic dialect preserves file-level headers structurally.
-		SourceDocument src = SourceDocument.of(DOC, "tef", "test/1", "vocab/1");
-		ImportReport rep = new ImportReport();
-		List<Statement> statements =
-				collect(new GenericTEFDialect(), text.getBytes(StandardCharsets.UTF_8), src, rep);
-		assertEquals(1, countObject(statements, Namespaces.TEF_KEY,
-						Literal.of("togetl:file-id").toString()),
-				"generic dialect emits file-level headers structurally");
-		check(countObject(statements, Namespaces.RDF_TYPE, Namespaces.TEF_HEADER.toString()) >= 2,
-				"file-level header nodes are typed tef:Header");
-	}
-	
-	private static void testFileHeadersScan() throws Exception {
-		String text =
-				"﻿togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:First\r\n"
-				+ "togetl:file-id: tag:ignored:Second\r\n"
-				+ "# not a header\r\n"
-				+ "\r\n"
-				+ "togetl:file-id: tag:after-blank:Third\n";
-		net.nuke24.togetl.tef.FileHeaders headers = net.nuke24.togetl.tef.FileHeaders.scan(
-				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
-		assertEquals("tag:nuke24.net,2026-11:togetl:sources:First", headers.get("togetl:file-id"),
-				"first occurrence wins, BOM and CRLF handled");
-		assertEquals(1, headers.getLine("togetl:file-id"), "header line recorded");
-		assertEquals(null, net.nuke24.togetl.tef.FileHeaders.scan(
-						new java.io.ByteArrayInputStream(
-								("x: 1\n\ny: 2\n").getBytes(StandardCharsets.UTF_8)))
-						.get("y"),
-				"scan stops at the first blank line");
 	}
 	
 	private static void testSourceRegistry() throws Exception {
@@ -881,20 +856,21 @@ public final class TestMain {
 				+ "|-------+-------+-------|\n"
 				+ "| S0640 | S0640 | S0640 |\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
-		net.nuke24.togetl.etl.SourceProvenance provenance =
-				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
-		String docIri = provenance.getSha1Uri();
-		SourceDocument source = SourceDocument.of(
-				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
+		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
+		net.nuke24.togetl.etl.BlobInfo blob =
+				net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		String docIri = blob.getSha1Uri();
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(docIri), "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
+				"TOGProjectOrg",
 				"tag:nuke24.net,2026-11:togetl:sources:TestLog", "log.org", null);
 		ImportReport report = new ImportReport();
 		final List<Statement> statements = new ArrayList<Statement>();
 		net.nuke24.togetl.dialect.MappingOrgDialect dialect =
 				new net.nuke24.togetl.dialect.MappingOrgDialect(
-						"3dprintinglog",
-						net.nuke24.togetl.mapping.MappingTable.load("3dprintinglog"));
-		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+						"3DPrintingLog",
+						net.nuke24.togetl.mapping.MappingTable.load("TOGProjectOrg"));
+		dialect.map(doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 			@Override
 			public void accept(Statement statement) {
 				statements.add(statement);
@@ -928,11 +904,11 @@ public final class TestMain {
 		check(has(statements, print,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("print body\n", null, "text/org").toString()),
-				"print body describes the event (round 21)");
+				"print body describes the event");
 		check(has(statements, note,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.SIOC_NS + "content"),
 				Literal.of("note body\n", null, "text/org").toString()),
-				"note body is sioc:content - the entry links its text (round 22)");
+				"note body is sioc:content - the entry links its text");
 		check(!has(statements, note, Namespaces.RDFS_COMMENT,
 				Literal.of("note body\n", null, "text/org").toString()),
 				"identical note texts cannot conflate entries via comment");
@@ -942,8 +918,8 @@ public final class TestMain {
 		check(has(statements, anchor, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
 				"undated anchor staged in thingies:");
-		// Round 17: entity-shaped CUSTOM_IDs stop being anchors.
-		// Round 18 (owner): printer-instruction settings are PRINT-ONLY.
+		// Entity-shaped CUSTOM_IDs stop being anchors; printer-instruction
+		// settings are PRINT-ONLY (owner ruling).
 		// On an item heading they suppress to unmapped-field report rows...
 		check(!has(statements, Namespaces.WSITEM_NS + "200718",
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
@@ -979,7 +955,7 @@ public final class TestMain {
 				"entity-shaped ids are no longer staged in thingies:anchor:");
 		check(!reportHas(report, "unmapped-field", "anchor", "tef:content-type"),
 				"synthetic content-type header is consumed, not reported");
-		// Registry tables (S36CR-42 phase 2b): route A print->gcode->part,
+		// Registry tables: route A print->gcode->part,
 		// route B print<-item->part, all joins through real IRIs.
 		String gcode = Namespaces.THINGIES_NS + "gcode:p1404a";
 		String item = Namespaces.WSITEM_NS + "123456";
@@ -1002,7 +978,7 @@ public final class TestMain {
 				&& has(statements, durObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 						Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString())
 				&& has(statements, durObs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, print),
-				"table duration is a sosa:Observation of the heading print (round 16)");
+				"table duration is a sosa:Observation of the heading print");
 		check(has(statements, item, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintedItem").toString()),
 				"item table row types the WSITEM as work:PrintedItem");
@@ -1036,7 +1012,7 @@ public final class TestMain {
 		check(has(statements, legacy,
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printStarted"),
 						Literal.of("2023-05-08T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
-				"hour-precision Print started keeps its own datatype (round 16)");
+				"hour-precision Print started keeps its own datatype");
 		check(has(statements, Namespaces.THINGIES_NS + "gcode:p1404a",
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "costUsd"),
 						Literal.of("7.59", Namespaces.TOGETL_QUANTITY).toString()),
@@ -1056,6 +1032,157 @@ public final class TestMain {
 				"multi-char gcode variants (p2654e4a) map like single-letter ones");
 	}
 	
+	/** Planning org files via the unified TOGProjectOrg. */
+	private static void testTogProjectOrg() throws Exception {
+		String text =
+				"#+TITLE: Plan for 2026-W50\n"
+				+ "#+TODO: COULDDO(c) TODO(t) INPROGRESS(p) DAILY(i) | TABLED(b) MOVED(m) DONE(d)\n"
+				+ "** Idea Dump\n"
+				+ "*** COULDDO Velcro wire panels :ideadump:\n"
+				+ ":PROPERTIES:\n"
+				+ ":COMMENT: holds nicely\n"
+				+ ":ABOUT_PROJECT_ID: WSPROJECT-100550\n"
+				+ ":CUSTOM_ID: M4909T-280\n"
+				+ ":END:\n"
+				+ "Goal text here.\n"
+				+ "*** TODO Printed the box\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 20261206T1430-KM\n"
+				+ ":END:\n"
+				+ "Printed fine.\n"
+				+ "*** COULDDO Unanchored gizmo idea\n"
+				+ "Loose prose.\n"
+				+ "*** COULDDO Prose aside\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-281\n"
+				+ ":status: done (2026 budget)\n"
+				+ ":END:\n"
+				+ "*** COULDDO Out-of-range week\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-282\n"
+				+ ":status/2026W99: done\n"
+				+ ":END:\n"
+				+ "*** COULDDO Two date asides\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-283\n"
+				+ ":status: done (2026-12-06; 2026-W50)\n"
+				+ ":END:\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
+		net.nuke24.togetl.etl.BlobInfo blob =
+				net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(blob.getSha1Uri()), "org",
+				net.nuke24.togetl.Version.ORG_PARSER_VERSION, net.nuke24.togetl.Version.VOCAB_VERSION,
+				"TOGProjectOrg",
+				"tag:nuke24.net,2026-11:togetl:sources:TestPlan",
+				"plan.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						statements.add(statement);
+					}
+				}, report);
+		
+		String task = Namespaces.M4909T_NS + "280";
+		check(has(statements, task, Namespaces.SIOC_CONTENT, Literal.of("Goal text here.\n", null, "text/org").toString()),
+				"M4909T-280 resolves to the .257 entity and links its body");
+		check(has(statements, task,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"),
+				Namespaces.WSITEM_NS + "100550"),
+				"ABOUT_PROJECT_ID aliases foaf:primaryTopic");
+		check(has(statements, task, Namespaces.RDFS_COMMENT,
+				Literal.of("holds nicely").toString()),
+				"COMMENT is rdfs:comment on the entity");
+		check(has(statements, task,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
+				Literal.of("ideadump").toString()),
+				"heading tags map to schema:keywords");
+		String statusObs = Identifiers.observationIri(task, Namespaces.WORK_NS + "status",
+				"2026-W50", "COULDDO");
+		check(has(statements, task,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"), statusObs)
+				&& has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
+						Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString()),
+				"keyword status becomes a week-scoped observation");
+		check(has(statements, Namespaces.PRINTS_NS + "20261206T1430-KM",
+				Namespaces.RDF_TYPE,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintEvent").toString()),
+				"basic-form print CUSTOM_ID classifies as a print, canonical subject");
+		String anchorIri = Namespaces.THINGIES_NS + "anchor:TestPlan:"
+				+ Identifiers.encodeKey("Unanchored gizmo idea");
+		check(has(statements, anchorIri,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
+				Identifiers.observationIri(anchorIri, Namespaces.WORK_NS + "status",
+						"2026-W50", "COULDDO")),
+				"id-less keyed heading gets a file-local entity");
+		check(!statements.toString().contains("Idea_Dump")
+				&& !statements.toString().contains("Idea%20Dump"),
+				"pure section headings are skipped, not minted");
+		
+		// A period prefix followed by prose is not a date: the text stays a
+		// comment instead of being dropped into an unparsed date claim.
+		String proseTask = Namespaces.M4909T_NS + "281";
+		String proseObs = Identifiers.observationIri(proseTask, Namespaces.WORK_NS + "status", "", "done");
+		check(
+			has(statements, proseObs, Namespaces.RDFS_COMMENT, Literal.of("2026 budget").toString()),
+			"a year followed by prose stays a comment, not a date"
+		);
+		
+		// Shape-only recognition is not enough to type a custom period
+		// datatype: togetl:week promises yyyyWnn, so W99 is reported.
+		String badWeekTask = Namespaces.M4909T_NS + "282";
+		String badWeekObs = Identifiers.observationIri(
+			badWeekTask, Namespaces.WORK_NS + "status",
+			"2026W99", "done"
+		);
+		check(
+			(  !has(statements, badWeekObs, Namespaces.SOSA_RESULT_TIME,
+			        Literal.of("2026W99", Namespaces.TOGETL_WEEK).toString())
+			&&  has(statements, badWeekObs, Namespaces.TOGETL_AS_WRITTEN,
+			        Literal.of("status/2026W99").toString())),
+			"out-of-range week is reported, not typed as togetl:week"
+		);
+		
+		// A second date aside is typed like the first instead of being fed
+		// to a null literal.
+		String twoTask = Namespaces.M4909T_NS + "283";
+		String twoObs = Identifiers.observationIri(twoTask, Namespaces.WORK_NS + "status", "2026-12-06", "done");
+		check(
+			(   has(statements, twoObs, Namespaces.SOSA_RESULT_TIME,
+			        Literal.of("2026-12-06", Namespaces.XSD_DATE).toString())
+			&&  has(statements, twoObs, Namespaces.SOSA_RESULT_TIME,
+			        Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString())),
+			"a second date aside is typed, not crashed on"
+		);
+		
+		// Identifiability error: no TOGETL keyword, no date anywhere.
+		String nameless = "* COULDDO Undated wander\nprose\n";
+		byte[] nb = nameless.getBytes(StandardCharsets.UTF_8);
+		boolean threw = false;
+		try {
+			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+					orgRead(nb),
+					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
+							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
+							"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+							net.nuke24.togetl.Version.VOCAB_VERSION, "TOGProjectOrg",
+							null, "wander.org", null),
+					new net.nuke24.togetl.rdf.StatementConsumer() {
+						@Override
+						public void accept(Statement statement) {
+						}
+					},
+					new ImportReport());
+		} catch (IllegalArgumentException expected) {
+			threw = true;
+		}
+		check(threw, "unidentifiable org documents are refused, not misdated");
+	}
+	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
 	private static void testManifestReader() throws Exception {
 		String text =
@@ -1067,12 +1194,13 @@ public final class TestMain {
 				+ "urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\t: bz:fileLength @ 13\n"
 				+ "hello%20world.txt\tdata:,Hello,%20world!\t: bz:fileLength @ 13 : dc:modified @ 1646098188\n"
 				+ "broken/metadata.png\turn:bitprint:X.Y\t: dangling @\n"
-				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n";
+				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n"
+				+ "misc/a+b.png\turn:bitprint:BBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNNOOOO\t\n";
 		net.nuke24.togetl.manifest.ManifestDocument doc =
 				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(
 						text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		java.util.List<net.nuke24.togetl.manifest.ManifestEntry> entries = doc.getEntries();
-		check(entries.size() == 6, "blank/comment lines skipped, all data lines kept: " + entries.size());
+		check(entries.size() == 7, "blank/comment lines skipped, all data lines kept: " + entries.size());
 		net.nuke24.togetl.manifest.ManifestEntry first = entries.get(0);
 		assertEquals("foo/bar/helloworld.txt", first.getPath(), "path token");
 		check(first.getContentUri() != null && first.getContentUri().startsWith("urn:bitprint:SQ5"),
@@ -1094,15 +1222,14 @@ public final class TestMain {
 		check("file://couch/root/abs/p1.png".equals(abs.getLocationUri())
 				&& abs.getContentUri() != null && abs.getContentUri().startsWith("urn:bitprint:QQQQ"),
 				"absolute URI column names the entry, hash URN stays the blob identity");
-		check(net.nuke24.togetl.manifest.ManifestReader.looksLikeManifest(
-				text.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-				"#format signature sniffed");
+		// Paths are percent-encoded, not form-encoded: '+' is data, never space.
+		assertEquals("misc/a+b.png", entries.get(6).getPath(),
+				"literal '+' in a path component survives decoding");
 	}
+		// signature recognition is Format.signal's job now; see
+		// testInterpretationResolution for the manifest #format dispatch
 	
-	/**
-	 * The two manifest dialects (S36CR-44): generic structural harvest and
-	 * the parts-rendering scan, both over one fixture document.
-	 */
+	/** The parts-rendering manifest scan over one fixture document. */
 	private static void testManifestDialects() throws Exception {
 		String text =
 				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"
@@ -1113,56 +1240,30 @@ public final class TestMain {
 		byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		net.nuke24.togetl.manifest.ManifestDocument doc =
 				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(bytes));
-		net.nuke24.togetl.etl.SourceProvenance provenance =
-				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
-		SourceDocument source = SourceDocument.of(
-				provenance.getSha1Uri(), "manifest", net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION, "vocab/1",
+		net.nuke24.togetl.etl.BlobInfo blob =
+				net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(blob.getSha1Uri()), "manifest",
+				net.nuke24.togetl.Version.MANIFEST_PARSER_VERSION, "vocab/1", "Parts",
 				"tag:nuke24.net,2026-11:togetl:sources:TestManifest", "test.manifest", null);
 		
-		// generic dialect: lossless structural harvest
-		final List<Statement> generic = new ArrayList<Statement>();
-		ImportReport genericReport = new ImportReport();
-		net.nuke24.togetl.dialect.Dialects.manifestByName("generic-manifest").map(
-				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
-					@Override
-					public void accept(Statement statement) {
-						generic.add(statement);
-					}
-				}, genericReport);
-		// Round 20 identity rules: blobs get only derivable claims, and
-		// relative paths grant no entry identity (warn + drop, no invention).
 		String urn1 = "urn:bitprint:VCBUMRGE2N7SK7HZW5QGLG2WGGFDLWQ2.WTBEW6XPH3JFVKSC5GWIYUC3N4IESYWD6CXWM4A";
-		check(has(generic, urn1, Namespaces.RDF_TYPE, Namespaces.manifest("Content").toString()),
-				"generic manifest types content URIs");
-		check(has(generic, urn1, Namespaces.BZ_FILE_LENGTH,
-				Literal.of("5651", Namespaces.XSD_INTEGER).toString()),
-				"bz:fileLength is intrinsic to the blob, so it lands on the URN");
-		check(!has(generic, urn1, Namespaces.DCTERMS_MODIFIED,
-				Literal.of("1721143409000", Namespaces.XSD_INTEGER).toString()),
-				"dc:modified is about the file entry, NEVER the blob (round 20)");
-		check(!generic.toString().contains("alemencase/back-panel/p1485.png"),
-				"relative-path rows emit no entry claims (nothing half-attributed)");
-		check(reportHas(genericReport, "manifest-entry-unattributed", "generic-manifest", "relative-path"),
-				"relative-path rows warn instead of being invented an identity");
-		// an absolute file:// line DOES get entry-scoped claims
-		String fileEntry = "file://couch/root/abs/p1.png";
-		String absUrn = "urn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP";
-		check(has(generic, fileEntry, Namespaces.RDF_TYPE, Namespaces.manifest("Entry").toString())
-				&& has(generic, fileEntry, Namespaces.manifest("contentUri"), absUrn)
-				&& has(generic, fileEntry, Namespaces.DCTERMS_MODIFIED,
-						Literal.of("1700000000000", Namespaces.XSD_INTEGER).toString()),
-				"absolute file: URI names the entry; mtime lands on the entry");
-		
+
 		// parts-rendering scan: p####* files feed the existing parts mapping
 		final List<Statement> renderings = new ArrayList<Statement>();
 		ImportReport report = new ImportReport();
-		net.nuke24.togetl.dialect.Dialects.manifestByName("parts").map(
-				doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
+		net.nuke24.togetl.dialect.Dialects.manifest(net.nuke24.togetl.dialect.Dialect.PARTS).map(
+				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override
 					public void accept(Statement statement) {
 						renderings.add(statement);
 					}
 				}, report);
+		// identity layering: blob URNs carry only derivable claims; the
+		// mtime stays off them even through the rendering scan
+		check(!has(renderings, urn1, Namespaces.DCTERMS_MODIFIED,
+						Literal.of("1721143409000", Namespaces.XSD_INTEGER).toString()),
+				"dc:modified is about the file entry, never the blob URN");
 		String part = Namespaces.PARTS3D_PARTS_NS + "1485";
 		String expectedUrl = "http://picture-files.nuke24.net/uri-res/raw/" + urn1 + "/p1485.png";
 		check(has(renderings, part,
@@ -1192,7 +1293,7 @@ public final class TestMain {
 			System.setErr(new java.io.PrintStream(errBuf, true, "UTF-8"));
 			assertEquals(0, ImportCommand.run(new String[] {
 					"--input", input.toString(), "--output", out.toString(),
-					"--source-uri", "file:///data.tef", "--dialect", "parts",
+					"--source-uri", "file:///data.tef", "--dialect", "Parts",
 					"--report", "-",
 			}), "report-to-stderr run exit code");
 		} finally {
@@ -1214,84 +1315,13 @@ public final class TestMain {
 		check(!new java.io.File("-").exists(), "--report=- must not create a literal '-' file");
 	}
 	
-	private static void testGenericOrgDialect() throws Exception {
-		String text =
-				"#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:Smoke\n"
-				+ "* Top :tag:\n"
-				+ ":PROPERTIES:\n"
-				+ ":CUSTOM_ID: cid-1\n"
-				+ ":k: v\n"
-				+ ":END:\n"
-				+ "body line\n"
-				+ "** Sub\n"
-				+ "| a | b |\n"
-				+ "|---+---|\n"
-				+ "| 1 | 2 |\n";
-		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		net.nuke24.togetl.org.OrgDocument doc = net.nuke24.togetl.org.OrgReader.read(bytes);
-		net.nuke24.togetl.etl.SourceProvenance provenance =
-				net.nuke24.togetl.etl.SourceProvenance.of(bytes);
-		String docIri = provenance.getSha1Uri();
-		SourceDocument source = SourceDocument.of(
-				docIri, "org", net.nuke24.togetl.Version.ORG_PARSER_VERSION, "vocab/1",
-				"tag:nuke24.net,2026-11:togetl:sources:Smoke", "smoke.org", null);
-		ImportReport report = new ImportReport();
-		final List<Statement> statements = new ArrayList<Statement>();
-		net.nuke24.togetl.dialect.GenericOrgDialect dialect =
-				new net.nuke24.togetl.dialect.GenericOrgDialect();
-		dialect.map(doc, source, provenance, new net.nuke24.togetl.rdf.StatementConsumer() {
-			@Override
-			public void accept(Statement statement) {
-				statements.add(statement);
-			}
-		}, report);
-		String h0 = docIri + "#org-heading-0";
-		String h1 = docIri + "#org-heading-1";
-		
-		check(has(statements, h0, Namespaces.RDF_TYPE, Namespaces.org("Heading").toString()),
-				"heading typed org:Heading");
-		check(has(statements, h0, Namespaces.org("level"),
-				Literal.of("1", Namespaces.XSD_INTEGER).toString()), "heading level");
-		check(has(statements, h0, Namespaces.org("customId"), Literal.of("cid-1").toString()),
-				"CUSTOM_ID from drawer property");
-		check(has(statements, h0, Namespaces.org("tag"), Literal.of("tag").toString()),
-				"heading tag");
-		check(has(statements, h0, Namespaces.org("body"),
-				Literal.of("body line\n", null, "text/org").toString()),
-				"body captured verbatim as text/org");
-		check(has(statements, h0, Namespaces.org("subHeading"), h1), "nesting edge");
-		boolean hasProp = false;
-		boolean hasTable = false;
-		long cells = 0;
-		for (Statement statement : statements) {
-			if (statement.getPredicate().equals(Namespaces.org("hasProperty"))
-					&& statement.getSubject().toString().equals(h0)) {
-				hasProp = true;
-			}
-			if (statement.getPredicate().equals(Namespaces.org("hasTable"))
-					&& statement.getSubject().toString().equals(h1)) {
-				hasTable = true;
-			}
-			if (statement.getPredicate().equals(Namespaces.org("cell"))) {
-				cells++;
-			}
-		}
-		check(hasProp, "drawer property attached");
-		check(hasTable, "table affiliated with inner heading");
-		// data rows contribute 2 cells each; the |---+---| separator line
-		// survives as one raw cell - structural fidelity over tidiness
-		check(cells == 5, "2+1+2 raw cells (separator kept verbatim): " + cells);
-		check(has(statements, docIri + "#org-table-0", Namespaces.RDF_TYPE,
-				Namespaces.org("Table").toString()), "table typed");
-	}
-	
 	private static void testRDFExporter() throws Exception {
 		java.io.StringWriter nt = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e1 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(nt, "nt", Namespaces.newAliasTable());
-		e1.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e1.write(new Statement(DOC, SourcePosition.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
-		e1.write(new Statement(DOC, Location.at(4, 1), IRI.of(PART), IRI.of(TOGETL + "body"),
+		e1.write(new Statement(DOC, SourcePosition.atOffset(3, 0), IRI.of(PART), IRI.of(TOGETL + "body"),
 				Literal.of("Note\nhere", null, "text/org")));
 		e1.finish();
 		String expected =
@@ -1302,7 +1332,7 @@ public final class TestMain {
 		java.io.StringWriter nq = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e2 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(nq, "nq", Namespaces.newAliasTable());
-		e2.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(RDF + "type"),
+		e2.write(new Statement(DOC, SourcePosition.atOffset(2, 0), IRI.of(PART), IRI.of(RDF + "type"),
 				BlankNode.of("b7")));
 		e2.finish();
 		assertEquals("<" + PART + "> <" + RDF + "type> _:b7 <" + DOC + "> .\n",
@@ -1311,7 +1341,7 @@ public final class TestMain {
 		java.io.StringWriter ttl = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e3 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl, "ttl", Namespaces.newAliasTable());
-		e3.write(new Statement("-", Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e3.write(new Statement("-", SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e3.finish();
 		check(ttl.toString().contains("togetl:count \"42\"^^xsd:integer ."),
@@ -1321,7 +1351,7 @@ public final class TestMain {
 		java.io.StringWriter ttl2 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e4 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl2, "ttl", Namespaces.newAliasTable());
-		e4.write(new Statement(DOC, Location.at(1, 1),
+		e4.write(new Statement(DOC, SourcePosition.atOffset(0, 0),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Thing"), IRI.of(TOGETL + "x"),
 				IRI.of("tag:nuke24.net,2026-11:3dparts:Y")));
 		e4.finish();
@@ -1333,7 +1363,7 @@ public final class TestMain {
 		java.io.StringWriter ttl3 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e5 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(ttl3, "ttl", Namespaces.newAliasTable());
-		e5.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "x"),
+		e5.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "x"),
 				IRI.of("x-git-object:039bb#CableBoltDown0.scad#mode=cap")));
 		e5.finish();
 		check(ttl3.toString().contains("<x-git-object:039bb#CableBoltDown0.scad%23mode=cap>"),
@@ -1344,9 +1374,9 @@ public final class TestMain {
 		java.io.StringWriter flat = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e6 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(flat, "ttl", Namespaces.newAliasTable(), true);
-		e6.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e6.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
-		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", Location.at(2, 1),
+		e6.write(new Statement("tag:nuke24.net,2026-11:togetl:document-import:other", SourcePosition.atOffset(1, 0),
 				IRI.of(PART), IRI.of(TOGETL + "count"), Literal.of("42", IRI.of(XSD + "integer"))));
 		e6.finish();
 		String flatText = flat.toString();
@@ -1357,11 +1387,11 @@ public final class TestMain {
 		java.io.StringWriter owl = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e7 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(owl, "owl", Namespaces.newAliasTable());
-		e7.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+		e7.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
-		e7.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
+		e7.write(new Statement(DOC, SourcePosition.atOffset(1, 0), IRI.of(PART), IRI.of(Namespaces.RDFS_NS + "subClassOf"),
 				IRI.of("http://www.w3.org/ns/prov#Activity")));
-		e7.write(new Statement(DOC, Location.at(3, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e7.write(new Statement(DOC, SourcePosition.atOffset(2, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("3")));
 		e7.finish();
 		String owlText = owl.toString();
@@ -1375,9 +1405,9 @@ public final class TestMain {
 		java.io.StringWriter owl2 = new java.io.StringWriter();
 		net.nuke24.togetl.togetltsv.RDFExporter e8 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(owl2, "owl", Namespaces.newAliasTable());
-		e8.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), Namespaces.RDF_TYPE,
+		e8.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), Namespaces.RDF_TYPE,
 				IRI.of(Namespaces.RDFS_NS + "Class")));
-		e8.write(new Statement(DOC, Location.at(2, 1), IRI.of(PART),
+		e8.write(new Statement(DOC, SourcePosition.atOffset(1, 0), IRI.of(PART),
 				IRI.of(Namespaces.GENERAL_NS + "shortDescription"), Literal.of("a part")));
 		e8.finish();
 		check(owl2.toString().contains("rdfs:comment"),
@@ -1389,7 +1419,7 @@ public final class TestMain {
 		net.nuke24.togetl.togetltsv.RDFExporter e9 =
 				new net.nuke24.togetl.togetltsv.RDFExporter(proxied, "ttl",
 						Namespaces.newAliasTable(), false, pairs);
-		e9.write(new Statement(DOC, Location.at(1, 1), IRI.of(PART), IRI.of(TOGETL + "count"),
+		e9.write(new Statement(DOC, SourcePosition.atOffset(0, 0), IRI.of(PART), IRI.of(TOGETL + "count"),
 				Literal.of("42", IRI.of(XSD + "integer"))));
 		e9.finish();
 		String px = proxied.toString();
@@ -1398,48 +1428,6 @@ public final class TestMain {
 		check(!px.contains("tag:nuke24.net,2026-11"), "no tag: survives the proxy: " + px);
 		check(px.contains("togetl:count \"42\"^^xsd:integer"),
 				"qnames still used through the proxy: " + px);
-	}
-	
-	private static void testFileHeadersMatchLexer() throws Exception {
-		// Both implementations must agree on which headers are file-level.
-		String afterEntry =
-				"=part p1\n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Hijack\n"
-				+ "\n"
-				+ "body\n";
-		TEFDocument doc = TEFReader.read(DOC, afterEntry.getBytes(StandardCharsets.UTF_8));
-		assertEquals(0, doc.getHeaders().size(), "lexer keeps entry headers out of the file block");
-		assertEquals(null, scanHeadersText(afterEntry).get("togetl:file-id"),
-				"pre-scan agrees: an entry line ends the file-level block");
-		
-		String whitespaceContinues =
-				"key: v\n"
-				+ "   \n"
-				+ "togetl:file-id: tag:nuke24.net,2026-11:togetl:sources:Kept\n";
-		TEFDocument wsDoc = TEFReader.read(DOC, whitespaceContinues.getBytes(StandardCharsets.UTF_8));
-		boolean lexerHasIt = false;
-		for (TEFHeader header : wsDoc.getHeaders()) {
-			if ("togetl:file-id".equals(header.getKey())) {
-				lexerHasIt = true;
-			}
-		}
-		check(lexerHasIt, "lexer: a whitespace-only line continues the block");
-		assertEquals("tag:nuke24.net,2026-11:togetl:sources:Kept",
-				scanHeadersText(whitespaceContinues).get("togetl:file-id"),
-				"pre-scan sees the same header");
-		
-		String wrapped = "togetl:source-dialect:\n"
-				+ "  tag:nuke24.net,2026-11:togetl:dialect:parts\n"
-				+ "\n"
-				+ "=part p1\n";
-		String fromScan = scanHeadersText(wrapped).get("togetl:source-dialect");
-		check(fromScan != null && fromScan.contains("togetl:dialect:parts"),
-				"pre-scan joins continuation values like the lexer does");
-	}
-	
-	private static net.nuke24.togetl.tef.FileHeaders scanHeadersText(String text) throws Exception {
-		return net.nuke24.togetl.tef.FileHeaders.scan(
-				new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
 	}
 	
 	private static void testAsWrittenNotes() throws Exception {
@@ -1457,7 +1445,7 @@ public final class TestMain {
 		assertEquals("quirk", table.entryRule("quirk").getAsWritten(), "entry note parsed");
 		assertEquals("old-key", table.fieldRule("quirk", "old-key").getAsWritten(), "field note parsed");
 		
-		SourceDocument source = SourceDocument.of("https://example.com/dsl.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of("=quirk thing\nold-key: Name\n".getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/dsl.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect("dsl-test", table);
 		List<Statement> statements = collect(dialect,
@@ -1486,6 +1474,22 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("tef:content-type"), "refusal names the header");
 		}
+		// A mistyped note option changes nothing silently; the load must
+		// refuse it (barely prose tokens without '=' stay free-form).
+		List<String> badNote = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"part\t${value}\tgeneral:Category\t",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\t*\tnum\tgeneral:name\tplain\t1\tbare-observe yes bares=never");
+		try {
+			net.nuke24.togetl.mapping.MappingTable.parse("badnote", badNote);
+			check(false, "typo note options should be refused");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("bares="),
+					"refusal names the offending token");
+		}
 		// Unknown valueParser names must fail at table load, not at emission.
 		List<String> badParser = Arrays.asList(
 				"#entry",
@@ -1501,7 +1505,7 @@ public final class TestMain {
 			check(expected.getMessage().contains("numbr"), "unknown parser names the value");
 		}
 		// AGENTS.md: "-ref" representation suffixes must not reach predicates.
-		for (String tableName : Arrays.asList("parts", "namespaces")) {
+		for (String tableName : Arrays.asList("Parts", "Namespaces")) {
 			net.nuke24.togetl.mapping.MappingTable table =
 					net.nuke24.togetl.mapping.MappingTable.load(tableName);
 			for (net.nuke24.togetl.mapping.FieldRule rule : table.getFieldRules()) {
@@ -1518,17 +1522,18 @@ public final class TestMain {
 		// capitalized; directory segments are NOT a rule (togetl: dirs are
 		// singular; owner-named spaces keep their chosen spelling). This
 		// pins the current surface so any change is intentional.
-		for (String name : net.nuke24.togetl.dialect.Dialects.names()) {
-			if ("generic".equals(name)) continue;
-			String uri = net.nuke24.togetl.dialect.Dialects.uri(name);
+		for (net.nuke24.togetl.dialect.Dialect d : net.nuke24.togetl.dialect.Dialect.values()) {
+			String uri = d.getUri();
 			check(uri.startsWith("tag:nuke24.net,2026-11:togetl:dialects:")
 							&& nameFor(uri) != null,
-					"dialect URI under the singular dialect directory: " + uri);
+					"dialect URI under the plural dialects directory: " + uri);
 			String individual = uri.substring(uri.lastIndexOf(':') + 1);
-			check(!individual.isEmpty() && Character.isUpperCase(individual.charAt(0)),
-					"dialect individual is capitalized: " + uri);
+			// "Capitalized" in the owner's sense: not lowercase. Digits are
+			// legal openers (3DPrintingLog reads as a name, not a version).
+			check(!individual.isEmpty() && !Character.isLowerCase(individual.charAt(0)),
+					"dialect individual is not lowercase: " + uri);
 		}
-		check(Identifiers.documentImportIri("urn:sha1:ABC", "test/1", "vocab/1")
+		check(Identifiers.documentImportIri("urn:sha1:ABC", "tef", "Parts", "test/1", "vocab/1")
 						.startsWith(Namespaces.TOGETL_NS + "document-imports:"),
 				"document-imports directory plural per round-12 rule");
 		check(Identifiers.observationIri("urn:x", "tag:y", "", "v")
@@ -1540,29 +1545,32 @@ public final class TestMain {
 	
 	private static String nameFor(String dialectUri) {
 		try {
-			return net.nuke24.togetl.dialect.Dialects.nameForUri(dialectUri);
+			return net.nuke24.togetl.dialect.Dialects.resolve(dialectUri).getBasicName();
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
 	}
 	
 	private static void testDialectUris() {
-		String uri = net.nuke24.togetl.dialect.Dialects.uri("parts");
+		String uri = net.nuke24.togetl.dialect.Dialect.PARTS.getUri();
 		assertEquals("tag:nuke24.net,2026-11:togetl:dialects:Parts", uri, "dialect URI shape");
 		boolean rejected = false;
 		try {
-			net.nuke24.togetl.dialect.Dialects.nameForUri(
+			net.nuke24.togetl.dialect.Dialects.resolve(
 					"tag:nuke24.net,2026-11:togetl:dialect:parts");
 		} catch (IllegalArgumentException gone) {
 			rejected = true;
 		}
 		check(rejected, "legacy lowercase singular dialect URI no longer resolves");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.nameForUri(uri), "URI resolves back");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("parts"), "resolve accepts a name");
-		assertEquals("parts", net.nuke24.togetl.dialect.Dialects.resolve("  " + uri + " "), "resolve trims");
+		assertEquals(net.nuke24.togetl.dialect.Dialect.PARTS,
+				net.nuke24.togetl.dialect.Dialects.resolve(uri), "resolve accepts a URI");
+		assertEquals(net.nuke24.togetl.dialect.Dialect.PARTS,
+				net.nuke24.togetl.dialect.Dialects.resolve("Parts"), "resolve accepts a name");
+		assertEquals(net.nuke24.togetl.dialect.Dialect.PARTS,
+				net.nuke24.togetl.dialect.Dialects.resolve("  " + uri + " "),
+				"resolve trims");
 		try {
-			net.nuke24.togetl.dialect.Dialects.nameForUri("tag:nuke24.net,2026-11:togetl:dialect:nope");
+			net.nuke24.togetl.dialect.Dialects.resolve("tag:nuke24.net,2026-11:togetl:dialect:nope");
 			check(false, "unknown dialect URI should throw");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("nope"), "unknown dialect URI names the value");
@@ -1573,9 +1581,165 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("nope"), "unknown dialect name is reported");
 		}
-		check(net.nuke24.togetl.dialect.Dialects.byName("parts") != null, "byName builds a dialect");
+		check(net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.PARTS) != null, "Dialects.tef() builds a dialect");
+		check(FormatAndDialect.resolve(null, Format.TEF, Dialect.TOGPROJECTORG).format() == net.nuke24.togetl.dialect.Format.ORG,
+				"single-format dialect overrides a weak signal");
+		boolean manifestSignalSticks = FormatAndDialect.resolve(
+			Format.MANIFEST,null, Dialect.PARTS
+		).format() == Format.MANIFEST;
+		check(manifestSignalSticks, "the #format signal selects the Parts reading");
+		try {
+			net.nuke24.togetl.dialect.FormatAndDialect.resolve(
+					net.nuke24.togetl.dialect.Format.MANIFEST,
+					null,
+					net.nuke24.togetl.dialect.Dialect.NAMESPACES);
+			check(false, "manifest format not valid for TEF-only dialect");
+		} catch (IllegalArgumentException expected) {
+			check(true, "manifest format not valid for TEF-only dialect");
+		}
+		check(net.nuke24.togetl.dialect.Dialect.PARTS.getSupportedFormats().size() == 2,
+				"Parts reads two formats");
+		boolean partsManifest = net.nuke24.togetl.dialect.Dialect.PARTS.getSupportedFormats().contains(
+				net.nuke24.togetl.dialect.Format.MANIFEST);
+		check(partsManifest, "Parts spans TEF and manifest");
+		try {
+			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.PARTS);
+			check(false, "Dialects.org() should refuse a non-Org dialect");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("not an Org dialect"),
+					"family refusal is named in the message");
+		}
+		try {
+			net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG);
+			check(false, "Dialects.tef() should refuse an Org dialect");
+		} catch (IllegalArgumentException expected) {
+			check(true, "single-format dialects refuse the wrong family");
+		}
+		// URI matching is exact: trailing segments of unrelated URIs must
+		// not be read as dialects (a sources: entity sharing a name).
+		String[] hijacks = {
+				"urn:whatever:Parts",
+				"tag:nuke24.net,2026-11:togetl:sources:Parts",
+				"tag:nuke24.net,2026-11:togetl:dialect:Parts",
+		};
+		for (String uriish : hijacks) {
+			boolean refused = false;
+			try {
+				net.nuke24.togetl.dialect.Dialects.resolve(uriish);
+			} catch (IllegalArgumentException expected) {
+				refused = true;
+			}
+			check(refused, "only canonical dialects: URIs resolve: " + uriish);
+		}
+		check("3DPrintingLog".equals(net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.getBasicName())
+						&& net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG
+								== net.nuke24.togetl.dialect.Dialects.resolve(
+										net.nuke24.togetl.dialect.Dialect.PRINTING3DLOG.getUri()),
+				"alias name round-trips through its own URI");
 	}
 	
+	
+	private static void testInterpretationResolution() throws Exception {
+		Path dir = tempDir();
+		// (a) undeclared TEF stream, no --dialect: refused per file
+		Path plain = dir.resolve("plain.tef");
+		Files.write(plain, ("=part p1\nname: Widget\n").getBytes(StandardCharsets.UTF_8));
+		Path out = dir.resolve("out.togetltsv");
+		Path rep = dir.resolve("report.tsv");
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--input", plain.toString(), "--output", out.toString(),
+				"--derive-source-uri", "bitprint", "--report", rep.toString(),
+		}), "no-dialect run must fail");
+		check(!Files.exists(out) || new String(Files.readAllBytes(out),
+						StandardCharsets.UTF_8).isEmpty(),
+				"refused input contributes no statements");
+
+		// (b) the file declares its dialect: no flag needed
+		Path declared = dir.resolve("declared.tef");
+		Files.write(declared, ("togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts\n"
+				+ "\n=part p1\nname: Widget\n").getBytes(StandardCharsets.UTF_8));
+		Path out2 = dir.resolve("out2.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--input", declared.toString(), "--output", out2.toString(),
+				"--derive-source-uri", "bitprint",
+		}), "declared dialect must import");
+		String stream2 = new String(Files.readAllBytes(out2), StandardCharsets.UTF_8);
+		check(stream2.contains("name"), "declared Parts import mapped the name header");
+
+		// (c) --dialect beats a differing declaration; report records it
+		Path conflict = dir.resolve("conflict.tef");
+		Files.write(conflict, ("togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:BinTypes\n"
+				+ "\n=part p1\nname: Widget\n").getBytes(StandardCharsets.UTF_8));
+		Path out3 = dir.resolve("out3.togetltsv");
+		Path rep3 = dir.resolve("report3.tsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--input", conflict.toString(), "--output", out3.toString(),
+				"--dialect", "Parts", "--derive-source-uri", "bitprint",
+				"--report", rep3.toString(),
+		}), "CLI dialect supersedes the declaration");
+		String rep3text = new String(Files.readAllBytes(rep3), StandardCharsets.UTF_8);
+		check(!rep3text.contains("dialect-override"),
+				"a superseded declaration needs no report row: the line stands in the bytes");
+
+		// (d) manifest bytes with a nameless-ish extension: the #format
+		// line alone selects the manifest reader
+		Path blob = dir.resolve("blob.dat");
+		Files.write(blob, (
+				"#format http://ns.nuke24.net/Formats/TSVFileManifestV1\n"
+				+ "togridpile/p1840.png\turn:bitprint:AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNN\t\n"
+				).getBytes(StandardCharsets.UTF_8));
+		Path out4 = dir.resolve("out4.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--input", blob.toString(), "--output", out4.toString(),
+				"--dialect", "Parts", "--derive-source-uri", "bitprint",
+		}), "manifest must be recognized from its #format line alone");
+		String stream4 = new String(Files.readAllBytes(out4), StandardCharsets.UTF_8);
+		check(stream4.contains("openscadRendering"), "manifest rows scanned through Parts");
+
+		// (e) filenames are meaningless: a markerless name still imports
+		// when the document self-identifies by title; the identity
+		// fallback mints from the stem, which is a name, not a date
+		Path orgish = dir.resolve("nudge-stream.markdown");
+		Files.write(orgish, ("#+TITLE: 2026-12-06 nudge\n"
+				+ "** TODO Nudge the thing\nbody text\n").getBytes(StandardCharsets.UTF_8));
+		Path out5 = dir.resolve("out5.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--input", orgish.toString(), "--output", out5.toString(),
+				"--dialect", "TOGProjectOrg", "--derive-source-uri", "bitprint",
+		}), "Org dialect must import a stream with any name");
+		String stream5 = new String(Files.readAllBytes(out5), StandardCharsets.UTF_8);
+		check(stream5.contains("anchor:nudge-stream:"), "stream parsed as Org");
+		check(stream5.contains("2026-12-06"), "title dated the statuses");
+
+		// (f) a bogus dialect URI in the file refuses that file only
+		Path bad = dir.resolve("bad.tef");
+		Files.write(bad, ("togetl:source-dialect: urn:whatever:Parts\n\n=part p1\n").getBytes(StandardCharsets.UTF_8));
+		Path out6 = dir.resolve("out6.togetltsv");
+		Path rep6 = dir.resolve("report6.tsv");
+		java.io.ByteArrayOutputStream err6 = new java.io.ByteArrayOutputStream();
+		java.io.PrintStream originalErr6 = System.err;
+		int code6;
+		try {
+			System.setErr(new java.io.PrintStream(err6, true, "UTF-8"));
+			code6 = ImportCommand.run(new String[] {
+					"--input", bad.toString(), "--input", declared.toString(),
+					"--output", out6.toString(), "--derive-source-uri", "bitprint",
+					"--report", rep6.toString(),
+			});
+		} finally {
+			System.setErr(originalErr6);
+		}
+		assertEquals(1, code6, "bad declaration must fail the run");
+		check(err6.toString("UTF-8").contains("Unknown dialect URI: urn:whatever:Parts"
+				+ " (a declared dialect must be the canonical dialects:<Name> URI)"),
+				"the refusal names the bogus declaration and the canonical-URI rule");
+		String stream6 = new String(Files.readAllBytes(out6), StandardCharsets.UTF_8);
+		check(stream6.contains("name"), "sibling files survive one bad declaration");
+		String rep6text = new String(Files.readAllBytes(rep6), StandardCharsets.UTF_8);
+		check(!rep6text.contains("unknown-dialect"),
+				"refusals speak on stderr, not in report rows");
+	}
+
 	private static void testMultiSinkOrder() throws Exception {
 		final List<String> log = new ArrayList<String>();
 		Sink<String> first = new Sink<String>() {
@@ -1601,16 +1765,16 @@ public final class TestMain {
 	private static void testTefSpans() throws Exception {
 		TEFDocument document = readTef("=part p1310\nname: Widget\n\nSome content\n");
 		TEFEntry entry = document.getEntries().get(0);
-		assertEquals(1, entry.getSpan().startLine, "entry start line");
-		assertEquals(1, entry.getSpan().startColumn, "entry start column");
-		check(entry.getSpan().endLine >= 4, "entry span should cover content");
+		assertEquals(0, entry.getSpan().startLineOffset, "entry start line offset");
+		assertEquals(0, entry.getSpan().startColumnOffset, "entry start column offset");
+		check(entry.getSpan().endLineOffset >= 3, "entry span should cover content");
 		check(
-				entry.getSpan().toLocation().toString().startsWith("L1C1..."),
-				"entry location should be a span starting at L1C1");
+				entry.getSpan().toPosition().toString().startsWith("l0c0..."),
+				"entry position should be a span starting at the origin");
 				
 		TEFHeader header = entry.getHeaders().get(0);
-		assertEquals(2, header.getSpan().startLine, "header start line");
-		assertEquals(1, header.getSpan().startColumn, "header start column");
+		assertEquals(1, header.getSpan().startLineOffset, "header start line offset");
+		assertEquals(0, header.getSpan().startColumnOffset, "header start column offset");
 	}
 	
 	private static void testTefCrLf() throws Exception {
@@ -1639,7 +1803,7 @@ public final class TestMain {
 		// Tiger-192 test vectors from the Tiger specification.
 		assertEquals("3293ac630c13f0245f92bbb1766e16167a4e58492dde73f3",
 				hex(digest(new Tiger(), new byte[0])), "Tiger of empty input");
-		// SHA-1 reference digests, as urn:sha1 URNs (S36CR-26 batch).
+		// SHA-1 reference digests, as urn:sha1 URNs.
 		assertEquals("urn:sha1:3I42H3S6NNFQ2MSVX7XZKYAYSCX5QBYJ",
 				SHA1Scheme.instance.hashToUri(digest(SHA1Scheme.instance.newDigest(), new byte[0])),
 				"urn:sha1 of empty input");
@@ -1673,20 +1837,31 @@ public final class TestMain {
 	private static void testIdentifiers() throws Exception {
 		String uri = "https://example.com/a b.tef";
 		String documentIri = Identifiers.documentIri(uri);
-		String documentImportIri = Identifiers.documentImportIri(documentIri, "test/1", "vocab/1");
+		String documentImportIri = Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/1", "vocab/1");
 		assertEquals(uri, documentIri, "document IRI is the source URI");
 		assertEquals(documentIri, Identifiers.documentIri(uri), "document IRI is deterministic");
-		assertEquals(documentImportIri, Identifiers.documentImportIri(documentIri, "test/1", "vocab/1"),
+		assertEquals(documentImportIri, Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/1", "vocab/1"),
 				"document import IRI is deterministic");
-		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/2", "vocab/1")),
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/2", "vocab/1")),
 				"parser versions produce different document imports");
-		check(!documentImportIri.equals(Identifiers.documentImportIri(documentIri, "test/1", "vocab/2")),
-				"vocab versions produce different document imports (S36CR-48)");
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", "Parts", "test/1", "vocab/2")),
+				"vocab versions produce different document imports");
+		// The node asserts togetl:dialect and togetl:format edges, so both
+		// belong to its identity: one IRI can never claim two readings.
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", "Namespaces", "test/1", "vocab/1")),
+				"differing dialects produce different document imports");
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "org", "Parts", "test/1", "vocab/1")),
+				"differing formats produce different document imports");
+		check(!documentImportIri.equals(Identifiers.documentImportIri(
+				documentIri, "tef", null, "test/1", "vocab/1")),
+				"a dialect-less import differs from one naming Parts");
 		check(!documentIri.equals(Identifiers.documentIri(uri + "x")), "different URIs differ");
-		
-		String entryIri = Identifiers.tefEntryIri(documentIri, 7);
-		check(entryIri.startsWith(uri + "#tef-entry-"), "entry IRI prefix");
-		check(entryIri.endsWith("7"), "entry ordinal suffix");
 		
 		assertEquals(
 				"tag:nuke24.net,2026-11:togetl:part:a%2fb",
@@ -1697,7 +1872,7 @@ public final class TestMain {
 				Identifiers.mint("part", "a:b"),
 				"colon is kept");
 		
-		// S36CR-30 round 1/8/9: WSWHATEVER is open-ended over the letter part,
+		// WSWHATEVER is open-ended over the letter part,
 		// and the enterprise number is 44868 everywhere (44848 was a typo).
 		assertEquals(
 				"urn:oid:1.3.6.1.4.1.44868.260.4007",
@@ -1715,33 +1890,132 @@ public final class TestMain {
 				"canonical arc passes through unchanged");
 		assertEquals("WSTYPE", Identifiers.wsAliasTarget("WSTYLE-9"), "WSTYLE aliases to WSTYPE");
 		check(Identifiers.wsAliasTarget("WSITEM-9") == null, "canonical prefixes have no alias");
-		// Round 8: JARSB is its own enterprise arc.
+		// JARSB is its own enterprise arc.
 		assertEquals(
 				"urn:oid:1.3.6.1.4.1.44868.262.4330",
 				Identifiers.shortNameToUri("JARSB-4330"),
 				"jar codes expand to 44868.262");
 		
-		// Rounds 4/4b: dated slugs normalize to ISO 8601 basic form.
+		// Date+note slugs canonicalize to
+		// ISO 8601 basic form; every period/time separator smashes away.
 		assertEquals("20240928T1952-KM",
-				Identifiers.parseDatedSlug("2024-09-28T19:52-KM").normalized, "dash/colon strip");
+				mcdtSlug("2024-09-28T19:52-KM"), "dash/colon strip");
+		assertEquals("20240928T1952-KM",
+				mcdtSlug("20240928T1952-KM"), "basic form is idempotent");
+		Identifiers.DatedSlug dateSlug = Identifiers.parseDatedSlug("2024-09-28T19:52-KM");
+		assertEquals(Identifiers.parseDatedSlug("20240928T1952-KM"), dateSlug,
+				"spelling variants are equal slugs");
+		check(Identifiers.parseDatedSlug("20240928T1952-KM").hashCode() == dateSlug.hashCode(),
+				"equal slugs hash alike");
 		assertEquals("20260103",
-				Identifiers.parseDatedSlug("2026-01-03").normalized, "date-only slug");
+				mcdtSlug("2026-01-03"), "date-only slug");
 		assertEquals("20240928T13",
-				Identifiers.parseDatedSlug("2024-09-28T13").normalized, "hour-only precision kept");
-		check(Identifiers.parseDatedSlug("2023ish-recipe").hedged, "hedge flag");
-		assertEquals("2023-recipe",
-				Identifiers.parseDatedSlug("2023ish-recipe").normalized, "hedge never in IRI");
+				mcdtSlug("2024-09-28T13"), "hour-only precision kept");
+		assertEquals("202508-km-nozzle",
+				mcdtSlug("2025-08-km-nozzle"), "year+month dashes smash");
+		assertEquals("202508-km-nozzle",
+				mcdtSlug("202508-km-nozzle"), "basic year+month");
+		assertEquals("2026W50-gridbeam",
+				mcdtSlug("2026-W50-gridbeam"), "year+week dash smashes");
+		assertEquals("2026W05-pad",
+				mcdtSlug("2026W5-pad"), "week number zero-padded");
+		assertEquals("20241301", mcdtSlug("2024-13-01"),
+				"shape-only: month 13 stays a DAY, it is not re-read as year plus note");
+		assertEquals("20241301", mcdtSlug("20241301"),
+				"dashed and basic misspellings canonicalize identically");
+		assertEquals("2026W05", mcdtSlug("2026-W5"),
+				"the shared recognizer pads weeks");
+		assertEquals(Identifiers.Precision.HOUR,
+				Identifiers.parseDatedSlug("2026-12-06T14").precision, "hour precision is a kind");
+		assertEquals(Identifiers.Precision.MINUTE,
+				Identifiers.parseDatedSlug("2026-12-06T14:30").precision, "minute precision is a kind");
+		assertEquals(Identifiers.Precision.SECOND,
+				Identifiers.parseDatedSlug("2026-12-06T14:30:15.123").precision, "second precision is a kind");
+		assertEquals("2026-12-06T14:30:15.123",
+				Identifiers.parseDatedSlug("20261206T143015.123").toIso8601String(),
+				"extended ISO 8601 rendering of seconds and fraction");
+		assertEquals("2026-12-06T14",
+				Identifiers.findDatedSlug("Plan 2026-12-06T14 review").toIso8601String(),
+				"search form finds a datetime inside prose");
+		assertEquals("2026-Q2",
+				Identifiers.findDatedSlug("Q2 planning 2026-Q2").toIso8601String(),
+				"search form accepts quarter");
+		assertEquals("2026",
+				Identifiers.findDatedSlug("the 2026 budget").toIso8601String(),
+				"search form accepts year");
+		check(Identifiers.parseDatedSlug("Plan 2026-12-06") == null,
+				"strict form still requires the whole text");
+		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
+						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
+				"observation identity ignores period spelling");
+		check(!Identifiers.observationIri("feat", "prop", "2026-W50", "v")
+						.equals(Identifiers.observationIri("feat", "prop", "2026-W51", "v")),
+				"different weeks stay different observations");
+		assertEquals("2026Q1-roadmap",
+				mcdtSlug("2026-Q1-roadmap"), "year+quarter dash smashes");
+		assertEquals("2026Q4-basics",
+				mcdtSlug("2026q4-basics"), "lowercase q uppercases");
+		assertEquals("2026Q5-x", mcdtSlug("2026Q5-x"),
+				"shape-only: an impossible quarter is still date-like; typing is the strict gate's job");
+		assertEquals("2026-cat-stuff",
+				mcdtSlug("2026-cat-stuff"), "bare year plus note");
 		assertEquals("20261202T2017-hi-there-note",
-				Identifiers.parseDatedSlug("2026-12-02T20:17-hi-there-note.").normalized,
+				mcdtSlug("2026-12-02T20:17-hi-there-note."),
 				"trailing prose junk trimmed");
-		check(Identifiers.parseDatedSlug("no-date-here") == null, "undated is not a dated slug");
+		assertEquals("20240928-KM?",
+				mcdtSlug("2024-09-28-KM?"),
+				"junk after a note stays in the note (no hedge parsing)");
+		check(mcdtSlug("2023ish-recipe") == null,
+				"hedge glued to year blocks recognition");
+		check(mcdtSlug("2024ish-11-30-poopy-butts") == null,
+				"date-ish prefix is not an obvious period");
+		assertEquals("202613-x", mcdtSlug("202613-x"),
+				"shape-only: a six-digit prefix is a month like any other; "
+				+ "calendar impossibility is the typing gate's concern");
+		check(mcdtSlug("2026T15") == null,
+				"time needs a day-level period");
+		check(mcdtSlug("no-date-here") == null, "undated is not a dated slug");
 		check(Identifiers.notesIri("2026-01-03-status").equals("tag:nuke24.net,2026-11:notes:20260103-status"),
 				"notes IRI mint");
+		check(Identifiers.notesIri("2026-12-06-cat").equals(Identifiers.notesIri("20261206-cat")),
+				"extended and basic spellings are one note entity");
 		check(Identifiers.printsIri("2024-09-28T19:52-KM").equals("tag:nuke24.net,2026-11:prints:20240928T1952-KM"),
 				"prints IRI mint");
+		check(Identifiers.isPrintSlug("2024-09-28T19:52-KM")
+				&& Identifiers.isPrintSlug("20240928T1952-KM"),
+				"print-slug classification covers both separator forms");
+		check(!Identifiers.isPrintSlug("2025-08-km-nozzle"),
+				"month precision is a note, not a print");
+		check(!Identifiers.isPrintSlug("20240928T1952"),
+				"a timestamp without a machine code is not a print");
+		check("KM".equals(Identifiers.extractPrinterCodeFromSlug("2024-09-28T19:52-KM"))
+				&& "KM".equals(Identifiers.extractPrinterCodeFromSlug("20240928T1952-KM"))
+				&& Identifiers.extractPrinterCodeFromSlug("20240928T1952") == null
+				&& Identifiers.extractPrinterCodeFromSlug("2025-08-km-nozzle") == null,
+				"printer code agrees across spellings, absent when no code");
+		assertEquals(Literal.of("2026-12-06", Namespaces.XSD_DATE).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206").toString(),
+				"basic-form date qualifier");
+		assertEquals(Literal.of("2026-12-06T14:30", Namespaces.XSD_DATE_TIME).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206T1430").toString(),
+				"basic-form datetime qualifier");
+		assertEquals(Literal.of("2026-12-06T14:30:15.123", Namespaces.XSD_DATE_TIME).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206T143015.123").toString(),
+				"fractional seconds survive the shared grammar");
+		assertEquals(Literal.of("2026-12-06T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206T14").toString(),
+				"hour-only precision gets the hour datatype, not xsd:dateTime");
+		check(net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("202612-cat") == null,
+				"a note tail means the value is not purely temporal");
+		assertEquals(Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("2026-W50").toString(),
+				"weeks are temporal literals with their own datatype");
+		assertEquals(Literal.of("0000", Namespaces.XSD_GYEAR).toString(),
+				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("0000").toString(),
+				"year 0000 is a year like any other (ISO 8601 / XSD 1.1)");
 	}
 	
-	private static void testGenericDialect() throws Exception {
+	private static void testUnmappedReporting() throws Exception {
 		String text =
 				"#format x\n"
 				+ "#custom y\n"
@@ -1754,15 +2028,20 @@ public final class TestMain {
 				+ "content\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
-		
-		List<Statement> statements = collect(new GenericTEFDialect(), bytes, source, report);
+		// Namespaces.tsv has no `part` rule, so the whole entry is
+		// unmapped: a mapped dialect reports it and emits nothing for it
+		// (structural harvest dialects were retired - the report is the
+		// fix list; the input is never silently dropped).
+		List<Statement> statements =
+				collect(net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.NAMESPACES),
+						bytes, source, report);
 		String doc = source.getDocumentIri();
 		String documentImport = source.getDocumentImportIri();
-		String entry = Identifiers.tefEntryIri(doc, 0);
-		assertEquals(statements.size(), countSource(statements, documentImport), "all statements use document import source");
-		
+		assertEquals(statements.size(), countSource(statements, documentImport),
+				"all statements use document import source");
+
 		check(has(statements, doc, Namespaces.RDF_TYPE, Namespaces.TOGETL_DOCUMENT.toString()),
 				"document type statement");
 		check(has(statements, doc, Namespaces.GENERAL_SHA256, Literal.of(Identifiers.sha256(bytes)).toString()),
@@ -1775,23 +2054,20 @@ public final class TestMain {
 				"document import parser version");
 		check(has(statements, documentImport, Namespaces.TOGETL_VOCAB_VERSION,
 				Literal.of("vocab/1").toString()),
-				"vocabulary version recorded in import provenance (S36CR-48)");
-		check(has(statements, documentImport, Namespaces.TOGETL_HAS_BOM,
-				Literal.of("false", Namespaces.XSD_BOOLEAN).toString()), "document import BOM flag");
-		check(has(statements, entry, Namespaces.TEF_ENTRY_TYPE, Literal.of("part").toString()),
-				"entry type statement");
-		check(has(statements, entry, Namespaces.TEF_ENTRY_VALUE, Literal.of("p1").toString()),
-				"entry value statement");
-		check(has(statements, entry, Namespaces.TEF_CONTENT, Literal.of("content\n").toString()),
-				"entry content statement");
-				
-		assertEquals(2, countObject(statements, Namespaces.TEF_KEY, Literal.of("tag").toString()),
-				"both repeated headers captured");
+				"vocabulary version recorded in import provenance");
+		check(has(statements, doc, Namespaces.TOGETL_HAS_BOM,
+				Literal.of("false", Namespaces.XSD_BOOLEAN).toString()), "document BOM flag (byte-intrinsic)");
+		check(!statements.toString().contains("Widget"),
+				"unmapped entries contribute no statements");
+		check(!statements.toString().contains(Namespaces.TEF_ENTRY.toString()),
+				"no structural tef:Entry nodes (structural harvest retired)");
+		// document-level comments and directives come from the shared
+		// DialectSupport flow, so they survive without a generic dialect
 		assertEquals(1, countObject(statements, Namespaces.TEF_TEXT, Literal.of("# a note").toString()),
 				"document comment captured");
 		assertEquals(1, countObject(statements, Namespaces.TEF_NAME, Literal.of("custom").toString()),
 				"directive captured");
-				
+
 		check(reportHas(report, "unmapped-entry-type", "part", ""), "entry type reported");
 		check(reportHas(report, "unmapped-field", "part", "name"), "name field reported");
 		check(reportHas(report, "unmapped-field", "part", "tag"), "tag field reported");
@@ -1799,14 +2075,16 @@ public final class TestMain {
 		check(!reportHas(report, "unmapped-directive", "", "format"), "format directive is known");
 	}
 	
-	private static void testGenericDialectRoundTrip() throws Exception {
+	private static void testMappingDialectRoundTrip() throws Exception {
 		String text = "=part p1\nname: Widget\ntag: a\ntag: b\n\ncontent\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		
-		List<Statement> statements = collect(new GenericTEFDialect(), bytes, source, report);
+		List<Statement> statements = collect(
+				net.nuke24.togetl.dialect.Dialects.tef(net.nuke24.togetl.dialect.Dialect.PARTS),
+				bytes, source, report);
 		StringWriter out = new StringWriter();
 		TOGETLTSVWriter writer = new TOGETLTSVWriter(out, Namespaces.newAliasTable());
 		try {
@@ -1818,7 +2096,166 @@ public final class TestMain {
 		}
 		
 		List<Statement> read = TOGETLTSVReader.readAll(new StringReader(out.toString()));
-		assertEquals(statements, read, "generic statements round trip");
+		assertEquals(statements, read, "mapping dialect statements round trip");
+	}
+	
+	/** util.LineChunker: byte blocks in, located lines out. */
+	private static void testLineChunker() throws Exception {
+		final List<Integer> numbers = new ArrayList<Integer>();
+		final List<String> sources = new ArrayList<String>();
+		final List<String> texts = new ArrayList<String>();
+		Sink<net.nuke24.togetl.ValueWithLocation<String>> down =
+				new Sink<net.nuke24.togetl.ValueWithLocation<String>>() {
+					@Override
+					public void accept(Optional<net.nuke24.togetl.ValueWithLocation<String>> line) {
+						if (line.isPresent()) {
+							numbers.add(line.get().location.position.getLineOffset());
+							sources.add(line.get().location.sourceUri);
+							texts.add(line.get().value);
+						} else {
+							numbers.add(-1); // end of input marker
+						}
+					}
+				};
+		net.nuke24.togetl.util.LineChunker chunker =
+				new net.nuke24.togetl.util.LineChunker("x.org", down);
+		// Byte-at-a-time feeding puts every block boundary inside the
+		// multi-byte character and between the CR and the LF.
+		byte[] input = "ab\r\ncd\u00e9\nlast".getBytes(StandardCharsets.UTF_8);
+		for (int i = 0; i < input.length; i++) {
+			chunker.accept(Optional.of(new byte[] { input[i] }));
+		}
+		chunker.accept(Optional.<byte[]>empty());
+		check(numbers.equals(Arrays.asList(0, 1, 2, -1)),
+				"lines are numbered from zero, then the end-of-input marker");
+		check(sources.equals(Arrays.asList("x.org", "x.org", "x.org")),
+				"every line carries its source name");
+		check(texts.equals(Arrays.asList("ab", "cd\u00e9", "last")),
+				"CR before LF is dropped, split UTF-8 reassembles, the unterminated tail is a line");
+		try {
+			chunker.accept(Optional.of(new byte[] { (byte) 'x' }));
+			check(false, "feeding past end of input must be refused");
+		} catch (IllegalStateException expected) {
+		}
+	}
+	
+	/** Shoves these bytes whole into a byte sink, then ends its input. */
+	private static void shove(Sink<byte[]> sink, byte[] bytes) throws java.io.IOException {
+		sink.accept(Optional.of(bytes));
+		sink.accept(Optional.<byte[]>empty());
+	}
+	
+	/** The Org document these bytes parse to, through the real pipeline. */
+	private static OrgDocument orgRead(byte[] bytes) {
+		OrgParser parser = new OrgParser();
+		try {
+			shove(new LineChunker(null, parser), bytes);
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e); // the parser never throws
+		}
+		return parser.document();
+	}
+	
+	private static void testStrongFormatSignals() throws Exception {
+		check(Format.parseFormatLine("#format " + Format.MANIFEST_FORMAT_URI) == Format.MANIFEST,
+			"`#format "+Format.MANIFEST_FORMAT_URI+"` explicitly indicates the MANIFEST format");
+		check(Format.parseFormatLine("#format "+Format.TEF_FORMAT_URI) == Format.TEF,
+			"`#format "+Format.TEF_FORMAT_URI+"` explicitly indicates the TEF format");
+		check(Format.parseFormatLine("#format http://example.com/YouDontKnowMe") == null,
+			"`#format` with unrecognized format URI does not explicitly indicate one of our Formats");
+	}
+	
+	/** The guesser's head window: fail fast, never default. */
+	private static void testFormatHeadWindow() throws Exception {
+		Path dir = tempDir();
+		StringBuilder comments = new StringBuilder();
+		while (comments.length() <= 4096) {
+			comments.append("# a note that says nothing about the format\n");
+		}
+		comments.append("=part p1\nname: Late\n");
+		Path blind = dir.resolve("blind.tef");
+		Files.write(blind, comments.toString().getBytes(StandardCharsets.UTF_8));
+		Path out = dir.resolve("blind.togetltsv");
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--dialect", "Parts", "--derive-source-uri", "bitprint",
+				"-o", out.toString(), blind.toString()
+		}), "a format unnamed within the head window is refused");
+		check(!Files.exists(out) || Files.size(out) == 0,
+				"the refusal contributes no statements");
+		
+		// Even a single-format --dialect does not bypass the head-window
+		// requirement: the stream must still signal its format in-head.
+		StringBuilder orgText = new StringBuilder();
+		while (orgText.length() <= 4096) {
+			orgText.append("# filler prose before the title\n");
+		}
+		orgText.append("#+TITLE: 2026-12-17-window\n* Done thing\n");
+		Path titled = dir.resolve("titled.org");
+		Files.write(titled, orgText.toString().getBytes(StandardCharsets.UTF_8));
+		Path out2 = dir.resolve("titled.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
+				"-o", out2.toString(), titled.toString()
+		}), "#+TITLE: is enough of a hint that it's org");
+		//check(!Files.exists(out2) || Files.size(out2) == 0,
+		//		"the refusal contributes no statements");
+		
+		// This stream also places its #format line past the head window,
+		// so it is refused at the format gate before parse-level mismatch
+		// checks would apply.
+		StringBuilder claimed = new StringBuilder();
+		while (claimed.length() <= 4096) {
+			claimed.append("# filler under the pinned format\n");
+		}
+		claimed.append("#format "
+				+ net.nuke24.togetl.dialect.Format.MANIFEST_FORMAT_URI + "\n");
+		Path claim = dir.resolve("claimed.tef");
+		Files.write(claim, (claimed + "name\tfilename\tdesc\n").getBytes(
+				StandardCharsets.UTF_8));
+		Path out3 = dir.resolve("claimed.togetltsv");
+		assertEquals(1, ImportCommand.run(new String[] {
+				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
+				"-o", out3.toString(), claim.toString()
+		}), "a format declaration past the head window is refused");
+		check(!Files.exists(out3) || Files.size(out3) == 0,
+				"the refusal contributes no statements");
+		
+		// A declaration line straddling the window edge is never gleaned
+		// from its fragment: cut noise is not an unknown URI, so the
+		// command-line dialect imports the file cleanly instead of the
+		// cut prefix refusing it.
+		String formatLine = "#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3\n";
+		int declStart = 4096 - "togetl:source-dialect: tag:n".length();
+		StringBuilder edge = new StringBuilder(formatLine);
+		
+		while (declStart - edge.length() > 64) {
+			edge.append("# a filler comment line of no particular interest\n");
+		}
+		while (edge.length() < declStart - 1) edge.append('#');
+		edge.append('\n');
+		
+		edge.append("togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts\n");
+		edge.append("\n=part p1\nname: AcrossTheEdge\n");
+		Path straddling = dir.resolve("straddling.tef");
+		Files.write(straddling, edge.toString().getBytes(StandardCharsets.UTF_8));
+		Path outEdge = dir.resolve("straddling.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+			"--dialect", "Parts", "--derive-source-uri", "bitprint",
+			"-o", outEdge.toString(), straddling.toString()
+		}), "a declaration cut by the window edge is ignored, not resolved from fragments");
+		
+		// A file short enough to fit the window entirely is at true end
+		// of input: its unterminated last line is the document's last
+		// line, and a declaration there must still count.
+		String noFinalNewline = "#format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3\n" +
+			"togetl:source-dialect: tag:nuke24.net,2026-11:togetl:dialects:Parts";
+		Path stub = dir.resolve("stub.tef");
+		Files.write(stub, noFinalNewline.getBytes(StandardCharsets.UTF_8));
+		Path outStub = dir.resolve("stub.togetltsv");
+		assertEquals(0, ImportCommand.run(new String[] {
+			"--derive-source-uri", "bitprint",
+			"-o", outStub.toString(), stub.toString()
+		}), "an unterminated final line at true end of input is still gleaned");
 	}
 	
 	private static void testPlantsMapping() throws Exception {
@@ -1836,8 +2273,8 @@ public final class TestMain {
 				+ "date: 2025-10-23\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"plants", MappingTable.load("plants"));
-		SourceDocument source = SourceDocument.of("https://example.com/plants.tef", "tef", "test/1", "vocab/1");
+				"Plants", MappingTable.load("Plants"));
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/plants.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -1885,8 +2322,8 @@ public final class TestMain {
 				+ "=itwm WSITEM-900002\n"
 				+ "title: typo probe\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"staineditems", MappingTable.load("staineditems"));
-		SourceDocument source = SourceDocument.of("https://example.com/stained.tef", "tef", "test/1", "vocab/1");
+				"Staineditems", MappingTable.load("StainedItems"));
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/stained.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -1922,7 +2359,7 @@ public final class TestMain {
 		check(has(statements, synthetic, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("Minwax Cherrywood gel stain (2 coats, wiped)").toString()),
 				"raw coat string preserved");
-		// lifecycle verb reified like coat (round 14): item ->operation-> activity
+		// lifecycle verb reified like coat: item ->operation-> activity
 		String sandedAct = Identifiers.mint("activities", Identifiers.shortSha256(
 				(item + "\n" + Namespaces.WORK_NS + "SandingOperation\n"
 						+ "220 grit with palm sander (2018-11-28)")
@@ -1964,8 +2401,8 @@ public final class TestMain {
 				+ "note/2025-11-26T13: arrived wet\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"orders", MappingTable.load("orders"));
-		SourceDocument source = SourceDocument.of("https://example.com/orders.tef", "tef", "test/1", "vocab/1");
+				"Orders", MappingTable.load("Orders"));
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/orders.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2003,7 +2440,7 @@ public final class TestMain {
 		String noteObs = Identifiers.observationIri(order, Namespaces.WORK_NS + "note",
 				"2025-11-26T13", "arrived wet");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
-				Literal.of("2025-11-26T13", Namespaces.XSD_DATE_TIME).toString()),
+				Literal.of("2025-11-26T13", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
 				"note/DATE reifies with hour-precision resultTime");
 		check(!reportHas(report, "conflict", "order", "amazon-order-id"),
 				"multi ids are legit, not conflicts");
@@ -2039,8 +2476,8 @@ public final class TestMain {
 				+ "reserved-for: extra board\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"projects", MappingTable.load("projects"));
-		SourceDocument source = SourceDocument.of("https://example.com/projects.tef", "tef", "test/1", "vocab/1");
+				"Projects", MappingTable.load("Projects"));
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/projects.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, report);
@@ -2083,7 +2520,7 @@ public final class TestMain {
 				"pure-numeric qualifier is never a procedure");
 		check(reportHas(report, "as-written-field", "project", "satus/2023-11"),
 				"satus typo reported");
-		// Round 30: value decorations parse into claim structure.
+		// Value decorations parse into claim structure.
 		net.nuke24.togetl.rdf.IRI statusPred =
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status");
 		String eqObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
@@ -2159,7 +2596,7 @@ public final class TestMain {
 				"ideated becomes status observation with value=conceived");
 		check(has(statements, ideatedObs, Namespaces.RDFS_COMMENT,
 				Literal.of("work on parts started sooner").toString()),
-				"ideated aside becomes rdfs:comment on the observation (round 30)");
+				"ideated aside becomes rdfs:comment on the observation");
 		check(has(statements, ideatedObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2022-06-03", Namespaces.XSD_DATE).toString()),
 				"ideated date-from-value becomes resultTime");
@@ -2194,10 +2631,10 @@ public final class TestMain {
 				+ "lid: WSTYPE-40222\n"
 				+ "\nInset is 15+1/2 wide.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri("https://example.com/bins.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"bintypes", MappingTable.load("bintypes"));
+				"Bintypes", MappingTable.load("BinTypes"));
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String bin = Namespaces.WSITEM_NS + "4001";
 		String photo = "urn:bitprint:MMA4EFYA7552TAH76Y2G5SVZ2OBB63AA"
@@ -2290,7 +2727,7 @@ public final class TestMain {
 		check(has(statements, box,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "variantOf"),
 				Namespaces.WSITEM_NS + "4022"),
-				"child box links back to family (round 13 flat-entry model)");
+				"child box links back to family (flat-entry model)");
 		check(has(statements, box,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "hasLid"),
 				Namespaces.WSITEM_NS + "40222"),
@@ -2312,8 +2749,8 @@ public final class TestMain {
 				+ "similar-to: WSTYPE-4016\n"
 				+ "\n";
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"bintypes", MappingTable.load("bintypes"));
-		SourceDocument source = SourceDocument.of("https://example.com/bins.tef", "tef", "test/1", "vocab/1");
+				"Bintypes", MappingTable.load("BinTypes"));
+		DocumentImport source = DocumentImport.of(BlobInfo.of(text.getBytes(StandardCharsets.UTF_8)).withUri("https://example.com/bins.tef"), "tef", "test/1", "vocab/1");
 		List<Statement> statements = collect(dialect,
 				text.getBytes(StandardCharsets.UTF_8), source, new ImportReport());
 		String referrer = Namespaces.WSITEM_NS + "4017";
@@ -2350,10 +2787,10 @@ public final class TestMain {
 				+ "A part.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/data.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 		
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String part = Namespaces.PARTS3D_PARTS_NS + "2700";
@@ -2399,7 +2836,7 @@ public final class TestMain {
 		check(has(statements, part,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 				Literal.of("A part.\n", null, "text/org").toString()),
-				"object entry content becomes a description carrying the media type (round 21)");
+				"object entry content becomes a description carrying the media type");
 		check(!has(statements, part, Namespaces.GENERAL_CONTENT_TYPE, "data:,text/org"),
 				"mapped subject gets no separate togetl:contentType statement");
 		check(!reportHas(report, "unmapped-field", "part", "tef:content-type"),
@@ -2430,10 +2867,10 @@ public final class TestMain {
 				+ "\n"
 				+ "Parameters ride along.\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/types.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri("https://example.com/types.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
 		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "2701",
@@ -2466,10 +2903,10 @@ public final class TestMain {
 				+ "image-ref: http://example.com/p2700.png ; back view\n"
 				+ "\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		SourceDocument source = SourceDocument.of("https://example.com/annotations.tef", "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri("https://example.com/annotations.tef"), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		String part = Namespaces.PARTS3D_PARTS_NS + "2700";
@@ -2509,10 +2946,10 @@ public final class TestMain {
 				+ "short-description: same\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/conflicts.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"parts", MappingTable.load("parts"));
+				"Parts", MappingTable.load("Parts"));
 				
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
@@ -2532,9 +2969,9 @@ public final class TestMain {
 	
 	private static void testImportReportTsv() throws Exception {
 		ImportReport report = new ImportReport();
-		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.at(2, 3));
-		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", Location.at(9, 1));
-		report.record(ImportReport.CONFLICT, "part", "name", Location.span(3, 1, 3, 5));
+		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", SourcePosition.atOffset(1, 2));
+		report.record(ImportReport.UNMAPPED_FIELD, "part", "mystery", SourcePosition.atOffset(8, 0));
+		report.record(ImportReport.CONFLICT, "part", "name", SourcePosition.spanOffsets(2, 0, 2, 4));
 		report.record(ImportReport.UNMAPPED_DIRECTIVE, "", "custom", null);
 		assertEquals(4, report.getOccurrenceCount(), "aggregated occurrence count");
 		
@@ -2553,7 +2990,7 @@ public final class TestMain {
 		// Sections: a sourced report must round-trip its source attribution.
 		ImportReport sourced = new ImportReport();
 		sourced.setActiveSource("tag:nuke24.net,2026-11:togetl:document-imports:cafe0000");
-		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", Location.at(4, 1));
+		sourced.record(ImportReport.UNMAPPED_FIELD, "part", "zeta", SourcePosition.atOffset(3, 0));
 		StringWriter sourcedOut = new StringWriter();
 		sourced.writeTsv(sourcedOut);
 		check(sourcedOut.toString().contains(ImportReport.SECTION_PREFIX
@@ -2580,8 +3017,8 @@ public final class TestMain {
 					"round-trip entry type");
 			assertEquals(expectedRow.getField(), actualRow.getField(), "round-trip field");
 			assertEquals(expectedRow.getCount(), actualRow.getCount(), "round-trip count");
-			assertEquals(expectedRow.getFirstLocation(), actualRow.getFirstLocation(),
-					"round-trip first location");
+			assertEquals(expectedRow.getFirstPosition(), actualRow.getFirstPosition(),
+					"round-trip first position");
 		}
 		
 		List<ImportReport.Row> kindRows = ImportReport.readTsv(new StringReader(
@@ -2591,10 +3028,10 @@ public final class TestMain {
 		assertEquals(2, kindRows.size(), "header is recognized structurally");
 		assertEquals("kind", kindRows.get(0).getKind(),
 				"a data row whose kind is 'kind' is not treated as a header");
-		assertEquals(Location.at(1, 1), kindRows.get(0).getFirstLocation(),
-				"single location parsed");
-		assertEquals(Location.span(2, 1, 2, 5), kindRows.get(1).getFirstLocation(),
-				"span location parsed");
+		assertEquals(SourcePosition.atOffset(0, 0), kindRows.get(0).getFirstPosition(),
+				"single position parsed");
+		assertEquals(SourcePosition.spanOffsets(1, 0, 1, 4), kindRows.get(1).getFirstPosition(),
+				"span position parsed");
 		
 		checkReportParseError(
 				ImportReport.TSV_HEADER + "\n"
@@ -2611,7 +3048,7 @@ public final class TestMain {
 		checkReportParseError(
 				ImportReport.TSV_HEADER + "\n"
 				+ "conflict\tpart\tname\t1\t\n",
-				2, "invalid report location");
+				2, "invalid report position");
 	}
 	
 	private static void checkReportParseError(String text, int line, String fragment)
@@ -2643,10 +3080,10 @@ public final class TestMain {
 				+ "title: Project\n";
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		String sourceUri = "https://example.com/namespaces.tef";
-		SourceDocument source = SourceDocument.of(sourceUri, "tef", "test/1", "vocab/1");
+		DocumentImport source = DocumentImport.of(BlobInfo.of(bytes).withUri(sourceUri), "tef", "test/1", "vocab/1");
 		ImportReport report = new ImportReport();
 		MappingTEFDialect dialect = new MappingTEFDialect(
-				"namespaces", MappingTable.load("namespaces"));
+				"Namespaces", MappingTable.load("Namespaces"));
 				
 		List<Statement> statements = collect(dialect, bytes, source, report);
 		
@@ -2728,7 +3165,7 @@ public final class TestMain {
 		check(lines.size() > 1, "vocab report has rows");
 	}
 	
-	private static void testOrgReader() {
+	private static void testOrgParser() throws Exception {
 		String org = ""
 				+ "* TODO [#A] Root heading :root:test:\n"
 				+ ":PROPERTIES:\n"
@@ -2746,7 +3183,7 @@ public final class TestMain {
 				+ "#+end_src\n"
 				+ "** Child heading\n"
 				+ "- [ ] open item\n";
-		OrgDocument document = OrgReader.read(org.getBytes(StandardCharsets.UTF_8));
+		OrgDocument document = orgRead(org.getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, document.getHeadings().size(), "heading count");
 		
 		OrgHeading root = document.getHeadings().get(0);
@@ -2784,7 +3221,7 @@ public final class TestMain {
 				+ "DEADLINE: <2026-12-01 Tue> CLOSED: [2026-11-30 Mon]\n"
 				+ "* LEGO-compatible bricks\n"
 				+ "* [2026-11-14 Sat] Date heading\n";
-		OrgDocument document = OrgReader.read(org.getBytes(StandardCharsets.UTF_8));
+		OrgDocument document = orgRead(org.getBytes(StandardCharsets.UTF_8));
 		assertEquals(3, document.getHeadings().size(), "heading count");
 		
 		OrgHeading configured = document.getHeadings().get(0);
@@ -2822,7 +3259,7 @@ public final class TestMain {
 				+ "|---------+------------|\n"
 				+ "| KM      | WSITEM-6013 |\n"
 				+ "#+TBLFM: $2=upper($1)\n";
-		OrgDocument document = OrgReader.read(org.getBytes(StandardCharsets.UTF_8));
+		OrgDocument document = orgRead(org.getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, document.getHeadings().size(), "heading count");
 		assertEquals(5, document.getDirectives().size(), "directive count");
 		assertEquals(2, document.getTables().size(), "table count");
@@ -2852,10 +3289,10 @@ public final class TestMain {
 		assertEquals(0, document.getDirectives().get(4).getHeadingIndex(), "directive heading index");
 	}
 	
-	private static void checkOrgError(OrgDocument document, int line, String fragment) {
+	private static void checkOrgError(OrgDocument document, int lineIndex, String fragment) {
 		boolean found = false;
 		for (OrgDiagnostic diagnostic : document.getDiagnostics()) {
-			if (diagnostic.getLine() == line
+			if (diagnostic.getLineIndex() == lineIndex
 					&& diagnostic.getSeverity() == OrgDiagnostic.Severity.ERROR
 					&& diagnostic.getMessage().contains(fragment)) {
 				found = true;
@@ -2865,29 +3302,29 @@ public final class TestMain {
 	}
 	
 	private static void testOrgRecovery() {
-		OrgDocument bom = OrgReader.read("\uFEFF* A\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument bom = orgRead("\uFEFF* A\n".getBytes(StandardCharsets.UTF_8));
 		check(bom.hasBom(), "byte order mark detected");
 		
 		// Unclosed constructs are recorded as ERROR diagnostics; parsing does
-		// not give up on the document (S36CR-016: error and give-up are
+		// not give up on the document (error and give-up are
 		// orthogonal, and one run should list every problem).
-		OrgDocument unclosedBlock = OrgReader.read(
+		OrgDocument unclosedBlock = orgRead(
 				"* A\n#+begin_src\n* B\n* C\n".getBytes(StandardCharsets.UTF_8));
-		checkOrgError(unclosedBlock, 2, "unclosed block");
+		checkOrgError(unclosedBlock, 1, "unclosed block");
 		assertEquals(1, unclosedBlock.getHeadings().size(), "block swallows heading-looking lines");
 		
-		OrgDocument drawerAtHeading = OrgReader.read(
+		OrgDocument drawerAtHeading = orgRead(
 				"* A\n:PROPERTIES:\n:CUSTOM_ID: a\n* B\n".getBytes(StandardCharsets.UTF_8));
-		checkOrgError(drawerAtHeading, 2, "unclosed drawer");
+		checkOrgError(drawerAtHeading, 1, "unclosed drawer");
 		assertEquals(2, drawerAtHeading.getHeadings().size(), "a heading still opens its section");
 		assertEquals("a", drawerAtHeading.getHeadings().get(0).getCustomId(),
 				"properties parsed before the abort survive");
 		
-		OrgDocument drawerAtEof = OrgReader.read(
+		OrgDocument drawerAtEof = orgRead(
 				"* A\n:notes:\nno end here\n".getBytes(StandardCharsets.UTF_8));
-		checkOrgError(drawerAtEof, 2, "unclosed drawer");
+		checkOrgError(drawerAtEof, 1, "unclosed drawer");
 		
-		OrgDocument tables = OrgReader.read(
+		OrgDocument tables = orgRead(
 				"* T\n|-|-|\n| a | b |\n|---+---|\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable table = tables.getTables().get(0);
 		assertEquals(3, table.getRows().size(), "table row count");
@@ -2898,8 +3335,8 @@ public final class TestMain {
 	}
 	
 	private static void testOrgAffiliatedKeywords() {
-		// Adjacency rules proven in Scratchier46-C15005 (S36CR-016).
-		OrgDocument blankBreaks = OrgReader.read((
+		// Adjacency rules proven in Scratchier46-C15005.
+		OrgDocument blankBreaks = orgRead((
 				"* H\n"
 				+ "#+NAME: t\n"
 				+ "\n"
@@ -2907,7 +3344,7 @@ public final class TestMain {
 		assertEquals(null, blankBreaks.getTables().get(0).getName(),
 				"a blank line breaks affiliation");
 		
-		OrgDocument run = OrgReader.read((
+		OrgDocument run = orgRead((
 				"#+TBLNAME: legacy\n"
 				+ "#+CAPTION: Items\n"
 				+ "#+LABEL: lbl\n"
@@ -2931,7 +3368,7 @@ public final class TestMain {
 		assertEquals(6, run.getDirectives().size(), "every #+ line stays in the directive list");
 		assertEquals(0, run.getDiagnostics().size(), "no diagnostics for affiliated runs");
 		
-		OrgDocument detachedFormula = OrgReader.read((
+		OrgDocument detachedFormula = orgRead((
 				"| a |\n"
 				+ "\n"
 				+ "#+TBLFM: $1=1\n").getBytes(StandardCharsets.UTF_8));
@@ -2941,7 +3378,7 @@ public final class TestMain {
 	}
 	
 	private static void testOrgPropertyDrawers() {
-		OrgDocument mixedCase = OrgReader.read((
+		OrgDocument mixedCase = orgRead((
 				"* A\n"
 				+ ":PROPERTIES:\n"
 				+ ":ID: x\n"
@@ -2950,7 +3387,7 @@ public final class TestMain {
 		assertEquals(0, mixedCase.getDiagnostics().size(), ":eND: closes the drawer");
 		assertEquals(1, mixedCase.getHeadings().get(0).getProperties().size(), "property parsed");
 		
-		OrgDocument bogus = OrgReader.read((
+		OrgDocument bogus = orgRead((
 				"* A\n"
 				+ ":PROPERTIES:\n"
 				+ ":ID: x\n"
@@ -2959,7 +3396,7 @@ public final class TestMain {
 				+ "* B\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, bogus.getDiagnostics().size(), "one bogus-line diagnostic");
 		OrgDiagnostic diagnostic = bogus.getDiagnostics().get(0);
-		assertEquals(4, diagnostic.getLine(), "diagnostic line is the bogus line");
+		assertEquals(3, diagnostic.getLineIndex(), "diagnostic line index is the bogus line");
 		assertEquals(OrgDiagnostic.Severity.ERROR, diagnostic.getSeverity(),
 				"a line in :PROPERTIES: that is not ':key: value' is an error");
 		check(diagnostic.getMessage().contains("Z_OFFSET 5"), "diagnostic quotes the line");
@@ -2969,18 +3406,18 @@ public final class TestMain {
 	}
 	
 	private static void testOrgLineEndingsAndCells() {
-		OrgDocument crlf = OrgReader.read(
+		OrgDocument crlf = orgRead(
 				"* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, crlf.getHeadings().size(), "CRLF heading count");
 		assertEquals("a", crlf.getHeadings().get(0).getProperty("CUSTOM_ID"), "CRLF property value");
-		assertEquals(5, crlf.getHeadings().get(1).getLine(), "CRLF heading line number");
+		assertEquals(4, crlf.getHeadings().get(1).getLineIndex(), "CRLF heading line index");
 		assertEquals("B", crlf.getHeadings().get(1).getTitle(), "CRLF heading title has no CR");
 		
-		OrgDocument loneCr = OrgReader.read("* A\rstill A\n* B\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument loneCr = orgRead("* A\rstill A\n* B\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, loneCr.getHeadings().size(), "lone CR does not end a line");
-		assertEquals(2, loneCr.getHeadings().get(1).getLine(), "lone CR does not add a line");
+		assertEquals(1, loneCr.getHeadings().get(1).getLineIndex(), "lone CR does not add a line");
 		
-		OrgDocument cells = OrgReader.read(
+		OrgDocument cells = orgRead(
 				"* T\n| a \\| b | c |\n|-foo|\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable table = cells.getTables().get(0);
 		assertEquals(2, table.getRows().size(), "table row count");
@@ -2990,7 +3427,7 @@ public final class TestMain {
 		assertEquals("b", row.getCell(1), "cell after the pipe");
 		check(table.getRows().get(1).isSeparator(), "line starting with |- is a horizontal rule");
 		
-		OrgDocument notes = OrgReader.read(
+		OrgDocument notes = orgRead(
 				"* T\n| a | b | free note\n| c | d | e |\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable noteTable = notes.getTables().get(0);
 		assertEquals(2, noteTable.getRows().size(), "row without trailing pipe is still a row");
@@ -2999,7 +3436,7 @@ public final class TestMain {
 		assertEquals("free note", noteRow.getCell(2), "free-form last cell text");
 		assertEquals(3, noteTable.getRows().get(1).getCellCount(), "terminated row unchanged");
 		
-		OrgDocument unterminated = OrgReader.read("* A\n* B".getBytes(StandardCharsets.UTF_8));
+		OrgDocument unterminated = orgRead("* A\n* B".getBytes(StandardCharsets.UTF_8));
 		assertEquals(2, unterminated.getHeadings().size(), "unterminated last line is parsed");
 		
 		try {
@@ -3011,30 +3448,33 @@ public final class TestMain {
 	}
 	
 	private static void testOrgChunkedInput() throws Exception {
-		String org = "\uFEFF* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n";
-		Reader oneChar = new FilterReader(new StringReader(org)) {
-			@Override
-			public int read(char[] buffer, int offset, int length) throws IOException {
-				return super.read(buffer, offset, Math.min(1, length));
-			}
-		};
-		OrgDocument document = OrgReader.read(oneChar);
+		byte[] raw = "\uFEFF* A\r\n:PROPERTIES:\r\n:CUSTOM_ID: a\r\n:END:\r\n* B\r\n"
+				.getBytes(StandardCharsets.UTF_8);
+		OrgParser parser = new OrgParser();
+		LineChunker chunker = new LineChunker("chunked.org", parser);
+		for (int i = 0; i < raw.length; i++) {
+			// One byte per block: every boundary lands inside a CRLF,
+			// the BOM, or a multi-byte character.
+			chunker.accept(Optional.of(new byte[] { raw[i] }));
+		}
+		chunker.accept(Optional.<byte[]>empty());
+		OrgDocument document = parser.document();
 		check(document.hasBom(), "chunked input detects byte order mark");
 		assertEquals(2, document.getHeadings().size(), "chunked heading count");
 		assertEquals("a", document.getHeadings().get(0).getProperty("CUSTOM_ID"),
 				"chunked property value");
-		assertEquals(5, document.getHeadings().get(1).getLine(), "chunked line number");
+		assertEquals(4, document.getHeadings().get(1).getLineIndex(), "chunked line index");
 	}
 	
 	private static void testOrgKeywordsAndDuplicates() throws Exception {
-		OrgDocument bare = OrgReader.read("* TODO\n* WAIT thing\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument bare = orgRead("* TODO\n* WAIT thing\n".getBytes(StandardCharsets.UTF_8));
 		OrgHeading bareTodo = bare.getHeadings().get(0);
 		assertEquals("TODO", bareTodo.getTodoKeyword(), "bare keyword is a keyword");
 		assertEquals("", bareTodo.getTitle(), "bare keyword has an empty title");
 		assertEquals("WAIT", bare.getHeadings().get(1).getTodoKeyword(),
 				"default keywords apply when no directive is present");
 				
-		OrgDocument custom = OrgReader.read((
+		OrgDocument custom = orgRead((
 				"* SHIP it\n"
 				+ "* WAIT thing\n"
 				+ "#+TODO: SHIP | DONE\n"
@@ -3054,22 +3494,24 @@ public final class TestMain {
 		assertEquals("TODO task", custom.getHeadings().get(3).getTitle(),
 				"TODO stays in the title");
 				
-		OrgDocument duplicates = OrgReader.read((
+		OrgDocument duplicates = orgRead((
 				"* A\n:PROPERTIES:\n:CUSTOM_ID: x\n:END:\n"
 				+ "* B\n:PROPERTIES:\n:CUSTOM_ID: x\n:END:\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, duplicates.getDiagnostics().size(), "duplicate CUSTOM_ID diagnostic count");
-		assertEquals(7, duplicates.getDiagnostics().get(0).getLine(), "duplicate CUSTOM_ID line");
+		assertEquals(6, duplicates.getDiagnostics().get(0).getLineIndex(), "duplicate CUSTOM_ID line index");
 	}
 	
 	private static void testOrgTableSeparatorAndInputRules() throws Exception {
-		OrgDocument degrees = OrgReader.read("* T\n|-5 degrees|\n".getBytes(StandardCharsets.UTF_8));
+		OrgDocument degrees = orgRead("* T\n|-5 degrees|\n".getBytes(StandardCharsets.UTF_8));
 		OrgTable table = degrees.getTables().get(0);
 		assertEquals(1, table.getRows().size(), "|-5 degrees| is one row");
 		check(table.getRows().get(0).isSeparator(),
 				"any line starting with |- is a horizontal rule, even with text in it");
 				
 		try {
-			new OrgParser().accept(Optional.of("embedded\nnewline"));
+			new OrgParser().accept(
+					Optional.of(net.nuke24.togetl.ValueWithLocation.of(
+							"embedded\nnewline")));
 			check(false, "a line containing LF must be rejected");
 		} catch (IllegalArgumentException expected) {
 			check(true, "a line containing LF is rejected");
@@ -3088,12 +3530,13 @@ public final class TestMain {
 		second.toFile().deleteOnExit();
 		report.toFile().deleteOnExit();
 		
-		String text = "=part p1\nname: Widget\n\ncontent\n";
+		String text = "=part p1\nname: Widget\nmystery: x\n\ncontent\n";
 		Files.write(input, text.getBytes(StandardCharsets.UTF_8));
 		
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(),
 				"--output", first.toString(),
+				"--dialect", "Parts",
 				"--report", report.toString(),
 				"--source-uri", "file:///data.tef"
 		}), "first import exit code");
@@ -3101,6 +3544,7 @@ public final class TestMain {
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(),
 				"--output", second.toString(),
+				"--dialect", "Parts",
 				"--source-uri", "file:///data.tef"
 		}), "second import exit code");
 		
@@ -3149,7 +3593,7 @@ public final class TestMain {
 				+ "=part p1\n"
 				+ "name: U\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--output", unknownOut.toString(), "--report", unknownReport.toString(),
 				unknown.toString()
 		}), "unknown identity is a warning, not a failure");
@@ -3169,7 +3613,7 @@ public final class TestMain {
 		Path plainOut = dir.resolve("plain.togetltsv");
 		Files.write(plain, "=part p1\nname: P\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--output", plainOut.toString(), plain.toString()
 		}), "plain import exit code");
 		check(new String(Files.readAllBytes(plainOut), StandardCharsets.UTF_8)
@@ -3184,7 +3628,7 @@ public final class TestMain {
 				+ "=part p1\n"
 				+ "name: F\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:Namespaces",
 				"--output", flagOut.toString(), flagFile.toString()
 		}), "flag override import exit code");
@@ -3209,7 +3653,7 @@ public final class TestMain {
 				+ "stl-file: cover.stl\turn:bitprint:ABC\n"
 				+ "csg-file: cover.csg\turn:bitprint:DEF\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts", "--derive-source-uri=bitprint",
+				"--dialect", "Parts", "--derive-source-uri=bitprint",
 				"--output", musicOut.toString(), music.toString()
 		}), "music-context import exit code");
 		String musicText = new String(Files.readAllBytes(musicOut), StandardCharsets.UTF_8);
@@ -3243,7 +3687,7 @@ public final class TestMain {
 				digest(SHA1Scheme.instance.newDigest(), bytes));
 		
 		assertEquals(0, ImportCommand.run(new String[] {
-					"--dialect", "parts", "--derive-source-uri=sha1",
+					"--dialect", "Parts", "--derive-source-uri=sha1",
 					"--output", out.toString(), input.toString()
 		}), "sha1 derivation exit code");
 		String text = new String(Files.readAllBytes(out), StandardCharsets.UTF_8);
@@ -3254,13 +3698,13 @@ public final class TestMain {
 		// An explicit, correct urn:sha1 --source-uri passes validation...
 		Path out2 = dir.resolve("s2.togetltsv");
 		assertEquals(0, ImportCommand.run(new String[] {
-					"--dialect", "parts", "--source-uri", expected,
+					"--dialect", "Parts", "--source-uri", expected,
 					"--output", out2.toString(), input.toString()
 		}), "matching explicit sha1 URI accepted");
 		// ...and a wrong one is refused like a wrong bitprint.
 		Path out3 = dir.resolve("s3.togetltsv");
 		assertEquals(1, ImportCommand.run(new String[] {
-					"--dialect", "parts", "--source-uri", "urn:sha1:AAAACAAAAAAA",
+					"--dialect", "Parts", "--source-uri", "urn:sha1:AAAACAAAAAAA",
 					"--output", out3.toString(), input.toString()
 		}), "mismatched explicit sha1 URI refused");
 		check(!Files.exists(out3), "refused run leaves no output");
@@ -3287,7 +3731,7 @@ public final class TestMain {
 	private static void testImportSyntaxErrorExitCode2() throws Exception {
 		// The TEF parses fine, so output is written, but a field value is
 		// syntactically bad (INVALID_IRI). Give-up and error are orthogonal:
-		// here we complete the parse yet still signal a nonzero code (S36CR-016).
+		// here we complete the parse yet still signal a nonzero code.
 		Path dir = tempDir();
 		Path input = dir.resolve("bad-value.tef");
 		Path output = dir.resolve("bad-value.togetltsv");
@@ -3297,7 +3741,7 @@ public final class TestMain {
 				+ "project-homepage-url: not a uri\n").getBytes(StandardCharsets.UTF_8));
 		
 		assertEquals(2, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--input", input.toString(),
 				"--output", output.toString(),
 				"--report", report.toString(),
@@ -3319,7 +3763,7 @@ public final class TestMain {
 				+ "short-description: Widget\n"
 				+ "totally-unknown-field: value\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--input", input.toString(),
 				"--output", output.toString(),
 				"--source-uri", "file:///unmapped.tef"
@@ -3336,7 +3780,7 @@ public final class TestMain {
 		Files.write(second, "=part p2\nname: Second\nmystery: b\n".getBytes(StandardCharsets.UTF_8));
 		
 		assertEquals(0, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--derive-source-uri=bitprint",
 				"--output", out.toString(),
 				"--report", report.toString(),
@@ -3387,7 +3831,7 @@ public final class TestMain {
 		Files.write(broken, "=part p1\nname: Bob\nno colon here\n".getBytes(StandardCharsets.UTF_8));
 		Files.write(good, "=part p2\nname: Fine\n".getBytes(StandardCharsets.UTF_8));
 		assertEquals(1, ImportCommand.run(new String[] {
-				"--dialect", "parts",
+				"--dialect", "Parts",
 				"--derive-source-uri=bitprint",
 				"--output", out.toString(),
 				broken.toString(), good.toString()
@@ -3416,6 +3860,7 @@ public final class TestMain {
 		
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", output.toString(),
+				"--dialect", "Parts",
 				"--source-uri", "file:///data.tef",
 				"--source-file-id", "tag:nuke24.net,2026-11:togetl:sources:TestData"
 		}), "import exit code");
@@ -3435,7 +3880,7 @@ public final class TestMain {
 				importToEntity = true;
 			}
 		}
-		check(importToEntity, "document import links straight to the source-file entity (S36CR-56 phase 1)");
+		check(importToEntity, "document import links straight to the source-file entity (phase 1)");
 	}
 	
 	private static void testImportFromStdin() throws Exception {
@@ -3448,6 +3893,7 @@ public final class TestMain {
 		
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", fromFile.toString(),
+				"--dialect", "Parts",
 				"--source-uri", "file:///data.tef"
 		}), "file import exit code");
 		
@@ -3456,6 +3902,7 @@ public final class TestMain {
 		try {
 			assertEquals(0, ImportCommand.run(new String[] {
 					"--input", "-", "--output", fromStdin.toString(),
+					"--dialect", "Parts",
 					"--source-uri", "file:///data.tef"
 			}), "stdin import exit code");
 		} finally {
@@ -3479,6 +3926,7 @@ public final class TestMain {
 		
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", output.toString(),
+				"--dialect", "Parts",
 				"--derive-source-uri", "bitprint"
 		}), "derived import exit code");
 		String written = new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
@@ -3511,6 +3959,7 @@ public final class TestMain {
 		// sha1 is supported as of this batch: a valid method must not reject.
 		assertEquals(0, ImportCommand.run(new String[] {
 				"--input", input.toString(), "--output", dir.resolve("sha1-ok.togetltsv").toString(),
+				"--dialect", "Parts",
 				"--derive-source-uri", "sha1"
 		}), "sha1 derive kind is accepted");
 		assertEquals(1, ImportCommand.run(new String[] {
@@ -3543,7 +3992,11 @@ public final class TestMain {
 				java, "-Xmx48m",
 				"-cp", System.getProperty("java.class.path"),
 				"net.nuke24.togetl.cli.Main", "import",
-				"--dialect", "generic",
+				// Namespaces.tsv has no rule for the =part entries, so the run
+				// streams reader -> aggregated report with O(1) statements;
+				// a mapped dialect holds a per-document dedup set, which is O
+				// (statements) by the set-semantics design, not a streaming bug.
+				"--dialect", "Namespaces",
 				"--source-uri", "file:///large.tef",
 				"--input", input.toString(),
 				"--output", "-")
@@ -3566,7 +4019,7 @@ public final class TestMain {
 	private static List<Statement> collect(
 			TEFDialect dialect,
 			byte[] bytes,
-			SourceDocument source,
+			DocumentImport source,
 			ImportReport report
 	) throws Exception {
 		final List<Statement> statements = new ArrayList<Statement>();
@@ -3578,10 +4031,16 @@ public final class TestMain {
 		};
 		TEFDocumentSink sink = dialect.begin(source, consumer, report);
 		TEFReader.read(source.getSourceIri(), new ByteArrayInputStream(bytes), sink);
-		sink.finish(SourceProvenance.of(bytes));
+		sink.finish();
 		return statements;
 	}
 	
+	
+	/** Maybe canonicalize date/time slug; return null if it's not a valid date/time slug at all */
+	private static String mcdtSlug(String raw) {
+		Identifiers.DatedSlug parsed = Identifiers.parseDatedSlug(raw);
+		return parsed == null ? null : parsed.toCanonicalSlug();
+	}
 	
 	private static boolean has(List<Statement> statements, String subject, IRI predicate, String object) {
 		for (Statement statement : statements) {

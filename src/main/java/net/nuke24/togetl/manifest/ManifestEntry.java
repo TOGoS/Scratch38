@@ -14,7 +14,7 @@ import java.util.List;
  * line with a single path token is legal and contentUri stays null.</p>
  */
 public final class ManifestEntry {
-	private final int line;
+	private final int lineIndex;
 	private String rawPath; // percent-encoded as written; null when absent
 	private String path; // percent-decoded; null when absent
 	private String contentUri; // content-addressed URI (urn:bitprint:/urn:sha1:)
@@ -26,21 +26,21 @@ public final class ManifestEntry {
 	public static final class Meta {
 		public final String property; // prefix:local, e.g. "dc:modified"
 		public final String value; // raw token (number, identifier, literal)
-		public final int line;
+		public final int lineIndex;
 		
-		Meta(String property, String value, int line) {
+		Meta(String property, String value, int lineIndex) {
 			this.property = property;
 			this.value = value;
-			this.line = line;
+			this.lineIndex = lineIndex;
 		}
 	}
 	
-	ManifestEntry(int line) {
-		this.line = line;
+	ManifestEntry(int lineIndex) {
+		this.lineIndex = lineIndex;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
 	public String getRawPath() {

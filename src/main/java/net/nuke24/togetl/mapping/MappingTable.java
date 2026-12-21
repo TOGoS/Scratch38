@@ -8,7 +8,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,7 +58,7 @@ public final class MappingTable {
 		}
 		// Qualified-header fallback: a `base/*` rule matches any `base/<qual>`,
 		// so `height/without-lid` resolves to the `height/*` observation rule
-		// (S36CR-34 slice 2). Only the first segment is keyed; deeper slashes
+		// Only the first segment is keyed; deeper slashes
 		// (variant/black/upc) still resolve via their base (`variant/*`) and
 		// the parser sees the full remainder as the qualifier.
 		int slash = header.indexOf('/');
@@ -181,6 +180,7 @@ public final class MappingTable {
 		String subjectTemplate = parts[1].trim();
 		String type = parts[2].trim();
 		String note = parts.length > 3 ? parts[3].trim() : "";
+		requireKnownNoteOptions(note, "entry");
 		boolean skip = parseNoteValue(note, "skip=") != null;
 		if (entryType.isEmpty()) {
 			throw new IllegalArgumentException("entry row has an empty entryType");
@@ -190,7 +190,7 @@ public final class MappingTable {
 		}
 		// content= takes a predicate (alias form, like parent=): the two
 		// keywords are shorthands - description -> dcterms:description,
-		// comment -> the rdfs:comment default (round 21/22).
+		// comment -> the rdfs:comment default.
 		String contentMode = parseNoteValue(note, "content=");
 		String contentPredicate;
 		if (contentMode == null || "comment".equals(contentMode)) {
@@ -230,6 +230,7 @@ public final class MappingTable {
 		String valueParser = parts[4].trim();
 		String cardinality = parts[5].trim();
 		String note = parts.length > 6 ? parts[6].trim() : "";
+		requireKnownNoteOptions(note, "field");
 		if (entryType.isEmpty() || header.isEmpty() || predicate.isEmpty() || valueParser.isEmpty()) {
 			throw new IllegalArgumentException("field row has an empty required column");
 		}
@@ -261,6 +262,7 @@ public final class MappingTable {
 				valueParser,
 				cardinality,
 				parseNoteValue(note, "asWritten="),
+				"observe".equals(parseNoteValue(note, "bare=")),
 				parseNoteValue(note, "result="),
 				parseNoteValue(note, "value="),
 				operation == null ? null : aliases.expand(operation));
@@ -271,11 +273,28 @@ public final class MappingTable {
 		}
 	}
 	
-	private static String parseAsWritten(String note) {
-		return parseNoteValue(note, "asWritten=");
+	private static void requireKnownNoteOptions(String note, String context) {
+		// Unknown key= tokens (a mistyped "bares=", a "bare-observe") would
+		// be invisible at emit time - the whole point of a note option is
+		// that it changes behavior, so a typo must fail the table load.
+		// Plain prose tokens (no '=') remain free-form commentary.
+		java.util.Set<String> known = "entry".equals(context) ? ENTRY_NOTE_OPTIONS : FIELD_NOTE_OPTIONS;
+		for (String token : note.split("\\s+")) {
+			int eq = token.indexOf('=');
+			if (eq > 0 && !known.contains(token.substring(0, eq + 1))) {
+				throw new IllegalArgumentException("unknown note option \"" + token
+						+ "\" on " + context + " row (known: " + known + ")");
+			}
+		}
 	}
 	
-	/** Whitespace-separated key= tokens in the note column (S36CR-34). */
+	private static final java.util.Set<String> ENTRY_NOTE_OPTIONS =
+			new java.util.HashSet<String>(java.util.Arrays.asList("skip=", "content=", "asWritten="));
+	private static final java.util.Set<String> FIELD_NOTE_OPTIONS =
+			new java.util.HashSet<String>(java.util.Arrays.asList(
+					"asWritten=", "bare=", "operation=", "result=", "value="));
+	
+	/** Whitespace-separated key= tokens in the note column. */
 	private static String parseNoteValue(String note, String key) {
 		for (String token : note.split("\\s+")) {
 			if (token.startsWith(key)) {

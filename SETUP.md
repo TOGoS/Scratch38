@@ -10,7 +10,6 @@ What TOGETL needs, and how to get it on Debian or Alpine.
 | JDK 8, or any newer JDK | build, tests, CLI | `default-jdk-headless` | `openjdk17` |
 | curl, ca-certificates | fetch scripts | apt | apk |
 | uv | `scripts/format-java-indent.py` | not in apt; Astral's installer (below) | same installer |
-| Upstream fixtures | optional, manual checks only | `scripts/fetch-fixtures.sh` | same |
 
 `scripts/install-deps.sh --distro debian|alpine` installs the apt/apk rows.
 It does not install uv.

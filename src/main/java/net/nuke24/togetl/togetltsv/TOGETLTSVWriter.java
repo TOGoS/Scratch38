@@ -44,7 +44,7 @@ public final class TOGETLTSVWriter implements Closeable {
 	public void write(Statement statement) throws IOException {
 		out.write(formatSource(statement.getSource()));
 		out.write(' ');
-		out.write(statement.getLocation().toString());
+		out.write(statement.getPosition().toString());
 		out.write(' ');
 		out.write(formatResource(statement.getSubject()));
 		out.write(' ');

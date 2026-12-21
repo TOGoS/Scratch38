@@ -14,10 +14,10 @@ public final class EntryRule {
 	private final String typeIri;
 	private final String asWritten;
 	// note "skip": deliberately emit nothing for this entry type and do NOT
-	// report it (S36CR-34 round 13: owner wants `=available-ids` blocks and
+	// report it (owner wants `=available-ids` blocks and
 	// similar editing scaffolding ignored entirely, not surfaced as noise).
 	private final boolean skip;
-	// note "content=<predicate>" (rounds 21-22, owner): which predicate the
+	// note "content=<predicate>": which predicate the
 	// entry's BODY text becomes - dcterms:description for object-shaped
 	// entries, sioc:content (the body of a post-like resource) for log-ish
 	// entries where the entry is a connector of text+fields rather than a
@@ -142,7 +142,7 @@ public final class EntryRule {
 			}
 		}
 		// Dated log slugs (`=log 2025-11-13T20-woodmans-bins`) normalize to
-		// the shared notes: entity space (S36CR-30 round 4/8), same in every
+		// the shared notes: entity space, same in every
 		// file that has =log entries.
 		if (result.contains("${notesIri}")) {
 			if (value.isEmpty()) {
@@ -166,8 +166,8 @@ public final class EntryRule {
 		}
 		if (result.contains("${anchorIri}")) {
 			// Arbitrary org CUSTOM_ID anchors: staged in thingies:, pending
-			// placement decisions (S36CR-34 round 7 instance-staging rule).
-			// Round 34 (owner): the staging name is source-scoped -
+			// placement decisions (instance-staging rule).
+			// The staging name is source-scoped -
 			// anchor:<SourceName>:<slug> - because undated slugs are
 			// file-local (URI-fragment semantics: tasks.tef#Slug names the
 			// thing written MusicTasks:Slug). Same-named anchors in two

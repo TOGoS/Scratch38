@@ -362,7 +362,8 @@ inside OpenCode the server provides it.
 ## 2026-12-02 - Ontology exploration: SOSA alignment, one-URI-two-roles, quantity literals - Master Qwen
 
 S36CR-30 continued (brainstorm branch). Three-agent corpus analysis landed
-(reports merged into ONTOLOGY-BRAINSTORM.md): StainedItems.tef contains its own
+(reports merged into ONTOLOGY-BRAINSTORM.md, since archived in git
+history): StainedItems.tef contains its own
 schema migration (author's coat-application reification, L10627); 3DPrintingLog
 validates the S36CR-016 org harvest against its real case-variant drawers;
 7/8 probed ProjectNotes2 files parse with the *actual* TEFReader today
@@ -916,3 +917,52 @@ Real file flagless (header-selected dialect): 492 entities (295 PrintEvents,
 remaining duplicate CUSTOM_IDs (2023-11-09T12:17-KM, 2026-02-28T17:07-KM).
 67 tests. Open: printer-code -> machine registry link; mid-print setting
 ORDER; p1404a gcode-id minting; org link checker for broken #fragments.
+
+## 2026-12-17 - interpretation is a (format, dialect) pair; generics retired - Master Qwen
+
+The generic/structural dialects (GenericTEFDialect, GenericOrgDialect,
+GenericManifestDialect) are gone: nobody was reading structural dumps,
+so "undeclared input" now means "refused input" instead of "harvested
+losslessly". Consequences, all owner-rulled this session:
+
+- One dialect registry (Dialects.SPECS): name -> {mapping table,
+  formats}. Parts is the one multi-format row (TEF+manifest), kept as
+  the format+dialect proof of concept. Manifest narration in
+  vocab/{org,manifest}-dialect.tef now says the structural terms are
+  reserved, since nothing emits them.
+- New Format enum + FormatAndDialect bundle: the pair is resolved once
+  per file and passed around whole. Format sniffing reads leading
+  lines only: a #format URI names the format exactly, a "#+" line is
+  Org (corpus convention), else TEF. Filename extensions never
+  participate, which also fixes stdin (the temp-spool suffix used to
+  force .tef).
+- Dialect selection: --dialect > the file's togetl:source-dialect (or
+  #+TOGETL-SOURCE-DIALECT) > per-file refusal. No default. The CLI
+  silently ignoring a file declaration is now a warning plus a
+  "dialect-override" report row; a bogus declared URI refuses just
+  that file, siblings and already-staged output survive (was: whole-run
+  abort for TEF, silent fallback to generic elsewhere). The --format
+  CLI option is gone; knowing the format never gets you an import
+  without a dialect.
+- Dialect URIs resolve by whole-URI comparison now, not trailing
+  segment ("urn:whatever:Parts" no longer selects Parts).
+- The 48MB-heap streaming test runs through Namespaces.tsv (all-unmapped
+  input) because mapped imports hold a per-document statement-identity
+  set by design - O(statements), a consequence of the round-28 set
+  semantics, not a streaming regression.
+- fixtures/upstream + scripts/fetch-fixtures.sh removed: the cached
+  copies had already drifted from the real corpus (3DPrintingLog.org
+  gained a #+TITLE; the fixture predates it). fixtures/demo stays
+  canonical.
+- Two owner TODO/Hmm comments in ImportCommand answered by this (Format
+  enum exists; dialectFromCli replaced by a nullable cliDialect).
+  VERSION 0.9.1-SNAPSHOT / VOCAB 0.9: recorded dialect identities and
+  the import CLI surface changed, so re-imports shift.
+
+Open threads from the review that survived: R1 (:STATUS: drawer never
+reaches work:status despite the table comment - structural dialects
+were the old excuse, now it's just unimplemented), R2.1 (the org
+identifiability gate still ignores CLI-supplied identity), R3/R4
+(period canonicalization still lives in ~three places: Format isn't
+yet that consolidation; isoDateTimeFromQualifier/documentScopeDate/
+ObservationParser branches remain parallel implementations).

@@ -7,20 +7,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
-import net.nuke24.togetl.etl.SourceProvenance;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.manifest.ManifestDocument;
 import net.nuke24.togetl.manifest.ManifestEntry;
 import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFEntry;
 import net.nuke24.togetl.tef.TEFHeader;
 import net.nuke24.togetl.tef.TEFSpan;
 
 /**
- * Part-rendering manifest dialect (S36CR-44): scans a TSVFileManifestV1
+ * Part-rendering manifest dialect: scans a TSVFileManifestV1
  * document for files whose names look like OpenSCAD part renderings
  * ({@code p<number><optional suffix>.png}) and feeds synthetic {@code =part}
  * entries through the existing parts mapping table - so the part IRI comes
@@ -34,10 +33,10 @@ import net.nuke24.togetl.tef.TEFSpan;
  * http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:.../p1485.png}.
  * Suffix spellings join the base part (p1840-v2.23.6-v3.png -> p1840);
  * non-part names are counted and reported, not silently dropped (they
- * remain available to the generic-manifest harvest).</p>
+ * stay visible for future manifest dialects).</p>
  */
 public final class PartRenderingsManifestDialect implements ManifestDialect {
-	public static final String NAME = "parts";
+	public static final String NAME = "Parts";
 	
 	// p + digits, optional suffix, .png (case-insensitive suffix)
 	private static final Pattern RENDERING =
@@ -60,8 +59,7 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 	@Override
 	public long map(
 			ManifestDocument document,
-			SourceDocument source,
-			SourceProvenance provenance,
+			DocumentImport source,
 			StatementConsumer out,
 			ImportReport report
 	) throws IOException {
@@ -82,11 +80,11 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 			String ref = entry.getContentUri() == null
 					? basename : basename + " " + entry.getContentUri();
 			headers.add(new TEFHeader(RENDERING_HEADER, ref,
-					TEFSpan.point(0, entry.getLine(), 1)));
+					TEFSpan.point(0, entry.getLineIndex(), 0)));
 			sink.entry(new TEFEntry(
 					"part",
 					partId,
-					TEFSpan.point(0, entry.getLine(), 1),
+					TEFSpan.point(0, entry.getLineIndex(), 0),
 					headers,
 					"",
 					new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
@@ -96,9 +94,9 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 		for (int i = 0; i < unmatched; i++) {
 			// aggregated report rows; the count is the interesting part
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "manifest-entry-unmatched", "",
-					Location.none());
+					SourcePosition.none());
 		}
-		sink.finish(provenance);
+		sink.finish();
 		return matched;
 	}
 }

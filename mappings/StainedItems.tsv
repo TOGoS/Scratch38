@@ -1,16 +1,15 @@
 # StainedItems dialect for ProjectNotes2/2018/StainTest/StainedItems.tef
-# (S36CR-34 slice 3).
 #
 # The finishing ontology: =coat-application entries are author-minted
 # WSEVENT ids -> PROV activities (substance = prov:used, applied =
 # prov:atTime, targets = work:appliedTo). Legacy `coat:` free-text on items
 # is reified CONSERVATIVELY by the coat parser: hash-minted activity,
-# work:substanceName literal (no OID guessing - owner round 8), date when
+# work:substanceName literal (no OID guessing), date when
 # unambiguous, and the full raw string always preserved as togetl:asWritten.
 # Parenthetical method/location/count taxonomy is deliberately unparsed
 # pending owner review. Lifecycle verbs are direct predicates carrying the
 # as-written text (typed-node refinement later).
-# `=narrative` is file-about itself: skipped (owner round 5).
+# `=narrative` is file-about itself: skipped (self-reference adds nothing).
 # `=part` here means a WSITEM component - NOT 3dparts:Part (category
 # error; work:Component). `=itwm` is an entry-type typo (asWritten nudge).
 

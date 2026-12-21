@@ -20,7 +20,7 @@ import net.nuke24.togetl.togetltsv.TOGETLTSVReader;
 /**
  * {@code togetl export}: re-serialize one or more TOGETLTSV streams as
  * standard RDF (N-Triples, N-Quads, or Turtle) for loading into existing
- * tooling (S36CR-36). The source column becomes the named graph.
+ * tooling. The source column becomes the named graph.
  */
 public final class ExportCommand {
 	private final List<String> inputs = new ArrayList<String>();

@@ -6,14 +6,14 @@ package net.nuke24.togetl.org;
 public final class OrgLink {
 	private final String target;
 	private final String label;
-	private final int line;
-	private final int column;
+	private final int lineIndex;
+	private final int columnIndex;
 	
-	public OrgLink(String target, String label, int line, int column) {
+	public OrgLink(String target, String label, int lineIndex, int columnIndex) {
 		this.target = target;
 		this.label = label;
-		this.line = line;
-		this.column = column;
+		this.lineIndex = lineIndex;
+		this.columnIndex = columnIndex;
 	}
 	
 	public String getTarget() {
@@ -24,11 +24,11 @@ public final class OrgLink {
 		return label;
 	}
 	
-	public int getLine() {
-		return line;
+	public int getLineIndex() {
+		return lineIndex;
 	}
 	
-	public int getColumn() {
-		return column;
+	public int getColumnIndex() {
+		return columnIndex;
 	}
 }

@@ -115,7 +115,7 @@ short-description: inverse of madeBySensor: an observation produced by this sens
 =namespace http://www.w3.org/ns/prov#
 short-description: PROV provenance ontology
 
-Prov-O: deliberate doings (S36CR-34)
+Prov-O: deliberate doings
 
 https://www.w3.org/TR/prov-o/. Adopted for activities the author performed
 (coat applications, prints, plant operations), as opposed to sosa for
@@ -163,8 +163,6 @@ of a post-like resource - exactly a log entry's body text. Its range is an
 untyped resource, leaving the door open to point it at a text ENTITY node
 (cnt:ContentAsText style) later without renaming anything.
 
-(from S36CR-46 round 22)
-
 =attribute http://rdfs.org/sioc/ns#content
 short-description: the encoded body text of a post-like resource (log entries)
 
@@ -192,7 +190,7 @@ short-description: date of creation of the resource
 
 =narration ccouch-bitzi-metadata
 
-The following terms are from ContentCouch / Bitzi file metadata (TSVFileManifestV1 conventions, S36CR-44).
+The following terms are from ContentCouch / Bitzi file metadata (TSVFileManifestV1 conventions).
 
 =attribute http://bitzi.com/xmlns/2002/01/bz-core#fileLength
 short-description: length of the content in bytes (manifest bz:fileLength)
@@ -240,8 +238,6 @@ https://www.w3.org/TR/skos-reference/. Classification hierarchy only;
 retrieval keywords do NOT live here (skos:keyword was never in the
 Recommendation; use schema:keywords).
 
-(from S36CR-34)
-
 =type http://www.w3.org/2004/02/skos/core#Concept
 short-description: an idea or notion; a unit of thought
 
@@ -258,8 +254,6 @@ short-description: a string that constitutes the author's symbolic identificatio
 short-description: Friend of a Friend: people, documents-about, depictions
 
 http://xmlns.com/foaf/spec/. Aboutness and depiction, plus person names.
-
-(from S36CR-34)
 
 =type http://xmlns.com/foaf/0.1/Person
 short-description: a person
@@ -286,8 +280,6 @@ http://schema.org/keywords is the standard field for retrieval keyword
 strings ("keywords used to describe the content so it can be used in
 full-text search"), matching the owner's `tags:`/`keywords:` headers.
 Deliberately one-term adoption; schema.org is otherwise enormous.
-
-(from S36CR-34)
 
 =attribute http://schema.org/keywords
 short-description: keywords used to describe the content, e.g. for full-text search

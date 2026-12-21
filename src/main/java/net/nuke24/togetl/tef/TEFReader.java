@@ -32,7 +32,7 @@ import net.nuke24.togetl.util.Sink;
  * Nothing is retained after it has been handed to the sink.</p>
  *
  * <p>Syntax errors are fatal. The read stops at the first one, and the
- * resulting {@link TEFReadException} names its location.</p>
+ * resulting {@link TEFReadException} names its position.</p>
  */
 public final class TEFReader {
 	private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -112,6 +112,7 @@ public final class TEFReader {
 		private DucerState2<Chunk[], Chunk[]> merger = LLChunkMerger.FULL;
 		private byte[] head = new byte[0];
 		private boolean started;
+		private boolean ended;
 		
 		Pipeline(String sourceIri, TEFSink sink) {
 			this.sourceIri = sourceIri;
@@ -120,9 +121,13 @@ public final class TEFReader {
 		
 		@Override
 		public void accept(Optional<byte[]> item) throws IOException, TEFReadException {
+			if (ended) {
+				throw new IllegalStateException("input already ended");
+			}
 			if (!started) {
 				if (!item.isPresent()) {
 					start(head, true);
+					ended = true;
 					return;
 				}
 				head = concat(head, item.get());
@@ -137,6 +142,7 @@ public final class TEFReader {
 			} else {
 				step(new byte[0], true);
 				assembler.finish();
+				ended = true;
 			}
 		}
 		
@@ -168,7 +174,7 @@ public final class TEFReader {
 				}
 			} catch (TEFSyntaxException e) {
 				throw new TEFReadException(
-						sourceIri + " " + e.getSpan().toLocation() + ": " + e.getMessage());
+						sourceIri + " " + e.getSpan().toPosition() + ": " + e.getMessage());
 			} catch (RuntimeException e) {
 				throw new TEFReadException("TEF parse failed: " + e.getMessage(), e);
 			}
@@ -187,8 +193,8 @@ public final class TEFReader {
 		private byte[] carry = new byte[0];
 		/** Byte offset (in the BOM-stripped input) of carry[0]. */
 		private long offset;
-		private int line = 1;
-		private int column = 1;
+		private int line = 0;
+		private int column = 0;
 		
 		void check(byte[] bytes, boolean end) throws TEFSyntaxException {
 			byte[] buf = new byte[carry.length + bytes.length];
@@ -223,7 +229,7 @@ public final class TEFReader {
 			for (int i = 0; i < count; i++) {
 				if (buf[i] == '\n') {
 					line++;
-					column = 1;
+					column = 0;
 				} else {
 					column++;
 				}
@@ -258,7 +264,7 @@ public final class TEFReader {
 			} else if (chunk instanceof Header) {
 				Header header = (Header) chunk;
 				if (current == null) {
-					// File-level header block (S36CR-026): headers before the
+					// File-level header block: headers before the
 					// first blank line belong to the document, not to an entry.
 					sink.documentHeader(new TEFHeader(header.key, header.value, header.getSpan()));
 				} else {

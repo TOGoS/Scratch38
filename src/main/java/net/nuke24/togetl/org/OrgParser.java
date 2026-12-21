@@ -6,19 +6,26 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.io.IOException;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import net.nuke24.togetl.ValueWithLocation;
+import net.nuke24.togetl.util.LineChunker;
+import net.nuke24.togetl.util.Sink;
 
 /**
  * Parses Org lines as they are pushed in, one at a time.
  *
- * <p>Push each line as {@code Optional.of(line)}, without its terminator (see
- * {@link OrgLineSplitter}). Push {@code Optional.empty()} once, after the last
- * line; then {@link #document()} returns the parsed document.</p>
+ * <p>Push each line as {@code Optional.of(line)} - a
+ * {@code ValueWithLocation<String>}, so the document's own numbering (and
+ * source name) arrives with it ({@link LineChunker} turns byte blocks into
+ * these; code holding lines can construct them directly). Push
+ * {@code Optional.empty()} once, after the last line; then
+ * {@link #document()} returns the parsed document.</p>
  */
-public final class OrgParser implements Consumer<Optional<String>> {
+public final class OrgParser implements Sink<ValueWithLocation<String>> {
 	private static final Pattern HEADING =
 			Pattern.compile("^(\\*+)[ \t]+(.*)$", Pattern.UNIX_LINES);
 	private static final Pattern TAGS =
@@ -57,7 +64,8 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			"CANCELLED", "CANCELED", "IDEA", "PROJ");
 	
 	private boolean bom;
-	private int lineNumber;
+	private boolean ended;
+	private int lineIndex = -1; // fallback counting starts before line 0
 	private final List<OrgHeading> headings = new ArrayList<OrgHeading>();
 	private final List<OrgDirective> directives = new ArrayList<OrgDirective>();
 	private final List<OrgTable> tables = new ArrayList<OrgTable>();
@@ -68,7 +76,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private OrgHeading currentHeading;
 	private int headingIndex = -1;
 	private OrgTable currentTable;
-	// Affiliated keywords (S36CR-016): NAME/
+	// Affiliated keywords: NAME/
 	// TBLNAME/CAPTION/LABEL/ATTR_* describe the element starting on the
 	// immediately following line; a blank line or any other content breaks
 	// the adjacency. TBLNAME is a legacy synonym of NAME.
@@ -78,17 +86,21 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	private final List<String> pendingAttributes = new ArrayList<String>();
 	private boolean inBlock;
 	private String blockName;
-	private int blockLine;
+	private int blockLineIndex;
 	private boolean inDrawer;
 	private String drawerName;
-	private int drawerLine;
+	private int drawerLineIndex;
 	private OrgDocument document;
 	
 	@Override
-	public void accept(Optional<String> item) {
+	public void accept(Optional<ValueWithLocation<String>> item) throws IOException {
+		if (ended) {
+			throw new IllegalStateException("input already ended");
+		}
 		if (item.isPresent()) {
 			acceptLine(item.get());
 		} else {
+			ended = true;
 			finish();
 		}
 	}
@@ -105,13 +117,16 @@ public final class OrgParser implements Consumer<Optional<String>> {
 	 * Handles one line. A leading UTF-8 byte order mark (decoded as U+FEFF)
 	 * on the first line is recorded and removed.
 	 */
-	private void acceptLine(String text) {
+	private void acceptLine(ValueWithLocation<String> source) {
+		String text = source.value;
 		if (text.indexOf('\n') >= 0) {
 			throw new IllegalArgumentException("Org line contains LF; push lines without terminators");
 		}
-		lineNumber++;
+		Integer located = source.location == null || source.location.position == null
+				? null : source.location.position.getLineOffset();
+		lineIndex = located != null ? located.intValue() : lineIndex + 1;
 		String line = text;
-		if (lineNumber == 1 && line.startsWith("\uFEFF")) {
+		if (lineIndex == 0 && line.startsWith("\uFEFF")) {
 			bom = true;
 			line = line.substring(1);
 		}
@@ -128,7 +143,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		if (blockBegin.matches()) {
 			inBlock = true;
 			blockName = blockBegin.group(1);
-			blockLine = lineNumber;
+			blockLineIndex = lineIndex;
 			currentTable = null;
 			clearPendingAffiliation();
 			return;
@@ -138,11 +153,10 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		if (headingMatch.matches()) {
 			if (inDrawer) {
 				// A heading opens its section regardless; report the unclosed
-				// drawer and keep parsing so one run lists every such problem
-				// (S36CR-016).
-				diagnostics.add(new OrgDiagnostic(drawerLine, unclosedDrawerMessage(drawerName)));
+				// drawer and keep parsing so one run lists every such problem.
+				diagnostics.add(new OrgDiagnostic(drawerLineIndex, unclosedDrawerMessage(drawerName)));
 			}
-			currentHeading = parseHeading(headingMatch, lineNumber);
+			currentHeading = parseHeading(headingMatch, lineIndex);
 			headings.add(currentHeading);
 			headingIndex++;
 			inDrawer = false;
@@ -166,10 +180,10 @@ public final class OrgParser implements Consumer<Optional<String>> {
 				String key = propertyMatch.group(1).trim();
 				String value = propertyMatch.group(2).trim();
 				currentHeading.addProperty(new OrgProperty(
-						key, value, lineNumber, propertyMatch.start(1) + 1));
+						key, value, lineIndex, propertyMatch.start(1)));
 				if ("CUSTOM_ID".equalsIgnoreCase(key) && !value.isEmpty()) {
 					if (!customIds.add(value)) {
-						diagnostics.add(new OrgDiagnostic(lineNumber,
+						diagnostics.add(new OrgDiagnostic(lineIndex,
 								"duplicate CUSTOM_ID " + value, OrgDiagnostic.Severity.WARNING));
 					}
 					currentHeading.setCustomId(value);
@@ -177,9 +191,9 @@ public final class OrgParser implements Consumer<Optional<String>> {
 				return;
 			}
 			// A bogus entry ends the drawer; real org re-parses the line in
-			// context rather than guessing the run was a drawer (S36CR-016).
+			// context rather than guessing the run was a drawer.
 			diagnostics.add(new OrgDiagnostic(
-					lineNumber, "line inside :PROPERTIES: is not ':key: value': " + line.trim()));
+					lineIndex, "line inside :PROPERTIES: is not ':key: value': " + line.trim()));
 			inDrawer = false;
 			drawerName = null;
 		}
@@ -189,7 +203,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			String name = directiveMatch.group(1);
 			String value = directiveMatch.group(2).trim();
 			directives.add(new OrgDirective(
-					name, value, lineNumber, directiveMatch.start(1) + 1, headingIndex));
+					name, value, lineIndex, directiveMatch.start(1), headingIndex));
 			if (updateTodoKeywords(name, value, todoKeywords)) {
 				todoDirectiveSeen = true;
 			}
@@ -206,10 +220,10 @@ public final class OrgParser implements Consumer<Optional<String>> {
 				pendingAttributes.add(name + ": " + value);
 			} else if ("TBLFM".equals(upper)
 					&& currentTable != null
-					&& currentTable.getLastAttachedLine() + 1 == lineNumber) {
+					&& currentTable.getLastAttachedLine() + 1 == lineIndex) {
 				// TBLFM attaches backward to the adjacent table; consecutive
 				// lines chain (org concatenates multi-line formulas).
-				currentTable.addFormula(value, lineNumber);
+				currentTable.addFormula(value, lineIndex);
 				return;
 			} else {
 				clearPendingAffiliation();
@@ -220,13 +234,13 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		
 		Matcher tableRow = TABLE_ROW.matcher(line);
 		if (tableRow.matches()) {
-			if (currentTable != null && currentTable.getLastRowLine() + 1 != lineNumber) {
+			if (currentTable != null && currentTable.getLastRowLine() + 1 != lineIndex) {
 				currentTable = null; // a TBLFM line broke the run of rows
 			}
 			if (currentTable == null) {
 				currentTable = new OrgTable(
 						pendingName, pendingCaption, pendingLabel,
-						pendingAttributes, lineNumber, headingIndex);
+						pendingAttributes, lineIndex, headingIndex);
 				tables.add(currentTable);
 				clearPendingAffiliation();
 			}
@@ -236,13 +250,13 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			for (String cell : rowText.split("\\|", -1)) {
 				cells.add(cell.trim());
 			}
-			currentTable.addRow(new OrgTableRow(cells, separator, lineNumber));
+			currentTable.addRow(new OrgTableRow(cells, separator, lineIndex));
 			return;
 		}
 		currentTable = null;
 		
 		if (line.trim().isEmpty()) {
-			clearPendingAffiliation(); // a blank line breaks adjacency (S36CR-016)
+			clearPendingAffiliation(); // a blank line breaks adjacency
 			return;
 		}
 		clearPendingAffiliation();
@@ -263,8 +277,8 @@ public final class OrgParser implements Consumer<Optional<String>> {
 						planningMatch.group(1),
 						new OrgTimestamp(
 								planningMatch.group(2),
-								lineNumber,
-								planningMatch.start(2) + 1)));
+								lineIndex,
+								planningMatch.start(2))));
 			}
 			return;
 		}
@@ -272,30 +286,30 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		Matcher drawerMatch = DRAWER.matcher(line);
 		if (drawerMatch.matches()) {
 			// A stray `:END:` with no open drawer does not open one either;
-			// real org treats it as plain content (S36CR-016).
+			// real org treats it as plain content.
 			if (!"END".equalsIgnoreCase(drawerMatch.group(1))) {
 				inDrawer = true;
 				drawerName = drawerMatch.group(1);
-				drawerLine = lineNumber;
+				drawerLineIndex = lineIndex;
 			}
 			return;
 		}
 		
-		parseMarkers(currentHeading, line, lineNumber);
-		currentHeading.addContentLine(lineNumber, line);
+		extractInlineElements(currentHeading, line, lineIndex);
+		currentHeading.addContentLine(lineIndex, line);
 	}
 	
 	private void finish() {
 		// Unclosed constructs are errors, but EOF leaves nothing further to
 		// parse, so record and deliver the document; a caller-facing exit
-		// code distinguishes this from clean input (S36CR-016).
+		// code distinguishes this from clean input.
 		if (inBlock) {
-			diagnostics.add(new OrgDiagnostic(blockLine,
+			diagnostics.add(new OrgDiagnostic(blockLineIndex,
 					"unclosed block #+begin_" + blockName + " has no #+end_" + blockName,
 					OrgDiagnostic.Severity.ERROR));
 		}
 		if (inDrawer) {
-			diagnostics.add(new OrgDiagnostic(drawerLine,
+			diagnostics.add(new OrgDiagnostic(drawerLineIndex,
 					unclosedDrawerMessage(drawerName), OrgDiagnostic.Severity.ERROR));
 		}
 		Set<String> keywords = todoDirectiveSeen
@@ -318,7 +332,7 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		return "unclosed drawer :" + drawerName + ": has no :END:";
 	}
 	
-	private static OrgHeading parseHeading(Matcher headingMatch, int lineNumber) {
+	private static OrgHeading parseHeading(Matcher headingMatch, int lineIndex) {
 		int level = headingMatch.group(1).length();
 		String rest = headingMatch.group(2).trim();
 		List<String> tags = new ArrayList<String>();
@@ -336,11 +350,11 @@ public final class OrgParser implements Consumer<Optional<String>> {
 			rest = rest.substring(0, tagMatch.start()).trim();
 		}
 		
-		OrgHeading heading = new OrgHeading(level, rest, lineNumber);
+		OrgHeading heading = new OrgHeading(level, rest, lineIndex);
 		for (String tag : tags) {
 			heading.addTag(tag);
 		}
-		parseMarkers(heading, rest, lineNumber);
+		extractInlineElements(heading, rest, lineIndex);
 		return heading;
 	}
 	
@@ -407,30 +421,30 @@ public final class OrgParser implements Consumer<Optional<String>> {
 		return trimmed.startsWith("#") && !trimmed.startsWith("#+");
 	}
 	
-	private static void parseMarkers(OrgHeading heading, String line, int lineNumber) {
+	private static void extractInlineElements(OrgHeading heading, String line, int lineIndex) {
 		Matcher linkMatcher = LINK.matcher(line);
 		while (linkMatcher.find()) {
 			heading.addLink(new OrgLink(
 					linkMatcher.group(1),
 					linkMatcher.group(2),
-					lineNumber,
-					linkMatcher.start() + 1));
+					lineIndex,
+					linkMatcher.start()));
 		}
 		
 		Matcher timestampMatcher = TIMESTAMP.matcher(line);
 		while (timestampMatcher.find()) {
 			heading.addTimestamp(new OrgTimestamp(
 					timestampMatcher.group(1),
-					lineNumber,
-					timestampMatcher.start() + 1));
+					lineIndex,
+					timestampMatcher.start()));
 		}
 		
 		Matcher checkboxMatcher = CHECKBOX.matcher(line);
 		while (checkboxMatcher.find()) {
 			heading.addCheckbox(new OrgCheckbox(
 					checkboxState(checkboxMatcher.group(2)),
-					lineNumber,
-					checkboxMatcher.start(2) + 1));
+					lineIndex,
+					checkboxMatcher.start(2)));
 		}
 	}
 	

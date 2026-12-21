@@ -16,7 +16,7 @@ public interface TEFSink {
 
 	/**
 	 * A header in the file-level header block: the `key: value` lines at the
-	 * top of the document, before the first blank line (S36CR-026).
+	 * top of the document, before the first blank line.
 	 */
 	void documentHeader(TEFHeader header) throws IOException;
 

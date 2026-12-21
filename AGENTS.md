@@ -10,15 +10,16 @@ Primary references:
 - [README.md](./README.md) for usage/build
 - [CONTRIBUTING.md](./CONTRIBUTING.md) for conventions
 - [ONTOLOGY.md](./ONTOLOGY.md) for settled modeling rules
-  (provenance log: [ONTOLOGY-BRAINSTORM.md](./ONTOLOGY-BRAINSTORM.md))
+  (provenance: commit messages and tests; the pre-2026-12 brainstorm log
+  is archived in git history - `git log --oneline -- ONTOLOGY-BRAINSTORM.md`)
 
 ## Local terms (project-specific)
 
 - **TEF**: vaguely MIME-like source document format parsed into entries (`=type value`), headers (`key: value`), content, comments, directives.
 - **TOGETLTSV**: line-oriented RDF-like statement stream:
-  `source location subject predicate object`
-- **mapped dialect**: domain/provenance output via TSV mapping tables in [mappings/](./mappings/), not raw TEF structure.
-- **generic dialect**: emits TEF structural data (entry/header/etc.) and unmapped diagnostics.
+  `source position subject predicate object`
+- **dialect**: a format+interpretation pair from the `Dialect` enum's registry; every import resolves one via `--dialect` or the document's `togetl:source-dialect` declaration. No defaults, no guessing.
+- **mapped dialect**: domain/provenance output via TSV mapping tables in [mappings/](./mappings/). Unmapped constructs contribute report rows only (`the report is the fix list`); structural capture of raw entry/header data has no dialect and is intentionally absent.
 
 ## Vocabulary and namespaces
 
@@ -59,7 +60,7 @@ Some specific cases:
   document IRI is the source URI itself. `general:sha256` is recorded as provenance.
   Content-hash schemes implement `HashURIScheme` (conceptual slot: the scheme is swappable;
   bitprint and sha1 both exist today).
-- Above that version identity sits the stable source-file entity (S36CR-026): imports
+- Above that version identity sits the stable source-file entity: imports
   link the document to `togetl:sourceFile` (a `tag:nuke24.net,2026-11:togetl:sources:<Name>`
   IRI, registered with aliases and an optional `file-host` in `vocab/sources.tef`),
   resolved by precedence: `--source-file-id` flag > file-level `togetl:file-id:`
@@ -71,9 +72,9 @@ Some specific cases:
 - For `fileRef` values with `filename + urn:bitprint:*`, importer canonicalizes to:
   `http://<files-host>.nuke24.net/uri-res/raw/<urn>/<filename>`, where the host is
   `3dp-files` for STLs, `picture-files` for obvious image suffixes (png, jpg, gif,
-  webp, svg, ...), and `wherever-files` otherwise (S36CR-20, S36CR-22);
+  webp, svg, ...), and `wherever-files` otherwise;
   a source registered with `file-host` in `vocab/sources.tef` sends all of its
-  bare refs to that one host instead (S36CR-026),
+  bare refs to that one host instead,
   avoiding having to emit a blank node with separate `general:filename` / `rdf:type togetl:File` properties.
 
 ## Mapping system constraints
@@ -96,7 +97,7 @@ This runs project build + tests + data processing (see [Makefile](./Makefile));
 use it unless the change is documentation-only.
 
 The build expects Maven and a JDK already on the machine; `make` verifies
-their presence and does not provision or download toolchains (S36CR-28).
+their presence and does not provision or download toolchains.
 Provisioning is the environment's job (`devcontainer.json`, Nix, host
 package manager). The Maven build emits Java 8 bytecode whether Maven runs
 on JDK 8 (`-source/-target`) or any newer JDK (`--release 8`).

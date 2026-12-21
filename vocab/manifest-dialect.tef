@@ -1,13 +1,15 @@
 #format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
 
 =namespace tag:nuke24.net,2026-11:togetl:manifest:
-short-description: structural terms for parsed TSVFileManifestV1 documents (S36CR-44)
+short-description: structural terms for parsed TSVFileManifestV1 documents
 
-The generic manifest dialect maps file-manifest lines (relative path,
-content URI, SchemaSchema metadata - see
-http://www.nuke24.net/docs/2024/TSVFileManifestV1.html) to these terms,
-mirroring how togetl:org: describes Org structure. The format itself is
-externally specified; these predicate names are ours. Metadata whose
+Structural terms for file-manifest lines (relative path, content URI,
+SchemaSchema metadata - see
+http://www.nuke24.net/docs/2024/TSVFileManifestV1.html), mirroring how
+togetl:org: describes Org structure. Reserved for a structural-harvest
+dialect; the shipped Parts manifest scan joins renderings into domain
+terms and emits none of these. The format itself is externally
+specified; these predicate names are ours. Metadata whose
 prefix the spec defines conventions for (dc:modified, bz:fileLength,
 ccouch:fileNodeId) expands to the borrowed vocabulary directly, not here.
 

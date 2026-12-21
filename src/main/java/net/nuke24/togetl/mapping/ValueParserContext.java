@@ -4,11 +4,11 @@ import java.io.IOException;
 
 import net.nuke24.togetl.dialect.DialectSupport;
 import net.nuke24.togetl.etl.ImportReport;
-import net.nuke24.togetl.etl.SourceDocument;
+import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.BlankNode;
 import net.nuke24.togetl.rdf.IRI;
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
 import net.nuke24.togetl.tef.TEFHeader;
@@ -17,26 +17,26 @@ import net.nuke24.togetl.tef.TEFHeader;
  * Everything a value parser needs to emit statements for one header.
  */
 public final class ValueParserContext {
-	private final SourceDocument source;
+	private final DocumentImport source;
 	private final String documentHash;
 	private final String entryType;
-	private final int entryOrdinal;
+	private final int entryIndex;
 	private final IRI subject;
 	private final FieldRule rule;
 	private final TEFHeader header;
-	private final int fieldOrdinal;
+	private final int headerIndex;
 	private final StatementConsumer out;
 	private final ImportReport report;
 	private final ValueEmitter emitter;
 	
 	public ValueParserContext(
-			SourceDocument source,
+			DocumentImport source,
 			String entryType,
-			int entryOrdinal,
+			int entryIndex,
 			IRI subject,
 			FieldRule rule,
 			TEFHeader header,
-			int fieldOrdinal,
+			int headerIndex,
 			StatementConsumer out,
 			ImportReport report,
 			ValueEmitter emitter
@@ -44,17 +44,17 @@ public final class ValueParserContext {
 		this.source = source;
 		this.documentHash = Identifiers.documentHash(source.getDocumentIri());
 		this.entryType = entryType;
-		this.entryOrdinal = entryOrdinal;
+		this.entryIndex = entryIndex;
 		this.subject = subject;
 		this.rule = rule;
 		this.header = header;
-		this.fieldOrdinal = fieldOrdinal;
+		this.headerIndex = headerIndex;
 		this.out = out;
 		this.report = report;
 		this.emitter = emitter;
 	}
 	
-	public SourceDocument getSource() {
+	public DocumentImport getSource() {
 		return source;
 	}
 	
@@ -74,8 +74,8 @@ public final class ValueParserContext {
 		return header;
 	}
 	
-	public Location getLocation() {
-		return DialectSupport.locationOf(header.getSpan());
+	public SourcePosition getPosition() {
+		return DialectSupport.positionOf(header.getSpan());
 	}
 	
 	/** Emits through the dialect's cardinality and conflict handling. */
@@ -85,20 +85,20 @@ public final class ValueParserContext {
 	
 	/** Emits a supporting statement without cardinality handling. */
 	public void emitRaw(IRI subjectIri, IRI predicate, Node object) throws IOException {
-		DialectSupport.emit(source, out, getLocation(), subjectIri, predicate, object);
+		DialectSupport.emit(source, out, getPosition(), subjectIri, predicate, object);
 	}
 	
 	/** Emits a supporting statement about any node (an IRI or blank node). */
 	public void emitRaw(Node subjectNode, IRI predicate, Node object) throws IOException {
-		DialectSupport.emit(source, out, getLocation(), subjectNode, predicate, object);
+		DialectSupport.emit(source, out, getPosition(), subjectNode, predicate, object);
 	}
 	
 	public BlankNode blankNode(String kind, int index) {
 		return BlankNode.of(
-				kind + "-" + documentHash + "-" + entryOrdinal + "-" + fieldOrdinal + "-" + index);
+				kind + "-" + documentHash + "-" + entryIndex + "-" + headerIndex + "-" + index);
 	}
 	
 	public void report(String kind) {
-		report.record(kind, entryType, rule.getHeader(), getLocation());
+		report.record(kind, entryType, rule.getHeader(), getPosition());
 	}
 }

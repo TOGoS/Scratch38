@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import net.nuke24.togetl.rdf.Location;
+import net.nuke24.togetl.SourcePosition;
 
 /**
  * Aggregated report of source constructs that the selected dialect did not map
@@ -35,7 +35,6 @@ public final class ImportReport {
 	public static final String EMPTY_VALUE = "empty-value";
 	public static final String UNPARSED_VALUE = "unparsed-value";
 	public static final String UNKNOWN_SOURCE_FILE = "unknown-source-file";
-	public static final String UNKNOWN_DIALECT = "unknown-dialect";
 	/** urn:oid:...44848 written in a source: typo of the registered 44868
 	 *  (Earthling Interactive); the importer canonicalizes and reports. */
 	public static final String OID_ENTERPRISE_TYPO = "oid-enterprise-typo";
@@ -45,15 +44,14 @@ public final class ImportReport {
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
-	/** Malformed line in a TSVFileManifestV1 document (S36CR-44). */
+	
+	/** Malformed line in a TSVFileManifestV1 document. */
 	public static final String MANIFEST_DIAGNOSTIC = "manifest-diagnostic";
-	/** Manifest line whose relative path grants no entry identity (round 20). */
-	public static final String MANIFEST_ENTRY_UNATTRIBUTED = "manifest-entry-unattributed";
 	/** Manifest metadata prefix with no vocabulary expansion registered. */
 	public static final String MANIFEST_METADATA_UNKNOWN = "manifest-metadata-unknown";
 	/** Print slug carries a machine code absent from the printer registries. */
 	public static final String UNKNOWN_PRINTER_CODE = "unknown-printer-code";
-	/** Date given via both header qualifier and value aside (round 30). */
+	/** Date given via both header qualifier and value aside. */
 	public static final String ASIDE_DATE_CONFLICT = "aside-date-conflict";
 	/** Registry-table row whose id cell does not fit the kind's id shape. */
 	public static final String TABLE_ROW_SKIPPED = "table-row-skipped";
@@ -67,7 +65,7 @@ public final class ImportReport {
 	
 	public static final String TSV_HEADER =
 			"kind\tentryType\tfield\tcount\tfirstLocation";
-	/** Comment prefix introducing a source section in report TSV (S36CR-24). */
+	/** Comment prefix introducing a source section in report TSV. */
 	public static final String SECTION_PREFIX = "#source ";
 	/** SECTION_PREFIX value meaning "no source attribution". */
 	public static final String NO_SOURCE = "-";
@@ -95,23 +93,23 @@ public final class ImportReport {
 		return total;
 	}
 	
-	public void unmappedEntryType(String entryType, Location location) {
-		record(UNMAPPED_ENTRY_TYPE, entryType, "", location);
+	public void unmappedEntryType(String entryType, SourcePosition position) {
+		record(UNMAPPED_ENTRY_TYPE, entryType, "", position);
 	}
 	
-	public void unmappedField(String entryType, String field, Location location) {
-		record(UNMAPPED_FIELD, entryType, field, location);
+	public void unmappedField(String entryType, String field, SourcePosition position) {
+		record(UNMAPPED_FIELD, entryType, field, position);
 	}
 	
-	public void unmappedDirective(String name, Location location) {
-		record(UNMAPPED_DIRECTIVE, "", name, location);
+	public void unmappedDirective(String name, SourcePosition position) {
+		record(UNMAPPED_DIRECTIVE, "", name, position);
 	}
 	
-	public void conflict(String entryType, String field, Location location) {
-		record(CONFLICT, entryType, field, location);
+	public void conflict(String entryType, String field, SourcePosition position) {
+		record(CONFLICT, entryType, field, position);
 	}
 	
-	public void record(String kind, String entryType, String field, Location location) {
+	public void record(String kind, String entryType, String field, SourcePosition position) {
 		// The source prefix keeps multi-file runs from merging counts across
 		// documents (and keeps each document's rows contiguous in the sections
 		// written by writeTsv).
@@ -123,7 +121,7 @@ public final class ImportReport {
 					entryType,
 					field,
 					1,
-					location == null ? Location.none() : location,
+					position == null ? SourcePosition.none() : position,
 					activeSource));
 		} else {
 			row.count++;
@@ -172,7 +170,7 @@ public final class ImportReport {
 			out.write('\t');
 			out.write(Integer.toString(row.count));
 			out.write('\t');
-			out.write(row.firstLocation.toString());
+			out.write(row.firstPosition.toString());
 			out.write('\n');
 		}
 	}
@@ -223,17 +221,17 @@ public final class ImportReport {
 						lineNumber,
 						"invalid report count: " + columns[3]);
 			}
-			Location location;
+			SourcePosition position;
 			try {
-				location = Location.parse(columns[4]);
+				position = SourcePosition.parse(columns[4]);
 			} catch (IllegalArgumentException e) {
 				throw new ReportParseException(
 						sourceName,
 						lineNumber,
-						"invalid report location: " + columns[4]);
+						"invalid report position: " + columns[4]);
 			}
 			try {
-				rows.add(new Row(columns[0], columns[1], columns[2], count, location, currentSource));
+				rows.add(new Row(columns[0], columns[1], columns[2], count, position, currentSource));
 			} catch (IllegalArgumentException e) {
 				throw new ReportParseException(sourceName, lineNumber, e.getMessage());
 			}
@@ -253,7 +251,7 @@ public final class ImportReport {
 		private final String kind;
 		private final String entryType;
 		private final String field;
-		private final Location firstLocation;
+		private final SourcePosition firstPosition;
 		private final String source;
 		private int count;
 		
@@ -262,9 +260,9 @@ public final class ImportReport {
 				String entryType,
 				String field,
 				int count,
-				Location firstLocation
+				SourcePosition firstPosition
 		) {
-			this(kind, entryType, field, count, firstLocation, "");
+			this(kind, entryType, field, count, firstPosition, "");
 		}
 		
 		public Row(
@@ -272,7 +270,7 @@ public final class ImportReport {
 				String entryType,
 				String field,
 				int count,
-				Location firstLocation,
+				SourcePosition firstPosition,
 				String source
 		) {
 			if (kind == null || kind.isEmpty()) {
@@ -285,7 +283,7 @@ public final class ImportReport {
 			this.entryType = entryType == null ? "" : entryType;
 			this.field = field == null ? "" : field;
 			this.count = count;
-			this.firstLocation = firstLocation == null ? Location.none() : firstLocation;
+			this.firstPosition = firstPosition == null ? SourcePosition.none() : firstPosition;
 			this.source = source == null ? "" : source;
 		}
 		
@@ -310,8 +308,8 @@ public final class ImportReport {
 			return count;
 		}
 		
-		public Location getFirstLocation() {
-			return firstLocation;
+		public SourcePosition getFirstPosition() {
+			return firstPosition;
 		}
 	}
 }

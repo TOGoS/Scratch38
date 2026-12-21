@@ -67,8 +67,6 @@ public final class VocabularyReport {
 		addUse(usedBy, Namespaces.TOGETL_SOURCE_FILE_TYPE.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_SOURCE_FILENAME.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_DIALECT.toString(), "dialect");
-		addUse(usedBy, Namespaces.TEF_ENTRY_INDEX.toString(), "dialect");
-		addUse(usedBy, Namespaces.TEF_ENTRY_TYPE.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_AS_WRITTEN.toString(), "dialect");
 		addUse(usedBy, Namespaces.GENERAL_FILENAME.toString(), "dialect");
 		addUse(usedBy, Namespaces.TOGETL_FILE.toString(), "dialect");

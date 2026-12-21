@@ -1,15 +1,17 @@
 #format http://ns.nuke24.net/TEF/Formats/SyntaxV0.3
 
 =namespace tag:nuke24.net,2026-11:togetl:org:
-short-description: structural terms for parsed Org-mode documents (S36CR-42)
+short-description: structural terms for parsed Org-mode documents
 
-The generic Org dialect maps Emacs Org-mode structure (headings, drawers,
-tables, planning lines, checkboxes, links, timestamps, #+ directives) to
-these terms, mirroring how togetl:tef: describes TEF structure. Unlike the
-TEF case, no external spec owns these predicate names; Org's own
-vocabulary (headline, property drawer, affiliations, CUSTOM_ID...) is the
-inspiration. Structured extractions (links/timestamps/checkboxes) are also
-retained inside org:body verbatim text, so the harvest is lossless.
+Structural terms for Emacs Org-mode documents (headings, drawers,
+tables, planning lines, checkboxes, links, timestamps, #+ directives),
+mirroring how togetl:tef: describes TEF structure. Reserved for a
+structural-harvest dialect: the shipped TOGProjectOrg route reads heading
+concepts into shared vocabularies directly and emits none of these.
+Unlike the TEF case, no external spec owns these predicate names; Org's
+own vocabulary (headline, property drawer, affiliations, CUSTOM_ID...) is
+the inspiration; structured extractions (links/timestamps/checkboxes)
+would stay verbatim inside org:body text, keeping any harvest lossless.
 
 =type tag:nuke24.net,2026-11:togetl:org:Heading
 short-description: an Org heading section (stars line + its body)
