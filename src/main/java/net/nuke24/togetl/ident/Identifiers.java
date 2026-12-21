@@ -21,8 +21,7 @@ import net.nuke24.togetl.Namespaces;
 public final class Identifiers {
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 	
-	private Identifiers() {
-	}
+	private Identifiers() { throw new RuntimeException("Don't instantiate me, bro!"); }
 	
 	/**
 	 * Mints {@code tag:nuke24.net,2026-11:togetl:<type>:<key>}. The type is
@@ -599,7 +598,7 @@ public final class Identifiers {
 	 *
 	 * TODO: This could be named better.  How does one 'printer code' a 'String raw'?
 	 */
-	public static String printerCode(String raw) {
+	public static String extractPrinterCodeFromSlug(String raw) {
 		DatedSlug slug = parseDatedSlug(raw);
 		return (
 			slug != null &&
@@ -613,7 +612,7 @@ public final class Identifiers {
 	 * Accepts expanded and compact spellings, e.g. `2024-09-28T19:52-KM` and `20240928T1952-KM`.
 	 */
 	public static boolean isPrintSlug(String raw) {
-		return printerCode(raw) != null;
+		return extractPrinterCodeFromSlug(raw) != null;
 	}
 	
 	private static String datedSlugIri(String namespace, String rawSlug) {

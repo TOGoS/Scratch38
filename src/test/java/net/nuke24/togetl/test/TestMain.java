@@ -1984,10 +1984,10 @@ public final class TestMain {
 				"month precision is a note, not a print");
 		check(!Identifiers.isPrintSlug("20240928T1952"),
 				"a timestamp without a machine code is not a print");
-		check("KM".equals(Identifiers.printerCode("2024-09-28T19:52-KM"))
-				&& "KM".equals(Identifiers.printerCode("20240928T1952-KM"))
-				&& Identifiers.printerCode("20240928T1952") == null
-				&& Identifiers.printerCode("2025-08-km-nozzle") == null,
+		check("KM".equals(Identifiers.extractPrinterCodeFromSlug("2024-09-28T19:52-KM"))
+				&& "KM".equals(Identifiers.extractPrinterCodeFromSlug("20240928T1952-KM"))
+				&& Identifiers.extractPrinterCodeFromSlug("20240928T1952") == null
+				&& Identifiers.extractPrinterCodeFromSlug("2025-08-km-nozzle") == null,
 				"printer code agrees across spellings, absent when no code");
 		assertEquals(Literal.of("2026-12-06", Namespaces.XSD_DATE).toString(),
 				net.nuke24.togetl.mapping.ValueParsers.parseTemporalLiteral("20261206").toString(),

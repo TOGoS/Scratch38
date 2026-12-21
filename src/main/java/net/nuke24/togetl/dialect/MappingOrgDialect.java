@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.etl.ImportReport;
+import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
@@ -124,16 +125,17 @@ public final class MappingOrgDialect implements OrgDialect {
 		for (OrgHeading heading : document.getHeadings()) {
 			String customId = heading.getCustomId();
 			String entryType;
-			if (customId != null && Identifiers.isPrintSlug(customId)) {
+			String printerCode;
+			if( customId != null && (printerCode = Identifiers.extractPrinterCodeFromSlug(customId)) != null ) {
 				entryType = "print";
-				String code = Identifiers.printerCode(customId);
-				if (code != null && !printerCodes.isEmpty()
-						&& !printerCodes.contains(code)) {
-					// print slug references a machine the printer_N registry
-					// tables do not know: fix the docs (or the table)
-					report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print",
-							code,
-							net.nuke24.togetl.SourcePosition.atOffset(heading.getLineIndex(), 0));
+				if( printerCode != null && !printerCodes.isEmpty() && !printerCodes.contains(printerCode) ) {
+					// print slug references a machine that
+					// the printer_N registry tables do not know:
+					// someone should fix the docs (or the table).
+					report.record(
+						ImportReport.UNKNOWN_PRINTER_CODE, "print", printerCode,
+						SourcePosition.atOffset(heading.getLineIndex(), 0)
+					);
 				}
 			} else if (customId != null && Identifiers.idKind(customId) != null) {
 				// A CUSTOM_ID shaped like a known registry id
@@ -340,7 +342,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		}
 		// Same extraction rule as heading classification: the code is
 		// read off the canonical slug, so separator spellings agree.
-		String code = Identifiers.printerCode(slug);
+		String code = Identifiers.extractPrinterCodeFromSlug(slug);
 		if (code != null && !printerCodes.contains(code)) {
 			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
 					code, net.nuke24.togetl.SourcePosition.atOffset(lineIndex, 0));
