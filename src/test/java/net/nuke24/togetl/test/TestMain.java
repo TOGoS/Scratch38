@@ -1194,12 +1194,13 @@ public final class TestMain {
 				+ "urn:bitprint:SQ5HALIG6NCZTLXB7DNI56PXFFQDDVUZ.276TET7NAXG7FVCDQWOENOX4VABJSZ4GBV7QATQ\t: bz:fileLength @ 13\n"
 				+ "hello%20world.txt\tdata:,Hello,%20world!\t: bz:fileLength @ 13 : dc:modified @ 1646098188\n"
 				+ "broken/metadata.png\turn:bitprint:X.Y\t: dangling @\n"
-				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n";
+				+ "file://couch/root/abs/p1.png\turn:bitprint:QQQQAAAAWWWWEEEEFFFFGGGGDDDDHHHHKKKKLLLLOOOONNNNPPPP\t: dc:modified @ 1700000000000\n"
+				+ "misc/a+b.png\turn:bitprint:BBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNNOOOO\t\n";
 		net.nuke24.togetl.manifest.ManifestDocument doc =
 				net.nuke24.togetl.manifest.ManifestReader.read(new java.io.ByteArrayInputStream(
 						text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		java.util.List<net.nuke24.togetl.manifest.ManifestEntry> entries = doc.getEntries();
-		check(entries.size() == 6, "blank/comment lines skipped, all data lines kept: " + entries.size());
+		check(entries.size() == 7, "blank/comment lines skipped, all data lines kept: " + entries.size());
 		net.nuke24.togetl.manifest.ManifestEntry first = entries.get(0);
 		assertEquals("foo/bar/helloworld.txt", first.getPath(), "path token");
 		check(first.getContentUri() != null && first.getContentUri().startsWith("urn:bitprint:SQ5"),
@@ -1221,6 +1222,9 @@ public final class TestMain {
 		check("file://couch/root/abs/p1.png".equals(abs.getLocationUri())
 				&& abs.getContentUri() != null && abs.getContentUri().startsWith("urn:bitprint:QQQQ"),
 				"absolute URI column names the entry, hash URN stays the blob identity");
+		// Paths are percent-encoded, not form-encoded: '+' is data, never space.
+		assertEquals("misc/a+b.png", entries.get(6).getPath(),
+				"literal '+' in a path component survives decoding");
 	}
 		// signature recognition is Format.signal's job now; see
 		// testInterpretationResolution for the manifest #format dispatch

@@ -746,7 +746,6 @@ public final class ImportCommand {
 				implicitFormat = Format.ORG;
 				String k = m.group(1).toUpperCase();
 				String v = m.group(2);
-				while( k.startsWith("+") ) k = k.substring(1);
 				switch( k ) {
 				case "TOGETL-SOURCE-DIALECT": lineIndicatedDialectName = v; break;
 				case "TOGETL-FILE-ID": lineIndicatedFileId = v; break;

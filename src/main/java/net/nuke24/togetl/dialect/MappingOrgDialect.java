@@ -126,9 +126,10 @@ public final class MappingOrgDialect implements OrgDialect {
 			String customId = heading.getCustomId();
 			String entryType;
 			String printerCode;
+			String idKind;
 			if( customId != null && (printerCode = Identifiers.extractPrinterCodeFromSlug(customId)) != null ) {
 				entryType = "print";
-				if( printerCode != null && !printerCodes.isEmpty() && !printerCodes.contains(printerCode) ) {
+				if( !printerCodes.isEmpty() && !printerCodes.contains(printerCode) ) {
 					// print slug references a machine that
 					// the printer_N registry tables do not know:
 					// someone should fix the docs (or the table).
@@ -137,11 +138,10 @@ public final class MappingOrgDialect implements OrgDialect {
 						SourcePosition.atOffset(heading.getLineIndex(), 0)
 					);
 				}
-			} else if (customId != null && Identifiers.idKind(customId) != null) {
+			} else if (customId != null && (idKind = Identifiers.idKind(customId)) != null) {
 				// A CUSTOM_ID shaped like a known registry id
 				// is not an anchor - the heading is ABOUT that entity, and its
 				// drawer properties attach to it directly (like print slugs).
-				String idKind = Identifiers.idKind(customId);
 				if ("gcode".equals(idKind)) {
 					entryType = "slicing"; // shares the table-slicing entries
 				} else if ("slicer-config".equals(idKind)) {
@@ -466,10 +466,7 @@ public final class MappingOrgDialect implements OrgDialect {
 			// tail (the naming scheme is the author's, not ours).
 			return Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
 		}
-		if ("print_item".equals(kind)) {
-			return Pattern.compile("^\\d{4,7}$");
-		}
-		if ("print_batch".equals(kind)) {
+		if ("print_item".equals(kind) || "print_batch".equals(kind)) {
 			return Pattern.compile("^\\d{4,7}$");
 		}
 		if ("printer".equals(kind)) {

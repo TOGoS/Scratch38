@@ -522,9 +522,13 @@ public final class ValueParsers {
 		return quarter >= 1 && quarter <= 4;
 	}
 	
+	/** Tail token marking a hedge aside ("big~ish", "done?", "3d~"). */
+	private static final Pattern HEDGE_TOKEN_PAT = Pattern.compile("(?:ish|[?~])");
+	private static final Pattern HEDGE_TOKEN_AT_END_PAT = Pattern.compile(HEDGE_TOKEN_PAT.pattern() + "$");
+	
 	/** True for hedge tokens ("ish", "~", "?") - asWritten territory, not comment. */
 	private static boolean isHedgeAside(String part) {
-		return part.matches("(?:ish|[?~])");
+		return HEDGE_TOKEN_PAT.matcher(part).matches();
 	}
 	
 	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
@@ -535,7 +539,7 @@ public final class ValueParsers {
 			value = value.substring(0, paren).trim();
 			cut = true;
 		}
-		String unhedged = value.replaceAll("(?:ish|[?~])$", "");
+		String unhedged = HEDGE_TOKEN_AT_END_PAT.matcher(value).replaceAll("");
 		if (!unhedged.equals(value)) {
 			value = unhedged;
 			cut = true;

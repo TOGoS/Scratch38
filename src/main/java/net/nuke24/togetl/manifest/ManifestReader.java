@@ -3,14 +3,13 @@ package net.nuke24.togetl.manifest;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import net.nuke24.togetl.util.PercentCoder;
 import net.nuke24.togetl.util.Sink;
 
 import net.nuke24.togetl.hash.BitprintScheme;
@@ -178,9 +177,7 @@ public final class ManifestReader {
 				sb.append('/');
 			}
 			try {
-				sb.append(URLDecoder.decode(parts[i], "UTF-8"));
-			} catch (UnsupportedEncodingException impossible) {
-				throw new IllegalStateException(impossible);
+				sb.append(PercentCoder.decode(parts[i]));
 			} catch (IllegalArgumentException badEscape) {
 				doc.diagnose("line " + (lineIndex + 1) + ": undecodable path component \"" + parts[i] + "\"");
 				sb.append(parts[i]);
