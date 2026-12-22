@@ -12,7 +12,7 @@
 entryType	subjectTemplate	type	note
 item	${fullUri}	workshop:Organism	content=description
 terrarium	${fullUri}	workshop:Terrarium	content=description
-log	${notesIri}	workshop:LogEntry	content=sioc:content
+log	${notesIri}	general:LogEntry	content=sioc:content
 task	${notesIri}	workshop:Task	content=sioc:content	content=description
 project	${fullUri}	workshop:Project	content=description
 batch	${fullUri}	workshop:Batch	content=description
@@ -39,8 +39,8 @@ field	*	planted	workshop:planted	plain	*
 field	*	discarded	workshop:discarded	plain	*
 field	*	cut	workshop:cut	plain	*
 field	*	labeled	workshop:labeled	plain	*
-field	*	status/*	workshop:status	observation	*	result=plain
-field	*	statuses/*	workshop:status	observation	*	result=plain asWritten=statuses
+field	*	status/*	general:status	observation	*	result=plain
+field	*	statuses/*	general:status	observation	*	result=plain asWritten=statuses
 field	*	location/*	workshop:location	observation	*
 field	*	locations/*	workshop:location	observation	*	asWritten=locations
 field	*	environmental-change/*	workshop:environmentalChange	observation	*
@@ -49,6 +49,6 @@ field	*	replantings/*	workshop:replanting	observation	*
 field	*	feedings/*	workshop:feeding	observation	*
 field	*	alterations/*	workshop:alteration	observation	*
 field	*	procedure/*	workshop:procedureRef	observation	*
-field	*	note/*	workshop:note	observation	*
-field	*	notes/*	workshop:note	observation	*
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
 field	*	todo	togetl:ignored	ignore	*

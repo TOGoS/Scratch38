@@ -176,6 +176,9 @@ public final class Namespaces {
 	public static final IRI GENERAL_FILE_LINK = general("file");
 	public static final IRI GENERAL_IMAGE = general("image");
 	public static final IRI GENERAL_PHOTO = general("photo");
+	public static final IRI GENERAL_NOTE = general("note");
+	public static final IRI GENERAL_STATUS = general("status");
+	public static final IRI GENERAL_LOG_ENTRY = general("LogEntry");
 	public static final IRI GENERAL_DOCUMENTED_BY = general("isDocumentedBy");
 	public static final IRI GENERAL_DEMO = general("demo");
 	public static final IRI GENERAL_MIRROR = general("mirror");

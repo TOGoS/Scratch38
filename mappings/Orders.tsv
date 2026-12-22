@@ -25,8 +25,8 @@ field	*	received	workshop:received	timestamp	?
 field	*	delivered	workshop:delivered	timestamp	?
 field	*	cost	workshop:cost	quantity	?
 field	*	ship-to	workshop:shipTo	plain	?
-field	*	status	workshop:status	plain	?
-field	*	status/*	workshop:status	observation	*	result=plain
+field	*	status	general:status	plain	?
+field	*	status/*	general:status	observation	*	result=plain
 field	*	suborder-of	workshop:suborderOf	csvPartRef	?
 field	*	product-ref	workshop:productPage	iri	*
 field	*	order-page-ref	workshop:orderPage	fileRef	?
@@ -97,6 +97,6 @@ field	*	for-account	workshop:forAccount	plain	?
 field	*	contains	dcterms:hasPart	csvPartRef	*
 field	*	package-description	workshop:packageDescription	plain	?
 field	*	package-return-address	workshop:packageReturnAddress	plain	?
-field	*	note/*	workshop:note	observation	*
-field	*	notes/*	workshop:note	observation	*
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
 field	*	location/*	workshop:location	observation	*

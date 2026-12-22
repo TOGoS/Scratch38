@@ -31,7 +31,7 @@
 #entry
 entryType	subjectTemplate	type	note
 print	${printsIri}	workshop:PrintEvent	content=description
-note	${notesIri}	workshop:LogEntry	content=sioc:content
+note	${notesIri}	general:LogEntry	content=sioc:content
 anchor	${anchorIri}	workshop:Anchor	content=sioc:content
 slicing	${thingiesIri:gcode}	workshop:GcodeFile	content=description
 print_item	${fullUri}	workshop:PrintedItem	content=description
@@ -169,8 +169,8 @@ field	slicing	cost	workshop:costUsd	quantity	*
 # observation (a "current" claim), keeping one shape for all statuses.
 # ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
 # from PROJECT_ID's participation (workshop:forProject) above.
-field	*	status	workshop:status	observation	*	result=plain	bare=observe
-field	*	status/*	workshop:status	observation	*	result=plain
+field	*	status	general:status	observation	*	result=plain	bare=observe
+field	*	status/*	general:status	observation	*	result=plain
 field	*	ABOUT_PROJECT_ID	foaf:primaryTopic	csvPartRef	*
 field	*	SUBTASK_OF	workshop:subtaskOf	csvPartRef	*
 field	*	SEE_ALSO	general:seeAlso	csvPartRef	*

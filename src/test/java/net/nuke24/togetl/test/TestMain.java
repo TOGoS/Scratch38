@@ -913,7 +913,7 @@ public final class TestMain {
 				Literal.of("note body\n", null, "text/org").toString()),
 				"identical note texts cannot conflate entries via comment");
 		check(has(statements, note, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "LogEntry").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_LOG_ENTRY.toString()).toString()),
 				"dated anchor becomes notes: LogEntry");
 		check(has(statements, anchor, Namespaces.RDF_TYPE,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Anchor").toString()),
@@ -1101,10 +1101,10 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
 				Literal.of("ideadump").toString()),
 				"heading tags map to schema:keywords");
-		String statusObs = Identifiers.observationIri(task, Namespaces.WORKSHOP_NS + "status",
+		String statusObs = Identifiers.observationIri(task, Namespaces.GENERAL_STATUS.toString(),
 				"2026-W50", "COULDDO");
 		check(has(statements, task,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "status"), statusObs)
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()), statusObs)
 				&& has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
 						Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString()),
 				"keyword status becomes a week-scoped observation");
@@ -1115,8 +1115,8 @@ public final class TestMain {
 		String anchorIri = Namespaces.THINGIES_NS + "anchor:TestPlan:"
 				+ Identifiers.encodeKey("Unanchored gizmo idea");
 		check(has(statements, anchorIri,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "status"),
-				Identifiers.observationIri(anchorIri, Namespaces.WORKSHOP_NS + "status",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()),
+				Identifiers.observationIri(anchorIri, Namespaces.GENERAL_STATUS.toString(),
 						"2026-W50", "COULDDO")),
 				"id-less keyed heading gets a file-local entity");
 		check(!statements.toString().contains("Idea_Dump")
@@ -1126,7 +1126,7 @@ public final class TestMain {
 		// A period prefix followed by prose is not a date: the text stays a
 		// comment instead of being dropped into an unparsed date claim.
 		String proseTask = Namespaces.M4909T_NS + "281";
-		String proseObs = Identifiers.observationIri(proseTask, Namespaces.WORKSHOP_NS + "status", "", "done");
+		String proseObs = Identifiers.observationIri(proseTask, Namespaces.GENERAL_STATUS.toString(), "", "done");
 		check(
 			has(statements, proseObs, Namespaces.RDFS_COMMENT, Literal.of("2026 budget").toString()),
 			"a year followed by prose stays a comment, not a date"
@@ -1136,7 +1136,7 @@ public final class TestMain {
 		// datatype: togetl:week promises yyyyWnn, so W99 is reported.
 		String badWeekTask = Namespaces.M4909T_NS + "282";
 		String badWeekObs = Identifiers.observationIri(
-			badWeekTask, Namespaces.WORKSHOP_NS + "status",
+			badWeekTask, Namespaces.GENERAL_STATUS.toString(),
 			"2026W99", "done"
 		);
 		check(
@@ -1150,7 +1150,7 @@ public final class TestMain {
 		// A second date aside is typed like the first instead of being fed
 		// to a null literal.
 		String twoTask = Namespaces.M4909T_NS + "283";
-		String twoObs = Identifiers.observationIri(twoTask, Namespaces.WORKSHOP_NS + "status", "2026-12-06", "done");
+		String twoObs = Identifiers.observationIri(twoTask, Namespaces.GENERAL_STATUS.toString(), "2026-12-06", "done");
 		check(
 			(   has(statements, twoObs, Namespaces.SOSA_RESULT_TIME,
 			        Literal.of("2026-12-06", Namespaces.XSD_DATE).toString())
@@ -2290,7 +2290,7 @@ public final class TestMain {
 		check(has(statements, task, net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"), jar),
 				"task subject -> foaf:primaryTopic");
 		// quarter precision
-		String qObs = Identifiers.observationIri(jar, Namespaces.WORKSHOP_NS + "status", "2024Q2", "thriving");
+		String qObs = Identifiers.observationIri(jar, Namespaces.GENERAL_STATUS.toString(), "2024Q2", "thriving");
 		check(has(statements, qObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2024Q2", Namespaces.TOGETL_QUARTER).toString()),
 				"quarter qualifier types as togetl:quarter");
@@ -2437,7 +2437,7 @@ public final class TestMain {
 		check(!has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
 				Namespaces.WSITEM_NS + "200909"),
 				"suborder-of no longer dual-emits isPartOf");
-		String noteObs = Identifiers.observationIri(order, Namespaces.WORKSHOP_NS + "note",
+		String noteObs = Identifiers.observationIri(order, Namespaces.GENERAL_NOTE.toString(),
 				"2025-11-26T13", "arrived wet");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2025-11-26T13", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
@@ -2492,22 +2492,22 @@ public final class TestMain {
 				Literal.of("2022-03-19", Namespaces.XSD_DATE).toString()),
 				"created -> dcterms:created typed");
 		check(has(statements, proj,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "status"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()),
 				Literal.of("done").toString()),
 				"bare status is a direct assertion");
 		// status/2024-10-05 -> dated observation
-		String obs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+		String obs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2024-10-05", "done");
 		check(has(statements, proj,
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "status"), obs),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()), obs),
 				"subject links to its dated observation (no orphan nodes)");
 		check(has(statements, obs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2024-10-05", Namespaces.XSD_DATE).toString()),
 				"status/DATE mints observation with resultTime");
 		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
-				Namespaces.WORKSHOP_NS + "status"), "status observable");
+				Namespaces.GENERAL_STATUS.toString()), "status observable");
 		// typo base warns but still observes
-		String typoObs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+		String typoObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2023-11", "in-progress");
 		check(has(statements, typoObs, Namespaces.RDF_TYPE,
 				Namespaces.SOSA_OBSERVATION.toString()),
@@ -2522,12 +2522,12 @@ public final class TestMain {
 				"satus typo reported");
 		// Value decorations parse into claim structure.
 		net.nuke24.togetl.rdf.IRI statusPred =
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "status");
-		String eqObs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString());
+		String eqObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2024-10-05", "done");
 		check(countObject(statements, statusPred, eqObs) == 1,
 				"status: done (DATE) merges into the status/DATE: node (one line)");
-		String tabledObs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+		String tabledObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2023-11-15", "tabled");
 		check(has(statements, tabledObs, Namespaces.SOSA_RESULT_TIME,
 					Literal.of("2023-11-15", Namespaces.XSD_DATE).toString())
@@ -2536,7 +2536,7 @@ public final class TestMain {
 				&& has(statements, tabledObs, Namespaces.RDFS_COMMENT,
 						Literal.of("reconsider later").toString()),
 				"date+comment in one paren, plus trailing semicolon comment");
-		String conflictObs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+		String conflictObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2022-01-01", "in-progress");
 		check(has(statements, conflictObs, Namespaces.SOSA_RESULT_TIME,
 					Literal.of("2022-01-01", Namespaces.XSD_DATE).toString())
@@ -2546,7 +2546,7 @@ public final class TestMain {
 				"dates both ways: one record, both accepted, merged node");
 		check(reportHas(report, "aside-date-conflict", "project", "status/*"),
 				"double date warns in the report");
-		String blockedObs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+		String blockedObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"", "blocked");
 		check(has(statements, proj, statusPred, blockedObs)
 				&& has(statements, blockedObs, Namespaces.RDFS_COMMENT,
@@ -2589,7 +2589,7 @@ public final class TestMain {
 				"available-ids fields not reported");
 		// owner field calls: ideated == status/DATE:conceived; context literal;
 		// todo silently ignored (no statements, no report rows)
-		String ideatedObs = Identifiers.observationIri(proj, Namespaces.WORKSHOP_NS + "status",
+		String ideatedObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"", "2022-06-03");
 		check(has(statements, ideatedObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 				Literal.of("conceived").toString()),
@@ -2717,7 +2717,7 @@ public final class TestMain {
 				Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE.toString()),
 				"procedure individual is typed");
 		// dated note header -> observation with resultTime
-		String noteObs = Identifiers.observationIri(bin, Namespaces.WORKSHOP_NS + "note",
+		String noteObs = Identifiers.observationIri(bin, Namespaces.GENERAL_NOTE.toString(),
 				"2025-11-13", "cement lid seen at Depot");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2025-11-13", Namespaces.XSD_DATE).toString()),

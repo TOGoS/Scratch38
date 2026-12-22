@@ -26,10 +26,10 @@ project	${fullUri}	workshop:Project	content=description
 task	${fullUri}	workshop:Task	content=description
 part	${fullUri}	workshop:Component	content=description
 
-log	${notesIri}	workshop:LogEntry	content=sioc:content
+log	${notesIri}	general:LogEntry	content=sioc:content
 sanding	${fullUri}	workshop:SandingOperation
 event	${fullUri}	workshop:WorkshopActivity
-note	${notesIri}	workshop:LogEntry
+note	${notesIri}	general:LogEntry
 todo			skip=true
 voat-application	${fullUri}	workshop:CoatApplication	asWritten=coat-application
 narrative			skip=true
@@ -61,9 +61,9 @@ field	coat-application	substance-ref	prov:used	csvPartRef	*
 field	coat-application	applied	prov:atTime	timestamp	*
 field	coat-application	applied-using	workshop:appliedUsing	plain	*
 field	coat-application	applied-to	workshop:appliedTo	csvPartRef	*
-field	*	note/*	workshop:note	observation	*
-field	*	notes/*	workshop:note	observation	*
-field	*	status/*	workshop:status	observation	*	result=plain
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
+field	*	status/*	general:status	observation	*	result=plain
 field	log	date	dcterms:date	timestamp	?
 field	log	subject	foaf:primaryTopic	partRef	?
 field	*	demolded	workshop:demolded	plain	*

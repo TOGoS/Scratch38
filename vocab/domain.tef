@@ -90,6 +90,19 @@ short-description: the home page of a project
 =attribute tag:nuke24.net,2026-11:general:subformatOf
 short-description: a format of which this format is a subformat
 
+=type tag:nuke24.net,2026-11:general:LogEntry
+short-description: a dated log/narration entry (e.g. `=log 2025-11-13T20-woodmans-bins`), normalized into the notes: entity space
+ Distinct from togetl:Narration (which is a project-data aside); a LogEntry
+ is a dated journal line whose slug identifies it in the shared notes:
+ namespace. Its `date:` and `subject:` headers map to dcterms:date and
+ foaf:primaryTopic respectively.
+
+=attribute tag:nuke24.net,2026-11:general:note
+short-description: a dated free-text note about an item (qualifier = the date or id; reified as sosa:Observation)
+
+=attribute tag:nuke24.net,2026-11:general:status
+short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)
+
 =namespace tag:nuke24.net,2026-11:3dparts:
 short-description: terms that are specific to 3D-printable shapes ('parts')
 
@@ -285,21 +298,8 @@ short-description: Sterilite's own product number; also emitted as dcterms:ident
 =attribute tag:nuke24.net,2026-11:workshop:productPage
 short-description: URL of the vendor's page describing the product
 
-=type tag:nuke24.net,2026-11:workshop:LogEntry
-short-description: a dated log/narration entry (e.g. `=log 2025-11-13T20-woodmans-bins`), normalized into the notes: entity space
- Distinct from togetl:Narration (which is a project-data aside); a LogEntry
- is a dated journal line whose slug identifies it in the shared notes:
- namespace. Its `date:` and `subject:` headers map to dcterms:date and
- foaf:primaryTopic respectively.
-
 =attribute tag:nuke24.net,2026-11:workshop:stackedUnitHeight
 short-description: vertical pitch of one unit when stacked (togetl:quantity literal)
-
-=attribute tag:nuke24.net,2026-11:workshop:note
-short-description: a dated free-text note about an item (qualifier = the date or id; reified as sosa:Observation)
-
-=attribute tag:nuke24.net,2026-11:workshop:status
-short-description: a state/verdict property of an item, observable over time (status/DATE rows reify as sosa:Observation)
 
 =attribute tag:nuke24.net,2026-11:workshop:variantOf
 short-description: this bin/lid type is a variant belonging to the referenced family type

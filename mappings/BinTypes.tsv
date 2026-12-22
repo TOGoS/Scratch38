@@ -24,7 +24,7 @@
 #entry
 entryType	subjectTemplate	type	note
 type	${fullUri}	workshop:BinType	content=description
-log	${notesIri}	workshop:LogEntry	content=sioc:content
+log	${notesIri}	general:LogEntry	content=sioc:content
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
@@ -39,9 +39,9 @@ field	*	height/*	workshop:height	observation	*	result=quantity
 field	*	width/*	workshop:width	observation	*	result=quantity
 field	*	length/*	workshop:length	observation	*	result=quantity
 field	*	volume/*	workshop:volume	observation	*	result=quantity
-field	*	note/*	workshop:note	observation	*
-field	*	notes/*	workshop:note	observation	*
-field	*	status/*	workshop:status	observation	*
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
+field	*	status/*	general:status	observation	*
 field	*	height	workshop:height	quantity	*
 field	*	width	workshop:width	quantity	*
 field	*	length	workshop:length	quantity	*
