@@ -92,7 +92,6 @@ public final class Namespaces {
 	public static final IRI TOGETL_PARSE_ISSUE = togetl("ParseIssue");
 	public static final IRI TOGETL_FILE = togetl("File");
 	public static final IRI TOGETL_NAMESPACE = togetl("Namespace");
-	public static final IRI TOGETL_NARRATION = togetl("Narration");
 	public static final IRI TOGETL_SOURCE_FILE_TYPE = togetl("SourceFile");
 	public static final IRI PARTS3D_PART = parts3d("Part");
 	public static final IRI PARTS3D_PART_CATEGORY = parts3d("PartCategory");

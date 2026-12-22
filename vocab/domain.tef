@@ -91,11 +91,12 @@ short-description: the home page of a project
 short-description: a format of which this format is a subformat
 
 =type tag:nuke24.net,2026-11:general:LogEntry
-short-description: a dated log/narration entry (e.g. `=log 2025-11-13T20-woodmans-bins`), normalized into the notes: entity space
- Distinct from togetl:Narration (which is a project-data aside); a LogEntry
- is a dated journal line whose slug identifies it in the shared notes:
- namespace. Its `date:` and `subject:` headers map to dcterms:date and
- foaf:primaryTopic respectively.
+short-description: a dated log entry (e.g. `=log 2025-11-13T20-woodmans-bins`), normalized into the notes: entity space
+ A LogEntry is a dated journal line whose slug identifies it in the shared
+ notes: namespace. Its `date:` and `subject:` headers map to dcterms:date and
+ foaf:primaryTopic respectively. Source-level TEF `=narration` blocks are
+ comments, not data: they are unmapped (reported, then ignored), and no
+ term is minted for them until we know what one would mean.
 
 =attribute tag:nuke24.net,2026-11:general:note
 short-description: a dated free-text note about an item (qualifier = the date or id; reified as sosa:Observation)
