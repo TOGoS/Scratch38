@@ -31,7 +31,7 @@ field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	1
 field	*	short-description	dcterms:alternative	plain	1
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*
+field	*	photo-ref	general:photo	fileRef	*
 field	*	source	work:acquiredFrom	plain	*
 field	*	volume	work:volume	quantity	1
 field	*	listed-volume	work:advertisedVolume	quantity	1	asWritten=listed-volume

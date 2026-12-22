@@ -2670,9 +2670,8 @@ public final class TestMain {
 		check(!has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"), photo),
 				"photo-ref no longer dual-emits foaf:depiction");
-		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "photo"), photo),
-				"photo-ref keeps its own work:photo");
+		check(has(statements, bin, Namespaces.GENERAL_PHOTO, photo),
+				"photo-ref maps to general:photo like everywhere else");
 		check(!has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
 				Literal.of("0 73140 64268 4").toString()),
 				"upc no longer dual-emits dcterms:identifier");

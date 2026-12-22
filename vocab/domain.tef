@@ -166,6 +166,10 @@ class/subclass edges, not sub-prefixes. Terms are
 expected to graduate to standards-mirroring external vocabularies or named
 domain namespaces as they settle; the project-local tag namespace makes
 renames alias-healable.
+Owner ruling 2026-12-22: 'work' is a bad end-state name - terms land
+either in general: (or an external standard) or in workshop: when genuinely
+workshop-specific (CoatApplication-style activity classes). First graduate:
+work:photo -> general:photo.
 
 =namespace tag:nuke24.net,2026-11:notes:
 short-description: dated log-entry entities, `<basic-ISO-8601>-<unique-suffix>` (e.g. notes:20261202T2017-hi-there-note)
@@ -237,10 +241,6 @@ short-description: year the product was discontinued (prose until dcterms:date s
 =attribute tag:nuke24.net,2026-11:work:upc
 subproperty-of: dcterms:identifier
 short-description: Universal Product Code; also emitted as dcterms:identifier
-
-=attribute tag:nuke24.net,2026-11:work:photo
-subproperty-of: foaf:depiction
-short-description: a photographic depiction; also emitted as the broader foaf:depiction (parent=)
 
 =attribute tag:nuke24.net,2026-11:work:advertisedVolume
 subproperty-of: work:volume

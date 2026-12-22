@@ -68,7 +68,7 @@ field	*	order-confirmation-url	work:orderConfirmation	iri	*
 field	*	order-confirmation-ref	work:orderConfirmation	fileRef	*	asWritten=order-confirmation-ref
 field	*	order-confirmation-screenshot-ref	work:orderConfirmation	fileRef	*	asWritten=order-confirmation-screenshot-ref
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*
+field	*	photo-ref	general:photo	fileRef	*
 field	*	doc-ref	general:isDocumentedBy	iri	*
 field	*	see-also	general:seeAlso	csvPartRef	*
 field	*	tags	schema:keywords	csv	*	asWritten=tags

@@ -41,7 +41,7 @@ field	*	short-description	dcterms:alternative	plain	?
 field	*	created	dcterms:created	timestamp	*
 field	*	member-of	work:memberOf	csvPartRef	*
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*
+field	*	photo-ref	general:photo	fileRef	*
 field	*	similar-to	work:similarTo	csvPartRef	*
 field	*	todo	togetl:ignored	ignore	*
 field	*	coat	work:appliedTo	coat	*

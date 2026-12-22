@@ -34,7 +34,7 @@ field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	?
 field	*	short-description	dcterms:alternative	plain	?
 field	*	short-desription	dcterms:alternative	plain	?	asWritten=short-desription
-field	*	photo-picgrid-ref	work:photo	fileRef	*	asWritten=photo-picgrid-ref
+field	*	photo-picgrid-ref	general:photo	fileRef	*	asWritten=photo-picgrid-ref
 field	*	design-ref	work:designFile	fileRef	*
 field	*	date	dcterms:date	timestamp	?
 field	*	ideated	work:status	observation	*	value=conceived
@@ -55,7 +55,7 @@ field	*	see-also	general:seeAlso	csvPartRef	*
 field	*	tags	schema:keywords	csv	*	asWritten=tags
 field	*	keywords	schema:keywords	csv	*
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*
+field	*	photo-ref	general:photo	fileRef	*
 field	*	doc-ref	general:isDocumentedBy	iri	*
 field	*	note/*	work:note	observation	*
 field	*	notes/*	work:note	observation	*

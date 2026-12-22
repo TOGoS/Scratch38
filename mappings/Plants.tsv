@@ -30,8 +30,8 @@ field	*	subject	foaf:primaryTopic	csvPartRef	*
 field	*	species	work:species	plain	*
 field	*	member-of	work:memberOf	csvPartRef	*
 field	*	component	dcterms:hasPart	csvPartRef	*
-field	*	photo-ref	work:photo	fileRef	*
-field	*	pohoto-ref	work:photo	fileRef	*	asWritten=pohoto-ref
+field	*	photo-ref	general:photo	fileRef	*
+field	*	pohoto-ref	general:photo	fileRef	*	asWritten=pohoto-ref
 field	*	image-ref	foaf:depiction	fileRef	*
 field	*	microchip-number	work:microchipNumber	plain	?
 field	*	spayme-animal-number	work:spaymeAnimalNumber	plain	?
