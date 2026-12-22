@@ -14,7 +14,7 @@ public final class FieldRule {
 	// whose header text encodes the claim (ideated -> status "conceived").
 	private final String valueLiteral;
 	// note "operation=<alias:iri>": activity class minted by the operation
-	// parser for this header's values (sanded -> work:SandingOperation).
+	// parser for this header's values (sanded -> workshop:SandingOperation).
 	private final String operationClass;
 	// Absolute IRI of a broader predicate (rdfs:subPropertyOf-style parent)
 	// For observation rows: the valueParser applied to the qualified header's

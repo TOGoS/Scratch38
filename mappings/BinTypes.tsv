@@ -1,6 +1,6 @@
 # Bintypes dialect for ProjectNotes2/2018/BinTypes.tef.
 #
-# Borrowed terms (dcterms/foaf) carry recordish metadata; work:* staging terms
+# Borrowed terms (dcterms/foaf) carry recordish metadata; workshop:* staging terms
 # hold shop-specific ones. Two note-column mechanisms are in play:
 #   asWritten=<header>  non-canonical SPELLING of the same concept -> merged,
 #                       warned, provenance kept (like parts.tsv stl-ref).
@@ -16,15 +16,15 @@
 # unmapped (slice 2b / later). =log entries ARE mapped (see below).
 #
 # similar-to is author shorthand for "assume the same headers as <target>".
-# We emit ONLY the pointer (work:similarTo + general:seeAlso parent); we do
+# We emit ONLY the pointer (workshop:similarTo + general:seeAlso parent); we do
 # NOT inherit/merge the target's headers - that guess is ambiguous (owner
 # decision 2026-12-02). =log entries normalize into the shared notes: space
 # via ${notesIri}; their date:/subject: map to dcterms:date/foaf:primaryTopic.
 
 #entry
 entryType	subjectTemplate	type	note
-type	${fullUri}	work:BinType	content=description
-log	${notesIri}	work:LogEntry	content=sioc:content
+type	${fullUri}	workshop:BinType	content=description
+log	${notesIri}	workshop:LogEntry	content=sioc:content
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
@@ -32,35 +32,35 @@ field	*	title	dcterms:title	plain	1
 field	*	short-description	dcterms:alternative	plain	1
 field	*	image-ref	foaf:depiction	fileRef	*
 field	*	photo-ref	general:photo	fileRef	*
-field	*	source	work:acquiredFrom	plain	*
-field	*	volume	work:volume	quantity	1
-field	*	listed-volume	work:advertisedVolume	quantity	1	asWritten=listed-volume
-field	*	height/*	work:height	observation	*	result=quantity
-field	*	width/*	work:width	observation	*	result=quantity
-field	*	length/*	work:length	observation	*	result=quantity
-field	*	volume/*	work:volume	observation	*	result=quantity
-field	*	note/*	work:note	observation	*
-field	*	notes/*	work:note	observation	*
-field	*	status/*	work:status	observation	*
-field	*	height	work:height	quantity	*
-field	*	width	work:width	quantity	*
-field	*	length	work:length	quantity	*
-field	*	stacked-unit-height	work:stackedUnitHeight	quantity	1
-field	*	similar-to	work:similarTo	csvPartRef	*
-field	*	stacks-on	work:stacksOnLidOf	partRef	*	asWritten=stacks-on
-field	*	stacks-on-lid-of	work:stacksOnLidOf	partRef	*
-field	*	nests-inside	work:nestsInside	partRef	*
-field	*	family	work:variantOf	csvPartRef	?
-field	*	lid	work:hasLid	csvPartRef	?
-field	*	color	work:color	plain	*
-field	*	waterproof	work:waterproof	bool	*
-field	*	discontinued	work:discontinued	plain	1
-field	*	upc	work:upc	plain	1
-field	*	sterilite-product-id	work:steriliteProductId	plain	*
-field	*	product-ref	work:productPage	iri	*
-field	*	protuct-ref	work:productPage	iri	*	asWritten=protuct-ref
+field	*	source	workshop:acquiredFrom	plain	*
+field	*	volume	workshop:volume	quantity	1
+field	*	listed-volume	workshop:advertisedVolume	quantity	1	asWritten=listed-volume
+field	*	height/*	workshop:height	observation	*	result=quantity
+field	*	width/*	workshop:width	observation	*	result=quantity
+field	*	length/*	workshop:length	observation	*	result=quantity
+field	*	volume/*	workshop:volume	observation	*	result=quantity
+field	*	note/*	workshop:note	observation	*
+field	*	notes/*	workshop:note	observation	*
+field	*	status/*	workshop:status	observation	*
+field	*	height	workshop:height	quantity	*
+field	*	width	workshop:width	quantity	*
+field	*	length	workshop:length	quantity	*
+field	*	stacked-unit-height	workshop:stackedUnitHeight	quantity	1
+field	*	similar-to	workshop:similarTo	csvPartRef	*
+field	*	stacks-on	workshop:stacksOnLidOf	partRef	*	asWritten=stacks-on
+field	*	stacks-on-lid-of	workshop:stacksOnLidOf	partRef	*
+field	*	nests-inside	workshop:nestsInside	partRef	*
+field	*	family	workshop:variantOf	csvPartRef	?
+field	*	lid	workshop:hasLid	csvPartRef	?
+field	*	color	workshop:color	plain	*
+field	*	waterproof	workshop:waterproof	bool	*
+field	*	discontinued	workshop:discontinued	plain	1
+field	*	upc	workshop:upc	plain	1
+field	*	sterilite-product-id	workshop:steriliteProductId	plain	*
+field	*	product-ref	workshop:productPage	iri	*
+field	*	protuct-ref	workshop:productPage	iri	*	asWritten=protuct-ref
 field	log	date	dcterms:date	timestamp	?
 field	log	subject	foaf:primaryTopic	partRef	?
-field	*	listed-dimensions	work:advertisedDimensions	plain	*	asWritten=listed-dimensions
-field	*	advertised-dimensions	work:advertisedDimensions	plain	*
-field	*	measured-dimensions	work:measuredDimensions	plain	*
+field	*	listed-dimensions	workshop:advertisedDimensions	plain	*	asWritten=listed-dimensions
+field	*	advertised-dimensions	workshop:advertisedDimensions	plain	*
+field	*	measured-dimensions	workshop:measuredDimensions	plain	*

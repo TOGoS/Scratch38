@@ -30,15 +30,15 @@
 
 #entry
 entryType	subjectTemplate	type	note
-print	${printsIri}	work:PrintEvent	content=description
-note	${notesIri}	work:LogEntry	content=sioc:content
-anchor	${anchorIri}	work:Anchor	content=sioc:content
-slicing	${thingiesIri:gcode}	work:GcodeFile	content=description
-print_item	${fullUri}	work:PrintedItem	content=description
-print_filament	${printsIri}	work:PrintEvent
-print_batch	${fullUri}	work:ItemBatch	content=description
-printer	${fullUri}	work:Printer	content=description
-slicer_config	${thingiesIri:slicer:print}	work:SlicerConfig	content=description
+print	${printsIri}	workshop:PrintEvent	content=description
+note	${notesIri}	workshop:LogEntry	content=sioc:content
+anchor	${anchorIri}	workshop:Anchor	content=sioc:content
+slicing	${thingiesIri:gcode}	workshop:GcodeFile	content=description
+print_item	${fullUri}	workshop:PrintedItem	content=description
+print_filament	${printsIri}	workshop:PrintEvent
+print_batch	${fullUri}	workshop:ItemBatch	content=description
+printer	${fullUri}	workshop:Printer	content=description
+slicer_config	${thingiesIri:slicer:print}	workshop:SlicerConfig	content=description
 m4909t	${fullUri}		content=sioc:content
 item	${fullUri}		content=description
 batch	${fullUri}		content=description
@@ -48,101 +48,101 @@ part	${fullUri}		content=description
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	?
-field	print	Z_OFFSET	work:zOffset	quantity	*
-field	print	NOZZLE_TEMP	work:nozzleTemp	quantity	*
-field	print	BED_TEMP	work:bedTemp	quantity	*
-field	print	XY_OFFSET	work:xyOffset	quantity	*
-field	print	PRINT_SPEED	work:printSpeed	quantity	*
-field	print	EXTRUSION_MULTIPLIER	work:extrusionMultiplier	quantity	*
-field	*	GCODE_ID	work:gcodeRef	refOrPlain	*
-field	*	ITEM_ID	work:relatedItem	csvPartRef	*
-field	*	ITEM_IDS	work:relatedItem	csvPartRef	*	asWritten=ITEM_IDS
-field	*	FILAMENT_ID	work:filamentRef	csvPartRef	*
-field	*	BATCH_ID	work:batchRef	csvPartRef	*
+field	print	Z_OFFSET	workshop:zOffset	quantity	*
+field	print	NOZZLE_TEMP	workshop:nozzleTemp	quantity	*
+field	print	BED_TEMP	workshop:bedTemp	quantity	*
+field	print	XY_OFFSET	workshop:xyOffset	quantity	*
+field	print	PRINT_SPEED	workshop:printSpeed	quantity	*
+field	print	EXTRUSION_MULTIPLIER	workshop:extrusionMultiplier	quantity	*
+field	*	GCODE_ID	workshop:gcodeRef	refOrPlain	*
+field	*	ITEM_ID	workshop:relatedItem	csvPartRef	*
+field	*	ITEM_IDS	workshop:relatedItem	csvPartRef	*	asWritten=ITEM_IDS
+field	*	FILAMENT_ID	workshop:filamentRef	csvPartRef	*
+field	*	BATCH_ID	workshop:batchRef	csvPartRef	*
 field	*	SUBJECT_ID	foaf:primaryTopic	csvPartRef	*
 field	*	PHOTO_REF	foaf:depiction	iri	*
-field	print	USING_GLUE	work:usedGlue	bool	*
-field	print	FEEDING_FROM_DRYER	work:fedFromDryer	bool	*
-field	print	RESULT	work:result	refOrPlain	*
-field	print	PREPARATION	work:preparation	plain	*
+field	print	USING_GLUE	workshop:usedGlue	bool	*
+field	print	FEEDING_FROM_DRYER	workshop:fedFromDryer	bool	*
+field	print	RESULT	workshop:result	refOrPlain	*
+field	print	PREPARATION	workshop:preparation	plain	*
 field	note	subject	foaf:primaryTopic	csvPartRef	*
 field	*	PHOTO_REf	foaf:depiction	iri	*	asWritten=PHOTO_REf
-field	print	Z_OFFSEt	work:zOffset	quantity	*	asWritten=Z_OFFSEt
-field	*	PROJECT_ID	work:forProject	csvPartRef	*
-field	print	PRINT_TIME	work:printTime	quantity	*
-field	print	TIME_TO_PRINT	work:printTime	quantity	*	asWritten=TIME_TO_PRINT
-field	print	PRINt_SPEED	work:printSpeed	quantity	*	asWritten=PRINt_SPEED
-field	*	GCODE_NUMBER	work:gcodeNumber	plain	*
-field	*	GCODE_ID?	work:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
+field	print	Z_OFFSEt	workshop:zOffset	quantity	*	asWritten=Z_OFFSEt
+field	*	PROJECT_ID	workshop:forProject	csvPartRef	*
+field	print	PRINT_TIME	workshop:printTime	quantity	*
+field	print	TIME_TO_PRINT	workshop:printTime	quantity	*	asWritten=TIME_TO_PRINT
+field	print	PRINt_SPEED	workshop:printSpeed	quantity	*	asWritten=PRINt_SPEED
+field	*	GCODE_NUMBER	workshop:gcodeNumber	plain	*
+field	*	GCODE_ID?	workshop:gcodeRef	refOrPlain	*	asWritten=GCODE_ID?
 
 # Registry tables: MappingOrgDialect turns
 # known-shape #+NAME tables into the synthetic entry types above; column
 # headers arrive slugified ("GCode"+"number" -> gcode_number). The id
 # column becomes the entry value and is not re-emitted as a header.
 # Route A print->part: print.gcodeRef -> gcode.slicedFromPart.
-# Route B print<-item: item.prov:wasGeneratedBy print, item.work:printedFromPart.
+# Route B print<-item: item.prov:wasGeneratedBy print, item.workshop:printedFromPart.
 
 #field slicing
-field	slicing	part_stl_number	work:slicedFromPart	partRef	*
-field	slicing	SLICED	work:slicedAt	timestamp	?
-field	slicing	slicer_xy_compensation	work:xyCompensation	quantity	*
-field	*	STL_ID	work:printedFromPart	partRef	*	asWritten=STL_ID
+field	slicing	part_stl_number	workshop:slicedFromPart	partRef	*
+field	slicing	SLICED	workshop:slicedAt	timestamp	?
+field	slicing	slicer_xy_compensation	workshop:xyCompensation	quantity	*
+field	*	STL_ID	workshop:printedFromPart	partRef	*	asWritten=STL_ID
 field	*	PRODUCT_REF	foaf:page	iri	?
-field	slicing	ss	work:slicerSettings	slicerRef	*
-field	slicing	ss_mat	work:materialName	plain	*
-field	slicing	mat	work:materialName	plain	*
-field	slicing	part_pos	work:bedPosition	plain	*
-field	slicing	x_y_scale	work:slicerXyScale	quantity	*
-field	slicing	x_y_comp	work:xyCompensation	quantity	*
-field	slicing	part_x_y_scale	work:partXyScale	quantity	*
-field	slicing	part_z_scale	work:partZScale	quantity	*
-field	slicing	part_cx	work:bedPositionX	quantity	*
-field	slicing	part_cy	work:bedPositionY	quantity	*
-field	slicing	min_layer_height	work:minLayerHeight	quantity	*
+field	slicing	ss	workshop:slicerSettings	slicerRef	*
+field	slicing	ss_mat	workshop:materialName	plain	*
+field	slicing	mat	workshop:materialName	plain	*
+field	slicing	part_pos	workshop:bedPosition	plain	*
+field	slicing	x_y_scale	workshop:slicerXyScale	quantity	*
+field	slicing	x_y_comp	workshop:xyCompensation	quantity	*
+field	slicing	part_x_y_scale	workshop:partXyScale	quantity	*
+field	slicing	part_z_scale	workshop:partZScale	quantity	*
+field	slicing	part_cx	workshop:bedPositionX	quantity	*
+field	slicing	part_cy	workshop:bedPositionY	quantity	*
+field	slicing	min_layer_height	workshop:minLayerHeight	quantity	*
 
 #field print_item
 field	print_item	print_id	prov:wasGeneratedBy	refOrPlain	*
-field	print_item	stl_number	work:printedFromPart	partRef	*
-field	print_item	slice_id	work:gcodeRef	refOrPlain	*	asWritten=slice_id
-field	print_item	slice_scale	work:slicerXyScale	quantity	*
-field	print_item	slice_x_y_scale	work:slicerXyScale	quantity	*
-field	print_item	slice_z_scale	work:slicerZScale	quantity	*
+field	print_item	stl_number	workshop:printedFromPart	partRef	*
+field	print_item	slice_id	workshop:gcodeRef	refOrPlain	*	asWritten=slice_id
+field	print_item	slice_scale	workshop:slicerXyScale	quantity	*
+field	print_item	slice_x_y_scale	workshop:slicerXyScale	quantity	*
+field	print_item	slice_z_scale	workshop:slicerZScale	quantity	*
 
 #field print (table rows reinforce the same prints: subjects)
-field	print	gcode_number	work:gcodeRef	refOrPlain	*
+field	print	gcode_number	workshop:gcodeRef	refOrPlain	*
 # duration is MEASURED: printer clock minus owner's warm-up estimate, so it
 # is a sosa:Observation of the print; no resultTime (the reading
 # moment is not recorded).
-field	print	print_duration	work:actualPrintDuration	observation	*	result=quantity
-field	print	print_time	work:actualPrintDuration	observation	*	result=quantity
-field	print	mat	work:materialName	plain	*
-field	print	col	work:colorCode	plain	*
+field	print	print_duration	workshop:actualPrintDuration	observation	*	result=quantity
+field	print	print_time	workshop:actualPrintDuration	observation	*	result=quantity
+field	print	mat	workshop:materialName	plain	*
+field	print	col	workshop:colorCode	plain	*
 field	print	note	rdfs:comment	plain	*
 
 #field printer / slicer_config registries
-field	printer	printer_code	work:printerCode	plain	?
+field	printer	printer_code	workshop:printerCode	plain	?
 field	printer	description	dcterms:description	plain	?
-field	slicer_config	target_filament	work:targetMaterial	plain	?
-field	slicer_config	print_conf	work:slicerIncludes	slicerRef	*
-field	slicer_config	filmt_conf	work:slicerIncludes	slicerRef	*
-field	slicer_config	ptr_conf	work:slicerIncludes	slicerRef	*
+field	slicer_config	target_filament	workshop:targetMaterial	plain	?
+field	slicer_config	print_conf	workshop:slicerIncludes	slicerRef	*
+field	slicer_config	filmt_conf	workshop:slicerIncludes	slicerRef	*
+field	slicer_config	ptr_conf	workshop:slicerIncludes	slicerRef	*
 
 #field legacy/older tables
 field	print_item	desc	dcterms:description	plain	*
-field	print_item	stl	work:printedFromPart	partRef	*	asWritten=stl
-field	print_item	gcode	work:gcodeRef	refOrPlain	*	asWritten=gcode
-field	print_item	material	work:materialName	plain	*
-field	print_item	print_started	work:printStarted	timestamp	*
-field	print_item	pd	work:actualPrintDuration	observation	*	result=quantity
-field	print_filament	filament_id	work:filamentRef	bareItemRef	*
-field	print_filament	filament_id?	work:filamentRef	bareItemRef	*	asWritten=filament_id?
+field	print_item	stl	workshop:printedFromPart	partRef	*	asWritten=stl
+field	print_item	gcode	workshop:gcodeRef	refOrPlain	*	asWritten=gcode
+field	print_item	material	workshop:materialName	plain	*
+field	print_item	print_started	workshop:printStarted	timestamp	*
+field	print_item	pd	workshop:actualPrintDuration	observation	*	result=quantity
+field	print_filament	filament_id	workshop:filamentRef	bareItemRef	*
+field	print_filament	filament_id?	workshop:filamentRef	bareItemRef	*	asWritten=filament_id?
 field	print_batch	print_id	prov:wasGeneratedBy	refOrPlain	*
-field	print_batch	stl_number	work:printedFromPart	partRef	*
-field	print_batch	item_count	work:itemCount	quantity	?
-field	slicing	config	work:slicerSettings	slicerRef	*
-field	slicing	filament_length	work:filamentLength	quantity	*
-field	slicing	filament_volume	work:filamentVolume	quantity	*
-field	slicing	cost	work:costUsd	quantity	*
+field	print_batch	stl_number	workshop:printedFromPart	partRef	*
+field	print_batch	item_count	workshop:itemCount	quantity	?
+field	slicing	config	workshop:slicerSettings	slicerRef	*
+field	slicing	filament_length	workshop:filamentLength	quantity	*
+field	slicing	filament_volume	workshop:filamentVolume	quantity	*
+field	slicing	cost	workshop:costUsd	quantity	*
 
 # Headings whose CUSTOM_ID IS a recognized entity id
 # (WSITEM-/WSBATCH-/WSTASK-N, p####/gfm####/bt#### parts, variant gcode
@@ -168,11 +168,11 @@ field	slicing	cost	work:costUsd	quantity	*
 # bare=observe: an undecorated status still mints a time-less
 # observation (a "current" claim), keeping one shape for all statuses.
 # ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
-# from PROJECT_ID's participation (work:forProject) above.
-field	*	status	work:status	observation	*	result=plain	bare=observe
-field	*	status/*	work:status	observation	*	result=plain
+# from PROJECT_ID's participation (workshop:forProject) above.
+field	*	status	workshop:status	observation	*	result=plain	bare=observe
+field	*	status/*	workshop:status	observation	*	result=plain
 field	*	ABOUT_PROJECT_ID	foaf:primaryTopic	csvPartRef	*
-field	*	SUBTASK_OF	work:subtaskOf	csvPartRef	*
+field	*	SUBTASK_OF	workshop:subtaskOf	csvPartRef	*
 field	*	SEE_ALSO	general:seeAlso	csvPartRef	*
 field	*	COMMENT	rdfs:comment	plain	*
 field	*	tags	schema:keywords	csv	*

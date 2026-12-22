@@ -19,7 +19,7 @@ public final class Namespaces {
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
 	public static final String BITZI_NS = "http://bitzi.com/xmlns/2002/01/bz-core#";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
-	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
+	public static final String WORKSHOP_NS = "tag:nuke24.net,2026-11:workshop:";
 	public static final String PARTS3D_NS = "tag:nuke24.net,2026-11:3dparts:";
 	public static final String WSITEM_NS = "urn:oid:1.3.6.1.4.1.44868.260.";
 	public static final String PARTS3D_PARTS_NS = "urn:oid:1.3.6.1.4.1.44868.265.";
@@ -202,7 +202,7 @@ public final class Namespaces {
 		aliases.define("xsd:", XSD_NS);
 		aliases.define("togetl:", TOGETL_NS);
 		aliases.define("general:", GENERAL_NS);
-		aliases.define("work:", WORK_NS);
+		aliases.define("workshop:", WORKSHOP_NS);
 		aliases.define("3dparts:", PARTS3D_NS);
 		aliases.define("wsitem:", WSITEM_NS);
 		aliases.define("tef:", TEF_NS);
