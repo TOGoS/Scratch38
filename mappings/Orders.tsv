@@ -2,9 +2,9 @@
 #
 # 155 =order entries (WSORDER ids; one WSIRDER typo still resolves - same
 # OID base). The vendor-order-id zoo: high-frequency vendors get dedicated
-# predicates (work:amazonOrderId...), single-use vendor spellings route to
-# the class predicate (work:orderId / work:confirmationNumber /
-# work:trackingNumber) with asWritten notes preserving the vendor label -
+# predicates (workshop:amazonOrderId...), single-use vendor spellings route to
+# the class predicate (workshop:orderId / workshop:confirmationNumber /
+# workshop:trackingNumber) with asWritten notes preserving the vendor label -
 # every one is declared subproperty-of dcterms:identifier in
 # vocab/domain.tef (schema level; the retired parent= dual-emission was
 # dropped 2026-12-10 - "all identifiers" now needs the subproperty graph
@@ -14,61 +14,61 @@
 
 #entry
 entryType	subjectTemplate	type	note
-order	${fullUri}	work:Order	content=description
+order	${fullUri}	workshop:Order	content=description
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	?
 field	*	short-description	dcterms:alternative	plain	?
 field	*	placed	dcterms:created	timestamp	?
-field	*	received	work:received	timestamp	?
-field	*	delivered	work:delivered	timestamp	?
-field	*	cost	work:cost	quantity	?
-field	*	ship-to	work:shipTo	plain	?
-field	*	status	work:status	plain	?
-field	*	status/*	work:status	observation	*	result=plain
-field	*	suborder-of	work:suborderOf	csvPartRef	?
-field	*	product-ref	work:productPage	iri	*
-field	*	order-page-ref	work:orderPage	fileRef	?
-field	*	amazon-order-id	work:amazonOrderId	plain	*
-field	*	amazon-order-number	work:amazonOrderId	plain	*	asWritten=amazon-order-number
-field	*	ebay-order-number	work:ebayOrderNumber	plain	*
-field	*	ebay-order-id	work:ebayOrderNumber	plain	*	asWritten=ebay-order-id
-field	*	ebay-order-numbre	work:ebayOrderNumber	plain	*	asWritten=ebay-order-numbre
-field	*	aliexpress-order-id	work:aliexpressOrderId	plain	*
-field	*	newegg-order-id	work:neweggOrderId	plain	*
-field	*	newegg-order-number	work:neweggOrderId	plain	*	asWritten=newegg-order-number
-field	*	steam-confirmation-code	work:confirmationNumber	plain	*	asWritten=steam-confirmation-code
-field	*	confirmation-number	work:confirmationNumber	plain	*
-field	*	confiration-number	work:confirmationNumber	plain	*	asWritten=confiration-number
-field	*	confirmation-code	work:confirmationNumber	plain	*	asWritten=confirmation-code
-field	*	order-number	work:orderId	plain	*
-field	*	order-code	work:orderId	plain	*	asWritten=order-code
-field	*	order-id	work:orderId	plain	*
-field	*	usps-tracking-number	work:trackingNumber	plain	*	asWritten=usps-tracking-number
-field	*	fedex-tracking-number	work:trackingNumber	plain	*	asWritten=fedex-tracking-number
-field	*	wisdpi-confirmation-number	work:confirmationNumber	plain	*	asWritten=wisdpi-confirmation-number
-field	*	west3d-confirmation-number	work:confirmationNumber	plain	*	asWritten=west3d-confirmation-number
-field	*	shoyeido-confirmation-number	work:confirmationNumber	plain	*	asWritten=shoyeido-confirmation-number
-field	*	pi-hut-oder-id	work:orderId	plain	*	asWritten=pi-hut-oder-id
-field	*	greenrx-order-id	work:orderId	plain	*	asWritten=greenrx-order-id
-field	*	aurpay-order-id	work:orderId	plain	*	asWritten=aurpay-order-id
-field	*	bhphotovideo-order-number	work:orderId	plain	*	asWritten=bhphotovideo-order-number
-field	*	digikey-web-order-number	work:orderId	plain	*	asWritten=digikey-web-order-number
-field	*	amazon-purchase-id	work:orderId	plain	*	asWritten=amazon-purchase-id
-field	*	wesdpi-order-number	work:orderId	plain	*	asWritten=wesdpi-order-number
-field	*	wesdpi-order-ref	work:orderId	iri	*	asWritten=wesdpi-order-ref
-field	*	bitpay-invoice-id	work:orderId	plain	*	asWritten=bitpay-invoice-id
-field	*	bhphotovideo-cart-id	work:orderId	plain	*	asWritten=bhphotovideo-cart-id
-field	*	ebay-missing-item-case-number	work:caseNumber	plain	*
-field	*	application-number	work:applicationNumber	plain	*
-field	*	estimated-delivery-date	work:estimatedDelivery	timestamp	?
-field	*	expected-delivery-date	work:estimatedDelivery	timestamp	?	asWritten=expected-delivery-date
-field	*	order-confirmation-url	work:orderConfirmation	iri	*
-field	*	order-confirmation-ref	work:orderConfirmation	fileRef	*	asWritten=order-confirmation-ref
-field	*	order-confirmation-screenshot-ref	work:orderConfirmation	fileRef	*	asWritten=order-confirmation-screenshot-ref
+field	*	received	workshop:received	timestamp	?
+field	*	delivered	workshop:delivered	timestamp	?
+field	*	cost	workshop:cost	quantity	?
+field	*	ship-to	workshop:shipTo	plain	?
+field	*	status	general:status	plain	?
+field	*	status/*	general:status	observation	*	result=plain
+field	*	suborder-of	workshop:suborderOf	csvPartRef	?
+field	*	product-ref	workshop:productPage	iri	*
+field	*	order-page-ref	workshop:orderPage	fileRef	?
+field	*	amazon-order-id	workshop:amazonOrderId	plain	*
+field	*	amazon-order-number	workshop:amazonOrderId	plain	*	asWritten=amazon-order-number
+field	*	ebay-order-number	workshop:ebayOrderNumber	plain	*
+field	*	ebay-order-id	workshop:ebayOrderNumber	plain	*	asWritten=ebay-order-id
+field	*	ebay-order-numbre	workshop:ebayOrderNumber	plain	*	asWritten=ebay-order-numbre
+field	*	aliexpress-order-id	workshop:aliexpressOrderId	plain	*
+field	*	newegg-order-id	workshop:neweggOrderId	plain	*
+field	*	newegg-order-number	workshop:neweggOrderId	plain	*	asWritten=newegg-order-number
+field	*	steam-confirmation-code	workshop:confirmationNumber	plain	*	asWritten=steam-confirmation-code
+field	*	confirmation-number	workshop:confirmationNumber	plain	*
+field	*	confiration-number	workshop:confirmationNumber	plain	*	asWritten=confiration-number
+field	*	confirmation-code	workshop:confirmationNumber	plain	*	asWritten=confirmation-code
+field	*	order-number	workshop:orderId	plain	*
+field	*	order-code	workshop:orderId	plain	*	asWritten=order-code
+field	*	order-id	workshop:orderId	plain	*
+field	*	usps-tracking-number	workshop:trackingNumber	plain	*	asWritten=usps-tracking-number
+field	*	fedex-tracking-number	workshop:trackingNumber	plain	*	asWritten=fedex-tracking-number
+field	*	wisdpi-confirmation-number	workshop:confirmationNumber	plain	*	asWritten=wisdpi-confirmation-number
+field	*	west3d-confirmation-number	workshop:confirmationNumber	plain	*	asWritten=west3d-confirmation-number
+field	*	shoyeido-confirmation-number	workshop:confirmationNumber	plain	*	asWritten=shoyeido-confirmation-number
+field	*	pi-hut-oder-id	workshop:orderId	plain	*	asWritten=pi-hut-oder-id
+field	*	greenrx-order-id	workshop:orderId	plain	*	asWritten=greenrx-order-id
+field	*	aurpay-order-id	workshop:orderId	plain	*	asWritten=aurpay-order-id
+field	*	bhphotovideo-order-number	workshop:orderId	plain	*	asWritten=bhphotovideo-order-number
+field	*	digikey-web-order-number	workshop:orderId	plain	*	asWritten=digikey-web-order-number
+field	*	amazon-purchase-id	workshop:orderId	plain	*	asWritten=amazon-purchase-id
+field	*	wesdpi-order-number	workshop:orderId	plain	*	asWritten=wesdpi-order-number
+field	*	wesdpi-order-ref	workshop:orderId	iri	*	asWritten=wesdpi-order-ref
+field	*	bitpay-invoice-id	workshop:orderId	plain	*	asWritten=bitpay-invoice-id
+field	*	bhphotovideo-cart-id	workshop:orderId	plain	*	asWritten=bhphotovideo-cart-id
+field	*	ebay-missing-item-case-number	workshop:caseNumber	plain	*
+field	*	application-number	workshop:applicationNumber	plain	*
+field	*	estimated-delivery-date	workshop:estimatedDelivery	timestamp	?
+field	*	expected-delivery-date	workshop:estimatedDelivery	timestamp	?	asWritten=expected-delivery-date
+field	*	order-confirmation-url	workshop:orderConfirmation	iri	*
+field	*	order-confirmation-ref	workshop:orderConfirmation	fileRef	*	asWritten=order-confirmation-ref
+field	*	order-confirmation-screenshot-ref	workshop:orderConfirmation	fileRef	*	asWritten=order-confirmation-screenshot-ref
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*
+field	*	photo-ref	general:photo	fileRef	*
 field	*	doc-ref	general:isDocumentedBy	iri	*
 field	*	see-also	general:seeAlso	csvPartRef	*
 field	*	tags	schema:keywords	csv	*	asWritten=tags
@@ -76,27 +76,27 @@ field	*	keywords	schema:keywords	csv	*
 field	*	created	dcterms:created	timestamp	?
 field	*	purchased	dcterms:created	timestamp	?	asWritten=purchased
 field	*	puchased	dcterms:created	timestamp	?	asWritten=puchased
-field	*	member-of	work:memberOf	csvPartRef	*
+field	*	member-of	workshop:memberOf	csvPartRef	*
 field	*	replaces	dcterms:replaces	csvPartRef	?
 field	*	obsoleted-by	dcterms:isReplacedBy	csvPartRef	?
-field	*	cancelled	work:cancelled	timestamp	?
-field	*	delivered-by	work:deliveredBy	plain	?
-field	*	ship-to-	work:shipTo	plain	*	asWritten=ship-to-
-field	*	shipped-to	work:shipTo	plain	*	asWritten=shipped-to
-field	*	to	work:shipTo	plain	*	asWritten=to
-field	*	x-ship-to	work:shipTo	plain	*	asWritten=x-ship-to
-field	*	estimated-cost	work:estimatedCost	quantity	?
-field	*	expected-arrival	work:estimatedDelivery	timestamp	?	asWritten=expected-arrival
-field	*	produict-ref	work:productPage	iri	*	asWritten=produict-ref
+field	*	cancelled	workshop:cancelled	timestamp	?
+field	*	delivered-by	workshop:deliveredBy	plain	?
+field	*	ship-to-	workshop:shipTo	plain	*	asWritten=ship-to-
+field	*	shipped-to	workshop:shipTo	plain	*	asWritten=shipped-to
+field	*	to	workshop:shipTo	plain	*	asWritten=to
+field	*	x-ship-to	workshop:shipTo	plain	*	asWritten=x-ship-to
+field	*	estimated-cost	workshop:estimatedCost	quantity	?
+field	*	expected-arrival	workshop:estimatedDelivery	timestamp	?	asWritten=expected-arrival
+field	*	produict-ref	workshop:productPage	iri	*	asWritten=produict-ref
 field	*	short-descripion	dcterms:alternative	plain	?	asWritten=short-descripion
-field	*	btc-transaction-hash	work:btcTransactionHash	plain	*
-field	*	btc-network-fee	work:networkFee	quantity	?
-field	*	bitpay-receipt	work:orderConfirmation	fileRef	?
-field	*	tracking-ref	work:trackingPage	fileRef	?
-field	*	for-account	work:forAccount	plain	?
+field	*	btc-transaction-hash	workshop:btcTransactionHash	plain	*
+field	*	btc-network-fee	workshop:networkFee	quantity	?
+field	*	bitpay-receipt	workshop:orderConfirmation	fileRef	?
+field	*	tracking-ref	workshop:trackingPage	fileRef	?
+field	*	for-account	workshop:forAccount	plain	?
 field	*	contains	dcterms:hasPart	csvPartRef	*
-field	*	package-description	work:packageDescription	plain	?
-field	*	package-return-address	work:packageReturnAddress	plain	?
-field	*	note/*	work:note	observation	*
-field	*	notes/*	work:note	observation	*
-field	*	location/*	work:location	observation	*
+field	*	package-description	workshop:packageDescription	plain	?
+field	*	package-return-address	workshop:packageReturnAddress	plain	?
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
+field	*	location/*	workshop:location	observation	*

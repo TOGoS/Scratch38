@@ -10,12 +10,12 @@
 
 #entry
 entryType	subjectTemplate	type	note
-item	${fullUri}	work:Organism	content=description
-terrarium	${fullUri}	work:Terrarium	content=description
-log	${notesIri}	work:LogEntry	content=sioc:content
-task	${notesIri}	work:Task	content=sioc:content	content=description
-project	${fullUri}	work:Project	content=description
-batch	${fullUri}	work:Batch	content=description
+item	${fullUri}	workshop:Organism	content=description
+terrarium	${fullUri}	workshop:Terrarium	content=description
+log	${notesIri}	general:LogEntry	content=sioc:content
+task	${notesIri}	workshop:Task	content=sioc:content	content=description
+project	${fullUri}	workshop:Project	content=description
+batch	${fullUri}	workshop:Batch	content=description
 narration			skip=true
 info			skip=true
 
@@ -27,28 +27,28 @@ field	*	short-description	dcterms:alternative	plain	?
 field	*	created	dcterms:created	timestamp	*
 field	*	date	dcterms:date	timestamp	*
 field	*	subject	foaf:primaryTopic	csvPartRef	*
-field	*	species	work:species	plain	*
-field	*	member-of	work:memberOf	csvPartRef	*
+field	*	species	workshop:species	plain	*
+field	*	member-of	workshop:memberOf	csvPartRef	*
 field	*	component	dcterms:hasPart	csvPartRef	*
-field	*	photo-ref	work:photo	fileRef	*
-field	*	pohoto-ref	work:photo	fileRef	*	asWritten=pohoto-ref
+field	*	photo-ref	general:photo	fileRef	*
+field	*	pohoto-ref	general:photo	fileRef	*	asWritten=pohoto-ref
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	microchip-number	work:microchipNumber	plain	?
-field	*	spayme-animal-number	work:spaymeAnimalNumber	plain	?
-field	*	planted	work:planted	plain	*
-field	*	discarded	work:discarded	plain	*
-field	*	cut	work:cut	plain	*
-field	*	labeled	work:labeled	plain	*
-field	*	status/*	work:status	observation	*	result=plain
-field	*	statuses/*	work:status	observation	*	result=plain asWritten=statuses
-field	*	location/*	work:location	observation	*
-field	*	locations/*	work:location	observation	*	asWritten=locations
-field	*	environmental-change/*	work:environmentalChange	observation	*
-field	*	environmental-changes/*	work:environmentalChange	observation	*	asWritten=environmental-changes
-field	*	replantings/*	work:replanting	observation	*
-field	*	feedings/*	work:feeding	observation	*
-field	*	alterations/*	work:alteration	observation	*
-field	*	procedure/*	work:procedureRef	observation	*
-field	*	note/*	work:note	observation	*
-field	*	notes/*	work:note	observation	*
+field	*	microchip-number	workshop:microchipNumber	plain	?
+field	*	spayme-animal-number	workshop:spaymeAnimalNumber	plain	?
+field	*	planted	workshop:planted	plain	*
+field	*	discarded	workshop:discarded	plain	*
+field	*	cut	workshop:cut	plain	*
+field	*	labeled	workshop:labeled	plain	*
+field	*	status/*	general:status	observation	*	result=plain
+field	*	statuses/*	general:status	observation	*	result=plain asWritten=statuses
+field	*	location/*	workshop:location	observation	*
+field	*	locations/*	workshop:location	observation	*	asWritten=locations
+field	*	environmental-change/*	workshop:environmentalChange	observation	*
+field	*	environmental-changes/*	workshop:environmentalChange	observation	*	asWritten=environmental-changes
+field	*	replantings/*	workshop:replanting	observation	*
+field	*	feedings/*	workshop:feeding	observation	*
+field	*	alterations/*	workshop:alteration	observation	*
+field	*	procedure/*	workshop:procedureRef	observation	*
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
 field	*	todo	togetl:ignored	ignore	*

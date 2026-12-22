@@ -274,7 +274,7 @@ public final class TestMain {
 		// Catalog entries: external borrows + instance spaces.
 		assertEquals("http://www.w3.org/ns/sosa/Observation", aliases.expand("sosa:Observation"), "sosa alias");
 		assertEquals("http://schema.org/keywords", aliases.expand("schema:keywords"), "schema alias");
-		assertEquals("tag:nuke24.net,2026-11:work:CoatApplication", aliases.expand("work:CoatApplication"), "work alias");
+		assertEquals("tag:nuke24.net,2026-11:workshop:CoatApplication", aliases.expand("workshop:CoatApplication"), "work alias");
 		assertEquals("tag:nuke24.net,2026-11:notes:20261202T2017-hi-there-note",
 				aliases.expand("notes:20261202T2017-hi-there-note"), "notes alias");
 		assertEquals("tag:nuke24.net,2026-11:prints:20240928T1952-KM",
@@ -888,17 +888,17 @@ public final class TestMain {
 		}
 		check(metadata == 1, "document metadata emitted exactly once: " + metadata);
 		check(has(statements, print, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintEvent").toString()),
-				"print-slug heading becomes work:PrintEvent in prints:");
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "PrintEvent").toString()),
+				"print-slug heading becomes workshop:PrintEvent in prints:");
 		check(has(statements, print,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "zOffset"),
 				Literal.of("0.1mm", Namespaces.TOGETL_QUANTITY).toString())
 				&& has(statements, print,
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "zOffset"),
 						Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString()),
 				"mid-print Z_OFFSET changes both kept, no conflict");
 		check(has(statements, print,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "gcodeRef"),
 				Namespaces.THINGIES_NS + "gcode:p1404a"),
 				"variant gcode ids stage as thingies:gcode: IRIs (joinable)");
 		check(has(statements, print,
@@ -913,22 +913,22 @@ public final class TestMain {
 				Literal.of("note body\n", null, "text/org").toString()),
 				"identical note texts cannot conflate entries via comment");
 		check(has(statements, note, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "LogEntry").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_LOG_ENTRY.toString()).toString()),
 				"dated anchor becomes notes: LogEntry");
 		check(has(statements, anchor, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Anchor").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Anchor").toString()),
 				"undated anchor staged in thingies:");
 		// Entity-shaped CUSTOM_IDs stop being anchors; printer-instruction
 		// settings are PRINT-ONLY (owner ruling).
 		// On an item heading they suppress to unmapped-field report rows...
 		check(!has(statements, Namespaces.WSITEM_NS + "200718",
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "zOffset"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "zOffset"),
 				Literal.of("0.05mm", Namespaces.TOGETL_QUANTITY).toString())
 				&& reportHas(report, "unmapped-field", "item", "Z_OFFSET"),
 				"Z_OFFSET on an item heading reports instead of emitting");
 		// ...but relational keys stay wildcard: item -> gcode is meaningful.
 		check(has(statements, Namespaces.WSITEM_NS + "200718",
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "gcodeRef"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "gcodeRef"),
 				Namespaces.THINGIES_NS + "gcode:p1404a"),
 				"GCODE_ID stays meaningful on non-print headings");
 		check(has(statements, Namespaces.PARTS3D_PARTS_NS + "1150",
@@ -940,10 +940,10 @@ public final class TestMain {
 				Literal.of("gcode prose\n", null, "text/org").toString()),
 				"bt008a heading joins the slicing gcode entity (not the part)");
 		check(has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedAt"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "slicedAt"),
 						Literal.of("2026-02-17T23:34", Namespaces.XSD_DATE_TIME).toString())
 				&& has(statements, Namespaces.THINGIES_NS + "gcode:bt008a",
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "xyCompensation"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "xyCompensation"),
 						Literal.of("-0.15", Namespaces.TOGETL_QUANTITY).toString()),
 				"gcode heading drawer keys land on the slicing entity");
 		check(has(statements, Namespaces.THINGIES_NS + "slicer:print:S0675",
@@ -960,34 +960,34 @@ public final class TestMain {
 		String gcode = Namespaces.THINGIES_NS + "gcode:p1404a";
 		String item = Namespaces.WSITEM_NS + "123456";
 		check(has(statements, gcode, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "GcodeFile").toString()),
-				"slicing table rows mint work:GcodeFile staging entities");
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "GcodeFile").toString()),
+				"slicing table rows mint workshop:GcodeFile staging entities");
 		check(has(statements, gcode,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "slicedFromPart"),
 				Namespaces.PARTS3D_PARTS_NS + "1404"),
 				"slicing row links gcode to its part (route A second hop)");
 		check(has(statements, gcode,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicerSettings"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "slicerSettings"),
 				Namespaces.THINGIES_NS + "slicer:print:S0612"),
 				"SS column stages the slicer profile");
 		String durObs = Identifiers.observationIri(
-				print, Namespaces.WORK_NS + "actualPrintDuration", "", "3:22");
+				print, Namespaces.WORKSHOP_NS + "actualPrintDuration", "", "3:22");
 		check(has(statements, print,
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "actualPrintDuration"),
 						durObs)
 				&& has(statements, durObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 						Literal.of("3:22", Namespaces.TOGETL_QUANTITY).toString())
 				&& has(statements, durObs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, print),
 				"table duration is a sosa:Observation of the heading print");
 		check(has(statements, item, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintedItem").toString()),
-				"item table row types the WSITEM as work:PrintedItem");
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "PrintedItem").toString()),
+				"item table row types the WSITEM as workshop:PrintedItem");
 		check(has(statements, item,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.PROV_NS + "wasGeneratedBy"),
 				print),
 				"item prov:wasGeneratedBy print (route B first hop)");
 		check(has(statements, item,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "printedFromPart"),
 				Namespaces.PARTS3D_PARTS_NS + "1404"),
 				"item links to its part (route B second hop)");
 		check(!reportHas(report, "table-row-skipped", "print", "2025-01-01T10:00-KM"),
@@ -996,38 +996,38 @@ public final class TestMain {
 		// through a mismatched anchor, the display text rescues the id
 		String e3 = Identifiers.printsIri("2025-03-03T08:15-E3");
 		String e3Obs = Identifiers.observationIri(
-				e3, Namespaces.WORK_NS + "actualPrintDuration", "", "2:05");
+				e3, Namespaces.WORKSHOP_NS + "actualPrintDuration", "", "2:05");
 		check(has(statements, e3,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "actualPrintDuration"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "actualPrintDuration"),
 				e3Obs),
 				"E3 print codes parse and mismatched link targets fall back to display text");
 		String legacy = Namespaces.WSITEM_NS + "200501";
 		check(has(statements, legacy,
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printedFromPart"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "printedFromPart"),
 						Namespaces.PARTS3D_PARTS_NS + "1003")
 				&& has(statements, legacy,
 						net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "description"),
 						Literal.of("Caliper holder").toString()),
 				"legacy item_0 survives: part -> item derivable despite quirks");
 		check(has(statements, legacy,
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "printStarted"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "printStarted"),
 						Literal.of("2023-05-08T14", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
 				"hour-precision Print started keeps its own datatype");
 		check(has(statements, Namespaces.THINGIES_NS + "gcode:p1404a",
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "costUsd"),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "costUsd"),
 						Literal.of("7.59", Namespaces.TOGETL_QUANTITY).toString()),
 				"filament_usage tables attach cost to the gcode entity");
 		// mapped dialects emit statement SETS: one profile listed in two
 		// columns of its own config row is one slicerIncludes line.
 		check(countObject(statements,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicerIncludes"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "slicerIncludes"),
 				Namespaces.THINGIES_NS + "slicer:print:S0640") == 1,
 				"identical triples deduped per document (mapped dialect)");
 		check(reportHas(report, "reference-annotation", "print:print_1",
 						"[[#WSITEM-201318][2025-03-03T08:15-E3]]"),
 				"rescued id is flagged in the report for doc fixing");
 		check(has(statements, Namespaces.THINGIES_NS + "gcode:p2654e4a",
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "slicedFromPart"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "slicedFromPart"),
 				Namespaces.PARTS3D_PARTS_NS + "2654"),
 				"multi-char gcode variants (p2654e4a) map like single-letter ones");
 	}
@@ -1101,22 +1101,22 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.SCHEMA_NS + "keywords"),
 				Literal.of("ideadump").toString()),
 				"heading tags map to schema:keywords");
-		String statusObs = Identifiers.observationIri(task, Namespaces.WORK_NS + "status",
+		String statusObs = Identifiers.observationIri(task, Namespaces.GENERAL_STATUS.toString(),
 				"2026-W50", "COULDDO");
 		check(has(statements, task,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"), statusObs)
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()), statusObs)
 				&& has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
 						Literal.of("2026W50", Namespaces.TOGETL_WEEK).toString()),
 				"keyword status becomes a week-scoped observation");
 		check(has(statements, Namespaces.PRINTS_NS + "20261206T1430-KM",
 				Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "PrintEvent").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "PrintEvent").toString()),
 				"basic-form print CUSTOM_ID classifies as a print, canonical subject");
 		String anchorIri = Namespaces.THINGIES_NS + "anchor:TestPlan:"
 				+ Identifiers.encodeKey("Unanchored gizmo idea");
 		check(has(statements, anchorIri,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
-				Identifiers.observationIri(anchorIri, Namespaces.WORK_NS + "status",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()),
+				Identifiers.observationIri(anchorIri, Namespaces.GENERAL_STATUS.toString(),
 						"2026-W50", "COULDDO")),
 				"id-less keyed heading gets a file-local entity");
 		check(!statements.toString().contains("Idea_Dump")
@@ -1126,7 +1126,7 @@ public final class TestMain {
 		// A period prefix followed by prose is not a date: the text stays a
 		// comment instead of being dropped into an unparsed date claim.
 		String proseTask = Namespaces.M4909T_NS + "281";
-		String proseObs = Identifiers.observationIri(proseTask, Namespaces.WORK_NS + "status", "", "done");
+		String proseObs = Identifiers.observationIri(proseTask, Namespaces.GENERAL_STATUS.toString(), "", "done");
 		check(
 			has(statements, proseObs, Namespaces.RDFS_COMMENT, Literal.of("2026 budget").toString()),
 			"a year followed by prose stays a comment, not a date"
@@ -1136,7 +1136,7 @@ public final class TestMain {
 		// datatype: togetl:week promises yyyyWnn, so W99 is reported.
 		String badWeekTask = Namespaces.M4909T_NS + "282";
 		String badWeekObs = Identifiers.observationIri(
-			badWeekTask, Namespaces.WORK_NS + "status",
+			badWeekTask, Namespaces.GENERAL_STATUS.toString(),
 			"2026W99", "done"
 		);
 		check(
@@ -1150,7 +1150,7 @@ public final class TestMain {
 		// A second date aside is typed like the first instead of being fed
 		// to a null literal.
 		String twoTask = Namespaces.M4909T_NS + "283";
-		String twoObs = Identifiers.observationIri(twoTask, Namespaces.WORK_NS + "status", "2026-12-06", "done");
+		String twoObs = Identifiers.observationIri(twoTask, Namespaces.GENERAL_STATUS.toString(), "2026-12-06", "done");
 		check(
 			(   has(statements, twoObs, Namespaces.SOSA_RESULT_TIME,
 			        Literal.of("2026-12-06", Namespaces.XSD_DATE).toString())
@@ -2282,15 +2282,15 @@ public final class TestMain {
 		String task = Namespaces.NOTES_NS + "20251023-soilify";
 		
 		check(has(statements, jar, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Terrarium").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Terrarium").toString()),
 				"terrarium typed");
 		check(has(statements, task, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Task").toString()),
-				"dated slug task lands in notes: typed work:Task");
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Task").toString()),
+				"dated slug task lands in notes: typed workshop:Task");
 		check(has(statements, task, net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "primaryTopic"), jar),
 				"task subject -> foaf:primaryTopic");
 		// quarter precision
-		String qObs = Identifiers.observationIri(jar, Namespaces.WORK_NS + "status", "2024Q2", "thriving");
+		String qObs = Identifiers.observationIri(jar, Namespaces.GENERAL_STATUS.toString(), "2024Q2", "thriving");
 		check(has(statements, qObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2024Q2", Namespaces.TOGETL_QUARTER).toString()),
 				"quarter qualifier types as togetl:quarter");
@@ -2331,11 +2331,11 @@ public final class TestMain {
 		String event = Namespaces.WSITEM_NS + "300010";
 		
 		check(has(statements, item, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "StainedItem").toString()),
-				"item typed work:StainedItem");
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "StainedItem").toString()),
+				"item typed workshop:StainedItem");
 		// structured coat-application -> PROV activity
 		check(has(statements, event, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "CoatApplication").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "CoatApplication").toString()),
 				"coat-application typed");
 		check(has(statements, event, Namespaces.PROV_USED, Namespaces.WSITEM_NS + "7001"),
 				"substance-ref -> prov:used");
@@ -2343,17 +2343,17 @@ public final class TestMain {
 				Literal.of("2023-06-07", Namespaces.XSD_DATE).toString()),
 				"applied -> prov:atTime");
 		check(has(statements, event,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "appliedTo"), item),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "appliedTo"), item),
 				"applied-to links the event to the item");
 		// legacy coat: -> synthetic activity, literal substance, asWritten
 		String synthetic = Identifiers.mint("activities", Identifiers.shortSha256(
 				(item + "\n" + "Minwax Cherrywood gel stain (2 coats, wiped)")
 						.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		check(has(statements, synthetic, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "CoatApplication").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "CoatApplication").toString()),
 				"legacy coat mints a synthetic activity");
 		check(has(statements, synthetic,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "substanceName"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "substanceName"),
 				Literal.of("Minwax Cherrywood gel stain").toString()),
 				"substance extracted as literal, never a guessed OID");
 		check(has(statements, synthetic, Namespaces.TOGETL_AS_WRITTEN,
@@ -2361,14 +2361,14 @@ public final class TestMain {
 				"raw coat string preserved");
 		// lifecycle verb reified like coat: item ->operation-> activity
 		String sandedAct = Identifiers.mint("activities", Identifiers.shortSha256(
-				(item + "\n" + Namespaces.WORK_NS + "SandingOperation\n"
+				(item + "\n" + Namespaces.WORKSHOP_NS + "SandingOperation\n"
 						+ "220 grit with palm sander (2018-11-28)")
 						.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 		check(has(statements, item,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "sanded"), sandedAct),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "sanded"), sandedAct),
 				"sanded links item to reified operation");
 		check(has(statements, sandedAct, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "SandingOperation").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "SandingOperation").toString()),
 				"sanding activity typed");
 		check(has(statements, sandedAct, Namespaces.PROV_AT_TIME,
 				Literal.of("2018-11-28", Namespaces.XSD_DATE).toString()),
@@ -2409,7 +2409,7 @@ public final class TestMain {
 		String order = Namespaces.WSITEM_NS + "200908";
 		
 		check(has(statements, order, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Order").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Order").toString()),
 				"order typed");
 		// multiple amazon ids coexist without conflict; no broader
 		// dual-emission since parent= was retired
@@ -2417,27 +2417,27 @@ public final class TestMain {
 				Literal.of("111-1111111-1111111").toString()) == 0
 				&& countObject(statements, Namespaces.DCTERMS_IDENTIFIER,
 						Literal.of("112-2222222-2222222").toString()) == 0,
-				"amazon ids stay on their work: predicate only");
+				"amazon ids stay on their workshop: predicate only");
 		check(reportHas(report, "as-written-field", "order", "ebay-order-numbre"),
 				"id typo nudged");
 		check(reportHas(report, "as-written-field", "order", "pi-hut-oder-id"),
 				"single-use vendor id keeps its spelling via asWritten");
 		check(has(statements, order,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "cost"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "cost"),
 				Literal.of("102.00 USD", Namespaces.TOGETL_QUANTITY).toString()),
 				"cost is a quantity literal with currency as written");
 		check(has(statements, order,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "shipTo"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "shipTo"),
 				Literal.of("Farmhouse").toString()),
-				"shipped-to synonym folds into work:shipTo");
+				"shipped-to synonym folds into workshop:shipTo");
 		check(has(statements, order,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "received"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "received"),
 				Literal.of("2023-07-05T18", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
 				"hedge trimmed: 18ish -> T18 at its own precision (was lying xsd:dateTime)");
 		check(!has(statements, order, Namespaces.DCTERMS_IS_PART_OF,
 				Namespaces.WSITEM_NS + "200909"),
 				"suborder-of no longer dual-emits isPartOf");
-		String noteObs = Identifiers.observationIri(order, Namespaces.WORK_NS + "note",
+		String noteObs = Identifiers.observationIri(order, Namespaces.GENERAL_NOTE.toString(),
 				"2025-11-26T13", "arrived wet");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2025-11-26T13", Namespaces.TOGETL_HOUR_DATE_TIME).toString()),
@@ -2485,29 +2485,29 @@ public final class TestMain {
 		String task = Namespaces.WSITEM_NS + "200251";
 		
 		check(has(statements, proj, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Project").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Project").toString()),
 				"project typed");
 		check(has(statements, proj,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
 				Literal.of("2022-03-19", Namespaces.XSD_DATE).toString()),
 				"created -> dcterms:created typed");
 		check(has(statements, proj,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()),
 				Literal.of("done").toString()),
 				"bare status is a direct assertion");
 		// status/2024-10-05 -> dated observation
-		String obs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+		String obs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2024-10-05", "done");
 		check(has(statements, proj,
-						net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status"), obs),
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()), obs),
 				"subject links to its dated observation (no orphan nodes)");
 		check(has(statements, obs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2024-10-05", Namespaces.XSD_DATE).toString()),
 				"status/DATE mints observation with resultTime");
 		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
-				Namespaces.WORK_NS + "status"), "status observable");
+				Namespaces.GENERAL_STATUS.toString()), "status observable");
 		// typo base warns but still observes
-		String typoObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+		String typoObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2023-11", "in-progress");
 		check(has(statements, typoObs, Namespaces.RDF_TYPE,
 				Namespaces.SOSA_OBSERVATION.toString()),
@@ -2522,12 +2522,12 @@ public final class TestMain {
 				"satus typo reported");
 		// Value decorations parse into claim structure.
 		net.nuke24.togetl.rdf.IRI statusPred =
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "status");
-		String eqObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString());
+		String eqObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2024-10-05", "done");
 		check(countObject(statements, statusPred, eqObs) == 1,
 				"status: done (DATE) merges into the status/DATE: node (one line)");
-		String tabledObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+		String tabledObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2023-11-15", "tabled");
 		check(has(statements, tabledObs, Namespaces.SOSA_RESULT_TIME,
 					Literal.of("2023-11-15", Namespaces.XSD_DATE).toString())
@@ -2536,7 +2536,7 @@ public final class TestMain {
 				&& has(statements, tabledObs, Namespaces.RDFS_COMMENT,
 						Literal.of("reconsider later").toString()),
 				"date+comment in one paren, plus trailing semicolon comment");
-		String conflictObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+		String conflictObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2022-01-01", "in-progress");
 		check(has(statements, conflictObs, Namespaces.SOSA_RESULT_TIME,
 					Literal.of("2022-01-01", Namespaces.XSD_DATE).toString())
@@ -2546,7 +2546,7 @@ public final class TestMain {
 				"dates both ways: one record, both accepted, merged node");
 		check(reportHas(report, "aside-date-conflict", "project", "status/*"),
 				"double date warns in the report");
-		String blockedObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+		String blockedObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"", "blocked");
 		check(has(statements, proj, statusPred, blockedObs)
 				&& has(statements, blockedObs, Namespaces.RDFS_COMMENT,
@@ -2554,7 +2554,7 @@ public final class TestMain {
 				"comment-only aside promotes to observation (bare status stays direct)");
 		// result: refOrPlain resolves a short name to an IRI quietly
 		check(has(statements, proj,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "result"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "result"),
 				Namespaces.WSITEM_NS + "100874"),
 				"refOrPlain resolved WSITEM result");
 		check(!reportHas(report, "unparsed-value", "project", "result"),
@@ -2563,7 +2563,7 @@ public final class TestMain {
 		check(!has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
 				"related-to no longer dual-emits seeAlso");
 		check(has(statements, proj,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "relatedTo"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "relatedTo"),
 				Namespaces.WSITEM_NS + "200365"),
 				"related-to keeps its own predicate");
 		check(has(statements, proj,
@@ -2576,7 +2576,7 @@ public final class TestMain {
 		// inline-title idiom: subject derives from leading id, tail becomes title
 		String inline = Namespaces.WSITEM_NS + "100551";
 		check(has(statements, inline, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "Project").toString()),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "Project").toString()),
 				"inline-title project got its subject via id split");
 		check(has(statements, inline,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
@@ -2589,7 +2589,7 @@ public final class TestMain {
 				"available-ids fields not reported");
 		// owner field calls: ideated == status/DATE:conceived; context literal;
 		// todo silently ignored (no statements, no report rows)
-		String ideatedObs = Identifiers.observationIri(proj, Namespaces.WORK_NS + "status",
+		String ideatedObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"", "2022-06-03");
 		check(has(statements, ideatedObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 				Literal.of("conceived").toString()),
@@ -2601,7 +2601,7 @@ public final class TestMain {
 				Literal.of("2022-06-03", Namespaces.XSD_DATE).toString()),
 				"ideated date-from-value becomes resultTime");
 		check(has(statements, proj,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "context"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "context"),
 				Literal.of("Marvin House").toString()),
 				"context is a free-form literal field");
 		check(!reportHas(report, "unmapped-field", "project", "todo"),
@@ -2641,26 +2641,26 @@ public final class TestMain {
 				+ ".2S6PADZROMSPHCE5DZLORQX7XQ4WAW52J6DQJPY";
 		
 		check(has(statements, bin, Namespaces.RDF_TYPE,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "BinType").toString()),
-				"bin typed work:BinType");
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "BinType").toString()),
+				"bin typed workshop:BinType");
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
 				Literal.of("Large Menards Bin / Tough Box").toString()),
 				"title via borrowed dcterms:title");
 		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "volume"),
 				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
 				"volume is a compact quantity literal");
-		// parent= retired: work:volume is no longer auto-mirrored; the
+		// parent= retired: workshop:volume is no longer auto-mirrored; the
 		// subproperty-of header in domain.tef carries the relation.
 		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "advertisedVolume"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "advertisedVolume"),
 				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
-				"listed-volume canonicalized to work:advertisedVolume");
+				"listed-volume canonicalized to workshop:advertisedVolume");
 		check(!has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "volume"),
 				Literal.of("28 gallon", Namespaces.TOGETL_QUANTITY).toString()),
-				"advertised-volume no longer dual-emits work:volume");
+				"advertised-volume no longer dual-emits workshop:volume");
 		check(reportHas(report, "as-written-field", "type", "listed-volume"),
 				"listed-volume nudged (advertised-volume is canonical)");
 		check(!has(statements, bin,
@@ -2670,22 +2670,21 @@ public final class TestMain {
 		check(!has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.FOAF_NS + "depiction"), photo),
 				"photo-ref no longer dual-emits foaf:depiction");
-		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "photo"), photo),
-				"photo-ref keeps its own work:photo");
+		check(has(statements, bin, Namespaces.GENERAL_PHOTO, photo),
+				"photo-ref maps to general:photo like everywhere else");
 		check(!has(statements, bin, Namespaces.DCTERMS_IDENTIFIER,
 				Literal.of("0 73140 64268 4").toString()),
 				"upc no longer dual-emits dcterms:identifier");
 		check(!has(statements, bin, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "4016"),
 				"similar-to no longer dual-emits general:seeAlso");
 		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "similarTo"),
 				Namespaces.WSITEM_NS + "4016"),
 				"similar-to keeps its own predicate");
 		// Trailing-annotation tolerance: "WSTYPE-4007 lid" resolves the leading
 		// reference, keeps the full string as asWritten, and reports.
 		check(has(statements, bin,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "stacksOnLidOf"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "stacksOnLidOf"),
 				Namespaces.WSITEM_NS + "4007"),
 				"stacks-on reference resolves past trailing 'lid'");
 		check(has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
@@ -2699,14 +2698,14 @@ public final class TestMain {
 				"photo-ref no longer flagged as a spelling variant");
 		
 		// slice 2: qualified measurement header -> reified sosa:Observation
-		String obs = Identifiers.observationIri(bin, Namespaces.WORK_NS + "height",
+		String obs = Identifiers.observationIri(bin, Namespaces.WORKSHOP_NS + "height",
 				"without-lid", "13 in");
 		check(has(statements, obs, Namespaces.RDF_TYPE, Namespaces.SOSA_OBSERVATION.toString()),
 				"qualified header mints an observation node");
 		check(has(statements, obs, Namespaces.SOSA_HAS_FEATURE_OF_INTEREST, bin),
 				"observation links to the bin");
 		check(has(statements, obs, Namespaces.SOSA_OBSERVED_PROPERTY,
-				Namespaces.WORK_NS + "height"),
+				Namespaces.WORKSHOP_NS + "height"),
 				"observedProperty is the (pun) property IRI");
 		check(has(statements, obs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
 				Literal.of("13 in", Namespaces.TOGETL_QUANTITY).toString()),
@@ -2718,18 +2717,18 @@ public final class TestMain {
 				Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE.toString()),
 				"procedure individual is typed");
 		// dated note header -> observation with resultTime
-		String noteObs = Identifiers.observationIri(bin, Namespaces.WORK_NS + "note",
+		String noteObs = Identifiers.observationIri(bin, Namespaces.GENERAL_NOTE.toString(),
 				"2025-11-13", "cement lid seen at Depot");
 		check(has(statements, noteObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2025-11-13", Namespaces.XSD_DATE).toString()),
 				"date qualifier -> sosa:resultTime");
 		String box = Namespaces.WSITEM_NS + "40221";
 		check(has(statements, box,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "variantOf"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "variantOf"),
 				Namespaces.WSITEM_NS + "4022"),
 				"child box links back to family (flat-entry model)");
 		check(has(statements, box,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "hasLid"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "hasLid"),
 				Namespaces.WSITEM_NS + "40222"),
 				"box links forward to its lid id");
 		check(!reportHas(report, "unmapped-field", "type", "height/without-lid"),
@@ -2757,14 +2756,14 @@ public final class TestMain {
 		String target = Namespaces.WSITEM_NS + "4016";
 		
 		check(has(statements, referrer,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "similarTo"), target),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "similarTo"), target),
 				"similar-to recorded as a pointer");
 		check(!has(statements, referrer,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "title"),
 				Literal.of("Target Bin").toString()),
 				"referrer does NOT inherit target title");
 		check(!has(statements, referrer,
-				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORK_NS + "volume"),
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "volume"),
 				Literal.of("27 gallon", Namespaces.TOGETL_QUANTITY).toString()),
 				"referrer does NOT inherit target volume");
 	}

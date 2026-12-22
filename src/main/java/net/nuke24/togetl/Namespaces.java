@@ -19,7 +19,7 @@ public final class Namespaces {
 	public static final String TEF_NS = "tag:nuke24.net,2026-11:togetl:tef:";
 	public static final String BITZI_NS = "http://bitzi.com/xmlns/2002/01/bz-core#";
 	public static final String GENERAL_NS = "tag:nuke24.net,2026-11:general:";
-	public static final String WORK_NS = "tag:nuke24.net,2026-11:work:";
+	public static final String WORKSHOP_NS = "tag:nuke24.net,2026-11:workshop:";
 	public static final String PARTS3D_NS = "tag:nuke24.net,2026-11:3dparts:";
 	public static final String WSITEM_NS = "urn:oid:1.3.6.1.4.1.44868.260.";
 	public static final String PARTS3D_PARTS_NS = "urn:oid:1.3.6.1.4.1.44868.265.";
@@ -92,7 +92,6 @@ public final class Namespaces {
 	public static final IRI TOGETL_PARSE_ISSUE = togetl("ParseIssue");
 	public static final IRI TOGETL_FILE = togetl("File");
 	public static final IRI TOGETL_NAMESPACE = togetl("Namespace");
-	public static final IRI TOGETL_NARRATION = togetl("Narration");
 	public static final IRI TOGETL_SOURCE_FILE_TYPE = togetl("SourceFile");
 	public static final IRI PARTS3D_PART = parts3d("Part");
 	public static final IRI PARTS3D_PART_CATEGORY = parts3d("PartCategory");
@@ -176,6 +175,9 @@ public final class Namespaces {
 	public static final IRI GENERAL_FILE_LINK = general("file");
 	public static final IRI GENERAL_IMAGE = general("image");
 	public static final IRI GENERAL_PHOTO = general("photo");
+	public static final IRI GENERAL_NOTE = general("note");
+	public static final IRI GENERAL_STATUS = general("status");
+	public static final IRI GENERAL_LOG_ENTRY = general("LogEntry");
 	public static final IRI GENERAL_DOCUMENTED_BY = general("isDocumentedBy");
 	public static final IRI GENERAL_DEMO = general("demo");
 	public static final IRI GENERAL_MIRROR = general("mirror");
@@ -202,7 +204,7 @@ public final class Namespaces {
 		aliases.define("xsd:", XSD_NS);
 		aliases.define("togetl:", TOGETL_NS);
 		aliases.define("general:", GENERAL_NS);
-		aliases.define("work:", WORK_NS);
+		aliases.define("workshop:", WORKSHOP_NS);
 		aliases.define("3dparts:", PARTS3D_NS);
 		aliases.define("wsitem:", WSITEM_NS);
 		aliases.define("tef:", TEF_NS);

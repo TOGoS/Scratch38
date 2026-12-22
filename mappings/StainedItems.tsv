@@ -2,36 +2,36 @@
 #
 # The finishing ontology: =coat-application entries are author-minted
 # WSEVENT ids -> PROV activities (substance = prov:used, applied =
-# prov:atTime, targets = work:appliedTo). Legacy `coat:` free-text on items
+# prov:atTime, targets = workshop:appliedTo). Legacy `coat:` free-text on items
 # is reified CONSERVATIVELY by the coat parser: hash-minted activity,
-# work:substanceName literal (no OID guessing), date when
+# workshop:substanceName literal (no OID guessing), date when
 # unambiguous, and the full raw string always preserved as togetl:asWritten.
 # Parenthetical method/location/count taxonomy is deliberately unparsed
 # pending owner review. Lifecycle verbs are direct predicates carrying the
 # as-written text (typed-node refinement later).
 # `=narrative` is file-about itself: skipped (self-reference adds nothing).
 # `=part` here means a WSITEM component - NOT 3dparts:Part (category
-# error; work:Component). `=itwm` is an entry-type typo (asWritten nudge).
+# error; workshop:Component). `=itwm` is an entry-type typo (asWritten nudge).
 
 #entry
 entryType	subjectTemplate	type	note
-item	${fullUri}	work:StainedItem	content=description
-itwm	${fullUri}	work:StainedItem	asWritten=itwm content=description
-coat-application	${fullUri}	work:CoatApplication	content=description
-substance	${fullUri}	work:Substance	content=description
-wood-type	${fullUri}	work:WoodType	content=description
-paint-color	${fullUri}	work:PaintColor	content=description
-batch	${fullUri}	work:Batch	content=description
-project	${fullUri}	work:Project	content=description
-task	${fullUri}	work:Task	content=description
-part	${fullUri}	work:Component	content=description
+item	${fullUri}	workshop:StainedItem	content=description
+itwm	${fullUri}	workshop:StainedItem	asWritten=itwm content=description
+coat-application	${fullUri}	workshop:CoatApplication	content=description
+substance	${fullUri}	workshop:Substance	content=description
+wood-type	${fullUri}	workshop:WoodType	content=description
+paint-color	${fullUri}	workshop:PaintColor	content=description
+batch	${fullUri}	workshop:Batch	content=description
+project	${fullUri}	workshop:Project	content=description
+task	${fullUri}	workshop:Task	content=description
+part	${fullUri}	workshop:Component	content=description
 
-log	${notesIri}	work:LogEntry	content=sioc:content
-sanding	${fullUri}	work:SandingOperation
-event	${fullUri}	work:WorkshopActivity
-note	${notesIri}	work:LogEntry
+log	${notesIri}	general:LogEntry	content=sioc:content
+sanding	${fullUri}	workshop:SandingOperation
+event	${fullUri}	workshop:WorkshopActivity
+note	${notesIri}	general:LogEntry
 todo			skip=true
-voat-application	${fullUri}	work:CoatApplication	asWritten=coat-application
+voat-application	${fullUri}	workshop:CoatApplication	asWritten=coat-application
 narrative			skip=true
 
 #field
@@ -39,39 +39,39 @@ field	entryType	header	predicate	valueParser	cardinality	note
 field	*	title	dcterms:title	plain	?
 field	*	short-description	dcterms:alternative	plain	?
 field	*	created	dcterms:created	timestamp	*
-field	*	member-of	work:memberOf	csvPartRef	*
+field	*	member-of	workshop:memberOf	csvPartRef	*
 field	*	image-ref	foaf:depiction	fileRef	*
-field	*	photo-ref	work:photo	fileRef	*
-field	*	similar-to	work:similarTo	csvPartRef	*
+field	*	photo-ref	general:photo	fileRef	*
+field	*	similar-to	workshop:similarTo	csvPartRef	*
 field	*	todo	togetl:ignored	ignore	*
-field	*	coat	work:appliedTo	coat	*
-field	*	partial-coat	work:partialCoat	coat	*
-field	*	substance	work:substance	refOrPlain	*
-field	*	wood-type	work:woodType	refOrPlain	*
-field	*	material	work:material	plain	*
-field	*	labeled	work:labeled	plain	*
-field	*	sanded	work:sanded	operation	*	operation=work:SandingOperation
-field	*	drilled	work:drilled	plain	*
-field	*	cut	work:cut	plain	*
-field	*	drilled-using	work:usedTool	csvPartRef	*
-field	*	gridbeam-hole-count	work:gridbeamHoleCount	number	*
-field	*	gridbeam-hole-spacing	work:gridbeamHoleSpacing	quantity	*
-field	*	print-id	work:printedVia	refOrPlain	*
+field	*	coat	workshop:appliedTo	coat	*
+field	*	partial-coat	workshop:partialCoat	coat	*
+field	*	substance	workshop:substance	refOrPlain	*
+field	*	wood-type	workshop:woodType	refOrPlain	*
+field	*	material	workshop:material	plain	*
+field	*	labeled	workshop:labeled	plain	*
+field	*	sanded	workshop:sanded	operation	*	operation=workshop:SandingOperation
+field	*	drilled	workshop:drilled	plain	*
+field	*	cut	workshop:cut	plain	*
+field	*	drilled-using	workshop:usedTool	csvPartRef	*
+field	*	gridbeam-hole-count	workshop:gridbeamHoleCount	number	*
+field	*	gridbeam-hole-spacing	workshop:gridbeamHoleSpacing	quantity	*
+field	*	print-id	workshop:printedVia	refOrPlain	*
 field	coat-application	substance-ref	prov:used	csvPartRef	*
 field	coat-application	applied	prov:atTime	timestamp	*
-field	coat-application	applied-using	work:appliedUsing	plain	*
-field	coat-application	applied-to	work:appliedTo	csvPartRef	*
-field	*	note/*	work:note	observation	*
-field	*	notes/*	work:note	observation	*
-field	*	status/*	work:status	observation	*	result=plain
+field	coat-application	applied-using	workshop:appliedUsing	plain	*
+field	coat-application	applied-to	workshop:appliedTo	csvPartRef	*
+field	*	note/*	general:note	observation	*
+field	*	notes/*	general:note	observation	*
+field	*	status/*	general:status	observation	*	result=plain
 field	log	date	dcterms:date	timestamp	?
 field	log	subject	foaf:primaryTopic	partRef	?
-field	*	demolded	work:demolded	plain	*
-field	*	glued	work:glued	plain	*
-field	*	burned	work:burned	plain	*
-field	*	wet-sanded	work:wetSanded	operation	*	operation=work:SandingOperation
-field	*	identifying-characteristic	work:identifyingCharacteristic	plain	*
+field	*	demolded	workshop:demolded	plain	*
+field	*	glued	workshop:glued	plain	*
+field	*	burned	workshop:burned	plain	*
+field	*	wet-sanded	workshop:wetSanded	operation	*	operation=workshop:SandingOperation
+field	*	identifying-characteristic	workshop:identifyingCharacteristic	plain	*
 field	*	created-by	dcterms:creator	plain	*
 field	*	stl-ref	3dparts:stlFile	fileRef	*
 field	*	openscad-rendering-ref	3dparts:openscadRendering	fileRef	*
-field	*	design-ref	work:designFile	fileRef	*
+field	*	design-ref	workshop:designFile	fileRef	*

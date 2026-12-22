@@ -237,10 +237,10 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification: mints a hash-keyed work:CoatApplication
+	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification: mints a hash-keyed workshop:CoatApplication
 	 * activity (prov:Activity lineage) attached to the entry via
-	 * work:appliedTo; extracts the leading substance phrase as a
-	 * work:substanceName LITERAL (never guessed into a WSTYPE - no structure
+	 * workshop:appliedTo; extracts the leading substance phrase as a
+	 * workshop:substanceName LITERAL (never guessed into a WSTYPE - no structure
 	 * guessing); a cleanly extractable date becomes prov:atTime; the entire
 	 * raw string is always preserved as togetl:asWritten. Parentheticals
 	 * (method/location/count,
@@ -260,10 +260,10 @@ public final class ValueParsers {
 					Identifiers.shortSha256(
 							(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			IRI actIri = IRI.of(activity);
-			IRI coatClass = IRI.of(Namespaces.WORK_NS + "CoatApplication");
+			IRI coatClass = IRI.of(Namespaces.WORKSHOP_NS + "CoatApplication");
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, coatClass);
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
-			context.emitRaw(actIri, IRI.of(Namespaces.WORK_NS + "appliedTo"), context.getSubject());
+			context.emitRaw(actIri, IRI.of(Namespaces.WORKSHOP_NS + "appliedTo"), context.getSubject());
 			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
 			// leading substance: cut at first " (", " @", or trailing date-only
 			String substance = raw;
@@ -276,7 +276,7 @@ public final class ValueParsers {
 				substance = substance.substring(0, cut).trim();
 			}
 			if (!substance.isEmpty()) {
-				context.emitRaw(actIri, IRI.of(Namespaces.WORK_NS + "substanceName"), Literal.of(substance));
+				context.emitRaw(actIri, IRI.of(Namespaces.WORKSHOP_NS + "substanceName"), Literal.of(substance));
 			}
 			// date anywhere in the string: only adopt when unambiguous (a
 			// standalone yyyy[-mm[-dd][Thh...]] token), else asWritten covers it
@@ -561,8 +561,8 @@ public final class ValueParsers {
 	/**
 	 * Lifecycle-verb headers reify like the `coat:` pattern:
 	 * `sanded: 220 grit with palm sander (2018-11-28)` becomes
-	 * `item work:sanded <activity>` with <activity> typed by the row's
-	 * `operation=` note (work:SandingOperation), a prov:atTime when the
+	 * `item workshop:sanded <activity>` with <activity> typed by the row's
+	 * `operation=` note (workshop:SandingOperation), a prov:atTime when the
 	 * value contains an unambiguous date, and the full as-written text
 	 * preserved. Tool/grit prose is NOT split (no guessing).
 	 */
@@ -582,7 +582,7 @@ public final class ValueParsers {
 			String activity = Identifiers.mint("activities", Identifiers.shortSha256(
 					(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			IRI actIri = IRI.of(activity);
-			context.emit(actIri); // subject-predicate -> activity, e.g. item work:sanded act
+			context.emit(actIri); // subject-predicate -> activity, e.g. item workshop:sanded act
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, IRI.of(opClass));
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
 			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));

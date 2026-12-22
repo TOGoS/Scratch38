@@ -33,8 +33,8 @@ Reference form of the settled modeling rules.
   Compound ids are their own thing; dated-slug id tails mean nothing —
   aboutness is explicit (`:SUBJECT_ID:`/`:ABOUT_PROJECT_ID:` →
   foaf:primaryTopic) only, and stays distinct from participation
-  (`:PROJECT_ID:` → work:forProject) and task-tree membership
-  (`:SUBTASK_OF:` → work:subtaskOf) (rounds 17-18, 36).
+  (`:PROJECT_ID:` → workshop:forProject) and task-tree membership
+  (`:SUBTASK_OF:` → workshop:subtaskOf) (rounds 17-18, 36).
   (rounds 17, 18)
 - Unidentified slugs (no date, no id shape) are FILE-LOCAL by
   assumption: mint as `<SourceName>:<slug>` inside the kind's staging
@@ -81,7 +81,7 @@ differing by DIRECTION OF FIT between record and world:
 - Reify when the claim is ABOUT AN OCCURRENCE: the source names it (a
   WSEVENT id), its facets need a shared subject, sibling claims of the
   kind are records (status/*), or metadata needs a subject of its own.
-  Unadorned one-shot facts stay bare triples (print work:zOffset 0.1mm) -
+  Unadorned one-shot facts stay bare triples (print workshop:zOffset 0.1mm) -
   a default, not a prohibition.
 - Node identity comes from the claim, never from position: an explicit
   source id wins; otherwise hash subject + kind + time + value - both
