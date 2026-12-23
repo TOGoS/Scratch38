@@ -202,41 +202,6 @@ public final class ValueParsers {
 		}
 	}
 	
-	private static void emitPartRef(ValueParserContext context, String value) throws IOException {
-		String trimmed = value.trim();
-		if (trimmed.isEmpty()) {
-			context.report(ImportReport.EMPTY_VALUE);
-			return;
-		}
-		String fixed = Identifiers.fixOidEnterpriseTypo(trimmed);
-		if (!fixed.equals(trimmed)) {
-			context.report(ImportReport.OID_ENTERPRISE_TYPO);
-		}
-		if (isAcceptableIri(fixed)) {
-			context.emit(IRI.of(fixed));
-			return;
-		}
-		try {
-			context.emit(IRI.of(Identifiers.shortNameToUri(fixed)));
-		} catch (IllegalArgumentException unresolved) {
-			// Trailing annotation ("WSTYPE-4007 lid"): resolve the leading
-			// reference token, keep the full as-written for provenance, and
-			// report so the source gets cleaned up. (Header renames to
-			// stacks-on-lid-of / nests-inside make the annotation redundant;
-			// this stays as the general tolerance for reference fields.)
-			String[] tokens = fixed.split("\\s+", 2);
-			try {
-				context.emit(IRI.of(Identifiers.shortNameToUri(tokens[0])));
-			} catch (IllegalArgumentException stillUnresolved) {
-				context.report(ImportReport.UNPARSED_VALUE);
-				context.emit(Literal.of(fixed));
-				return;
-			}
-			context.report(ImportReport.REFERENCE_ANNOTATION);
-			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
-		}
-	}
-	
 	/**
 	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification: mints a hash-keyed workshop:CoatApplication
 	 * activity (prov:Activity lineage) attached to the entry via
@@ -388,10 +353,18 @@ public final class ValueParsers {
 		}
 	}
 	
+	/**
+	 * Single-reference headers (stacks-on, nests-inside, subject, stl ids):
+	 * the same strict pipeline as csvPartRef - values that were always single
+	 * behave identically, and the ones that quietly weren't (comma'd rows) now
+	 * read as the lists they are.
+	 */
 	private static final class PartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			emitPartRef(context, referenceValue(context.getHeader().getValue()));
+			ReflistesqueInterpreter.REFS_STRICT.apply(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
@@ -622,40 +595,53 @@ public final class ValueParsers {
 	}
 	
 	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
-	 *  (four-slot grammar; the print-settings slot is what these
-	 *  registry columns and GCODE drawer notes reference). */
+	 *  (four-slot grammar; the print-settings slot is what these registry
+	 *  columns and GCODE drawer notes reference). The one narrow grammar is
+	 *  just a canonicalizer: same interpreter, same tree, only the phrase→IRI
+	 *  function allows nothing but S ids. Declared inside the parser class,
+	 *  before its use: the PARSERS static block runs while ValueParsers is
+	 *  still initializing, so outer-class fields aren't assigned yet. */
 	private static final class SlicerRefParser implements ValueParser {
+		private static final Function<String, IRI> SLICER_PROFILE_IDS =
+			new Function<String, IRI>() {
+				@Override public IRI apply(String phrase) {
+					return phrase.matches("S\\d+")
+						? IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase)
+						: null;
+				}
+			};
+		
+		private static final ReflistesqueInterpreter SLICER_REFS =
+			ReflistesqueInterpreter.refsStrict(SLICER_PROFILE_IDS);
+		
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
-				String token = value.trim();
-				if (token.matches("S\\d+")) {
-					context.emit(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + token));
-				} else {
-					context.report(ImportReport.UNPARSED_VALUE);
-					context.emit(Literal.of(token));
-				}
-			}
+			SLICER_REFS.apply(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
-	/** refOrPlain's policy plus the bare-number grammar: spool ids and batch
-	 *  item numbers in tables are wsitem: references without a WSITEM- prefix. */
-	private static final Function<String, IRI> BARE_ITEM_REFERENCE =
-		new Function<String, IRI>() {
-			@Override public IRI apply(String phrase) {
-				if (phrase.matches("\\d{4,8}")) {
-					return IRI.of(Namespaces.WSITEM_NS + phrase);
-				}
-				return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
-			}
-		};
-	
 	/** Bare Workspool numbers -> wsitem: IRIs; lists thereof; prose collapses silently. */
 	private static final class BareItemRefParser implements ValueParser {
+		/** refOrPlain's grammar plus the bare-number rule: spool ids and batch
+		 *  item numbers in tables are wsitem: references without a WSITEM- prefix. */
+		private static final Function<String, IRI> BARE_ITEM_REFERENCE =
+			new Function<String, IRI>() {
+				@Override public IRI apply(String phrase) {
+					if (phrase.matches("\\d{4,8}")) {
+						return IRI.of(Namespaces.WSITEM_NS + phrase);
+					}
+					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
+				}
+			};
+		
+		private static final ReflistesqueInterpreter BARE_ITEM_REFS =
+			ReflistesqueInterpreter.refsOrProse(BARE_ITEM_REFERENCE);
+		
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			ReflistesqueInterpreter.refsOrProse(BARE_ITEM_REFERENCE).apply(
+			BARE_ITEM_REFS.apply(
 				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
 				context);
 		}
