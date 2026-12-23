@@ -2039,6 +2039,18 @@ public final class TestMain {
 			Literal.of("Green Menards bucket with black Gamma Seal lid, WSITEM-200322").toString(),
 			claims.get(0).toString(), "core rejoins exactly as tokenized (comment-free)");
 		check(report.getRowCount() == 0, "prose is a legitimate value: no defect reported");
+
+		// Prose collapse keeps parentheticals (they're part of the sentence),
+		// but the semicolon tail stays a dropped comment.
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
+						"taped it (well, mostly) ; still holding"),
+				newInterpContext(result, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "one prose claim");
+		assertEquals(Literal.of("taped it (well, mostly)").toString(), claims.get(0).toString(),
+				"parentheticals survive collapse; the ';' tail does not");
 		
 		// Injected canonicalizer: a grammar the default doesn't know (slicer ids,
 		// today's slicerRef special-case) rides in the function, not the policy.

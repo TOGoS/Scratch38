@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
@@ -638,33 +639,42 @@ public final class ValueParsers {
 		}
 	}
 	
-	/**
-	 * A value that is EITHER a resolvable reference (short name / absolute
-	 * IRI) OR prose (`result: WSITEM-100874` vs `result: taped the seam and
-	 * it held`). Resolves quietly to an IRI when possible; falls back to a
-	 * plain literal with NO defect report, since prose is a legitimate form
-	 * (owner: result is "the output", either shape).
-	 */
-	/** Bare Workspool numbers (spool ids, batch item numbers in tables) ->
-	 *  wsitem: IRIs; anything else falls back to refOrPlain behavior. */
+	/** refOrPlain's policy plus the bare-number grammar: spool ids and batch
+	 *  item numbers in tables are wsitem: references without a WSITEM- prefix. */
+	private static final Function<String, IRI> BARE_ITEM_REFERENCE =
+		new Function<String, IRI>() {
+			@Override public IRI apply(String phrase) {
+				if (phrase.matches("\\d{4,8}")) {
+					return IRI.of(Namespaces.WSITEM_NS + phrase);
+				}
+				return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
+			}
+		};
+	
+	/** Bare Workspool numbers -> wsitem: IRIs; lists thereof; prose collapses silently. */
 	private static final class BareItemRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
-				String token = value.trim();
-				if (token.matches("\\d{4,8}")) {
-					context.emit(IRI.of(Namespaces.WSITEM_NS + token));
-				} else {
-					context.emit(resolveRefOrPlain(context, token));
-				}
-			}
+			ReflistesqueInterpreter.refsOrProse(BARE_ITEM_REFERENCE).apply(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
+	/**
+	 * A value that is EITHER resolvable reference(s) (short names, absolute
+	 * IRIs, comma/slash lists of them) OR prose ({@code result: WSITEM-100874}
+	 * vs {@code result: taped the seam and it held}). References emit quietly;
+	 * any miss makes the whole value one silent literal - prose is a
+	 * legitimate form, and the semantic sloppiness gets its TODO on
+	 * {@link ReflistesqueInterpreter#REFS_OR_PROSE}.
+	 */
 	private static final class RefOrPlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			context.emit(resolveRefOrPlain(context, referenceValue(context.getHeader().getValue()).trim()));
+			ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	

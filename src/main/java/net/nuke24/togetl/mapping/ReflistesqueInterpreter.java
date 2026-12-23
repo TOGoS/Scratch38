@@ -39,9 +39,11 @@ import net.nuke24.togetl.util.Faction;
  *
  * <p>Lists of either separator kind flatten alike: the COMMA/SLASH
  * distinction is preserved in the tree for a future pairing-aware reader,
- * but neither policy interprets it yet. Comment leaves are ignored by both
- * policies (owner ruling for see-also/result); callers that must store or
- * warn about them can walk the tree themselves.</p>
+ * but neither policy interprets it yet. Semicolon tails are comments under
+ * every policy and never claim text. Parentheticals are ignored when the
+ * value resolves as references (owner ruling for see-also/result), but are
+ * kept inside the literal when {@link #REFS_OR_PROSE} collapses a value to
+ * prose - then they were part of the sentence.</p>
  */
 public final class ReflistesqueInterpreter
 implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
@@ -66,7 +68,17 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	/** Structural edges: unresolved phrases report unparsed-value + literalize. */
 	public static final ReflistesqueInterpreter REFS_STRICT   = refsStrict(CANONICAL_REFERENCE);
 	
-	/** Claim values: references if all phrases resolve, else silent prose. */
+	/**
+	 * Claim values: references if all phrases resolve, else silent prose.
+	 * TODO: in headers like see-also and result, everything is semantically a
+	 * reference - unresolvable text still points at a thing, we just can't
+	 * mechanically look it up. The right model is a "prose reference": mint
+	 * the target as an addressable placeholder node (e.g. a hash-minted
+	 * staging individual carrying the text as its label, cf. thingies:), so
+	 * the edge points at the referent instead of at a string. Deferred until
+	 * we have a good way to express it; the silent literal collapse is
+	 * "good enough for now".
+	 */
 	public static final ReflistesqueInterpreter REFS_OR_PROSE = refsOrProse(CANONICAL_REFERENCE);
 	
 	private final Mode mode;
@@ -136,7 +148,10 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		if (allResolved) {
 			for (IRI ref : refs) context.emit(ref);
 		} else {
-			context.emit(Literal.of(renderCore(tree)));
+			// Collapsed prose: parentheticals stay IN the literal (when the
+			// whole value is text, they're part of the text); the semicolon
+			// tail remains a dropped comment.
+			context.emit(Literal.of(renderCore(tree, true)));
 		}
 		return null;
 	}
@@ -179,16 +194,21 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	}
 	
 	/**
-	 * The claim text as tokenized, comments dropped: phrases rejoined with
-	 * the separators that produced their lists (children of one list came
-	 * from a whitespace-normalized run, so the glue restores it verbatim).
+	 * The claim text as tokenized: phrases rejoined with the separators that
+	 * produced their lists (children of one list came from a
+	 * whitespace-normalized run, so the glue restores it verbatim). Comments
+	 * are included when asked (prose collapse keeps its parentheticals) or
+	 * dropped; the semicolon tail is a comment under every policy.
 	 */
-	private static String renderCore(ReflistesqueNode node) {
+	private static String renderCore(ReflistesqueNode node, boolean keepComments) {
 		if (node.type == ReflistesqueNode.Type.PHRASE) {
 			return node.text;
 		}
-		if (node.type.isComment()) {
+		if (node.type == ReflistesqueNode.Type.SEMI_COMMENT) {
 			return "";
+		}
+		if (node.type == ReflistesqueNode.Type.PAREN_COMMENT) {
+			return keepComments ? "(" + node.text + ")" : "";
 		}
 		String glue = " ";
 		if (node.type == ReflistesqueNode.Type.COMMA_LIST) {
@@ -198,7 +218,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		}
 		StringBuilder sb = new StringBuilder();
 		for (ReflistesqueNode child : node.children) {
-			String part = renderCore(child);
+			String part = renderCore(child, keepComments);
 			if (part.isEmpty()) {
 				continue;
 			}
