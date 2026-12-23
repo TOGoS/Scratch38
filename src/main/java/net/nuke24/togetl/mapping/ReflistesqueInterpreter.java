@@ -56,12 +56,12 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	 * slicer ids, ...).
 	 */
 	public static final Function<String, IRI> CANONICAL_REFERENCE =
-			new Function<String, IRI>() {
-				@Override public IRI apply(String phrase) {
-					String uri = referenceUri(phrase);
-					return uri == null ? null : IRI.of(uri);
-				}
-			};
+		new Function<String, IRI>() {
+			@Override public IRI apply(String phrase) {
+				String uri = referenceUri(phrase);
+				return uri == null ? null : IRI.of(uri);
+			}
+		};
 	
 	/** Structural edges: unresolved phrases report unparsed-value + literalize. */
 	public static final ReflistesqueInterpreter REFS_STRICT   = refsStrict(CANONICAL_REFERENCE);
@@ -70,22 +70,22 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	public static final ReflistesqueInterpreter REFS_OR_PROSE = refsOrProse(CANONICAL_REFERENCE);
 	
 	private final Mode mode;
-	private final Function<String, IRI> canonicalizeReference;
+	private final Function<String, IRI> referenceCanonicalizer;
 	
-	private ReflistesqueInterpreter(Mode mode, Function<String, IRI> canonicalizeReference) {
+	private ReflistesqueInterpreter(Mode mode, Function<String, IRI> referenceCanonicalizer) {
 		this.mode = mode;
-		this.canonicalizeReference = canonicalizeReference;
+		this.referenceCanonicalizer = referenceCanonicalizer;
 	}
 	
 	/** Structural-edge policy over a caller's canonicalizer: per-phrase grammar
 	 *  variations (bare item numbers, slicer-config ids) ride in the function. */
-	public static ReflistesqueInterpreter refsStrict(Function<String, IRI> canonicalizeReference) {
-		return new ReflistesqueInterpreter(Mode.REFS_STRICT, canonicalizeReference);
+	public static ReflistesqueInterpreter refsStrict(Function<String, IRI> referenceCanonicalizer) {
+		return new ReflistesqueInterpreter(Mode.REFS_STRICT, referenceCanonicalizer);
 	}
 	
 	/** Claim-value policy over a caller's canonicalizer. */
-	public static ReflistesqueInterpreter refsOrProse(Function<String, IRI> canonicalizeReference) {
-		return new ReflistesqueInterpreter(Mode.REFS_OR_PROSE, canonicalizeReference);
+	public static ReflistesqueInterpreter refsOrProse(Function<String, IRI> referenceCanonicalizer) {
+		return new ReflistesqueInterpreter(Mode.REFS_OR_PROSE, referenceCanonicalizer);
 	}
 	
 	@Override public Void apply(ReflistesqueNode tree, ValueParserContext context) throws IOException {
@@ -101,7 +101,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			if (!fixed.equals(phrases.get(i))) {
 				context.report(ImportReport.OID_ENTERPRISE_TYPO);
 			}
-			refs[i] = canonicalizeReference.apply(fixed);
+			refs[i] = referenceCanonicalizer.apply(fixed);
 			phrases.set(i, fixed);
 		}
 		if (mode == Mode.REFS_STRICT) {
@@ -113,12 +113,11 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
 				// the leading token, keep the full text asWritten, report.
 				String[] tokens = phrases.get(i).split("\\s+", 2);
-				IRI head = tokens.length > 1 ? canonicalizeReference.apply(tokens[0]) : null;
+				IRI head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
 				if (head != null) {
 					context.emit(head);
 					context.report(ImportReport.REFERENCE_ANNOTATION);
-					context.emitRaw(context.getSubject(),
-							Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
+					context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
 				} else {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emit(Literal.of(phrases.get(i)));
@@ -135,9 +134,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			}
 		}
 		if (allResolved) {
-			for (IRI ref : refs) {
-				context.emit(ref);
-			}
+			for (IRI ref : refs) context.emit(ref);
 		} else {
 			context.emit(Literal.of(renderCore(tree)));
 		}
