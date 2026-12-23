@@ -28,7 +28,7 @@ import java.util.function.Function;
  * comment leaf; parens protect any separators or semicolons inside them.</p>
  */
 public final class ReflistesqueParser implements Function<String, ReflistesqueNode> {
-
+	
 	/**
 	 * One level of the tokenization: where a run splits, and what node the
 	 * split parts collect into. A {@code null} {@link #listType} flattens
@@ -41,39 +41,39 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		SLASH(ReflistesqueNode.Type.SLASH_LIST, "\\s+/\\s+"),
 		/** any whitespace run; parts join the enclosing list directly. */
 		WHITESPACE(null, "\\s+");
-
+		
 		final ReflistesqueNode.Type listType; // null: flatten
 		final String regex;
-
+		
 		Separator(ReflistesqueNode.Type listType, String regex) {
 			this.listType = listType;
 			this.regex = regex;
 		}
 	}
-
+	
 	/** see-also / members / result / status-style reference-list headers. */
 	public static final ReflistesqueParser REF_LIST_PARSER =
-			new ReflistesqueParser(Arrays.asList(Separator.COMMA, Separator.SLASH));
-
+		new ReflistesqueParser(Arrays.asList(Separator.COMMA, Separator.SLASH));
+		
 	/** file-ish headers ({@code name urn}, multi-file lists): whitespace-separated. */
 	public static final ReflistesqueParser FILE_PARSER =
-			new ReflistesqueParser(Arrays.asList(Separator.WHITESPACE));
-
+		new ReflistesqueParser(Arrays.asList(Separator.WHITESPACE));
+		
 	private final List<Separator> separators;
-
+	
 	/** The nesting levels, outermost first. */
 	public ReflistesqueParser(List<Separator> separators) {
 		if (separators.isEmpty()) {
 			throw new IllegalArgumentException("needs at least one Separator");
 		}
 		this.separators = Collections.unmodifiableList(
-				new ArrayList<Separator>(separators));
+			new ArrayList<Separator>(separators));
 	}
-
+	
 	@Override public ReflistesqueNode apply(String raw) {
 		List<ReflistesqueNode> parenComments = new ArrayList<ReflistesqueNode>();
 		String parenless = extractParens(raw == null ? "" : raw, parenComments);
-
+		
 		// Split on the FIRST top-level semicolon that starts a comment: one at
 		// the beginning, or preceded by whitespace. Bare ';' is a legal URI
 		// character, so `http://x/path;v=2` must never split there.
@@ -87,11 +87,11 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		String tail = semi < 0 ? "" : parenless.substring(semi + 1);
 		if (hasContent(tail)) {
 			children.add(ReflistesqueNode.leaf(
-					ReflistesqueNode.Type.SEMI_COMMENT, collapse(tail)));
+				ReflistesqueNode.Type.SEMI_COMMENT, collapse(tail)));
 		}
 		return ReflistesqueNode.container(ReflistesqueNode.Type.VALUE, children);
 	}
-
+	
 	/**
 	 * Index of the semicolon that begins the value's comment: the first one
 	 * at the start or after whitespace, or -1. (Parenthesized semicolons are
@@ -100,13 +100,13 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	private static int commentSemicolon(String text) {
 		for (int i = 0; i < text.length(); i++) {
 			if (text.charAt(i) == ';'
-					&& (i == 0 || Character.isWhitespace(text.charAt(i - 1)))) {
+				&& (i == 0 || Character.isWhitespace(text.charAt(i - 1)))) {
 				return i;
 			}
 		}
 		return -1;
 	}
-
+	
 	/**
 	 * Tokenizes {@code text} at nesting level {@code level} of this parser's
 	 * separator list: split on this level's separator, recurse on the rest,
@@ -134,7 +134,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		}
 		return out;
 	}
-
+	
 	/** Consume balanced paren groups (nesting included) into comment leaves. */
 	private static String extractParens(String text, List<ReflistesqueNode> into) {
 		StringBuilder out = new StringBuilder();
@@ -144,7 +144,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 				int close = matchParen(text, i);
 				if (close > 0) {
 					into.add(ReflistesqueNode.leaf(ReflistesqueNode.Type.PAREN_COMMENT,
-							collapse(text.substring(i + 1, close))));
+						collapse(text.substring(i + 1, close))));
 					out.append(' ');
 					i = close + 1;
 					continue;
@@ -156,7 +156,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		}
 		return out.toString();
 	}
-
+	
 	/** Index of the ')' closing the '(' at {@code open}, or -1 if unbalanced. */
 	private static int matchParen(String text, int open) {
 		int depth = 0;
@@ -171,7 +171,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		}
 		return -1;
 	}
-
+	
 	private static List<String> splitParts(String text, String delimiterRegex) {
 		List<String> out = new ArrayList<String>();
 		for (String part : text.split(delimiterRegex)) {
@@ -182,11 +182,11 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		}
 		return out;
 	}
-
+	
 	private static boolean hasContent(String text) {
 		return !collapse(text).isEmpty();
 	}
-
+	
 	private static String collapse(String text) {
 		return text.trim().replaceAll("\\s+", " ");
 	}

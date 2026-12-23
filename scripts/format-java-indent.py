@@ -3,7 +3,12 @@
 
 Indentation is rewritten as tabs in multiples of four columns, with any
 remaining columns as spaces. Blank lines are re-indented to match the
-surrounding code. Files that need no changes are left untouched.
+surrounding code. Indentation increases are clamped to one level beyond
+the previous content line: a jump of two or more levels is assumed to be
+a continuation double-indent (or stray deeper block), since this style's
+delimiters already reveal nesting. Decreases are never touched (closing
+braces may legitimately dedent several levels). Files that need no
+changes are left untouched.
 """
 
 from pathlib import Path
@@ -22,10 +27,6 @@ def indent_for_width(width: int) -> str:
     return ("\t" * (width // TAB_WIDTH)) + (" " * (width % TAB_WIDTH))
 
 
-def normalize_leading_indent(prefix: str) -> str:
-    return indent_for_width(indent_width(prefix))
-
-
 def leading_indent(line: str) -> str:
     return re.match(r"^[ \t]*", line).group(0)
 
@@ -38,35 +39,76 @@ def split_newline(line: str) -> tuple[str, str]:
     return line, ""
 
 
-def blank_line_indent(lines: list[str], index: int) -> int:
-    prev_width = 0
-    for j in range(index - 1, -1, -1):
-        candidate = lines[j].rstrip("\r\n")
-        if candidate.strip() != "":
-            prev_width = indent_width(leading_indent(candidate))
-            break
-
-    next_width = 0
-    for j in range(index + 1, len(lines)):
-        candidate = lines[j].rstrip("\r\n")
-        if candidate.strip() != "":
-            next_width = indent_width(leading_indent(candidate))
-            break
-
-    return max(prev_width, next_width)
-
-
-def normalize_text(text: str) -> str:
-    lines = text.splitlines(True)
-    for i, line in enumerate(lines):
+def parse_lines(text: str) -> list[dict]:
+    """One entry per source line: width (None for blank) + newline."""
+    entries: list[dict] = []
+    for line in text.splitlines(True):
         body, newline = split_newline(line)
         if body.strip() == "":
-            lines[i] = indent_for_width(blank_line_indent(lines, i)) + newline
+            entries.append({"width": None, "suffix": "", "newline": newline})
         else:
             prefix = leading_indent(body)
-            suffix = body[len(prefix):]
-            lines[i] = normalize_leading_indent(prefix) + suffix + newline
-    return "".join(lines)
+            entries.append({
+                "width": indent_width(prefix),
+                "suffix": body[len(prefix):],
+                "newline": newline,
+            })
+    return entries
+
+
+def clamp_increases(entries: list[dict]) -> int:
+    """Cap each content line at one indent level beyond the previous one.
+
+    Siblings (same original indent as the preceding content line) inherit
+    its clamped indent, so a whole run of over-indented continuation lines
+    collapses to one level rather than descending a staircase one line at a
+    time. Blanks don't reset the reference (they take their indent from
+    their neighbors later). Returns the number of lines clamped.
+    """
+    clamped = 0
+    prev_orig: int | None = None
+    prev_corr: int | None = None
+    for entry in entries:
+        if entry["width"] is None:
+            continue
+        w = entry["width"]
+        if prev_orig is None:
+            corr = w
+        elif w == prev_orig:
+            corr = prev_corr
+        else:
+            ceiling = prev_corr + TAB_WIDTH
+            corr = min(w, ceiling)
+            if corr != w:
+                clamped += 1
+        entry["width"] = corr
+        prev_orig, prev_corr = w, corr
+    return clamped
+
+
+def render_lines(entries: list[dict]) -> str:
+    out: list[str] = []
+    prev_content_width = 0
+    for i, entry in enumerate(entries):
+        if entry["width"] is None:
+            next_content_width = 0
+            for j in range(i + 1, len(entries)):
+                if entries[j]["width"] is not None:
+                    next_content_width = entries[j]["width"]
+                    break
+            width = max(prev_content_width, next_content_width)
+            out.append(indent_for_width(width) + entry["newline"])
+            continue
+        prev_content_width = entry["width"]
+        out.append(indent_for_width(entry["width"]) + entry["suffix"] + entry["newline"])
+    return "".join(out)
+
+
+def normalize_text(text: str) -> tuple[str, int]:
+    """Returns (normalized text, number of over-indented lines clamped)."""
+    entries = parse_lines(text)
+    clamped = clamp_increases(entries)
+    return render_lines(entries), clamped
 
 
 def find_java_files(roots: list[Path]) -> list[Path]:
@@ -92,6 +134,11 @@ def main(argv: list[str]) -> int:
         metavar="PATH",
         help="Java file or directory to format",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="report what would change (including clamp counts) without writing",
+    )
     args = parser.parse_args(argv)
 
     roots = [Path(p) for p in args.roots]
@@ -100,9 +147,15 @@ def main(argv: list[str]) -> int:
 
     for path in find_java_files(roots):
         text = path.read_text(encoding="utf-8")
-        new_text = normalize_text(text)
-        if new_text != text:
+        new_text, clamped = normalize_text(text)
+        if new_text == text:
+            continue
+        if args.check:
+            print(f"{path}: would change ({clamped} line(s) clamped)")
+        else:
             path.write_text(new_text, encoding="utf-8")
+            if clamped:
+                print(f"{path}: clamped {clamped} over-indented line(s)")
 
     return 0
 
