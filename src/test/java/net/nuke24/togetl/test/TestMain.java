@@ -2056,11 +2056,11 @@ public final class TestMain {
 		// today's slicerRef special-case) rides in the function, not the policy.
 		report = new ImportReport();
 		claims.clear();
-		java.util.function.Function<String, IRI> withSlicerIds =
-			new java.util.function.Function<String, IRI>() {
-				@Override public IRI apply(String phrase) {
+		Function<String, List<IRI>> withSlicerIds =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
 					if (phrase.matches("S\\d+")) {
-						return IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase);
+						return Collections.singletonList(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase));
 					}
 					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
 				}
@@ -2073,6 +2073,43 @@ public final class TestMain {
 			"the injected rule claims its shape");
 		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(),
 			"the default rules answer everything else");
+
+		// One phrase, many denotations: the canonicalizer splats, emitting one
+		// statement per URI - the door pNNN,MMM lists and p1009..p1015 ranges
+		// will walk through.
+		Function<String, List<IRI>> splatting =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					if ("dual".equals(phrase)) {
+						return Arrays.asList(IRI.of("urn:x:first"), IRI.of("urn:x:second"));
+					}
+					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
+				}
+			};
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.refsStrict(splatting).apply(
+			ReflistesqueParser.REF_LIST_PARSER.apply("dual"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "a multi-denotation phrase splats into one claim per URI");
+		assertEquals("urn:x:first", claims.get(0).toString(), "first denotation emitted");
+		assertEquals("urn:x:second", claims.get(1).toString(), "second denotation emitted");
+		check(report.getRowCount() == 0, "splats are resolution, not a miss: nothing reported");
+
+		// 0 is just a small union: recognized, void, silent (unlike null's miss).
+		Function<String, List<IRI>> voids =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					return "none".equals(phrase) ? Collections.<IRI>emptyList() : null;
+				}
+			};
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.refsStrict(voids).apply(
+			ReflistesqueParser.REF_LIST_PARSER.apply("none"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		check(claims.isEmpty() && report.getRowCount() == 0,
+			"a void reference claims and reports nothing; only null is the special case");
 	}
 	
 	private static void testTefSpans() throws Exception {

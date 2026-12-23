@@ -2,6 +2,7 @@ package net.nuke24.togetl.mapping;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
@@ -17,14 +18,18 @@ import net.nuke24.togetl.util.Faction;
  * structure-bearing TEF headers (see-also / members / result / stl-file and
  * friends): consumes a {@link ReflistesqueParser} tree and emits claims
  * through a {@link ValueParserContext}. Phrase recognition is supplied as a
- * {@code Function<String,IRI>} (null return = "not a reference") so the
- * reference grammar is decided independently of the strict/prose policy:
+ * {@code Function<String,List<IRI>>}: null means "not a reference" (the only
+ * special case); a list of zero or more URIs means "these are what it refers
+ * to," unioned into the emitted statements - one per URI, so a phrase
+ * denoting two things splats into two edges (see
+ * {@link #referenceCanonicalizer}'s contract) - so the reference grammar is
+ * decided independently of the strict/prose policy:
  * {@link #CANONICAL_REFERENCE} is the shared default (alias-expanded IRIs,
  * print slugs, and {@link Identifiers}' short-name grammars), and callers can
  * extend or swap it (bare item numbers, slicer ids, ...) via
  * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)}. The older
- * ad-hoc resolution in {@code emitPartRef}/{@code resolveRefOrPlain} is slated
- * to collapse onto it.
+ * ad-hoc resolution in {@code resolveRefOrPlain} is slated to collapse onto
+ * it.
  *
  * <p>Two registered policies, matching the shapes the corpus shows:</p>
  * <ul>
@@ -52,16 +57,20 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	
 	/**
 	 * The central phrase→reference canonicalizer: delegates to
-	 * {@link #referenceUri(String)} and boxes the result. Passed to
+	 * {@link #referenceUri(String)}, so it answers "not a reference" (null)
+	 * or one URI - never the recognized-void empty list, which is for
+	 * grammars that know about deliberate none-values. Passed to
 	 * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)} to derive
 	 * policy variants with extra or different grammars (bare item numbers,
 	 * slicer ids, ...).
 	 */
-	public static final Function<String, IRI> CANONICAL_REFERENCE =
-		new Function<String, IRI>() {
-			@Override public IRI apply(String phrase) {
+	public static final Function<String, List<IRI>> CANONICAL_REFERENCE =
+		new Function<String, List<IRI>>() {
+			@Override public List<IRI> apply(String phrase) {
 				String uri = referenceUri(phrase);
-				return uri == null ? null : IRI.of(uri);
+				return uri == null
+					? null
+					: Collections.singletonList(IRI.of(uri));
 			}
 		};
 	
@@ -82,21 +91,41 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	public static final ReflistesqueInterpreter REFS_OR_PROSE = refsOrProse(CANONICAL_REFERENCE);
 	
 	private final Mode mode;
-	private final Function<String, IRI> referenceCanonicalizer;
+	/**
+	 * The injected phrase→references mapping. Null is the only special
+	 * case; zero or more URIs are one answer - "these are the things it
+	 * refers to" - unioned into the statements emitted:
+	 * <ul>
+	 * <li>{@code null} - "that's not a reference!" Falls through to policy
+	 * miss handling (annotation tolerance, unparsed-value, prose collapse).</li>
+	 * <li>{@code []} - "it refers to nothing!" The union of nothing is
+	 * nothing: no statements, no defect report. (For grammars with
+	 * deliberate void-values, e.g. {@code none}/{@code N/A} -
+	 * {@link #CANONICAL_REFERENCE} never answers this way.)</li>
+	 * <li>{@code [iri, ...]} - "it refers to these; splat one statement per
+	 * URI," each sharing the context's subject and predicate -
+	 * {@code subj pred obj0}, {@code subj pred obj1}. Multi-URI answers are
+	 * how page lists ({@code WSITEM-3424 p180,190}) and {@code p1009..p1015}
+	 * ranges will express themselves without touching the tokenizer or
+	 * either policy.</li>
+	 * </ul>
+	 */
+	private final Function<String, List<IRI>> referenceCanonicalizer;
 	
-	private ReflistesqueInterpreter(Mode mode, Function<String, IRI> referenceCanonicalizer) {
+	private ReflistesqueInterpreter(Mode mode, Function<String, List<IRI>> referenceCanonicalizer) {
 		this.mode = mode;
 		this.referenceCanonicalizer = referenceCanonicalizer;
 	}
 	
 	/** Structural-edge policy over a caller's canonicalizer: per-phrase grammar
-	 *  variations (bare item numbers, slicer-config ids) ride in the function. */
-	public static ReflistesqueInterpreter refsStrict(Function<String, IRI> referenceCanonicalizer) {
+	 *  variations (bare item numbers, slicer-config ids, page lists) ride in
+	 *  the function. */
+	public static ReflistesqueInterpreter refsStrict(Function<String, List<IRI>> referenceCanonicalizer) {
 		return new ReflistesqueInterpreter(Mode.REFS_STRICT, referenceCanonicalizer);
 	}
 	
 	/** Claim-value policy over a caller's canonicalizer. */
-	public static ReflistesqueInterpreter refsOrProse(Function<String, IRI> referenceCanonicalizer) {
+	public static ReflistesqueInterpreter refsOrProse(Function<String, List<IRI>> referenceCanonicalizer) {
 		return new ReflistesqueInterpreter(Mode.REFS_OR_PROSE, referenceCanonicalizer);
 	}
 	
@@ -107,27 +136,30 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			context.report(ImportReport.EMPTY_VALUE);
 			return null;
 		}
-		IRI[] refs = new IRI[phrases.size()];
+		List<List<IRI>> refs = new ArrayList<List<IRI>>();
 		for (int i = 0; i < phrases.size(); i++) {
 			String fixed = Identifiers.fixOidEnterpriseTypo(phrases.get(i));
 			if (!fixed.equals(phrases.get(i))) {
 				context.report(ImportReport.OID_ENTERPRISE_TYPO);
 			}
-			refs[i] = referenceCanonicalizer.apply(fixed);
 			phrases.set(i, fixed);
+			refs.add(referenceCanonicalizer.apply(fixed));
 		}
 		if (mode == Mode.REFS_STRICT) {
-			for (int i = 0; i < refs.length; i++) {
-				if (refs[i] != null) {
-					context.emit(refs[i]);
+			for (int i = 0; i < refs.size(); i++) {
+				List<IRI> denotations = refs.get(i);
+				if (denotations != null) {
+					// includes the recognized-void empty list: union of nothing
+					// is nothing, and no miss was made
+					for (IRI ref : denotations) context.emit(ref);
 					continue;
 				}
 				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
 				// the leading token, keep the full text asWritten, report.
 				String[] tokens = phrases.get(i).split("\\s+", 2);
-				IRI head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
+				List<IRI> head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
 				if (head != null) {
-					context.emit(head);
+					for (IRI ref : head) context.emit(ref);
 					context.report(ImportReport.REFERENCE_ANNOTATION);
 					context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
 				} else {
@@ -137,16 +169,19 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			}
 			return null;
 		}
-		// REFS_OR_PROSE: all references or one silent prose literal.
+		// REFS_OR_PROSE: every phrase recognized (references splat; recognized
+		// voids claim nothing) or the whole value is one silent prose literal.
 		boolean allResolved = true;
-		for (IRI ref : refs) {
-			if (ref == null) {
+		for (List<IRI> denotations : refs) {
+			if (denotations == null) {
 				allResolved = false;
 				break;
 			}
 		}
 		if (allResolved) {
-			for (IRI ref : refs) context.emit(ref);
+			for (List<IRI> denotations : refs) {
+				for (IRI ref : denotations) context.emit(ref);
+			}
 		} else {
 			// Collapsed prose: parentheticals stay IN the literal (when the
 			// whole value is text, they're part of the text); the semicolon

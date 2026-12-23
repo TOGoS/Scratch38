@@ -1,7 +1,9 @@
 package net.nuke24.togetl.mapping;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -602,11 +604,11 @@ public final class ValueParsers {
 	 *  before its use: the PARSERS static block runs while ValueParsers is
 	 *  still initializing, so outer-class fields aren't assigned yet. */
 	private static final class SlicerRefParser implements ValueParser {
-		private static final Function<String, IRI> SLICER_PROFILE_IDS =
-			new Function<String, IRI>() {
-				@Override public IRI apply(String phrase) {
+		private static final Function<String, List<IRI>> SLICER_PROFILE_IDS =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
 					return phrase.matches("S\\d+")
-						? IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase)
+						? Collections.singletonList(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase))
 						: null;
 				}
 			};
@@ -626,11 +628,11 @@ public final class ValueParsers {
 	private static final class BareItemRefParser implements ValueParser {
 		/** refOrPlain's grammar plus the bare-number rule: spool ids and batch
 		 *  item numbers in tables are wsitem: references without a WSITEM- prefix. */
-		private static final Function<String, IRI> BARE_ITEM_REFERENCE =
-			new Function<String, IRI>() {
-				@Override public IRI apply(String phrase) {
+		private static final Function<String, List<IRI>> BARE_ITEM_REFERENCE =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
 					if (phrase.matches("\\d{4,8}")) {
-						return IRI.of(Namespaces.WSITEM_NS + phrase);
+						return Collections.singletonList(IRI.of(Namespaces.WSITEM_NS + phrase));
 					}
 					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
 				}
