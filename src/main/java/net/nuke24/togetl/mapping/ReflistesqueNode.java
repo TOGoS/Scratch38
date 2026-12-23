@@ -39,26 +39,26 @@ public final class ReflistesqueNode {
 	public enum Type {
 		VALUE(true), COMMA_LIST(true), SLASH_LIST(true),
 		PHRASE(false), PAREN_COMMENT(false), SEMI_COMMENT(false);
-
+		
 		private final boolean takesChildren;
-
+		
 		Type(boolean takesChildren) {
 			this.takesChildren = takesChildren;
 		}
-
+		
 		/** Whether nodes of this type carry children (the list kinds) or text. */
 		public boolean takesChildren() { return takesChildren; }
-
+		
 		/** The comment kinds, whose content is decoration rather than claim. */
 		public boolean isComment() { return this == PAREN_COMMENT || this == SEMI_COMMENT; }
 	}
-
+	
 	public final Type type;
 	/** Children for the container kinds; empty for leaves. */
 	public final List<ReflistesqueNode> children;
 	/** Text for the leaf kinds (PHRASE and comments); null for containers. */
 	public final String text;
-
+	
 	private ReflistesqueNode(Type type, List<ReflistesqueNode> children, String text) {
 		if (type == null) {
 			throw new IllegalArgumentException("type must not be null");
@@ -78,17 +78,17 @@ public final class ReflistesqueNode {
 			this.text = text;
 		}
 	}
-
+	
 	public static ReflistesqueNode container(Type type, List<ReflistesqueNode> children) {
 		return new ReflistesqueNode(type, children, null);
 	}
-
+	
 	public static ReflistesqueNode leaf(Type type, String text) {
 		return new ReflistesqueNode(type, null, text);
 	}
-
+	
 	public boolean isComment() { return type.isComment(); }
-
+	
 	/** Compact structural rendering, for test pins and debugging. */
 	@Override public String toString() {
 		if (text != null) return type + "(\"" + text + "\")";

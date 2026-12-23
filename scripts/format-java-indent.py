@@ -2,13 +2,15 @@
 """Normalize leading indentation in Java source files.
 
 Indentation is rewritten as tabs in multiples of four columns, with any
-remaining columns as spaces. Blank lines are re-indented to match the
-surrounding code. Indentation increases are clamped to one level beyond
-the previous content line: a jump of two or more levels is assumed to be
-a continuation double-indent (or stray deeper block), since this style's
-delimiters already reveal nesting. Decreases are never touched (closing
-braces may legitimately dedent several levels). Files that need no
-changes are left untouched.
+remaining columns as spaces. Blank lines are re-indented by bracket
+context: a line ending with an opener puts the blank one level in, a
+following closer keeps the blank at the body level, and otherwise the
+blank takes the shallower neighbor. Indentation increases are clamped to
+one level beyond the previous content line: a jump of two or more levels
+is assumed to be a continuation double-indent (or stray deeper block),
+since this style's delimiters already reveal nesting. Decreases are never
+touched (closing braces may legitimately dedent several levels). Files
+that need no changes are left untouched.
 """
 
 from pathlib import Path
@@ -86,20 +88,63 @@ def clamp_increases(entries: list[dict]) -> int:
     return clamped
 
 
+OPENERS = "{(["
+CLOSERS = "})]"
+
+
+def ends_opening(suffix: str) -> bool:
+    """Whether a content line (trailing space already stripped) opens a run.
+    String/char literals end in quotes, so bracket-heavy fixture lines
+    naturally don't trip this."""
+    s = suffix.rstrip()
+    return bool(s) and s[-1] in OPENERS
+
+
+def starts_closing(suffix: str) -> bool:
+    """Whether a content line begins with a closer (it dedents itself)."""
+    s = suffix.lstrip()
+    return bool(s) and s[0] in CLOSERS
+
+
+def blank_line_indent(prev: dict | None, nxt: dict | None) -> int:
+    """Indent for a blank line, given its neighboring content entries.
+
+    The code-generator rule, kept heuristic: a line ending with an opener
+    pushes the blank a level in (a blank right after `{` sits at body
+    indent); a next line starting with a closer dedents itself, so the
+    blank keeps the body level instead of dropping to the closer's;
+    otherwise take the minimum neighbor level. With the house style of
+    closing parens/braces on their own line at the parent level, the
+    previous line is already at block depth, so min and max agree and
+    this last branch is inert - it only matters for trailing `);`
+    continuation style, where a blank after deep continuation lines
+    before a sibling statement separates statements rather than
+    extending the continuation."""
+    if prev is None:
+        return nxt["width"] if nxt is not None else 0
+    if nxt is None:
+        return prev["width"] + (TAB_WIDTH if ends_opening(prev["suffix"]) else 0)
+    if ends_opening(prev["suffix"]):
+        return prev["width"] + TAB_WIDTH
+    if starts_closing(nxt["suffix"]):
+        return prev["width"]
+    return min(prev["width"], nxt["width"])
+
+
 def render_lines(entries: list[dict]) -> str:
     out: list[str] = []
-    prev_content_width = 0
+    prev_content: dict | None = None
     for i, entry in enumerate(entries):
         if entry["width"] is None:
-            next_content_width = 0
+            next_content = None
             for j in range(i + 1, len(entries)):
                 if entries[j]["width"] is not None:
-                    next_content_width = entries[j]["width"]
+                    next_content = entries[j]
                     break
-            width = max(prev_content_width, next_content_width)
+            width = blank_line_indent(prev_content, next_content)
             out.append(indent_for_width(width) + entry["newline"])
             continue
-        prev_content_width = entry["width"]
+        prev_content = entry
         out.append(indent_for_width(entry["width"]) + entry["suffix"] + entry["newline"])
     return "".join(out)
 

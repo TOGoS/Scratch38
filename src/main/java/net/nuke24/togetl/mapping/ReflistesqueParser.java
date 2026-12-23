@@ -54,11 +54,11 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	/** see-also / members / result / status-style reference-list headers. */
 	public static final ReflistesqueParser REF_LIST_PARSER =
 		new ReflistesqueParser(Arrays.asList(Separator.COMMA, Separator.SLASH));
-		
+	
 	/** file-ish headers ({@code name urn}, multi-file lists): whitespace-separated. */
 	public static final ReflistesqueParser FILE_PARSER =
 		new ReflistesqueParser(Arrays.asList(Separator.WHITESPACE));
-		
+	
 	private final List<Separator> separators;
 	
 	/** The nesting levels, outermost first. */
