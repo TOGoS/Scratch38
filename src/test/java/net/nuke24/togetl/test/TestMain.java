@@ -3075,6 +3075,7 @@ public final class TestMain {
 				+ "short-description: Widget\n"
 				+ "tags: a, b\n"
 				+ "member-of: p2\n"
+				+ "see-also: tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot\n"
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
 				+ "stl-file:\n"
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
@@ -3105,6 +3106,11 @@ public final class TestMain {
 				"second tag");
 		check(has(statements, part, Namespaces.GENERAL_IS_MEMBER_OF,
 				Identifiers.shortNameToUri("p2")), "member-of resolves to a part IRI");
+		check(has(statements, part, Namespaces.GENERAL_SEE_ALSO,
+			"tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot"),
+			"csvPartRef passes a comma'd tag URI through whole (the see-also bug)");
+		check(!reportHas(report, "unparsed-value", "part", "see-also"),
+			"and the tag-URI see-also is not reported as a miss");
 		check(!has(statements, part, Namespaces.TOGETL_DOCUMENT_LINK, source.getDocumentIri()),
 				"mapped part should not be linked to source TEF document");
 		String stlResource = "http://3dp-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl";

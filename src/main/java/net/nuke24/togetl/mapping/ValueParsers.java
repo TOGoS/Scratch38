@@ -369,12 +369,21 @@ public final class ValueParsers {
 		}
 	}
 	
+	/**
+	 * see-also / members / member-of / related-to / applied-to and friends: a
+	 * reference list. Routed through the tokenize-then-interpret pipeline -
+	 * {@link ReflistesqueParser#REF_LIST_PARSER} splits on {@code ", "} and
+	 * spaced {@code " / "} (so tag-URI commas and item+page idioms survive),
+	 * then {@link ReflistesqueInterpreter#REFS_STRICT} requires every phrase
+	 * to resolve, reporting + literalizing any miss. Comment leaves are
+	 * ignored (owner ruling for see-also-style headers).
+	 */
 	private static final class CsvPartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
-				emitPartRef(context, value);
-			}
+			ReflistesqueInterpreter.REFS_STRICT.apply(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
