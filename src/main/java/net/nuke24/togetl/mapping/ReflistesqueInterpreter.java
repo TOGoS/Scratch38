@@ -57,20 +57,26 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	
 	/**
 	 * The central phrase→reference canonicalizer: delegates to
-	 * {@link #referenceUri(String)}, so it answers "not a reference" (null)
-	 * or one URI - never the recognized-void empty list, which is for
-	 * grammars that know about deliberate none-values. Passed to
-	 * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)} to derive
-	 * policy variants with extra or different grammars (bare item numbers,
-	 * slicer ids, ...).
+	 * {@link #referenceUris(String)}, so it answers "not a reference" (null)
+	 * or one-to-many URIs - list/range shorthand splats via
+	 * {@link Identifiers#shortNameToUris(String)} - never the recognized-void
+	 * empty list, which is for grammars that know about deliberate
+	 * none-values. Passed to {@link #refsStrict(Function)}/{@link
+	 * #refsOrProse(Function)} to derive policy variants with extra or
+	 * different grammars (bare item numbers, slicer ids, ...).
 	 */
 	public static final Function<String, List<IRI>> CANONICAL_REFERENCE =
 		new Function<String, List<IRI>>() {
 			@Override public List<IRI> apply(String phrase) {
-				String uri = referenceUri(phrase);
-				return uri == null
-					? null
-					: Collections.singletonList(IRI.of(uri));
+				List<String> uris = referenceUris(phrase);
+				if (uris == null) {
+					return null;
+				}
+				List<IRI> out = new ArrayList<IRI>();
+				for (String uri : uris) {
+					out.add(IRI.of(uri));
+				}
+				return out;
 			}
 		};
 	
@@ -200,15 +206,33 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	 * reporting are the caller's.
 	 */
 	public static String referenceUri(String phrase) {
+		List<String> uris = referenceUris(phrase);
+		return uris == null || uris.isEmpty() ? null : uris.get(0);
+	}
+	
+	/**
+	 * The multi-valued view of {@link #referenceUri}: alias-expanded IRIs and
+	 * print slugs answer with exactly one URI; short names consult
+	 * {@link Identifiers#shortNameToUris(String)} first (so list/range
+	 * shorthand like {@code p195,197} or {@code WSITEM-3408 p180..182} splats
+	 * into many), falling back to the singular grammar for shapes the run
+	 * syntax rejects (gcode variants, compound slugs). Null = not a
+	 * reference; the list, when non-null, has at least one URI.
+	 */
+	public static List<String> referenceUris(String phrase) {
 		String expanded = Namespaces.newAliasTable().expand(phrase);
 		if (ValueParsers.isAcceptableIri(expanded)) {
-			return expanded;
+			return Collections.singletonList(expanded);
 		}
 		if (Identifiers.isPrintSlug(phrase)) {
-			return Identifiers.printsIri(phrase);
+			return Collections.singletonList(Identifiers.printsIri(phrase));
+		}
+		List<String> fan = Identifiers.shortNameToUris(phrase);
+		if (fan != null) {
+			return fan;
 		}
 		try {
-			return Identifiers.shortNameToUri(phrase);
+			return Collections.singletonList(Identifiers.shortNameToUri(phrase));
 		} catch (IllegalArgumentException notARef) {
 			return null;
 		}

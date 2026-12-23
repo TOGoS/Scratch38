@@ -230,6 +230,136 @@ public final class Identifiers {
 		throw new IllegalArgumentException("Don't know how to URN-ify '"+shortName+"'");
 	}
 	
+	/**
+	 * The plural of {@link #shortNameToUri}, accepting the author's
+	 * list/range shorthand in the numeric part of a prefix-style id:
+	 * comma-separated numbers ({@code WSITEM-1234,567}, {@code p195,197}),
+	 * two-dot inclusive ranges ({@code p1009..1015}), and mixtures
+	 * ({@code p1001,1005..1009} - the range binds tighter than the comma).
+	 * A trailing space-separated page part takes the same syntax and
+	 * multiplies over the ids: {@code WSITEM-1234,567 p76,78} reads
+	 * "documented on pages 76 and 78 of each" - the page list iterates
+	 * over whatever the id list returned. A plain (non-shorthand) name
+	 * yields the one-element answer; null means nothing in the expansion
+	 * parses as a short name (including descending or over-cap ranges:
+	 * typos are miss-parsed, not fanned out).
+	 */
+	public static java.util.List<String> shortNameToUris(String shortName) {
+		if (shortName == null) {
+			return null;
+		}
+		String name = shortName.trim();
+		if (name.isEmpty()) {
+			return null;
+		}
+		// An id part, then optionally " p<pageRun>" (only page lists follow
+		// whitespace; ids themselves contain none).
+		String idPart = name;
+		String pageRun = null;
+		int sp = name.indexOf(' ');
+		if (sp >= 0) {
+			idPart = name.substring(0, sp);
+			String tail = name.substring(sp + 1).trim();
+			if (!tail.startsWith("p")) {
+				return null;
+			}
+			pageRun = tail.substring(1);
+			if (!NUM_RUN_PATTERN.matcher(pageRun).matches()) {
+				return null;
+			}
+		}
+		// Split the id into its prefix (through the first digit) and the run.
+		Matcher m = PREFIXED_RUN_PATTERN.matcher(idPart);
+		if (!m.matches() || !NUM_RUN_PATTERN.matcher(m.group(2)).matches()) {
+			return null;
+		}
+		java.util.List<String> ids = new java.util.ArrayList<String>();
+		java.util.List<String> numbers = expandRun(m.group(2));
+		if (numbers == null) {
+			return null;
+		}
+		for (String num : numbers) {
+			ids.add(m.group(1) + num);
+		}
+		java.util.List<String> pages = new java.util.ArrayList<String>();
+		pages.add(null);
+		if (pageRun != null) {
+			pages.clear();
+			java.util.List<String> pageNumbers = expandRun(pageRun);
+			if (pageNumbers == null) {
+				return null;
+			}
+			pages.addAll(pageNumbers);
+		}
+		if ((long) ids.size() * pages.size() > SHORTNAME_EXPANSION_LIMIT) {
+			return null;
+		}
+		java.util.List<String> uris = new java.util.ArrayList<String>();
+		for (String id : ids) {
+			for (String page : pages) {
+				String candidate = page == null ? id : id + " p" + page;
+				try {
+					uris.add(shortNameToUri(candidate));
+				} catch (IllegalArgumentException notAnId) {
+					return null; // reject whole: a half-expanding list is a typo
+				}
+			}
+		}
+		return uris;
+	}
+	
+	/** Cap on list/range fan-out: bigger is a typo (or a bomb), not an id list. */
+	public static final int SHORTNAME_EXPANSION_LIMIT = 100;
+	
+	/** One id's numeric part: bare numbers and lo..hi spans, comma-separated. */
+	private static final String RUN_SYNTAX = "\\d+(?:\\.\\.\\d+)?(?:,\\d+(?:\\.\\.\\d+)?)*";
+	private static final Pattern NUM_RUN_PATTERN =
+		Pattern.compile("^(" + RUN_SYNTAX + ")$");
+	private static final Pattern PREFIXED_RUN_PATTERN =
+		Pattern.compile("^([A-Za-z][A-Za-z0-9-]*?)(" + RUN_SYNTAX + ")$");
+	
+	/**
+	 * Expands one run to its member numbers, as written (single tokens keep
+	 * their exact spelling, incl. zero padding; spans fill inclusively,
+	 * padding to the wider endpoint). Returns an element {@code null} on a
+	 * descending or over-cap span, and never returns more than
+	 * {@link #SHORTNAME_EXPANSION_LIMIT} elements.
+	 */
+	private static java.util.List<String> expandRun(String run) {
+		java.util.List<String> out = new java.util.ArrayList<String>();
+		for (String item : run.split(",")) {
+			int dots = item.indexOf("..");
+			if (dots < 0) {
+				out.add(item);
+				if (out.size() > SHORTNAME_EXPANSION_LIMIT) {
+					return null;
+				}
+				continue;
+			}
+			String loText = item.substring(0, dots);
+			String hiText = item.substring(dots + 2);
+			long lo;
+			long hi;
+			try {
+				lo = Long.parseLong(loText);
+				hi = Long.parseLong(hiText);
+			} catch (NumberFormatException bogus) {
+				return null;
+			}
+			if (hi < lo || hi - lo + 1 > SHORTNAME_EXPANSION_LIMIT) {
+				return null;
+			}
+			// "042..045" stays zero-padded; "1009..1015" stays plain.
+			boolean pad = (loText.length() > 1 && loText.charAt(0) == '0')
+					|| (hiText.length() > 1 && hiText.charAt(0) == '0');
+			int width = Math.max(loText.length(), hiText.length());
+			for (long n = lo; n <= hi; n++) {
+				out.add(pad ? String.format("%0" + width + "d", n) : Long.toString(n));
+			}
+		}
+		return out;
+	}
+	
 	/** A short hash of the document IRI, safe for use in blank node labels. */
 	public static String documentHash(String documentIri) {
 		if (documentIri == null || documentIri.isEmpty()) {

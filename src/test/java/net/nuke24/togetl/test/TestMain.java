@@ -2110,6 +2110,58 @@ public final class TestMain {
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		check(claims.isEmpty() && report.getRowCount() == 0,
 			"a void reference claims and reports nothing; only null is the special case");
+
+		// List/range shorthand splats through the vanilla canonicalizer —
+		// the see-also: WSITEM-3408 p195,197,198 probe case end-to-end.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.apply(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p195,197,198"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(3, claims.size(), "tight-comma id list fans out to one claim per member");
+		assertEquals(Identifiers.shortNameToUri("p195"), claims.get(0).toString(), "first member");
+		assertEquals(Identifiers.shortNameToUri("p197"), claims.get(1).toString(), "middle member");
+		assertEquals(Identifiers.shortNameToUri("p198"), claims.get(2).toString(), "last member");
+		check(report.getRowCount() == 0, "expansion is resolution, nothing to report");
+
+		Function<String, List<IRI>> canon = ReflistesqueInterpreter.CANONICAL_REFERENCE;
+
+		// Range binds tighter than comma within one phrase.
+		assertEquals(Arrays.asList(
+				IRI.of(Identifiers.shortNameToUri("p1")),
+				IRI.of(Identifiers.shortNameToUri("p2")),
+				IRI.of(Identifiers.shortNameToUri("p3")),
+				IRI.of(Identifiers.shortNameToUri("p4")),
+				IRI.of(Identifiers.shortNameToUri("p9"))),
+			canon.apply("p1,2..4,9"),
+			"p1,2..4,9 means {p1, p2, p3, p4, p9}");
+
+		// Pages take the same comma/range syntax, multiplying over ids:
+		// "documented on pages 76 and 78 of each of those" is a valid read.
+		List<IRI> shelf = canon.apply("WSITEM-1234,567 p76,78..79");
+		assertEquals(6, shelf.size(), "two ids times three pages");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "1234#p76"), shelf.get(0), "id-major, page-minor order");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "1234#p78"), shelf.get(1), "range inside a page list");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "1234#p79"), shelf.get(2), "range endpoint inclusive");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "567#p76"), shelf.get(3), "second id, first page");
+
+		// Zero-padded spans keep their padding ("S042..044" are slicer ids,
+		// whose URIs embed the written form).
+		List<IRI> configs = canon.apply("S042..044");
+		assertEquals(Arrays.asList(
+				IRI.of(Namespaces.THINGIES_NS + "slicer:print:S042"),
+				IRI.of(Namespaces.THINGIES_NS + "slicer:print:S043"),
+				IRI.of(Namespaces.THINGIES_NS + "slicer:print:S044")),
+			configs, "padded ranges expand padded");
+
+		// Rejected whole, not fanned: descending and over-cap spans are typos
+		// or bombs; a bare-number list has no prefix to share.
+		check(canon.apply("p5..1") == null, "descending range: not a reference");
+		check(canon.apply("p1..200") == null, "over-cap range: not a reference");
+		check(canon.apply("123,456") == null, "bare numbers are the void grammar's business, not this one");
+		assertEquals(Collections.singletonList(IRI.of(Identifiers.shortNameToUri("p1609t"))),
+			canon.apply("p1609t"),
+			"alphabetic-suffix variants fall through to the singular grammar");
 	}
 	
 	private static void testTefSpans() throws Exception {
