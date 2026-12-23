@@ -3,6 +3,7 @@ package net.nuke24.togetl.mapping;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.etl.ImportReport;
@@ -15,10 +16,15 @@ import net.nuke24.togetl.util.Faction;
  * The interpretation half of the tokenize-then-interpret pipeline for
  * structure-bearing TEF headers (see-also / members / result / stl-file and
  * friends): consumes a {@link ReflistesqueParser} tree and emits claims
- * through a {@link ValueParserContext}. This is the single place the question
- * "is this phrase a reference, and what does it denote?" gets answered; the
- * older ad-hoc resolution in {@code emitPartRef}/{@code resolveRefOrPlain}
- * is slated to collapse onto it.
+ * through a {@link ValueParserContext}. Phrase recognition is supplied as a
+ * {@code Function<String,IRI>} (null return = "not a reference") so the
+ * reference grammar is decided independently of the strict/prose policy:
+ * {@link #CANONICAL_REFERENCE} is the shared default (alias-expanded IRIs,
+ * print slugs, and {@link Identifiers}' short-name grammars), and callers can
+ * extend or swap it (bare item numbers, slicer ids, ...) via
+ * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)}. The older
+ * ad-hoc resolution in {@code emitPartRef}/{@code resolveRefOrPlain} is slated
+ * to collapse onto it.
  *
  * <p>Two registered policies, matching the shapes the corpus shows:</p>
  * <ul>
@@ -42,20 +48,44 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 {
 	protected enum Mode { REFS_STRICT, REFS_OR_PROSE }
 	
+	/**
+	 * The central phrase→reference canonicalizer: delegates to
+	 * {@link #referenceUri(String)} and boxes the result. Passed to
+	 * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)} to derive
+	 * policy variants with extra or different grammars (bare item numbers,
+	 * slicer ids, ...).
+	 */
+	public static final Function<String, IRI> CANONICAL_REFERENCE =
+			new Function<String, IRI>() {
+				@Override public IRI apply(String phrase) {
+					String uri = referenceUri(phrase);
+					return uri == null ? null : IRI.of(uri);
+				}
+			};
+	
 	/** Structural edges: unresolved phrases report unparsed-value + literalize. */
-	public static final ReflistesqueInterpreter REFS_STRICT   = new ReflistesqueInterpreter(Mode.REFS_STRICT);
+	public static final ReflistesqueInterpreter REFS_STRICT   = refsStrict(CANONICAL_REFERENCE);
 	
 	/** Claim values: references if all phrases resolve, else silent prose. */
-	public static final ReflistesqueInterpreter REFS_OR_PROSE = new ReflistesqueInterpreter(Mode.REFS_OR_PROSE);
+	public static final ReflistesqueInterpreter REFS_OR_PROSE = refsOrProse(CANONICAL_REFERENCE);
 	
 	private final Mode mode;
-
-	// Hmm: I wonder if instead of baking in isAcceptableIri and isPrintSlug,
-	// this should take a URI interpretation function as a parameter,
-	// something like: {@code Function<String, IRI|null> referenceCanonicalizer}
-	// (when it returns null, not a URI.
-	private ReflistesqueInterpreter(Mode mode) {
+	private final Function<String, IRI> canonicalizeReference;
+	
+	private ReflistesqueInterpreter(Mode mode, Function<String, IRI> canonicalizeReference) {
 		this.mode = mode;
+		this.canonicalizeReference = canonicalizeReference;
+	}
+	
+	/** Structural-edge policy over a caller's canonicalizer: per-phrase grammar
+	 *  variations (bare item numbers, slicer-config ids) ride in the function. */
+	public static ReflistesqueInterpreter refsStrict(Function<String, IRI> canonicalizeReference) {
+		return new ReflistesqueInterpreter(Mode.REFS_STRICT, canonicalizeReference);
+	}
+	
+	/** Claim-value policy over a caller's canonicalizer. */
+	public static ReflistesqueInterpreter refsOrProse(Function<String, IRI> canonicalizeReference) {
+		return new ReflistesqueInterpreter(Mode.REFS_OR_PROSE, canonicalizeReference);
 	}
 	
 	@Override public Void apply(ReflistesqueNode tree, ValueParserContext context) throws IOException {
@@ -65,27 +95,27 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			context.report(ImportReport.EMPTY_VALUE);
 			return null;
 		}
-		String[] uris = new String[phrases.size()];
+		IRI[] refs = new IRI[phrases.size()];
 		for (int i = 0; i < phrases.size(); i++) {
 			String fixed = Identifiers.fixOidEnterpriseTypo(phrases.get(i));
 			if (!fixed.equals(phrases.get(i))) {
 				context.report(ImportReport.OID_ENTERPRISE_TYPO);
 			}
-			uris[i] = referenceUri(fixed);
+			refs[i] = canonicalizeReference.apply(fixed);
 			phrases.set(i, fixed);
 		}
 		if (mode == Mode.REFS_STRICT) {
-			for (int i = 0; i < uris.length; i++) {
-				if (uris[i] != null) {
-					context.emit(IRI.of(uris[i]));
+			for (int i = 0; i < refs.length; i++) {
+				if (refs[i] != null) {
+					context.emit(refs[i]);
 					continue;
 				}
 				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
 				// the leading token, keep the full text asWritten, report.
 				String[] tokens = phrases.get(i).split("\\s+", 2);
-				String headUri = tokens.length > 1 ? referenceUri(tokens[0]) : null;
-				if (headUri != null) {
-					context.emit(IRI.of(headUri));
+				IRI head = tokens.length > 1 ? canonicalizeReference.apply(tokens[0]) : null;
+				if (head != null) {
+					context.emit(head);
 					context.report(ImportReport.REFERENCE_ANNOTATION);
 					context.emitRaw(context.getSubject(),
 							Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
@@ -98,15 +128,15 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		}
 		// REFS_OR_PROSE: all references or one silent prose literal.
 		boolean allResolved = true;
-		for (String uri : uris) {
-			if (uri == null) {
+		for (IRI ref : refs) {
+			if (ref == null) {
 				allResolved = false;
 				break;
 			}
 		}
 		if (allResolved) {
-			for (String uri : uris) {
-				context.emit(IRI.of(uri));
+			for (IRI ref : refs) {
+				context.emit(ref);
 			}
 		} else {
 			context.emit(Literal.of(renderCore(tree)));

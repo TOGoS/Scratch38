@@ -2030,6 +2030,29 @@ public final class TestMain {
 				Literal.of("Green Menards bucket with black Gamma Seal lid, WSITEM-200322").toString(),
 				claims.get(0).toString(), "core rejoins exactly as tokenized (comment-free)");
 		check(report.getRowCount() == 0, "prose is a legitimate value: no defect reported");
+		
+		// Injected canonicalizer: a grammar the default doesn't know (slicer ids,
+		// today's slicerRef special-case) rides in the function, not the policy.
+		report = new ImportReport();
+		claims.clear();
+		java.util.function.Function<String, IRI> withSlicerIds =
+				new java.util.function.Function<String, IRI>() {
+					@Override public IRI apply(String phrase) {
+						if (phrase.matches("S\\d+")) {
+							return IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase);
+						}
+						return net.nuke24.togetl.mapping.ReflistesqueInterpreter
+								.CANONICAL_REFERENCE.apply(phrase);
+					}
+				};
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.refsStrict(withSlicerIds).apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply("S123, p5678"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "injected grammar resolves alongside the default");
+		assertEquals(Namespaces.THINGIES_NS + "slicer:print:S123", claims.get(0).toString(),
+				"the injected rule claims its shape");
+		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(),
+				"the default rules answer everything else");
 	}
 	
 	private static void testTefSpans() throws Exception {
