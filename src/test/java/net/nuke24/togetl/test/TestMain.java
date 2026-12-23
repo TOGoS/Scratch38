@@ -156,6 +156,7 @@ public final class TestMain {
 		run("strong format signal", TestMain::testStrongFormatSignals);
 		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
+		run("reflistesque tokenizer", TestMain::testReflistesqueTokenizer);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
 		run("unmapped reporting and provenance", TestMain::testUnmappedReporting);
@@ -1760,6 +1761,118 @@ public final class TestMain {
 		both.accept(Optional.<String>empty());
 		assertEquals("[first:a, second:a, first:b, second:b, first:<end>, second:<end>]",
 				log.toString(), "every target sees every item and the end, in order");
+	}
+	
+	/**
+	 * Pins the ReflistesqueParser tokenizer tree shapes. Infrastructure only:
+	 * the corpus cases the ref/file interpreters will consume later, and
+	 * the syntax boundaries (comma-without-space, spaced slashes, nested
+	 * parens) that make the see-also tag-URI mangling impossible.
+	 */
+	private static void testReflistesqueTokenizer() throws Exception {
+		java.util.function.Function<String, net.nuke24.togetl.mapping.ReflistesqueNode> refs =
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER;
+		java.util.function.Function<String, net.nuke24.togetl.mapping.ReflistesqueNode> files =
+				net.nuke24.togetl.mapping.ReflistesqueParser.FILE_PARSER;
+
+		// A comma not followed by whitespace is never a list separator, so
+		// RFC 4151 tag URIs (and p195,197,198-style shorthands) stay intact.
+		assertEquals("VALUE[PHRASE(\"tag:nuke24.net,2026-11:notes:20261103-large-terrarium\")]",
+				refs.apply("tag:nuke24.net,2026-11:notes:20261103-large-terrarium").toString(),
+				"tag-URI comma doesn't split");
+		assertEquals("VALUE[PHRASE(\"WSITEM-3408 p195,197,198\")]",
+				refs.apply("WSITEM-3408 p195,197,198").toString(),
+				"no-space shorthand is one phrase, for the interpreter to keep or expand");
+
+		assertEquals("VALUE[COMMA_LIST[PHRASE(\"p1541\"), PHRASE(\"p1542\"), PHRASE(\"p1543\")]]",
+				refs.apply("p1541, p1542, p1543").toString(), "comma+space splits a list");
+		assertEquals("VALUE[SLASH_LIST[PHRASE(\"p1248a\"), PHRASE(\"WSITEM-200773\")], PAREN_COMMENT(\"back\")]",
+				refs.apply("p1248a / WSITEM-200773 (back)").toString(),
+				"spaced slash list, trailing paren comment");
+		assertEquals("VALUE[COMMA_LIST[PHRASE(\"a\"), SLASH_LIST[PHRASE(\"b\"), PHRASE(\"c\")], PHRASE(\"d\")]]",
+				refs.apply("a, b / c, d").toString(), "slash groups nest inside comma items");
+		// The Separator list is constructor data: a COMMA-only parser has no
+		// slash level, so spaced slashes are just text inside one phrase.
+		assertEquals("VALUE[PHRASE(\"a / b\")]",
+				new net.nuke24.togetl.mapping.ReflistesqueParser(
+						java.util.Arrays.asList(
+								net.nuke24.togetl.mapping.ReflistesqueParser.Separator.COMMA))
+						.apply("a / b").toString(),
+				"nesting levels come from the constructor");
+		assertEquals("VALUE[PHRASE(\"a/b\")]", refs.apply("a/b").toString(),
+				"slash without surrounding whitespace is not a separator (5/16 survives)");
+		// Item+page idiom: the inner space is significant, so this stays one phrase.
+		assertEquals("VALUE[PHRASE(\"WSITEM-3424 p180\")]",
+				refs.apply("WSITEM-3424 p180").toString(), "WSITEM page idiom survives");
+		// "members: ... p15465" style typo-ish ref shapes are phrases; deciding
+		// they're references is the interpreter's job, not the tokenizer's.
+		assertEquals("VALUE[PHRASE(\"p15465\")]", refs.apply("p15465").toString(),
+				"ref-looking tokens are opaque phrases");
+
+		// Parenthesized groups hoist out whole, nesting and all.
+		assertEquals("VALUE[PAREN_COMMENT(\"foo bar baz (quux zzz)\")]",
+				refs.apply("(foo bar baz (quux zzz))").toString(),
+				"nested parens are one comment token");
+		assertEquals("VALUE[PHRASE(\"WSITEM-101060\"), PAREN_COMMENT(\"one side, ends, some holes\")]",
+				refs.apply("WSITEM-101060 (one side, ends, some holes)").toString(),
+				"commas inside parens are data, not separators");
+		assertEquals("VALUE[PHRASE(\"done\"), PAREN_COMMENT(\"2022-12\"), SEMI_COMMENT(\"though more could be done ; really\")]",
+				refs.apply("done (2022-12) ; though more could be done ; really").toString(),
+				"core first, then parens; everything after the first ';' is one comment");
+		assertEquals("VALUE[SEMI_COMMENT(\"hi there\")]", refs.apply("; hi there").toString(),
+				"a leading semicolon claims nothing");
+		// ';' is a legal URI character: only a comment-introducing one
+		// (leading, or after whitespace) splits the value.
+		assertEquals("VALUE[PHRASE(\"http://example.com/path;v=2;p=3\")]",
+				refs.apply("http://example.com/path;v=2;p=3").toString(),
+				"semicolon-heavy URI survives whole");
+		assertEquals("VALUE[PHRASE(\"tag:nuke24.net,2026-11:x;frag\")]",
+				refs.apply("tag:nuke24.net,2026-11:x;frag").toString(),
+				"tag URI with semicolon survives whole");
+		assertEquals("VALUE[PHRASE(\"a;b\")]", refs.apply("a;b").toString(),
+				"semicolon without preceding whitespace is not a comment boundary");
+		assertEquals("VALUE[PHRASE(\"p2404\"), PAREN_COMMENT(\"'oval nut' to go behind drywall\")]",
+				refs.apply("p2404 ('oval nut' to go behind drywall),").toString(),
+				"trailing comma tolerated, no empty item");
+		assertEquals("VALUE[PHRASE(\"a (b\")]", refs.apply("a (b").toString(),
+				"unbalanced paren is just text");
+		assertEquals("VALUE[]", refs.apply("").toString(), "empty value tokenizes to no children");
+
+		// File-ish headers: whitespace is the separator, so the value's
+		// children are the tokens directly (name + urn, no wrapping list).
+		assertEquals("VALUE[PHRASE(\"p1328.png\"), PHRASE(\"urn:bitprint:AAAA.BBB\")]",
+				files.apply("p1328.png\t urn:bitprint:AAAA.BBB").toString(),
+				"whitespace splits file headers into direct children");
+		assertEquals("VALUE[PHRASE(\"a.stl\"), PHRASE(\"urn:X\"), SEMI_COMMENT(\"spare copy\")]",
+				files.apply("a.stl urn:X ; spare copy").toString(),
+				"semicolon comment shared with the ref-list shape");
+		assertEquals("VALUE[PHRASE(\"x\"), PAREN_COMMENT(\"y\")]", files.apply("x (y)").toString(),
+				"file mode still hoists parens (the interpreter warns); tokenizer stays mode-agnostic");
+
+		// Type-driven construction validation.
+		boolean threw = false;
+		try {
+			net.nuke24.togetl.mapping.ReflistesqueNode.leaf(
+					net.nuke24.togetl.mapping.ReflistesqueNode.Type.COMMA_LIST, "no");
+		} catch (IllegalArgumentException expected) {
+			threw = true;
+		}
+		check(threw, "a list type must not be built as a text leaf");
+
+		threw = false;
+		try {
+			net.nuke24.togetl.mapping.ReflistesqueNode.container(
+					net.nuke24.togetl.mapping.ReflistesqueNode.Type.PHRASE,
+					new ArrayList<net.nuke24.togetl.mapping.ReflistesqueNode>());
+		} catch (IllegalArgumentException expected) {
+			threw = true;
+		}
+		check(threw, "a leaf type must not be built as a children container");
+
+		// A leaf carries no children list (empty, not null); a container carries no text.
+		check(net.nuke24.togetl.mapping.ReflistesqueNode
+				.leaf(net.nuke24.togetl.mapping.ReflistesqueNode.Type.PHRASE, "p").children.isEmpty(),
+				"leaf children default to empty, never null");
 	}
 	
 	private static void testTefSpans() throws Exception {
