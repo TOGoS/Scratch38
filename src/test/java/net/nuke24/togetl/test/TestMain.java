@@ -157,6 +157,7 @@ public final class TestMain {
 		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
 		run("reflistesque tokenizer", TestMain::testReflistesqueTokenizer);
+		run("reflistesque interpreter", TestMain::testReflistesqueInterpreter);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
 		run("unmapped reporting and provenance", TestMain::testUnmappedReporting);
@@ -1873,6 +1874,162 @@ public final class TestMain {
 		check(net.nuke24.togetl.mapping.ReflistesqueNode
 				.leaf(net.nuke24.togetl.mapping.ReflistesqueNode.Type.PHRASE, "p").children.isEmpty(),
 				"leaf children default to empty, never null");
+	}
+	
+	/** Context wired to capture emitted claims and raw edges, report supplied by caller. */
+	private static net.nuke24.togetl.mapping.ValueParserContext newInterpContext(
+			net.nuke24.togetl.mapping.FieldRule rule,
+			final List<net.nuke24.togetl.rdf.Node> claims,
+			final List<Statement> rawEdges,
+			ImportReport report) {
+		net.nuke24.togetl.etl.BlobInfo blob = net.nuke24.togetl.etl.BlobInfo.of(
+				"x".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		DocumentImport source = DocumentImport.of(
+				blob.withUri("https://example.com/x.tef"), "tef", "test/1", "vocab/1");
+		return new net.nuke24.togetl.mapping.ValueParserContext(
+				source, "part", 0, IRI.of("https://example.com/subject"), rule,
+				new net.nuke24.togetl.tef.TEFHeader(
+						rule.getHeader(), "", net.nuke24.togetl.tef.TEFSpan.NONE),
+				0,
+				new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override public void accept(Statement statement) {
+						rawEdges.add(statement);
+					}
+				},
+				report,
+				new net.nuke24.togetl.mapping.ValueEmitter() {
+					@Override public void emit(
+							net.nuke24.togetl.mapping.ValueParserContext c,
+							net.nuke24.togetl.rdf.Node object) {
+						claims.add(object);
+					}
+				});
+	}
+	
+	/** The Faction half: parsed tree + policy -> claims and reports. */
+	private static void testReflistesqueInterpreter() throws Exception {
+		List<String> lines = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype",
+				"part\t${value}\tgeneral:Category",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality",
+				"field\tpart\tsee-also\tgeneral:seeAlso\tplain\t*",
+				"field\tpart\tresult\tgeneral:status\tplain\t*");
+		net.nuke24.togetl.mapping.MappingTable table =
+				net.nuke24.togetl.mapping.MappingTable.parse("interp-test", lines);
+		net.nuke24.togetl.mapping.FieldRule seeAlso = table.fieldRule("part", "see-also");
+		net.nuke24.togetl.mapping.FieldRule result = table.fieldRule("part", "result");
+		
+		final List<net.nuke24.togetl.rdf.Node> claims = new ArrayList<net.nuke24.togetl.rdf.Node>();
+		final List<Statement> rawEdges = new ArrayList<Statement>();
+		
+		// STRICT, the regression case: a comma'd tag URI is ONE reference.
+		ImportReport report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
+						"tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "the reported see-also value yields exactly one claim");
+		assertEquals("tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot",
+				claims.get(0).toString(), "and it is the whole URI, not a fragment + literal");
+		check(report.getRowCount() == 0, "a resolving tag URI reports nothing");
+		
+		// STRICT: short names resolve; no-space shorthands do NOT (parked, reported).
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply("p1234, p5678"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "comma-list resolves item by item");
+		assertEquals(Identifiers.shortNameToUri("p1234"), claims.get(0).toString(), "first part ref");
+		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(), "second part ref");
+		
+		// STRICT: alias short forms expand to their tag URIs.
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply("notes:20261103-hi-there"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals("tag:nuke24.net,2026-11:notes:20261103-hi-there",
+				claims.get(0).toString(), "notes: alias expands through the resolver");
+		
+		// STRICT: print slugs resolve into the prints: space.
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply("2024-02-19T22:00-E3"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(Identifiers.printsIri("2024-02-19T22:00-E3"),
+				claims.get(0).toString(), "print slug becomes a prints: individual");
+		
+		// STRICT: prose fails as a defect; its paren comment is ignored (owner ruling).
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
+						"some gridbeams (partial coats on outside)"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "unresolvable phrase claims once, comment contributes nothing");
+		assertEquals(Literal.of("some gridbeams").toString(), claims.get(0).toString(),
+				"miss keeps the phrase as a literal, parenthetical dropped");
+		check(reportHas(report, "unparsed-value", "part", "see-also"),
+				"the miss lands on the report (fix list)");
+		
+		// STRICT: trailing annotation tolerance ("WSTYPE-4007 lid").
+		report = new ImportReport();
+		claims.clear();
+		rawEdges.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply("WSTYPE-4007 lid"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "annotation resolves the leading token once");
+		assertEquals(Identifiers.shortNameToUri("WSTYPE-4007"), claims.get(0).toString(),
+				"the reference, not the annotation text");
+		check(reportHas(report, "reference-annotation", "part", "see-also"),
+				"annotation nudges the source to split header roles");
+		boolean sawAsWritten = false;
+		for (Statement s : rawEdges) {
+			sawAsWritten = s.getPredicate().equals(Namespaces.TOGETL_AS_WRITTEN)
+					&& s.getObject().toString().equals(Literal.of("WSTYPE-4007 lid").toString());
+		}
+		check(sawAsWritten, "annotation keeps the full phrase asWritten");
+		
+		// STRICT: empty claims nothing but says so.
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_STRICT.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply("(only a note)"),
+				newInterpContext(seeAlso, claims, rawEdges, report));
+		check(claims.isEmpty(), "comments alone claim nothing");
+		check(reportHas(report, "empty-value", "part", "see-also"),
+				"and the emptiness is reported, not silent");
+		
+		// PROSE mode: fully-resolving slash pair becomes references; comment ignored.
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
+						"p1619 / WSITEM-200774 (front)"),
+				newInterpContext(result, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "spaced-slash pair both resolve");
+		assertEquals(Identifiers.shortNameToUri("p1619"), claims.get(0).toString(), "g-code side");
+		assertEquals(Identifiers.shortNameToUri("WSITEM-200774"), claims.get(1).toString(), "item side");
+		check(report.getRowCount() == 0, "prose-tolerant resolves silently");
+		
+		// PROSE mode: mixed list fails as one whole, with no report noise.
+		report = new ImportReport();
+		claims.clear();
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
+						"Green Menards bucket with black Gamma Seal lid, WSITEM-200322"),
+				newInterpContext(result, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "one prose claim");
+		assertEquals(
+				Literal.of("Green Menards bucket with black Gamma Seal lid, WSITEM-200322").toString(),
+				claims.get(0).toString(), "core rejoins exactly as tokenized (comment-free)");
+		check(report.getRowCount() == 0, "prose is a legitimate value: no defect reported");
 	}
 	
 	private static void testTefSpans() throws Exception {
