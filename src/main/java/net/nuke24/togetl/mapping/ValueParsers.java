@@ -157,6 +157,8 @@ public final class ValueParsers {
 	 * The reference part of a header value. A semicolon preceded by whitespace starts
 	 * an annotation (e.g. {@code p2326 ; shorter and slimmer}), which is not part of the
 	 * reference. A semicolon without preceding whitespace is part of the value.
+	 * Slated to collapse onto {@link ReflistesqueParser} once its remaining callers
+	 * ({@code iri}, {@code fileRef}, {@code timestamp}) take the shared tokenizer.
 	 */
 	private static String referenceValue(String value) {
 		for (int i = 1; i < value.length(); ++i) {
@@ -167,6 +169,9 @@ public final class ValueParsers {
 		return value;
 	}
 	
+	/** Comma-split for literal lists ({@code csv}); its single-comma-per-paren
+	 *  protection is weaker than {@link ReflistesqueParser}'s, slated to collapse
+	 *  onto it when csv rows port. */
 	private static String[] splitCsv(String value) {
 		// commas inside parentheses annotate, they do not separate lists
 		String[] raw = value.replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)").split(",");

@@ -81,6 +81,10 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			}
 		};
 	
+	/** The standard prefixes, built once; expand() only reads it. */
+	private static final net.nuke24.togetl.togetltsv.AliasTable DEFAULT_ALIASES =
+		Namespaces.newAliasTable();
+	
 	/** Structural edges: unresolved phrases report unparsed-value + literalize. */
 	public static final ReflistesqueInterpreter REFS_STRICT   = refsStrict(CANONICAL_REFERENCE);
 	
@@ -153,12 +157,13 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			refs.add(referenceCanonicalizer.apply(fixed));
 		}
 		if (mode == Mode.REFS_STRICT) {
+			LinkedHashSet<IRI> claimed = new LinkedHashSet<IRI>();
 			for (int i = 0; i < refs.size(); i++) {
 				List<IRI> denotations = refs.get(i);
 				if (denotations != null) {
 					// includes the recognized-void empty list: union of nothing
 					// is nothing, and no miss was made
-					emitDenotations(denotations, context);
+					emitDenotations(denotations, claimed, context);
 					continue;
 				}
 				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
@@ -166,7 +171,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 				String[] tokens = phrases.get(i).split("\\s+", 2);
 				List<IRI> head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
 				if (head != null) {
-					emitDenotations(head, context);
+					emitDenotations(head, claimed, context);
 					context.report(ImportReport.REFERENCE_ANNOTATION);
 					context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
 				} else {
@@ -186,8 +191,9 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			}
 		}
 		if (allResolved) {
+			LinkedHashSet<IRI> claimed = new LinkedHashSet<IRI>();
 			for (List<IRI> denotations : refs) {
-				emitDenotations(denotations, context);
+				emitDenotations(denotations, claimed, context);
 			}
 		} else {
 			// Collapsed prose is the literal core the parser carried on the root
@@ -199,41 +205,30 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	}
 	
 	/**
-	 * Splat one phrase's denotations: one claim per distinct IRI, in first-seen
-	 * order. A phrase that denotes the same thing more than once (overlapping
-	 * ranges or repeated list members, e.g. {@code p1..3,2..4}) claims it once
-	 * and reports {@link ImportReport#REFERENCE_OVERLAP} so the source can be
-	 * tidied. The grammar layer returns the literal expansion; collapsing
-	 * duplicates is emission policy, so it lives here where the report does.
+	 * Claim one phrase's denotations: one statement per not-yet-claimed IRI,
+	 * first-seen order. A {@code claimed} set shared across the header means
+	 * overlapping ranges or repeated members ({@code p1..3,2..4},
+	 * {@code p1, p1}) claim their overlap once and report
+	 * {@link ImportReport#REFERENCE_OVERLAP} so the source can be tidied.
+	 * The grammar layer returns literal expansions; collapsing duplicates is
+	 * emission policy, so it lives here where the report does.
 	 */
-	private static void emitDenotations(List<IRI> denotations, ValueParserContext context) throws IOException {
-		LinkedHashSet<IRI> seen = new LinkedHashSet<IRI>();
-		boolean overlapped = false;
+	private static void emitDenotations(
+		List<IRI> denotations,
+		LinkedHashSet<IRI> claimed,
+		ValueParserContext context
+	) throws IOException {
 		for (IRI ref : denotations) {
-			if (seen.add(ref)) {
+			if (claimed.add(ref)) {
 				context.emit(ref);
 			} else {
-				overlapped = true;
+				context.report(ImportReport.REFERENCE_OVERLAP);
 			}
 		}
-		if (overlapped) context.report(ImportReport.REFERENCE_OVERLAP);
 	}
 	
 	/**
-	 * Canonical form of a phrase that denotes a reference, or null. Recognized,
-	 * in order: alias-expanded scheme-whitelisted IRIs (so {@code notes:slug}
-	 * resolves to its tag URI), print-event slugs (into the prints: space),
-	 * and the author's short-name grammars (item ids with page fragments,
-	 * part names, urn:oids, ...). Never reports; typo fixes and defect
-	 * reporting are the caller's.
-	 */
-	public static String referenceUri(String phrase) {
-		List<String> uris = referenceUris(phrase);
-		return uris == null || uris.isEmpty() ? null : uris.get(0);
-	}
-	
-	/**
-	 * The multi-valued view of {@link #referenceUri}: alias-expanded IRIs and
+	 * Resolve a phrase to the URIs it denotes: alias-expanded IRIs and
 	 * print slugs answer with exactly one URI; short names consult
 	 * {@link Identifiers#shortNameToUris(String)} first (so list/range
 	 * shorthand like {@code p195,197} or {@code WSITEM-3408 p180..182} splats
@@ -242,7 +237,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	 * reference; the list, when non-null, has at least one URI.
 	 */
 	public static List<String> referenceUris(String phrase) {
-		String expanded = Namespaces.newAliasTable().expand(phrase);
+		String expanded = DEFAULT_ALIASES.expand(phrase);
 		if (ValueParsers.isAcceptableIri(expanded)) {
 			return Collections.singletonList(expanded);
 		}

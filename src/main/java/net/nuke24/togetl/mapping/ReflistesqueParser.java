@@ -85,12 +85,13 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		String parenless = extractParens(core, parenComments);
 		
 		List<ReflistesqueNode> children = new ArrayList<ReflistesqueNode>();
-		children.addAll(structure(parenless, 0));
+		children.addAll(tokenizeLevel(parenless, 0));
 		// Node order: core structure, then paren-comments, then the semicolon comment.
 		children.addAll(parenComments);
-		if (hasContent(tail)) {
+		String tailText = collapse(tail);
+		if (!tailText.isEmpty()) {
 			children.add(ReflistesqueNode.leaf(
-				ReflistesqueNode.Type.SEMI_COMMENT, collapse(tail)));
+				ReflistesqueNode.Type.SEMI_COMMENT, tailText));
 		}
 		// The literal core rides on the root so a prose collapse emits it
 		// directly - no re-scanning the source, no re-rendering the tree.
@@ -99,24 +100,22 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	
 	/**
 	 * Index of the semicolon that begins the value's comment: the first one at
-	 * the start or after whitespace, skipping balanced parenthesized groups
-	 * (whose semicolons are data). A hoisted group counts as whitespace for the
-	 * "after whitespace" test, matching the space it leaves in the core text.
-	 * An unbalanced '(' is ordinary text. Returns -1 when there is none.
+	 * the start or after whitespace, skipping comment-introducing paren groups
+	 * (whose semicolons are data, and which hoist to a space, so the group's
+	 * successor counts as whitespace-preceded). Returns -1 when there is none.
 	 */
 	private static int commentSemicolon(String text) {
 		boolean afterWhitespace = true; // start of value
 		int i = 0;
 		while (i < text.length()) {
 			char c = text.charAt(i);
-			if (c == '(') {
+			if (c == '(' && opensComment(text, i)) {
 				int close = matchParen(text, i);
 				if (close > 0) {
 					i = close + 1;
 					afterWhitespace = true; // the group hoists to a space
 					continue;
 				}
-				// unbalanced '(' is ordinary text
 			}
 			if (c == ';' && afterWhitespace) {
 				return i;
@@ -133,19 +132,18 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	 * and wrap in the separator's list node when more than one part and the
 	 * separator introduces one.
 	 */
-	private List<ReflistesqueNode> structure(String text, int level) {
+	private List<ReflistesqueNode> tokenizeLevel(String text, int level) {
 		if (level == separators.size()) {
-			String collapsed = collapse(text);
 			List<ReflistesqueNode> phrase = new ArrayList<ReflistesqueNode>();
-			if (!collapsed.isEmpty()) {
-				phrase.add(ReflistesqueNode.leaf(ReflistesqueNode.Type.PHRASE, collapsed));
+			if (!text.isEmpty()) { // splitParts collapsed and dropped empties already
+				phrase.add(ReflistesqueNode.leaf(ReflistesqueNode.Type.PHRASE, text));
 			}
 			return phrase;
 		}
 		Separator sep = separators.get(level);
 		List<ReflistesqueNode> out = new ArrayList<ReflistesqueNode>();
 		for (String part : splitParts(text, sep.regex)) {
-			out.addAll(structure(part, level + 1));
+			out.addAll(tokenizeLevel(part, level + 1));
 		}
 		if (sep.listType != null && out.size() > 1) {
 			List<ReflistesqueNode> wrapped = new ArrayList<ReflistesqueNode>();
@@ -155,12 +153,18 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		return out;
 	}
 	
-	/** Consume balanced paren groups (nesting included) into comment leaves. */
+	/**
+	 * Hoist comment-introducing parenthesized groups into leaves; returns the
+	 * core text. A '(' opens a comment only at the start or after whitespace -
+	 * bare parens are legal URI characters, so {@code wiki/Grid_beam_(construction)}
+	 * stays whole. Balanced non-comment groups are copied verbatim; an
+	 * unbalanced '(' is ordinary text.
+	 */
 	private static String extractParens(String text, List<ReflistesqueNode> into) {
 		StringBuilder out = new StringBuilder();
 		int i = 0;
 		while (i < text.length()) {
-			if (text.charAt(i) == '(') {
+			if (text.charAt(i) == '(' && opensComment(text, i)) {
 				int close = matchParen(text, i);
 				if (close > 0) {
 					into.add(ReflistesqueNode.leaf(ReflistesqueNode.Type.PAREN_COMMENT,
@@ -169,12 +173,17 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 					i = close + 1;
 					continue;
 				}
-				// unbalanced: '(' is just text
 			}
 			out.append(text.charAt(i));
 			i++;
 		}
 		return out.toString();
+	}
+	
+	/** Start-of-value or whitespace-before: the gate both paren comments and
+	 *  comment semicolons use to tell decoration from URI punctuation. */
+	private static boolean opensComment(String text, int at) {
+		return at == 0 || Character.isWhitespace(text.charAt(at - 1));
 	}
 	
 	/** Index of the ')' closing the '(' at {@code open}, or -1 if unbalanced. */
@@ -201,10 +210,6 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 			}
 		}
 		return out;
-	}
-	
-	private static boolean hasContent(String text) {
-		return !collapse(text).isEmpty();
 	}
 	
 	private static String collapse(String text) {

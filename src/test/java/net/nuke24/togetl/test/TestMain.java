@@ -1785,6 +1785,16 @@ public final class TestMain {
 			refs.apply("WSITEM-3408 p195,197,198").toString(),
 			"no-space shorthand is one phrase, for the interpreter to keep or expand");
 
+		// Parens are legal URI characters too: only whitespace-preceded (or
+		// leading) groups are comments. (The ';v=2' case fails to split both
+		// because ')' isn't whitespace and the group isn't hoisted to a space.)
+		assertEquals("VALUE[PHRASE(\"https://en.wikipedia.org/wiki/Grid_beam_(construction)\")]",
+			refs.apply("https://en.wikipedia.org/wiki/Grid_beam_(construction)").toString(),
+			"URI-embedded parens survive whole");
+		assertEquals("VALUE[PHRASE(\"https://example.com/a(b);v=2\")]",
+			refs.apply("https://example.com/a(b);v=2").toString(),
+			"no hoisting, so no phantom whitespace before the URI semicolon either");
+
 		assertEquals("VALUE[COMMA_LIST[PHRASE(\"p1541\"), PHRASE(\"p1542\"), PHRASE(\"p1543\")]]",
 			refs.apply("p1541, p1542, p1543").toString(), "comma+space splits a list");
 		assertEquals("VALUE[SLASH_LIST[PHRASE(\"p1248a\"), PHRASE(\"WSITEM-200773\")], PAREN_COMMENT(\"back\")]",
@@ -1951,7 +1961,8 @@ public final class TestMain {
 	        );
 		check(report.getRowCount() == 0, "a resolving tag URI reports nothing");
 		
-		// STRICT: short names resolve; no-space shorthands do NOT (parked, reported).
+		// STRICT: comma-lists resolve phrase-by-phrase (tight commas are the
+		// canonicalizer's splatter, not a tokenizer split).
 		report = new ImportReport();
 		claims.clear();
 		ReflistesqueInterpreter.REFS_STRICT.apply(
@@ -2009,7 +2020,7 @@ public final class TestMain {
 			"annotation nudges the source to split header roles");
 		boolean sawAsWritten = false;
 		for (Statement s : rawEdges) {
-			sawAsWritten = s.getPredicate().equals(Namespaces.TOGETL_AS_WRITTEN)
+			sawAsWritten |= s.getPredicate().equals(Namespaces.TOGETL_AS_WRITTEN)
 				&& s.getObject().toString().equals(Literal.of("WSTYPE-4007 lid").toString());
 		}
 		check(sawAsWritten, "annotation keeps the full phrase asWritten");
@@ -2076,24 +2087,26 @@ public final class TestMain {
 		assertEquals(Literal.of("taped (mostly) the seam").toString(), claims.get(0).toString(),
 			"mid-sentence parenthetical stays in place; whitespace as written");
 		
-		// Injected canonicalizer: a grammar the default doesn't know (slicer ids,
-		// today's slicerRef special-case) rides in the function, not the policy.
+		// Injected canonicalizer: a grammar the default can't resolve rides in
+		// the function, not the policy. (S\d+ would pass even without it — the
+		// default knows slicer ids — so the probe uses sl-N, which the gcode
+		// grammar's no-hyphen rule rejects.)
 		report = new ImportReport();
 		claims.clear();
 		Function<String, List<IRI>> withSlicerIds =
 			new Function<String, List<IRI>>() {
 				@Override public List<IRI> apply(String phrase) {
-					if (phrase.matches("S\\d+")) {
-						return Collections.singletonList(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase));
+					if (phrase.matches("sl-\\d+")) {
+						return Collections.singletonList(IRI.of(Namespaces.THINGIES_NS + "slicer:legacy:" + phrase));
 					}
 					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
 				}
 			};
 		ReflistesqueInterpreter.refsStrict(withSlicerIds).apply(
-			ReflistesqueParser.REF_LIST_PARSER.apply("S123, p5678"),
+			ReflistesqueParser.REF_LIST_PARSER.apply("sl-42, p5678"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(2, claims.size(), "injected grammar resolves alongside the default");
-		assertEquals(Namespaces.THINGIES_NS + "slicer:print:S123", claims.get(0).toString(),
+		assertEquals(Namespaces.THINGIES_NS + "slicer:legacy:sl-42", claims.get(0).toString(),
 			"the injected rule claims its shape");
 		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(),
 			"the default rules answer everything else");
@@ -2329,8 +2342,8 @@ public final class TestMain {
 				"any WS<LETTERS>-<digits> shares the Workspool base");
 		assertEquals(
 				"urn:oid:1.3.6.1.4.1.44868.260.3424#p180",
-				Identifiers.shortNameToUri("WSITEM-3424 p180"),
-				"page suffix still applies");
+				Identifiers.shortNameToUris("WSITEM-3424 p180").get(0),
+				"page shorthand applies at the plural (shorthand) level");
 		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
 				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44848.260.4007"),
 				"legacy typo arc canonicalized");

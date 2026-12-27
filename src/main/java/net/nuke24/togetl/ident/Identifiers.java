@@ -89,15 +89,11 @@ public final class Identifiers {
 						.getBytes(StandardCharsets.UTF_8)));
 	}
 	
-	// Hmm: The optional " p<page>" suffix supports a particular notebook ID + page
-	// number syntax (e.g. "WSITEM-3424 p180") found in 3DPrintingData.tef.
-	// If we decide we like the "#<page>" fragment URI, we might want to change to
-	// simply allowing "#..." fragments after all our shorthand references, and update
-	// the source in that particular case to say "WSITEM-3424#p180", since resolving
-	// the reference would then be a direct expansion of the abbreviated part.
 	// Open letter part: ANY WS+-letters+-+digits shares the
 	// Workspool OID base; the prefix hints at the class, rdf:type refines it.
-	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)(?:\\s+(p\\d+))?$");
+	// ("ID p180"-style page suffixes are shorthand, expanded upstream by
+	// shortNameToUris - this grammar knows single ids only.)
+	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)$");
 	// JARSB-<nnnn> (pickling jars) is its own OID arc (.262) under the same
 	// Earthling Interactive enterprise number as the Workspool arcs.
 	static final Pattern      JARSB_PATTERN = Pattern.compile("^JARSB-(\\d+)$");
@@ -202,8 +198,7 @@ public final class Identifiers {
 			return Namespaces.JARSB_NS + m.group(1);
 		}
 		if( (m = WSWHATEVER_PATTERN.matcher(shortName)).matches() ) {
-			String page = m.group(2);
-			return Namespaces.WSITEM_NS + m.group(1) + (page != null ? "#" + page : "");
+			return Namespaces.WSITEM_NS + m.group(1);
 		}
 		// TODO: These should probably only really be assumed within the context of
 		// certain files, since they're such short prefixes.
@@ -270,7 +265,7 @@ public final class Identifiers {
 		}
 		// Split the id into its prefix (through the first digit) and the run.
 		Matcher m = PREFIXED_RUN_PATTERN.matcher(idPart);
-		if (!m.matches() || !NUM_RUN_PATTERN.matcher(m.group(2)).matches()) {
+		if (!m.matches()) {
 			return null;
 		}
 		java.util.List<String> ids = new java.util.ArrayList<String>();
@@ -296,13 +291,14 @@ public final class Identifiers {
 		}
 		java.util.List<String> uris = new java.util.ArrayList<String>();
 		for (String id : ids) {
+			String base;
+			try {
+				base = shortNameToUri(id);
+			} catch (IllegalArgumentException notAnId) {
+				return null; // reject whole: a half-expanding list is a typo
+			}
 			for (String page : pages) {
-				String candidate = page == null ? id : id + " p" + page;
-				try {
-					uris.add(shortNameToUri(candidate));
-				} catch (IllegalArgumentException notAnId) {
-					return null; // reject whole: a half-expanding list is a typo
-				}
+				uris.add(page == null ? base : base + "#p" + page);
 			}
 		}
 		return uris;
