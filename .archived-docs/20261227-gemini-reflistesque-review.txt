@@ -1,0 +1,147 @@
+Here is a review of `0f3ca3ac..reflistesque-parsing` (`05a436c`), organized around simplification opportunities, duplication, misplaced responsibilities, naming, bugs, and comment bloat. (A few smaller items you already noted in `TODO.org:468-483` are folded into the broader structural points below rather than repeated standalone.)
+
+---
+
+## 1. Simplifications (including subtle source-doc adjustments)
+
+Previous commits built ~850 lines of new main-tree machinery around every quirk observed (or imagined) in header values. Several layers can be collapsed dramatically:
+
+### A. Does `ReflistesqueNode` earn its keep right now?
+`ReflistesqueParser` builds a 6-node-type AST (`VALUE`, `COMMA_LIST`, `SLASH_LIST`, `PHRASE`, `PAREN_COMMENT`, `SEMI_COMMENT`), plus `FILE_PARSER` and `Separator.WHITESPACE` flattening. Look at what `ReflistesqueInterpreter.apply` (`src/main/java/net/nuke24/togetl/mapping/ReflistesqueInterpreter.java:140-141, 196`) actually reads from that tree:
+1. `collectPhrases(tree, phrases)` — immediately flattens `COMMA_LIST` and `SLASH_LIST` into a `List<String>` and discards all `PAREN_COMMENT` and `SEMI_COMMENT` nodes.
+2. `tree.text` — the raw pre-`;` substring, stored on the root specifically *because* the tree is too lossy to reconstruct prose.
+
+Nothing in `src/main` ever inspects `COMMA_LIST` vs `SLASH_LIST`, reads `PAREN_COMMENT` or `SEMI_COMMENT`, or calls `FILE_PARSER`. Worse, the tree isn't even sound for a future pairing/comment-aware reader: `extractParens` hoists **all** `PAREN_COMMENT` leaves to the end of `VALUE.children` before splitting on separators, so `"a (left) / b (right)"` parses to `VALUE[SLASH_LIST[PHRASE("a"), PHRASE("b")], PAREN_COMMENT("left"), PAREN_COMMENT("right")]`, losing which item each parenthetical belonged to.
+
+Unless `ObservationParser` (`splitAsides`) and `FileRefParser` are actually going to consume this AST (and paren comments stay attached to their items), the entire tokenizer step is really just: strip `; comment`, strip `(...)` comments while keeping `literalCore`, and split on `, ` / ` / `.
+
+### B. Source-doc convention: `#p180` instead of `"WSITEM-3424 p180"` (and kill `ids × pages` Cartesian products)
+Right now, supporting a space before page numbers (`see-also: WSITEM-3424 p180` — a single line in `fixtures/demo/3DPrintingData.tef:6127`) forces:
+- `WSWHATEVER_PATTERN` in `Identifiers.java:100` to parse `(?:\\s+(p\\d+))?$` (which you flagged in `TODO.org:470`, and which also causes `Identifiers.idKind("WSITEM-3424 p180")` at line 164 to misclassify `"WSITEM-3424 p180"` as an `"item"` `:CUSTOM_ID:`);
+- `Identifiers.shortNameToUris` (`Identifiers.java:256-306`) to split on `' '`, parse a separate page run, and compute a Cartesian product (`WSITEM-1234,567 p76,78..79` → 6 URIs, as if two different notebooks ever had the same topic on pages 76, 78, and 79!), re-concatenating `id + " p" + page` just so `shortNameToUri` can regex-split `" p76"` back off into `#p76`.
+
+**Subtle source change:** Write `WSITEM-3424#p180` in the source document (as your own comment at `Identifiers.java:92-97` suggested). Then:
+- Every reference token is whitespace-free.
+- `shortNameToUri` can strip an optional `#fragment` universally for *any* short name, resolve the base ID, and re-attach `#fragment`.
+- `WSWHATEVER_PATTERN` becomes `^WS[A-Z]+-(\d+)$`, and the entire space-splitting + `ids × pages` product in `shortNameToUris` disappears.
+
+### C. Tight-comma lists vs ranges (`WSITEM-1234,567`, `p195,197`, `p1009..p1015`)
+- **Tight commas on IDs (`WSITEM-1234,567`):** Ambiguous to humans (`WSITEM-567` vs `WSITEM-1567`?) and unnecessary when `WSITEM-1234, WSITEM-567` (with a space) is already handled by the list splitter. Requiring `, ` between distinct IDs in TEF/Org headers lets you drop comma-list logic inside `Identifiers` (or limit tight commas to `#p195,197,198` fragment shorthands if you want to keep `WSITEM-3408#p195,197,198`).
+- **Ranges (`..`):** Notice a bug in what *was* built: `ReflistesqueInterpreter.java:115` advertises `p1009..p1015`, and `fixtures/demo/3DPrintingData.tef:4299` writes `p2201..p2206` (prefix repeated on both sides), **but `Identifiers.shortNameToUris("p1009..p1015")` returns `null`!** `RUN_SYNTAX` (`Identifiers.java:315`) only accepts bare digits after `..` (`p1009..1015`), rejecting `p1009..p1015`. Allowing an optional matching prefix after `..` (while dropping tight-comma ID lists) would be both simpler and closer to how you actually write ranges.
+
+### D. Source-doc convention: parenthesize or `;`-prefix trailing notes (`WSTYPE-4007 (lid)` instead of `WSTYPE-4007 lid`)
+`ReflistesqueInterpreter.java:164-175` carries over `emitPartRef`'s "trailing-annotation tolerance": when a phrase fails to resolve in `REFS_STRICT`, it splits on whitespace (`phrases.get(i).split("\\s+", 2)`), tries resolving `tokens[0]`, emits `REFERENCE_ANNOTATION` (soft warning, exit 0), and emits `<subject> togetl:asWritten "WSTYPE-4007 lid"`.
+- **False-positive hazard:** Because `Identifiers.shortNameToUri` ends with `GCODE_VARIANT_PATTERN` (`^[A-Za-z]+\d+[A-Za-z0-9]*$`, `Identifiers.java:120`), *any* unresolvable prose in a strict ref field whose first word looks like Letters+Digits — e.g. `"M3 bolts"` or `"v2 prototype"` — will **not** report `unparsed-value` (exit 2). Instead it silently mints a bogus `tag:nuke24.net,2026-11:thingies:gcode:M3` statement and logs a soft `reference-annotation`!
+- **RDF modeling wart:** `<subject> togetl:asWritten "WSTYPE-4007 lid"` doesn't even record *which* predicate had that raw text.
+- **Simplification:** `ReflistesqueParser` *already* strips `(lid)` and `; lid`. If the handful of bare trailing annotations in source docs are parenthesized (`WSTYPE-4007 (lid)`) or moved to specific headers (`stacks-on-lid-of`), lines 164–172 of `ReflistesqueInterpreter` can be deleted outright; any remaining unparenthesized `"WSTYPE-4007 lid"` lands on `unparsed-value` ("the report is the fix list").
+
+### E. Merge `partRef` and `csvPartRef` into one `ref` parser
+`CsvPartRefParser` and `PartRefParser` (`ValueParsers.java:349-371`) are now byte-for-byte identical, neither is specific to parts (`3dparts:Part`), and neither parses CSV. Single-vs-multiple value constraints are *already* expressed by the mapping table's `cardinality` column (`1`/`?` vs `*`) via `ConflictTracker`. Keeping two identical parsers named `partRef` and `csvPartRef` is pure historical residue. (Conversely, if `partRef` on `cardinality: *` rows like `stacks-on-lid-of` or `stl_number` was *supposed* to reject comma lists as errors, routing `PartRefParser` through `REF_LIST_PARSER` quietly removed that check.)
+
+### F. Drop YAGNI "recognized-void `emptyList()`" and `Faction`
+- **Recognized-void `[]` (`ReflistesqueInterpreter.java:63-65, 108-111, 159-162`):** No canonicalizer anywhere in `src/main` ever returns `Collections.emptyList()`. Even if a header ever had `result: none`, silently emitting zero statements in `REFS_OR_PROSE` (erasing the claim) while `"none, other"` collapses to prose is questionable behavior to bake in speculatively.
+- **`Faction` (`src/main/java/net/nuke24/togetl/util/Faction.java`):** Used in exactly one place (`ReflistesqueInterpreter`), with `R = Void` (forcing two `return null;` lines). Paired with a `ReflistesqueParser`, `ReflistesqueInterpreter` is just a `ValueParser` (`void parse(ValueParserContext ctx) throws IOException`). Making it implement `ValueParser` directly (or giving it a `void interpret(ReflistesqueNode, ValueParserContext) throws IOException` method + a tiny `ValueParser` factory) would also eliminate 5 repetitive inner classes in `ValueParsers.java`.
+
+---
+
+## 2. Unnecessarily Duplicated Logic
+
+1. **Four separate comment / aside / list splitters in `mapping/`:**
+   - `ReflistesqueParser` (`commentSemicolon`, `extractParens`, `structure`)
+   - `ValueParsers.referenceValue` (`ValueParsers.java:161-168`, still used by `IriParser`, `FileRefParser`, `TimestampParser`, `XRdfSubjectParser` — already flagged in `TODO.org:478`, also misses `;` inside parens)
+   - `ValueParsers.splitCsv` (`ValueParsers.java:170-187`, still used by `CsvParser`; its regex `replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)")` only protects a *single* comma per paren group and ignores `;` comments)
+   - `ValueParsers.splitAsides` and `ValueParsers.stripAsides` (`ValueParsers.java:411-456, 519-537`, two *more* paren + semicolon extractors!).
+   - Meanwhile `ReflistesqueParser.FILE_PARSER` (`ReflistesqueParser.java:59-60`) was built and unit-tested for `stl-file`-style headers, while `FileRefParser` (`ValueParsers.java:278-324, 895-940`) still uses `referenceValue` + `parseFileRef`.
+
+2. **Four divergent reference-resolution paths:**
+   - `ReflistesqueInterpreter.referenceUris` (`ReflistesqueInterpreter.java:244-261`): expands `AliasTable` *first*, then checks `isAcceptableIri`, then `isPrintSlug`/`printsIri`, then `shortNameToUris`, then `shortNameToUri`.
+   - `ValueParsers.resolveRefOrPlain` (`ValueParsers.java:669-695`): **still live** (called by `ObservationParser` at lines 764 & 804 for `result/*` rows!). It checks `isAcceptableIri(fixed)` *before* `AliasTable.expand(fixed)`, so `notes:20261103-foo` resolves in `result:` (`RefOrPlainParser`) **but fails to resolve in `result/2026-11:` (`ObservationParser`)**!
+   - `MappingTEFDialect.resolvesAsReference` (`MappingTEFDialect.java:332-342`): checks `isAcceptableIri` + `shortNameToUri` (no aliases, no print slugs).
+   - `SlicerRefParser.SLICER_PROFILE_IDS` (`ValueParsers.java:607-614`): re-hardcodes `phrase.matches("S\\d+")` and `Namespaces.THINGIES_NS + "slicer:print:" + phrase`, duplicating `Identifiers.SLICER_CONFIG_PATTERN` (`Identifiers.java:121, 221-223`) while failing to expand `S042..044` ranges that `Identifiers.shortNameToUris` already supports.
+
+3. **Five boilerplate `ValueParser` inner classes (`ValueParsers.java:349-371, 606-667`):**
+   `CsvPartRefParser`, `PartRefParser`, `SlicerRefParser`, `BareItemRefParser`, and `RefOrPlainParser` all wrap `interpreter.apply(ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()), context)`. Two of them (`CsvPartRefParser` and `PartRefParser`) are 100% identical.
+
+4. **Redundant work inside the new methods themselves:**
+   - `ReflistesqueInterpreter.referenceUris` calls `Identifiers.shortNameToUris(phrase)` and on `null` falls back to `try { Identifiers.shortNameToUri(phrase) } catch (IllegalArgumentException)` (`ReflistesqueInterpreter.java:252-260`). On ordinary multi-word prose in `REFS_OR_PROSE`, every phrase runs `shortNameToUris` and then throws and catches `IllegalArgumentException`. `Identifiers` should have a non-throwing `resolveShortName(String)` (returning `null` on miss), with `shortNameToUri` throwing on `null` for callers that want an exception — and `shortNameToUris` (if kept) should handle all single short names including `GCODE_VARIANT_PATTERN` (`p1609t`) so callers don't need a fallback.
+   - `Identifiers.isPrintSlug(phrase)` followed immediately by `Identifiers.printsIri(phrase)` (`ReflistesqueInterpreter.java:249-250`) parses `DatedSlug` twice.
+   - `Identifiers.shortNameToUris` (`Identifiers.java:272-273`): `!m.matches() || !NUM_RUN_PATTERN.matcher(m.group(2)).matches()` — `PREFIXED_RUN_PATTERN` already defines group 2 as `RUN_SYNTAX`, so re-matching `m.group(2)` against `NUM_RUN_PATTERN` is redundant.
+   - `ReflistesqueParser` calls `collapse(...)` (`text.trim().replaceAll("\\s+", " ")`) redundantly: `hasContent(tail)` calls `collapse(tail)` at line 91 right before `collapse(tail)` is called again at line 93; `splitParts` calls `collapse` at every separator level (line 198) and `structure` calls `collapse` again at the leaf level (line 138).
+
+---
+
+## 3. Code in the Wrong Place
+
+- **`ReflistesqueInterpreter.referenceUris` / `referenceUri` / `CANONICAL_REFERENCE` (`ReflistesqueInterpreter.java:69-82, 230-261`) and `ValueParsers.isAcceptableIri` (`ValueParsers.java:126-145`):**
+  General phrase-to-IRI reference resolution belongs in `net.nuke24.togetl.ident` (`Identifiers` or a dedicated `References` class), not split across `ReflistesqueInterpreter` and `ValueParsers`. (`referenceUri` at line 230 is also dead code — zero callers anywhere.)
+- **`Identifiers.fixOidEnterpriseTypo` inside `ReflistesqueInterpreter.apply` (`ReflistesqueInterpreter.java:148-152`):**
+  `ReflistesqueInterpreter` takes an injected `referenceCanonicalizer` specifically to stay independent of the reference grammar, yet hardcodes `Identifiers.fixOidEnterpriseTypo` before calling it:
+  - It runs even on `SlicerRefParser` (which only accepts `S\d+`).
+  - **Bug in `REFS_OR_PROSE`:** If a value has two phrases where phrase 0 contains `urn:oid:1.3.6.1.4.1.44848...` and phrase 1 is prose, line 150 reports `OID_ENTERPRISE_TYPO` (making `togetl import` exit 2!), and then line 196 emits `Literal.of(tree.text)` — the *unfixed* raw text.
+- **Range/comma/page shorthand grammar inside `Identifiers` (`Identifiers.java:247-366`):**
+  `Identifiers` should mint and resolve single identifiers; list/range/page shorthand expansion belongs in the reflistesque grammar layer.
+- **Domain presets scattered across three classes:**
+  `REF_LIST_PARSER` and `FILE_PARSER` live on `ReflistesqueParser`; `REFS_STRICT` and `REFS_OR_PROSE` live on `ReflistesqueInterpreter`; `SLICER_REFS` and `BARE_ITEM_REFS` live inside inner classes of `ValueParsers`. Keep `ReflistesqueParser` / `ReflistesqueInterpreter` purely structural (if they remain separate classes at all) and assemble all the mapping-table parser instances in `ValueParsers`.
+
+---
+
+## 4. Naming
+
+Checking methods and members against the verb / result-describing convention:
+
+| Location | Current Name | Issue & Better Name |
+|---|---|---|
+| `ReflistesqueParser.java:73` | `apply(String raw)` | Parser entry point named `apply` only because of `implements Function`. Name it `parse(String)` (let `apply` delegate if `Function` is actually needed). |
+| `ReflistesqueParser.java:107` | `commentSemicolon(String)` | Noun; returns a character offset or `-1`. → `indexOfCommentSemicolon` or `findCommentSemicolon`. |
+| `ReflistesqueParser.java:136` | `structure(String, int)` | Noun (noted in `TODO.org`). → `parseLevel` or `tokenizeLevel`. |
+| `ReflistesqueParser.java:159` | `extractParens(String, List)` | Misleading verb: returns the *stripped* text while mutating the list arg as a side effect. → `stripParenComments(String text, List<ReflistesqueNode> commentsOut)`. |
+| `ReflistesqueParser.java:181` | `matchParen(String, int)` | Sounds boolean/`Matcher`-returning; actually returns an index or `-1`. → `indexOfClosingParen` or `findClosingParen`. |
+| `ReflistesqueParser.java:210` | `collapse(String)` | Vague, and collides with "prose collapse" in `ReflistesqueNode`/`ReflistesqueInterpreter`. → `normalizeWhitespace` or `collapseWhitespace`. |
+| `ReflistesqueNode.java:92,96,101` | `container(...)`, `leaf(...)`, `value(...)` | Bare nouns (or just expose a constructor / `createContainer`, `createLeaf`, `createValue`). |
+| `ReflistesqueInterpreter.java:139` | `apply(ReflistesqueNode, ValueParserContext)` | Returns `Void` (`null`). → `void interpret(...)`. |
+| `ReflistesqueInterpreter.java:130,135` | `refsStrict(...)`, `refsOrProse(...)` | Noun phrases wrapping a `private` 2-arg constructor. Make `Mode` and `new ReflistesqueInterpreter(Mode, ...)` `public` and delete both factories. |
+| `ReflistesqueInterpreter.java:230,244` | `referenceUri`, `referenceUris` | Nouns (`referenceUri` is unused). → `resolveReferenceUris` (in `Identifiers`). |
+| `ReflistesqueInterpreter.java:69,120` | `CANONICAL_REFERENCE`, `referenceCanonicalizer` | It resolves a phrase to `0..N` `IRI`s rather than canonicalizing an existing reference. → `DEFAULT_REFERENCE_RESOLVER` / `referenceResolver` (similarly `SLICER_PROFILE_IDS` and `BARE_ITEM_REFERENCE` in `ValueParsers.java:607,631` are nouns naming `Function`s). |
+| `ValueParsers.java:55-56` | `"csvPartRef"`, `"partRef"` | Neither is CSV, neither is part-only, and both run the exact same code. → `"ref"` (or `"refs"`). |
+
+---
+
+## 5. Bugs & Regressions
+
+1. **Parentheses inside URIs corrupt the URI (`ReflistesqueParser.java:107-128, 159-178`):**
+   `commentSemicolon` carefully requires `;` to be at index 0 or preceded by whitespace because `;` is a legal URI character — **but `extractParens` and `commentSemicolon` do not require whitespace before `(`**, even though `(` and `)` are legal RFC 3986 URI `sub-delims` (common in Wikipedia URLs, filenames, etc.):
+   - `"https://en.wikipedia.org/wiki/Grid_beam_(construction)"` is mangled into `PHRASE("https://en.wikipedia.org/wiki/Grid_beam_")` + `PAREN_COMMENT("construction")`!
+   - `"https://example.com/a(b);v=2"` sets `afterWhitespace = true` after `(b)` in `commentSemicolon` and **splits the URI at `;v=2` as a `SEMI_COMMENT`**!
+   - `"foo(bar)baz"` turns into `"foo baz"` because `extractParens` unconditionally appends `' '`.
+   *(Fix: only treat `(` as opening a `PAREN_COMMENT` when at index 0 or preceded by whitespace, matching `;` and `ValueParsers.stripAsides`.)*
+
+2. **`Namespaces.newAliasTable()` allocated on every single phrase (`ReflistesqueInterpreter.java:245`):**
+   Builds and populates a fresh 24-entry `HashMap` per phrase across every reference header in the corpus. Keep an immutable/shared default `AliasTable` (or `Namespaces.expandDefaultAliases(String)`).
+
+3. **`REFERENCE_OVERLAP` is per-phrase instead of per-header (`ReflistesqueInterpreter.java:209-220`):**
+   `see-also: p1..3,2..4` (no space → 1 phrase) reports `reference-overlap`, whereas `see-also: p1..3, p2..4` or `see-also: p1, p1` (space → 2 phrases) emits duplicates without reporting `reference-overlap` (silently deduplicated later by `MappingTEFDialect`). Either track `seen` across the whole header value, or question whether `reference-overlap` needs its own report kind at all.
+
+4. **`scripts/format-java-indent.py` breaks post-tab alignment spaces and commented openers:**
+   - `JAVASTYLE.md:28` explicitly allows spaces after tabs for alignment (e.g. `Identifiers.java:466-478`). `indent_for_width` rewrites every 4 alignment spaces into a `\t`, and `clamp_increases` (`scripts/format-java-indent.py:79-82`) clamps any aligned continuation line deeper than `+4` columns down to `prev_corr + 4` (running `--check src` shows it would clamp 15 lines in `Identifiers.java` and 619 lines in `TestMain.java`). Clamping should only look at **leading tabs**, leaving post-tab alignment spaces untouched.
+   - `ends_opening` (`scripts/format-java-indent.py:95-100`) checks `s[-1] in OPENERS` without stripping trailing `// ...` comments, so lines like `) throws Foo { // cuddled` (from `JAVASTYLE.md:66`) aren't recognized as openers.
+
+5. **`TestMain.java` defects:**
+   - `TestMain.java:2012`: `sawAsWritten = ...` overwrites in loop (already in `TODO.org`).
+   - `TestMain.java:1953`: stale comment `// STRICT: short names resolve; no-space shorthands do NOT (parked, reported).` (contradicts lines 2142–2150).
+   - `TestMain.java:2080-2099`: `withSlicerIds` claims to test `"a grammar the default doesn't know (slicer ids)"` using `"S123, p5678"`, but `CANONICAL_REFERENCE` *already* resolves `S123` to the exact same IRI via `Identifiers.shortNameToUri`, so the test would pass even if the custom branch were dead!
+   - `TestMain.java:1868-1889, 2059-2060`: re-introduced fully-qualified `net.nuke24.togetl.mapping.Reflistesque*` names in a file that already imports them.
+
+---
+
+## 6. Overly-Verbose / Repetitive Comments to Cut
+
+- **Quadruple-documented rules:**
+  - *"`VALUE.text` holds the literal pre-`;` core for prose fallback rather than re-rendering the lossy tree"* is explained 4 times (`ReflistesqueNode.java:18-20`, `ReflistesqueNode.java:63-69`, `ReflistesqueParser.java:95-96`, `ReflistesqueInterpreter.java:193-195`). Keep it on `ReflistesqueNode.text` (one sentence) and cut the rest.
+  - *"Semicolon comments require start-of-value or preceding whitespace because `;` is legal in URIs"* is explained 4 times (`ReflistesqueNode.java:32-35`, `ReflistesqueParser.java:24-28`, `ReflistesqueParser.java:75-79`, `ReflistesqueParser.java:100-106`). Keep it on `indexOfCommentSemicolon` and cut the other three.
+- **Triple-documented canonicalizer contract in `ReflistesqueInterpreter.java`:**
+  `ReflistesqueInterpreter` is ~50% comments (130 of 274 lines). The `null` vs `[]` vs `[iri, ...]` contract is written out in the class Javadoc (`lines 21-33`), on `CANONICAL_REFERENCE` (`lines 59-68`), and in a 19-line Javadoc on the `private` field `referenceCanonicalizer` (`lines 101-119`), including stale future-tense archaeology (`"are how page lists ... and p1009..p1015 ranges will express themselves"` at line 115, `"is slated to collapse onto it"` at line 32, `"owner ruling"` citations). State the contract once in 4–5 lines.
+- **Self-narrating Javadocs in `ValueParsers.java` and `Faction.java`:**
+  - `ValueParsers.java:601-605` (`SlicerRefParser`) explains Java class-initialization order to justify why a `private static final` field sits inside the inner class. Cut completely.
+  - `ValueParsers.java:340-348, 358-363, 652-659`: 6–9 line Javadocs on 5-line wrapper classes restating `ReflistesqueParser`/`ReflistesqueInterpreter`.
+  - `Faction.java:7-9`: *"fusing the two keeps hot interpret loops allocation-free"* — inaccurate (its sole caller allocates ~20–30 objects and compiles regexes via `String.split` / `replaceAll` per header) and unnecessary.
+  - `scripts/format-java-indent.py:70-82`: 11-line docstring paragraph explaining why its final `min(...)` fallback is "inert" under house style.
