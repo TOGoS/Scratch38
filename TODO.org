@@ -464,3 +464,20 @@ Format guesser buffers lines until it knows the format/dialect
 (no buffering required if it was explicitly indicated),
 then instantiates the parser and feeds the buffered lines
 and everything that comes later to it.
+
+** TODO - various clean-up
+
+- [ ] WSWHATEVER_PATTERN does its own page number parsing.
+  It whouldn't be doing that; leave it to the reflinkesque parser.
+- [ ] structure() is a noun for the recursive tokenizer method; tokenizeLevel or splitAtLevel says what it does.
+  Rename 'structure'.
+- [ ] in testReflistesqueInterpreter, sawAsWritten = ... inside the loop overwrites instead of OR-ing (|=).
+  It passes only because there's exactly one raw edge; a second edge would silently clear it.
+  Fix.
+- [ ] expandRun javadoc "Returns an element null on a descending or over-cap span" is garbled — should be "Returns null".
+- [ ] "ValueParsers.referenceValue and ReflistesqueParser.commentSemicolon implement the same "leading or whitespace-preceded ;" rule,
+  with a subtle divergence: referenceValue starts its loop at i=1, so a leading semicolon is not a boundary there,
+  but is in the new parser. Since IriParser, FileRefParser, TimestampParser, XRdfSubjectParser still use the old helpers,
+  the drift risk is live. The javadoc says resolveRefOrPlain is "slated to collapse onto" the pipeline — good;
+  I'd extend that note to referenceValue/splitCsv so the end-state is one tokenizer." -- Reviewer Qwen4 Max
+
