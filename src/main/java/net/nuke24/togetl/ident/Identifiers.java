@@ -321,9 +321,10 @@ public final class Identifiers {
 	/**
 	 * Expands one run to its member numbers, as written (single tokens keep
 	 * their exact spelling, incl. zero padding; spans fill inclusively,
-	 * padding to the wider endpoint). Returns an element {@code null} on a
-	 * descending or over-cap span, and never returns more than
-	 * {@link #SHORTNAME_EXPANSION_LIMIT} elements.
+	 * padding to the wider endpoint). Returns {@code null} on a descending
+	 * span or when the member count would exceed
+	 * {@link #SHORTNAME_EXPANSION_LIMIT}; never returns more than that many
+	 * elements.
 	 */
 	private static java.util.List<String> expandRun(String run) {
 		java.util.List<String> out = new java.util.ArrayList<String>();
@@ -331,30 +332,34 @@ public final class Identifiers {
 			int dots = item.indexOf("..");
 			if (dots < 0) {
 				out.add(item);
-				if (out.size() > SHORTNAME_EXPANSION_LIMIT) {
+			} else {
+				String loText = item.substring(0, dots);
+				String hiText = item.substring(dots + 2);
+				long lo;
+				long hi;
+				try {
+					lo = Long.parseLong(loText);
+					hi = Long.parseLong(hiText);
+				} catch (NumberFormatException bogus) {
 					return null;
 				}
-				continue;
+				// hi - lo (not hi - lo + 1) so a lo=0, hi=Long.MAX_VALUE
+				// span can't overflow the count into passing the cap.
+				if (hi < lo || hi - lo >= SHORTNAME_EXPANSION_LIMIT) {
+					return null;
+				}
+				// "042..045" stays zero-padded; "1009..1015" stays plain.
+				boolean pad = (loText.length() > 1 && loText.charAt(0) == '0')
+						|| (hiText.length() > 1 && hiText.charAt(0) == '0');
+				int width = Math.max(loText.length(), hiText.length());
+				for (long n = lo; n <= hi; n++) {
+					out.add(pad ? String.format("%0" + width + "d", n) : Long.toString(n));
+				}
 			}
-			String loText = item.substring(0, dots);
-			String hiText = item.substring(dots + 2);
-			long lo;
-			long hi;
-			try {
-				lo = Long.parseLong(loText);
-				hi = Long.parseLong(hiText);
-			} catch (NumberFormatException bogus) {
+			// Cumulative cap: a run of many small spans must not add up past
+			// the limit any more than one big span may.
+			if (out.size() > SHORTNAME_EXPANSION_LIMIT) {
 				return null;
-			}
-			if (hi < lo || hi - lo + 1 > SHORTNAME_EXPANSION_LIMIT) {
-				return null;
-			}
-			// "042..045" stays zero-padded; "1009..1015" stays plain.
-			boolean pad = (loText.length() > 1 && loText.charAt(0) == '0')
-					|| (hiText.length() > 1 && hiText.charAt(0) == '0');
-			int width = Math.max(loText.length(), hiText.length());
-			for (long n = lo; n <= hi; n++) {
-				out.add(pad ? String.format("%0" + width + "d", n) : Long.toString(n));
 			}
 		}
 		return out;

@@ -2158,6 +2158,15 @@ public final class TestMain {
 		// or bombs; a bare-number list has no prefix to share.
 		check(canon.apply("p5..1") == null, "descending range: not a reference");
 		check(canon.apply("p1..200") == null, "over-cap range: not a reference");
+		// lo=0, hi=Long.MAX_VALUE used to overflow hi-lo+1 past the cap and
+		// loop ~forever; the guard must reject it without expanding.
+		check(canon.apply("p0..9223372036854775807") == null,
+			"max-long span is rejected, not expanded (no overflow)");
+		// Many small spans must not add up past the cap either.
+		check(canon.apply("p1..60,100..160") == null,
+			"cumulative span members over cap: not a reference");
+		assertEquals(100, canon.apply("p1..100").size(),
+			"exactly the cap is allowed");
 		check(canon.apply("123,456") == null, "bare numbers are the void grammar's business, not this one");
 		assertEquals(Collections.singletonList(IRI.of(Identifiers.shortNameToUri("p1609t"))),
 			canon.apply("p1609t"),
