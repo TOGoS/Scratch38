@@ -2124,6 +2124,20 @@ public final class TestMain {
 		assertEquals(Identifiers.shortNameToUri("p198"), claims.get(2).toString(), "last member");
 		check(report.getRowCount() == 0, "expansion is resolution, nothing to report");
 
+		// Overlapping ranges: each denotation claimed once, overlap flagged.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.apply(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p1..3,2..4"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(4, claims.size(), "overlap collapses to one claim per distinct part");
+		assertEquals(Identifiers.shortNameToUri("p1"), claims.get(0).toString(), "first distinct part");
+		assertEquals(Identifiers.shortNameToUri("p2"), claims.get(1).toString(), "second distinct part");
+		assertEquals(Identifiers.shortNameToUri("p3"), claims.get(2).toString(), "third distinct part");
+		assertEquals(Identifiers.shortNameToUri("p4"), claims.get(3).toString(), "fourth distinct part");
+		check(reportHas(report, "reference-overlap", "part", "see-also"),
+			"the overlap is reported so the source can be tidied");
+
 		Function<String, List<IRI>> canon = ReflistesqueInterpreter.CANONICAL_REFERENCE;
 
 		// Range binds tighter than comma within one phrase.

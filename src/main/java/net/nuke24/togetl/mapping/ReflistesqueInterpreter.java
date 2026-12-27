@@ -3,6 +3,7 @@ package net.nuke24.togetl.mapping;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Function;
 
@@ -157,7 +158,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 				if (denotations != null) {
 					// includes the recognized-void empty list: union of nothing
 					// is nothing, and no miss was made
-					for (IRI ref : denotations) context.emit(ref);
+					emitDenotations(denotations, context);
 					continue;
 				}
 				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
@@ -165,7 +166,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 				String[] tokens = phrases.get(i).split("\\s+", 2);
 				List<IRI> head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
 				if (head != null) {
-					for (IRI ref : head) context.emit(ref);
+					emitDenotations(head, context);
 					context.report(ImportReport.REFERENCE_ANNOTATION);
 					context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
 				} else {
@@ -186,7 +187,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		}
 		if (allResolved) {
 			for (List<IRI> denotations : refs) {
-				for (IRI ref : denotations) context.emit(ref);
+				emitDenotations(denotations, context);
 			}
 		} else {
 			// Collapsed prose: parentheticals stay IN the literal (when the
@@ -195,6 +196,27 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			context.emit(Literal.of(renderCore(tree, true)));
 		}
 		return null;
+	}
+	
+	/**
+	 * Splat one phrase's denotations: one claim per distinct IRI, in first-seen
+	 * order. A phrase that denotes the same thing more than once (overlapping
+	 * ranges or repeated list members, e.g. {@code p1..3,2..4}) claims it once
+	 * and reports {@link ImportReport#REFERENCE_OVERLAP} so the source can be
+	 * tidied. The grammar layer returns the literal expansion; collapsing
+	 * duplicates is emission policy, so it lives here where the report does.
+	 */
+	private static void emitDenotations(List<IRI> denotations, ValueParserContext context) throws IOException {
+		LinkedHashSet<IRI> seen = new LinkedHashSet<IRI>();
+		boolean overlapped = false;
+		for (IRI ref : denotations) {
+			if (seen.add(ref)) {
+				context.emit(ref);
+			} else {
+				overlapped = true;
+			}
+		}
+		if (overlapped) context.report(ImportReport.REFERENCE_OVERLAP);
 	}
 	
 	/**

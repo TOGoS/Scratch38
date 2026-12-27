@@ -42,6 +42,10 @@ public final class ImportReport {
 	 *  the leading token resolved, the note lives on as togetl:asWritten.
 	 *  Soft by design - annotations are legitimate authoring, not defects. */
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
+	/** A reference phrase denoted the same thing more than once (overlapping
+	 *  ranges/list members, e.g. {@code p1..3,2..4}); each denotation is
+	 *  claimed once and the overlap is flagged so the source can be tidied. */
+	public static final String REFERENCE_OVERLAP = "reference-overlap";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
 	
