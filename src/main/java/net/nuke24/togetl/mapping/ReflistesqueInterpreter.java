@@ -262,14 +262,12 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	
 	/** Phrase texts in document order; comment kinds carry no claims. */
 	private static void collectPhrases(ReflistesqueNode node, List<String> into) {
-		if (node.type == ReflistesqueNode.Type.PHRASE) {
+		if( node.type == ReflistesqueNode.Type.PHRASE ) {
 			into.add(node.text);
 			return;
 		}
-		if (node.type.isComment()) {
-			return;
-		}
-		for (ReflistesqueNode child : node.children) {
+		if( node.type.isComment ) return;
+		for( ReflistesqueNode child : node.children ) {
 			collectPhrases(child, into);
 		}
 	}

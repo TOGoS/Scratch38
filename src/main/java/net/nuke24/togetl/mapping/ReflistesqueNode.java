@@ -38,20 +38,22 @@ import java.util.List;
  */
 public final class ReflistesqueNode {
 	public enum Type {
-		VALUE(true), COMMA_LIST(true), SLASH_LIST(true),
-		PHRASE(false), PAREN_COMMENT(false), SEMI_COMMENT(false);
+		VALUE(         true, true,false),
+		COMMA_LIST(    true,false,false),
+		SLASH_LIST(    true,false,false),
+		PHRASE(       false, true,false),
+		PAREN_COMMENT(false, true, true),
+		SEMI_COMMENT( false, true, true);
 		
-		private final boolean takesChildren;
+		public final boolean takesChildren;
+		public final boolean takesText;
+		public final boolean isComment;
 		
-		Type(boolean takesChildren) {
+		Type(boolean takesChildren, boolean takesText, boolean isComment) {
 			this.takesChildren = takesChildren;
+			this.takesText     = takesText;
+			this.isComment     = isComment;
 		}
-		
-		/** Whether nodes of this type carry children (the container kinds) rather than being text-only leaves. */
-		public boolean takesChildren() { return takesChildren; }
-		
-		/** The comment kinds, whose content is decoration rather than claim. */
-		public boolean isComment() { return this == PAREN_COMMENT || this == SEMI_COMMENT; }
 	}
 	
 	public final Type type;
@@ -68,20 +70,19 @@ public final class ReflistesqueNode {
 	public final String text;
 	
 	private ReflistesqueNode(Type type, List<ReflistesqueNode> children, String text) {
-		if (type == null) {
-			throw new IllegalArgumentException("type must not be null");
-		}
+		if (type == null) throw new IllegalArgumentException("type must not be null");
 		this.type = type;
-		// Each type knows its own shape: the container kinds carry children,
-		// the leaf kinds carry text. The VALUE root additionally carries its
-		// literal core text; the list kinds are pure structure.
-		if (type.takesChildren()) {
-			if (children == null) throw new IllegalArgumentException(type + " requires children");
-			if (text != null && type != Type.VALUE) throw new IllegalArgumentException(type + " carries no text");
+		if( type.takesChildren ) {
+			if( children == null ) throw new IllegalArgumentException(type + " requires children");
 		} else {
-			if (text == null) throw new IllegalArgumentException(type + " requires text");
-			if (children != null) throw new IllegalArgumentException(type + " carries no children");
+			if( children != null ) throw new IllegalArgumentException(type + " carries no children");
 		}
+		if( type.takesText ) {
+			if( text == null ) throw new IllegalArgumentException(type + " requires text");
+		} else {
+			if( text != null ) throw new IllegalArgumentException(type + " carries no text");
+		}
+
 		this.children = children == null
 			? Collections.<ReflistesqueNode>emptyList()
 			: Collections.unmodifiableList(children);
@@ -101,16 +102,15 @@ public final class ReflistesqueNode {
 		return new ReflistesqueNode(Type.VALUE, children, text);
 	}
 	
-	public boolean isComment() { return type.isComment(); }
-	
 	/** Compact structural rendering, for test pins and debugging. */
 	@Override public String toString() {
-		if (!type.takesChildren()) return type + "(\"" + text + "\")";
+		if( !type.takesChildren ) return type + "(\"" + text + "\")";
 		StringBuilder sb = new StringBuilder(type.toString()).append('[');
-		for (int i = 0; i < children.size(); i++) {
-			if (i > 0) sb.append(", ");
+		for( int i = 0; i < children.size(); i++ ) {
+			if( i > 0 ) sb.append(", ");
 			sb.append(children.get(i));
 		}
+		// We could include text in here, too, if there is any
 		return sb.append(']').toString();
 	}
 }
