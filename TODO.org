@@ -481,3 +481,38 @@ and everything that comes later to it.
   the drift risk is live. The javadoc says resolveRefOrPlain is "slated to collapse onto" the pipeline — good;
   I'd extend that note to referenceValue/splitCsv so the end-state is one tokenizer." -- Reviewer Qwen4 Max
 
+[[./.archived-docs/20261227-gemini-reflistesque-review.txt][Gemini's review from 2026-12-27]] said we could simlify 
+ReflistesqueParser to keep only the bits we need
+and remove the p123...456 'cartesian product' stuff.
+I think I'd like to keep the ReflistesqueNodes mostly as they are for now,
+continuing to represent everything they do,
+though 'hoisting' all the parentheticals to the end seems wrong and maybe unnecessary.
+
+- [ ] See if we can avoid 'hoisting' all the parenthetical comments to the end of reflistesque parse results
+
+It also said:
+
+#+begin_quote
+- False-positive hazard: Because Identifiers.shortNameToUri ends with
+  GCODE_VARIANT_PATTERN (^[A-Za-z]+\d+[A-Za-z0-9]*$,
+  Identifiers.java:120), any unresolvable prose in a strict ref field
+  whose first word looks like Letters+Digits — e.g. "M3 bolts" or "v2
+  prototype" — will not report unparsed-value (exit 2). Instead it
+  silently mints a bogus tag:nuke24.net,2026-11:thingies:gcode:M3
+  statement and logs a soft reference-annotation!
+- RDF modeling wart: <subject> togetl:asWritten "WSTYPE-4007 lid"
+  doesn't even record which predicate had that raw text.
+- Simplification: ReflistesqueParser already strips (lid) and ;
+  lid. If the handful of bare trailing annotations in source docs are
+  parenthesized (WSTYPE-4007 (lid)) or moved to specific headers
+  (stacks-on-lid-of), lines 164–172 of ReflistesqueInterpreter can be
+  deleted outright; any remaining unparenthesized "WSTYPE-4007 lid"
+  lands on unparsed-value ("the report is the fix list").
+#+end_quote
+
+- [ ] Fix the false-positive hazard
+- [ ] We can drop asWritten from the output and just report it
+- [ ] Look into 'Simplification'
+
+- [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
+  decide what to address.
