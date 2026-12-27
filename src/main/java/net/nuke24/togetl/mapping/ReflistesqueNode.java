@@ -16,7 +16,8 @@ import java.util.List;
  * <p>Tree shape conventions:</p>
  * <ul>
  * <li>{@link Type#VALUE} - the root: the whole header value, its children
- * being the core structure followed by the comments found in it.</li>
+ * being the core structure followed by the comments found in it, and its
+ * {@link #text} the literal core (what a prose collapse emits).</li>
  * <li>{@link Type#COMMA_LIST} / {@link Type#SLASH_LIST} - two-or-more
  * siblings that were separated by {@code ", "} / {@code " / "} respectively.
  * The separator type is preserved in the node: a slash-group asserts a
@@ -46,7 +47,7 @@ public final class ReflistesqueNode {
 			this.takesChildren = takesChildren;
 		}
 		
-		/** Whether nodes of this type carry children (the list kinds) or text. */
+		/** Whether nodes of this type carry children (the container kinds) rather than being text-only leaves. */
 		public boolean takesChildren() { return takesChildren; }
 		
 		/** The comment kinds, whose content is decoration rather than claim. */
@@ -56,7 +57,14 @@ public final class ReflistesqueNode {
 	public final Type type;
 	/** Children for the container kinds; empty for leaves. */
 	public final List<ReflistesqueNode> children;
-	/** Text for the leaf kinds (PHRASE and comments); null for containers. */
+	/**
+	 * Literal source text of this node: the phrase/comment content for the leaf
+	 * kinds, the literal core for the {@link Type#VALUE} root (the value up to
+	 * the comment semicolon, parentheticals in place, whitespace as written,
+	 * ends trimmed); null for the list kinds, which are pure structure. A prose
+	 * collapse emits the root's text directly rather than re-deriving it from
+	 * the (lossy) tree.
+	 */
 	public final String text;
 	
 	private ReflistesqueNode(Type type, List<ReflistesqueNode> children, String text) {
@@ -64,19 +72,20 @@ public final class ReflistesqueNode {
 			throw new IllegalArgumentException("type must not be null");
 		}
 		this.type = type;
-		// Each type knows its own shape: the list kinds carry children,
-		// the phrase and comment kinds carry text.
+		// Each type knows its own shape: the container kinds carry children,
+		// the leaf kinds carry text. The VALUE root additionally carries its
+		// literal core text; the list kinds are pure structure.
 		if (type.takesChildren()) {
 			if (children == null) throw new IllegalArgumentException(type + " requires children");
-			if (text != null) throw new IllegalArgumentException(type + " carries no text");
-			this.children = Collections.unmodifiableList(children);
-			this.text = null;
+			if (text != null && type != Type.VALUE) throw new IllegalArgumentException(type + " carries no text");
 		} else {
 			if (text == null) throw new IllegalArgumentException(type + " requires text");
 			if (children != null) throw new IllegalArgumentException(type + " carries no children");
-			this.children = Collections.emptyList();
-			this.text = text;
 		}
+		this.children = children == null
+			? Collections.<ReflistesqueNode>emptyList()
+			: Collections.unmodifiableList(children);
+		this.text = text;
 	}
 	
 	public static ReflistesqueNode container(Type type, List<ReflistesqueNode> children) {
@@ -87,11 +96,16 @@ public final class ReflistesqueNode {
 		return new ReflistesqueNode(type, null, text);
 	}
 	
+	/** The VALUE root: its children plus the literal core text it was parsed from. */
+	public static ReflistesqueNode value(List<ReflistesqueNode> children, String text) {
+		return new ReflistesqueNode(Type.VALUE, children, text);
+	}
+	
 	public boolean isComment() { return type.isComment(); }
 	
 	/** Compact structural rendering, for test pins and debugging. */
 	@Override public String toString() {
-		if (text != null) return type + "(\"" + text + "\")";
+		if (!type.takesChildren()) return type + "(\"" + text + "\")";
 		StringBuilder sb = new StringBuilder(type.toString()).append('[');
 		for (int i = 0; i < children.size(); i++) {
 			if (i > 0) sb.append(", ");

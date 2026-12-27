@@ -71,38 +71,58 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	}
 	
 	@Override public ReflistesqueNode apply(String raw) {
-		List<ReflistesqueNode> parenComments = new ArrayList<ReflistesqueNode>();
-		String parenless = extractParens(raw == null ? "" : raw, parenComments);
-		
+		String text = raw == null ? "" : raw;
 		// Split on the FIRST top-level semicolon that starts a comment: one at
 		// the beginning, or preceded by whitespace. Bare ';' is a legal URI
 		// character, so `http://x/path;v=2` must never split there.
 		// Everything after the boundary is one uninterpreted comment (further
 		// semantics are the interpreter's).
+		int semi = commentSemicolon(text);
+		String core = semi < 0 ? text : text.substring(0, semi);
+		String tail = semi < 0 ? "" : text.substring(semi + 1);
+		
+		List<ReflistesqueNode> parenComments = new ArrayList<ReflistesqueNode>();
+		String parenless = extractParens(core, parenComments);
+		
 		List<ReflistesqueNode> children = new ArrayList<ReflistesqueNode>();
-		int semi = commentSemicolon(parenless);
-		children.addAll(structure(semi < 0 ? parenless : parenless.substring(0, semi), 0));
+		children.addAll(structure(parenless, 0));
 		// Node order: core structure, then paren-comments, then the semicolon comment.
 		children.addAll(parenComments);
-		String tail = semi < 0 ? "" : parenless.substring(semi + 1);
 		if (hasContent(tail)) {
 			children.add(ReflistesqueNode.leaf(
 				ReflistesqueNode.Type.SEMI_COMMENT, collapse(tail)));
 		}
-		return ReflistesqueNode.container(ReflistesqueNode.Type.VALUE, children);
+		// The literal core rides on the root so a prose collapse emits it
+		// directly - no re-scanning the source, no re-rendering the tree.
+		return ReflistesqueNode.value(children, core.trim());
 	}
 	
 	/**
-	 * Index of the semicolon that begins the value's comment: the first one
-	 * at the start or after whitespace, or -1. (Parenthesized semicolons are
-	 * already out of {@code text}, hoisted with their groups.)
+	 * Index of the semicolon that begins the value's comment: the first one at
+	 * the start or after whitespace, skipping balanced parenthesized groups
+	 * (whose semicolons are data). A hoisted group counts as whitespace for the
+	 * "after whitespace" test, matching the space it leaves in the core text.
+	 * An unbalanced '(' is ordinary text. Returns -1 when there is none.
 	 */
 	private static int commentSemicolon(String text) {
-		for (int i = 0; i < text.length(); i++) {
-			if (text.charAt(i) == ';'
-				&& (i == 0 || Character.isWhitespace(text.charAt(i - 1)))) {
+		boolean afterWhitespace = true; // start of value
+		int i = 0;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			if (c == '(') {
+				int close = matchParen(text, i);
+				if (close > 0) {
+					i = close + 1;
+					afterWhitespace = true; // the group hoists to a space
+					continue;
+				}
+				// unbalanced '(' is ordinary text
+			}
+			if (c == ';' && afterWhitespace) {
 				return i;
 			}
+			afterWhitespace = Character.isWhitespace(c);
+			i++;
 		}
 		return -1;
 	}

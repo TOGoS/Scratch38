@@ -1839,6 +1839,18 @@ public final class TestMain {
 			"unbalanced paren is just text");
 		assertEquals("VALUE[]", refs.apply("").toString(), "empty value tokenizes to no children");
 
+		// The VALUE root carries the literal core in its text (computed once
+		// during the parse): source up to the comment semicolon, parens in
+		// place, whitespace as written, ends trimmed.
+		assertEquals("taped (mostly) the seam",
+			refs.apply("taped (mostly) the seam ; still holding").text,
+			"the root's text is the literal core, parenthetical in place");
+		assertEquals("p1, p2", refs.apply("  p1, p2  ").text,
+			"the root's text trims the ends but keeps internal spacing");
+		ReflistesqueNode listTree = refs.apply("p1, p2");
+		check(listTree.children.get(0).text == null,
+			"list containers are pure structure; only the root and leaves carry text");
+
 		// File-ish headers: whitespace is the separator, so the value's
 		// children are the tokens directly (name + urn, no wrapping list).
 		assertEquals("VALUE[PHRASE(\"p1328.png\"), PHRASE(\"urn:bitprint:AAAA.BBB\")]",
@@ -2037,7 +2049,7 @@ public final class TestMain {
 		assertEquals(1, claims.size(), "one prose claim");
 		assertEquals(
 			Literal.of("Green Menards bucket with black Gamma Seal lid, WSITEM-200322").toString(),
-			claims.get(0).toString(), "core rejoins exactly as tokenized (comment-free)");
+			claims.get(0).toString(), "prose is taken literally from the source (comment-free)");
 		check(report.getRowCount() == 0, "prose is a legitimate value: no defect reported");
 
 		// Prose collapse keeps parentheticals (they're part of the sentence),
@@ -2051,6 +2063,18 @@ public final class TestMain {
 		assertEquals(1, claims.size(), "one prose claim");
 		assertEquals(Literal.of("taped it (well, mostly)").toString(), claims.get(0).toString(),
 				"parentheticals survive collapse; the ';' tail does not");
+
+		// Prose is taken literally, not re-rendered from the tree: a
+		// mid-sentence parenthetical keeps its place (the tree hoists parens
+		// to the end, so reconstructing from it would move this one).
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+			ReflistesqueParser.REF_LIST_PARSER.apply("taped (mostly) the seam"),
+			newInterpContext(result, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "one prose claim");
+		assertEquals(Literal.of("taped (mostly) the seam").toString(), claims.get(0).toString(),
+			"mid-sentence parenthetical stays in place; whitespace as written");
 		
 		// Injected canonicalizer: a grammar the default doesn't know (slicer ids,
 		// today's slicerRef special-case) rides in the function, not the policy.

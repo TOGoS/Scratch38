@@ -190,10 +190,10 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 				emitDenotations(denotations, context);
 			}
 		} else {
-			// Collapsed prose: parentheticals stay IN the literal (when the
-			// whole value is text, they're part of the text); the semicolon
-			// tail remains a dropped comment.
-			context.emit(Literal.of(renderCore(tree, true)));
+			// Collapsed prose is the literal core the parser carried on the root
+			// (source up to the comment semicolon, parentheticals in place,
+			// whitespace as written) - not a re-rendering of the lossy tree.
+			context.emit(Literal.of(tree.text));
 		}
 		return null;
 	}
@@ -272,42 +272,5 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		for (ReflistesqueNode child : node.children) {
 			collectPhrases(child, into);
 		}
-	}
-	
-	/**
-	 * The claim text as tokenized: phrases rejoined with the separators that
-	 * produced their lists (children of one list came from a
-	 * whitespace-normalized run, so the glue restores it verbatim). Comments
-	 * are included when asked (prose collapse keeps its parentheticals) or
-	 * dropped; the semicolon tail is a comment under every policy.
-	 */
-	private static String renderCore(ReflistesqueNode node, boolean keepComments) {
-		if (node.type == ReflistesqueNode.Type.PHRASE) {
-			return node.text;
-		}
-		if (node.type == ReflistesqueNode.Type.SEMI_COMMENT) {
-			return "";
-		}
-		if (node.type == ReflistesqueNode.Type.PAREN_COMMENT) {
-			return keepComments ? "(" + node.text + ")" : "";
-		}
-		String glue = " ";
-		if (node.type == ReflistesqueNode.Type.COMMA_LIST) {
-			glue = ", ";
-		} else if (node.type == ReflistesqueNode.Type.SLASH_LIST) {
-			glue = " / ";
-		}
-		StringBuilder sb = new StringBuilder();
-		for (ReflistesqueNode child : node.children) {
-			String part = renderCore(child, keepComments);
-			if (part.isEmpty()) {
-				continue;
-			}
-			if (sb.length() > 0) {
-				sb.append(glue);
-			}
-			sb.append(part);
-		}
-		return sb.toString();
 	}
 }
