@@ -680,6 +680,9 @@ public final class ValueParsers {
 		if (!fixed.equals(value)) {
 			context.report(ImportReport.OID_ENTERPRISE_TYPO);
 		}
+		if (Identifiers.isOverlongPartId(fixed)) {
+			context.report(ImportReport.OVERLONG_PART_ID);
+		}
 		if (isAcceptableIri(fixed) && fixed.indexOf(' ') < 0) {
 			return IRI.of(Namespaces.newAliasTable().expand(fixed));
 		}

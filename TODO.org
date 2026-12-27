@@ -523,9 +523,16 @@ It also said:
   lands on unparsed-value ("the report is the fix list").
 #+end_quote
 
-- [ ] Fix the false-positive hazard
+- [/] Fix the false-positive hazard
+  - GCODE_VARIANT_PATTERN is now ^(p|gfm|bt)\d{1,5}[a-z][a-z0-9]{0,2}$ —
+    heads are enumerated, tails must start lowercase. "M3 bolts" no longer
+    mints thingies:gcode:M3 via annotation tolerance; it lands on
+    unparsed-value. TGx-family ids (TGC211b, TGE111y…) get their own
+    provisional :togridpile: namespace instead. -- Qwen
 - [ ] We can drop asWritten from the output and just report it
 - [ ] Look into 'Simplification'
+  - Note: with the hazard neutralized above, deleting annotation tolerance
+    outright is now a pure style choice, not a correctness fix. Still open. -- Qwen
 
 - [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
   decide what to address.

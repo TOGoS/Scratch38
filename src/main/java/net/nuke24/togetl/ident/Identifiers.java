@@ -106,16 +106,30 @@ public final class Identifiers {
 		wsAliases.put("WSIRDER", "WSORDER");
 		WS_PREFIX_ALIASES = Collections.unmodifiableMap(wsAliases);
 	}
-	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");
-	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d+)$");
-	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d+)$");
+	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d{1,5})$");
+	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d{1,5})$");
+	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d{1,5})$");
 	static final Pattern    M4909T_PATTERN = Pattern.compile("^M4909T-(\\d+)$");
-	// p1215a / bt008a / p2186a8c / TGC211b style: letter prefix + digits +
-	// open variant tail. Checked AFTER the exact part-base patterns, so
-	// bare p1150/gfm008/bt008 stay parts.
-	static final Pattern GCODE_VARIANT_PATTERN = Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
+	// Checked AFTER the bare part patterns: p1150 is a part, p1150a its gcode
+	// variant (lowercase-led tail). Five digits warns; it's been all typos.
+	private static final String PART_HEAD = "(?:p|gfm|bt)";
+	private static final String PART_NUMBER = "\\d{1,5}";
+	static final Pattern GCODE_VARIANT_PATTERN =
+		Pattern.compile("^" + PART_HEAD + PART_NUMBER + "[a-z][a-z0-9]{0,2}$");
 	static final Pattern SLICER_CONFIG_PATTERN = Pattern.compile("^S\\d+$");
-	static final Pattern PART_BASE_PATTERN = Pattern.compile("^(?:p|gfm|bt)\\d+$");
+	static final Pattern  PART_BASE_PATTERN = Pattern.compile("^" + PART_HEAD + PART_NUMBER + "$");
+	// TGx-family part/G-code IDs — TGC211, TGC211b, TGC11Hi, TGE111y, TGPA550e —
+	// deliberately loose; part/gcode/version roles are not distinguished, so
+	// the whole family shares one provisional namespace (Namespaces.TOGRIDPILE_NS).
+	static final Pattern TOGRIDPILE_PATTERN =
+		Pattern.compile("^TG[A-Z]{1,2}\\d{2}[0-9A-Za-z]{1,2}$");
+	
+	/** Part ids over four digits parse (up to five) but are all typos so far: warn. */
+	private static final Pattern OVERLONG_PART_ID =
+		Pattern.compile("^" + PART_HEAD + "\\d{5}");
+	public static boolean isOverlongPartId(String shortName) {
+		return shortName != null && OVERLONG_PART_ID.matcher(shortName).lookingAt();
+	}
 	
 	/** The canonical WS prefix when a shortName uses an alias spelling
 	 *  (WSTYLE-42 -> "WSTYPE"), else null. URI minting is unaffected: all
@@ -173,6 +187,9 @@ public final class Identifiers {
 		if( PART_BASE_PATTERN.matcher(k).matches() ) {
 			return "part";
 		}
+		if( TOGRIDPILE_PATTERN.matcher(k).matches() ) {
+			return "gcode"; // series ids and their tails share one staging kind
+		}
 		if( GCODE_VARIANT_PATTERN.matcher(k).matches() ) {
 			return "gcode";
 		}
@@ -211,14 +228,18 @@ public final class Identifiers {
 		if( (m =   P_PARTNAME_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
 		}
+		// TGx-family ids, bare or tailed, share one staging namespace.
+		if( TOGRIDPILE_PATTERN.matcher(shortName).matches() ) {
+			return Namespaces.TOGRIDPILE_NS + shortName;
+		}
 		// Slicer profiles (S0675) stage in the same thingies:slicer:print:
 		// space the table rows and slicerRef parser emit (four-slot grammar).
 		if( (m = SLICER_CONFIG_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "slicer:print:" + shortName;
 		}
-		// Variant gcode ids (p1610t, bt008a, p2186a8c, TGC211b, TGPA550e)
-		// name a slicing output of a base part; staged as gcode entities
-		// until the owner rules a real arc (shape deliberately generalized).
+		// Variant gcode ids (p1610t, bt008a, p2186a8c) name a slicing output
+		// of a base part; staged as gcode entities until the owner rules a
+		// real arc.
 		if( (m = GCODE_VARIANT_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "gcode:" + shortName;
 		}

@@ -47,6 +47,9 @@ public final class Namespaces {
 	public static final String NOTES_NS = "tag:nuke24.net,2026-11:notes:";
 	public static final String PRINTS_NS = "tag:nuke24.net,2026-11:prints:";
 	public static final String THINGIES_NS = "tag:nuke24.net,2026-11:thingies:";
+	// TGx-family part/G-code IDs: bare ids and gcode/version tails share this
+	// one namespace; the name itself is provisional.
+	public static final String TOGRIDPILE_NS = "tag:nuke24.net,2026-11:togridpile:";
 	public static final String JARSB_NS = "urn:oid:1.3.6.1.4.1.44868.262.";
 	
 	public static final IRI RDF_TYPE = IRI.of(RDF_NS + "type");
@@ -222,6 +225,7 @@ public final class Namespaces {
 		aliases.define("notes:", NOTES_NS);
 		aliases.define("prints:", PRINTS_NS);
 		aliases.define("thingies:", THINGIES_NS);
+		aliases.define("togridpile:", TOGRIDPILE_NS);
 		aliases.define("jarsb:", JARSB_NS);
 		return aliases;
 	}

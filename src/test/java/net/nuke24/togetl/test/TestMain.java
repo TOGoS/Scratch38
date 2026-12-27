@@ -1973,6 +1973,18 @@ public final class TestMain {
 		assertEquals(Identifiers.shortNameToUri("p1234"), claims.get(0).toString(), "first part ref");
 		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(), "second part ref");
 		
+		// Ids over four digits warn: five parses (all typos so far), six+ is
+		// overlong whether or not the grammar can resolve it.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.apply(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p15465, p1234567"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "five-digit id resolves; six-digit claims its literal");
+		assertEquals(Identifiers.shortNameToUri("p15465"), claims.get(0).toString(), "same URI as ever");
+		check(reportHas(report, "overlong-part-id", "part", "see-also"),
+			"both spellings warn as overlong");
+		
 		// STRICT: alias short forms expand to their tag URIs.
 		report = new ImportReport();
 		claims.clear();
@@ -2344,6 +2356,24 @@ public final class TestMain {
 				"urn:oid:1.3.6.1.4.1.44868.260.3424#p180",
 				Identifiers.shortNameToUris("WSITEM-3424 p180").get(0),
 				"page shorthand applies at the plural (shorthand) level");
+		assertEquals("tag:nuke24.net,2026-11:togridpile:TGC211b",
+				Identifiers.shortNameToUri("TGC211b"),
+				"TGx-family ids mint to the togridpile staging namespace");
+		assertEquals("tag:nuke24.net,2026-11:togridpile:TGC11Hi",
+				Identifiers.shortNameToUri("TGC11Hi"),
+				"the digit-or-letter slot stays loose, not rejected");
+		try {
+			Identifiers.shortNameToUri("M3");
+			check(false, "bare M3 must not mint a gcode URI");
+		} catch (IllegalArgumentException expected) {
+			// the catch-all letters+digits rule is gone
+		}
+		try {
+			Identifiers.shortNameToUri("p1404A");
+			check(false, "uppercase variant tail is not a gcode id");
+		} catch (IllegalArgumentException expected) {
+		}
+		check(Identifiers.isOverlongPartId("p15465a"), "overlong warning covers variants and 6+ digits too");
 		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
 				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44848.260.4007"),
 				"legacy typo arc canonicalized");

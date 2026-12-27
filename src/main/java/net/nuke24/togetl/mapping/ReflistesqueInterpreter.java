@@ -153,6 +153,9 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			if (!fixed.equals(phrases.get(i))) {
 				context.report(ImportReport.OID_ENTERPRISE_TYPO);
 			}
+			if (Identifiers.isOverlongPartId(fixed)) {
+				context.report(ImportReport.OVERLONG_PART_ID);
+			}
 			phrases.set(i, fixed);
 			refs.add(referenceCanonicalizer.apply(fixed));
 		}

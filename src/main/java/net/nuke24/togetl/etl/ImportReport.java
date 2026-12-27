@@ -46,6 +46,9 @@ public final class ImportReport {
 	 *  ranges/list members, e.g. {@code p1..3,2..4}); each denotation is
 	 *  claimed once and the overlap is flagged so the source can be tidied. */
 	public static final String REFERENCE_OVERLAP = "reference-overlap";
+	/** Part ids with more than four digits (p15465) are all typos so far;
+	 *  soft warning, not a value defect. */
+	public static final String OVERLONG_PART_ID = "overlong-part-id";
 	/** parse-level diagnostic from the org reader (unclosed block/drawer). */
 	public static final String ORG_DIAGNOSTIC = "org-diagnostic";
 	
