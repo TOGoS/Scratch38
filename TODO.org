@@ -516,3 +516,5 @@ It also said:
 
 - [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
   decide what to address.
+
+- [ ] Qwen's response is in [[./.archived-docs/20261227T11-qwen-response.txt][20261227T11-qwen-response.txt]]
