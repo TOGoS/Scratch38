@@ -1,6 +1,7 @@
 package net.nuke24.togetl.mapping;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -377,78 +378,6 @@ public final class ValueParsers {
 	}
 	
 	/**
-	 * Measurement values kept as compact {@code togetl:quantity}-typed
-	 * literals (mixed fractions, units, hedges and all): the stream carries
-	 * exactly what was written; parsing to value+unit is the loader's job.
-	 * Empty values report like other parsers instead of typing
-	 * an empty quantity.
-	 */
-	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
-	/** Core value plus its aside fragments; see splitAsides. */
-	private static final class Asides {
-		String core = "";
-		final java.util.List<String> parts = new java.util.ArrayList<String>();
-		boolean stripped;
-	}
-	
-	/**
-	 * Decomposes decorated claim values: `done (2022-12)`,
-	 * `done (a; 2023-07-08) ; though more could be done` - every parenthesized
-	 * group and every top-level semicolon segment beyond the first is an
-	 * aside; parts are returned in source order. Asides are classified by
-	 * callers (date -> claim time, hedge -> asWritten, else comment), so
-	 * `status: done (D)` and `status/D: done` mint the SAME observation node.
-	 */
-	private static Asides splitAsides(String raw) {
-		Asides out = new Asides();
-		// NB: raw here: the ';' tail IS information (a comment).
-		String value = raw.trim();
-		out.stripped = !value.equals(raw);
-		java.util.List<String> parenParts = new java.util.ArrayList<String>();
-		java.util.regex.Matcher m = PAREN_GROUP.matcher(value);
-		StringBuffer rest = new StringBuffer();
-		while (m.find()) {
-			for (String part : m.group(1).trim().split("\\s*;\\s*")) {
-				if (!part.trim().isEmpty()) {
-					parenParts.add(part.trim());
-				}
-			}
-			out.stripped = true;
-			m.appendReplacement(rest, "");
-		}
-		m.appendTail(rest);
-		String[] segments = rest.toString().split("\\s*;\\s*");
-		StringBuilder kept = new StringBuilder();
-		for (int i = 0; i < segments.length; i++) {
-			String segment = segments[i].trim();
-			if (segment.isEmpty()) {
-				continue;
-			}
-			if (kept.length() == 0) {
-				kept.append(segment);
-			} else {
-				out.parts.add(segment);
-				out.stripped = true;
-			}
-		}
-		// in-paren fragments keep the position of their group; trailing
-		// semicolon segments follow them
-		java.util.List<String> trailing = new java.util.ArrayList<String>(out.parts);
-		out.parts.clear();
-		out.parts.addAll(parenParts);
-		out.parts.addAll(trailing);
-		out.core = kept.toString().trim();
-		if (out.core.isEmpty()) {
-			out.core = value; // nothing separable survived; keep raw behavior
-			out.parts.clear();
-		}
-		return out;
-	}
-	
-	private static final java.util.regex.Pattern PAREN_GROUP =
-		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
-	
-	/**
 	 * Parses text that must be a whole date/time/period into a typed
 	 * literal, or returns null when it is not one. Shape recognition is
 	 * Identifiers.parseDatedSlug; this is the emission gate that applies
@@ -554,6 +483,13 @@ public final class ValueParsers {
 		}
 	}
 	
+	/**
+	 * Measurement values kept as compact {@code togetl:quantity}-typed
+	 * literals (mixed fractions, units, hedges and all): the stream carries
+	 * exactly what was written; parsing to value+unit is the loader's job.
+	 * Empty values report like other parsers instead of typing
+	 * an empty quantity.
+	 */
 	private static final class QuantityParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -636,37 +572,6 @@ public final class ValueParsers {
 		}
 	}
 	
-	private static Node resolveRefOrPlain(ValueParserContext context, String value) {
-		if (value.isEmpty()) {
-			context.report(ImportReport.EMPTY_VALUE);
-			return Literal.of("");
-		}
-		String fixed = Identifiers.fixOidEnterpriseTypo(value);
-		if (!fixed.equals(value)) {
-			context.report(ImportReport.OID_ENTERPRISE_TYPO);
-		}
-		if (Identifiers.isOverlongPartId(fixed)) {
-			context.report(ImportReport.OVERLONG_PART_ID);
-		}
-		if (isAcceptableIri(fixed) && fixed.indexOf(' ') < 0) {
-			return IRI.of(Namespaces.newAliasTable().expand(fixed));
-		}
-		// Single-token short names only; multi-word prose is never partRef'd.
-		if (!fixed.matches("\\S+")) {
-			return Literal.of(value);
-		}
-		// print-event slugs (2024-02-19T22:00-E3, or basic 20240219T2200-E3)
-		// resolve into prints:
-		if (Identifiers.isPrintSlug(fixed)) {
-			return IRI.of(Identifiers.printsIri(fixed));
-		}
-		try {
-			return IRI.of(Identifiers.shortNameToUri(fixed));
-		} catch (IllegalArgumentException notARef) {
-			return Literal.of(value);
-		}
-	}
-	
 	/**
 	 * Reifies a qualified header as a {@code sosa:Observation} node
 	 * `width/without-lid: 20 inch` becomes a deterministically
@@ -696,13 +601,19 @@ public final class ValueParsers {
 			
 			// Value decorations split into dates (claim time),
 			// hedges (asWritten), and comments (rdfs:comment on the record).
-			Asides aside = splitAsides(value);
+			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(value);
+			String core = tree.coreText();
+			List<String> parts = asideParts(tree);
+			if (core.isEmpty() && !parts.isEmpty()) {
+				core = value; // nothing separable survived; keep raw behavior
+				parts.clear();
+			}
 			StringBuilder asideDate = new StringBuilder();
-			java.util.List<Literal> extraDates = new java.util.ArrayList<Literal>();
-			java.util.List<String> comments = new java.util.ArrayList<String>();
+			List<Literal> extraDates = new ArrayList<Literal>();
+			List<String> comments = new ArrayList<String>();
 			boolean hedged = false;
-			for (String part : aside.parts) {
-				Literal date = parseTemporalLiteral(part.trim());
+			for (String part : parts) {
+				Literal date = parseTemporalLiteral(part);
 				if (date != null) {
 					if (asideDate.length() == 0) {
 						asideDate.append(part);
@@ -727,18 +638,16 @@ public final class ValueParsers {
 				&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
 				&& !context.getRule().isBareObserve();
 			if (bareUndecorated) {
-				// Bare, undecorated status stays a DIRECT claim.
+				// Bare, undecorated status stays a DIRECT claim; the gate
+				// above already pins rpGate to "plain".
 				if (value.isEmpty()) {
 					context.report(ImportReport.EMPTY_VALUE);
 					return;
 				}
-				String rp0 = context.getRule().getResultParser();
-				context.emit("refOrPlain".equals(rp0)
-					? resolveRefOrPlain(context, value)
-					: Literal.of(aside.core));
+				context.emit(Literal.of(core));
 				return;
 			}
-			String obs = Identifiers.observationIri(subject, property, qualifier, aside.core);
+			String obs = Identifiers.observationIri(subject, property, qualifier, core);
 			IRI obsIri = IRI.of(obs);
 			// The entry subject OBSERVES this node - without emitting the
 			// main predicate link the whole observation cluster floats
@@ -757,7 +666,7 @@ public final class ValueParsers {
 			if (fixed != null) {
 				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
 				// the claim is the row's value= token (status "conceived").
-				Literal asideTime = parseTemporalLiteral(aside.core);
+				Literal asideTime = parseTemporalLiteral(core);
 				if (asideTime == null) {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
@@ -767,16 +676,25 @@ public final class ValueParsers {
 				}
 				return;
 			}
-			if (aside.core.isEmpty()) {
+			if (core.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
+			} else if ("refOrPlain".equals(context.getRule().getResultParser())) {
+				// Same policy as a bare result= line: refs if the phrases all
+				// resolve, else one prose literal; multi-denotation phrases splat.
+				List<Node> results = ReflistesqueInterpreter.REFS_OR_PROSE.claimNodes(
+					ReflistesqueParser.REF_LIST_PARSER.apply(core), context);
+				if (results == null) {
+					context.report(ImportReport.EMPTY_VALUE);
+				} else {
+					for (Node result : results) {
+						context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+					}
+				}
 			} else {
-				String rp = context.getRule().getResultParser();
-				Node result = "quantity".equals(rp)
-					? Literal.of(aside.core, Namespaces.TOGETL_QUANTITY)
-					: "refOrPlain".equals(rp)
-						? resolveRefOrPlain(context, aside.core)
-						: Literal.of(aside.core);
-				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+					"quantity".equals(context.getRule().getResultParser())
+						? Literal.of(core, Namespaces.TOGETL_QUANTITY)
+						: Literal.of(core));
 			}
 			// A date both in the header and in an aside: accept both, warn
 			// same-ISO duplicates collapse in the set.
@@ -816,6 +734,23 @@ public final class ValueParsers {
 				context.report(ImportReport.UNPARSED_VALUE);
 				context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 			}
+		}
+		
+		/** Aside fragments in the legacy order: semicolon-segments of the
+		 *  parenthesized groups first, then those of the ';' tail. */
+		private static List<String> asideParts(ReflistesqueNode tree) {
+			List<String> parens = new ArrayList<String>();
+			List<String> trailing = new ArrayList<String>();
+			for (ReflistesqueNode child : tree.children) {
+				List<String> into = child.type == ReflistesqueNode.Type.PAREN_COMMENT ? parens
+					: child.type == ReflistesqueNode.Type.SEMI_COMMENT ? trailing : null;
+				if (into == null) continue;
+				for (String part : child.text.split("\\s*;\\s*")) {
+					if (!part.trim().isEmpty()) into.add(part.trim());
+				}
+			}
+			parens.addAll(trailing);
+			return parens;
 		}
 	}
 	

@@ -82,7 +82,7 @@ public final class ReflistesqueNode {
 		} else {
 			if( text != null ) throw new IllegalArgumentException(type + " carries no text");
 		}
-
+		
 		this.children = children == null
 			? Collections.<ReflistesqueNode>emptyList()
 			: Collections.unmodifiableList(children);
@@ -100,6 +100,26 @@ public final class ReflistesqueNode {
 	/** The VALUE root: its children plus the literal core text it was parsed from. */
 	public static ReflistesqueNode value(List<ReflistesqueNode> children, String text) {
 		return new ReflistesqueNode(Type.VALUE, children, text);
+	}
+	
+	/**
+	 * The value as authored once decoration is dropped: phrases verbatim,
+	 * lists rejoined with their separator string, comments omitted. Unlike
+	 * joining collected phrases, this preserves list commas and slashes, so
+	 * non-reference text (statuses, quantities) round-trips unchanged.
+	 */
+	public String coreText() {
+		if (type == Type.PHRASE) return text;
+		if (type.isComment) return "";
+		String sep = type == Type.COMMA_LIST ? ", " : type == Type.SLASH_LIST ? " / " : " ";
+		StringBuilder sb = new StringBuilder();
+		for (ReflistesqueNode child : children) {
+			String part = child.coreText();
+			if (part.isEmpty()) continue;
+			if (sb.length() > 0) sb.append(sep);
+			sb.append(part);
+		}
+		return sb.toString();
 	}
 	
 	/** Compact structural rendering, for test pins and debugging. */

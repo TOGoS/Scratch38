@@ -12,6 +12,7 @@ import net.nuke24.togetl.etl.ImportReport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.rdf.Literal;
+import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.util.Faction;
 
 /**
@@ -28,9 +29,9 @@ import net.nuke24.togetl.util.Faction;
  * {@link #CANONICAL_REFERENCE} is the shared default (alias-expanded IRIs,
  * print slugs, and {@link Identifiers}' short-name grammars), and callers can
  * extend or swap it (bare item numbers, slicer ids, ...) via
- * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)}. The older
- * ad-hoc resolution in {@code resolveRefOrPlain} is slated to collapse onto
- * it.
+ * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)}. Reifying
+ * consumers that own their predicate wiring (the observation parser) take
+ * {@link #claimNodes} instead of letting {@link #apply} emit.</p>
  *
  * <p>Two registered policies, matching the shapes the corpus shows:</p>
  * <ul>
@@ -141,11 +142,17 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		return new ReflistesqueInterpreter(Mode.REFS_OR_PROSE, referenceCanonicalizer);
 	}
 	
-	@Override public Void apply(ReflistesqueNode tree, ValueParserContext context) throws IOException {
+	/**
+	 * Interpret the tree into the nodes this policy claims, reporting as
+	 * {@link #apply} does but emitting nothing: reifying consumers (the
+	 * observation parser) place the results on their own edges. Null when the
+	 * tree has no phrases - emptiness is the caller's call to report.
+	 */
+	public List<Node> claimNodes(ReflistesqueNode tree, ValueParserContext context)
+	throws IOException {
 		List<String> phrases = new ArrayList<String>();
 		collectPhrases(tree, phrases);
 		if (phrases.isEmpty()) {
-			context.report(ImportReport.EMPTY_VALUE);
 			return null;
 		}
 		List<List<IRI>> refs = new ArrayList<List<IRI>>();
@@ -160,20 +167,22 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			phrases.set(i, fixed);
 			refs.add(referenceCanonicalizer.apply(fixed));
 		}
+		List<Node> out = new ArrayList<Node>();
 		if (mode == Mode.REFS_STRICT) {
-			LinkedHashSet<IRI> claimed = new LinkedHashSet<IRI>();
 			for (int i = 0; i < refs.size(); i++) {
 				List<IRI> denotations = refs.get(i);
-				if (denotations != null) {
+				if (denotations == null) {
+					// structural edge, unresolvable phrase: report the miss
+					// and keep the phrase as a literal so the claim survives
+					context.report(ImportReport.UNPARSED_VALUE);
+					out.add(Literal.of(phrases.get(i)));
+				} else {
 					// includes the recognized-void empty list: union of nothing
 					// is nothing, and no miss was made
-					emitDenotations(denotations, claimed, context);
-				} else {
-					context.report(ImportReport.UNPARSED_VALUE);
-					context.emit(Literal.of(phrases.get(i)));
+					out.addAll(denotations);
 				}
 			}
-			return null;
+			return out;
 		}
 		// REFS_OR_PROSE: every phrase recognized (references splat; recognized
 		// voids claim nothing) or the whole value is one silent prose literal.
@@ -185,40 +194,38 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			}
 		}
 		if (allResolved) {
-			LinkedHashSet<IRI> claimed = new LinkedHashSet<IRI>();
 			for (List<IRI> denotations : refs) {
-				emitDenotations(denotations, claimed, context);
+				out.addAll(denotations);
 			}
 		} else {
 			// Collapsed prose is the literal core the parser carried on the root
 			// (source up to the comment semicolon, parentheticals in place,
 			// whitespace as written) - not a re-rendering of the lossy tree.
-			context.emit(Literal.of(tree.text));
+			out.add(Literal.of(tree.text));
 		}
-		return null;
+		return out;
 	}
 	
-	/**
-	 * Claim one phrase's denotations: one statement per not-yet-claimed IRI,
-	 * first-seen order. A {@code claimed} set shared across the header means
-	 * overlapping ranges or repeated members ({@code p1..3,2..4},
-	 * {@code p1, p1}) claim their overlap once and report
-	 * {@link ImportReport#REFERENCE_OVERLAP} so the source can be tidied.
-	 * The grammar layer returns literal expansions; collapsing duplicates is
-	 * emission policy, so it lives here where the report does.
-	 */
-	private static void emitDenotations(
-		List<IRI> denotations,
-		LinkedHashSet<IRI> claimed,
-		ValueParserContext context
-	) throws IOException {
-		for (IRI ref : denotations) {
-			if (claimed.add(ref)) {
-				context.emit(ref);
-			} else {
+	@Override public Void apply(ReflistesqueNode tree, ValueParserContext context) throws IOException {
+		List<Node> nodes = claimNodes(tree, context);
+		if (nodes == null) {
+			context.report(ImportReport.EMPTY_VALUE);
+			return null;
+		}
+		// Emission-side policy: first-seen order, and a claimed set shared
+		// across the header means overlapping ranges or repeated members
+		// (p1..3,2..4, p1, p1) claim their overlap once and report
+		// REFERENCE_OVERLAP so the source can be tidied. The grammar layer
+		// returns literal expansions; collapsing duplicates lives here.
+		LinkedHashSet<IRI> claimed = new LinkedHashSet<IRI>();
+		for (Node node : nodes) {
+			if (node instanceof IRI && !claimed.add((IRI) node)) {
 				context.report(ImportReport.REFERENCE_OVERLAP);
+			} else {
+				context.emit(node);
 			}
 		}
+		return null;
 	}
 	
 	/**

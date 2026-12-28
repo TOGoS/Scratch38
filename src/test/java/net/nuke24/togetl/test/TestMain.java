@@ -2948,6 +2948,8 @@ public final class TestMain {
 				+ "status: blocked (needs glue)\n"
 				+ "satus/2023-11: in-progress\n"
 				+ "result: WSITEM-100874\n"
+				+ "result/2024-10-06: WSPROJECT-100550 (leftovers)\n"
+				+ "result/2024-10-07: WSITEM-3424 p180\n"
 				+ "ideated: 2022-06-03 (work on parts started sooner)\n"
 				+ "context: Marvin House\n"
 				+ "todo: link to photos\n"
@@ -3048,6 +3050,23 @@ public final class TestMain {
 				"refOrPlain resolved WSITEM result");
 		check(!reportHas(report, "unparsed-value", "project", "result"),
 				"prose-shaped result would NOT be a defect either (no report here)");
+		String resultPred = Namespaces.WORKSHOP_NS + "result";
+		String resultObs = Identifiers.observationIri(proj, resultPred,
+				"2024-10-06", "WSPROJECT-100550");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(resultPred), resultObs),
+				"result/DATE reifies like status/DATE");
+		check(has(statements, resultObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Namespaces.WSITEM_NS + "100550"),
+				"result=refOrPlain resolves the observation's core through the pipeline");
+		check(has(statements, resultObs, Namespaces.RDFS_COMMENT,
+				Literal.of("leftovers").toString()),
+				"aside on a refOrPlain result stays a comment");
+		String pageObs = Identifiers.observationIri(proj, resultPred,
+				"2024-10-07", "WSITEM-3424 p180");
+		check(has(statements, pageObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Namespaces.WSITEM_NS + "3424#p180"),
+				"page shorthand splats onto the result edge, same grammar as see-also");
 		// parent= retired: related-to keeps only its own predicate
 		check(!has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
 				"related-to no longer dual-emits seeAlso");
