@@ -137,7 +137,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	}
 	
 	/** The heading's :CLOSED: planning timestamp as an ISO date(/time),
-	 *  or "" when it has none; the day-name token bounds the precision. */
+	 *  or "" when it has none. */
 	private static String closedStatusDate(OrgHeading heading) {
 		for (OrgPlanning planning : heading.getPlanning()) {
 			if ("CLOSED".equalsIgnoreCase(planning.getKeyword())) {

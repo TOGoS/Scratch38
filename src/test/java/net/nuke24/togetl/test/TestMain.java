@@ -1200,6 +1200,9 @@ public final class TestMain {
 				+ "#+TODO: COULDDO(c) TODO(t) | DONE(d)\n"
 				+ "* COULDDO Plain idea\n"
 				+ "CLOSED: [2026-11-03 Tue 14:22]\n"
+				+ ":PROPERTIES:\n"
+				+ ":CREATED: [2026-11-01]\n"
+				+ ":END:\n"
 				+ "idea body\n"
 				+ "** Untyped section\n"
 				+ "just a section\n"
@@ -1246,10 +1249,14 @@ public final class TestMain {
 		check(!has(statements, idea, type, Namespaces.WORKSHOP_NS + "Anchor"),
 				"the declared type replaces the guess, not joins it");
 		String statusObs = Identifiers.observationIri(idea,
-				Namespaces.GENERAL_STATUS.toString(), "2026-11-03", "COULDDO");
+				Namespaces.GENERAL_STATUS.toString(), "2026-11-03T14:22", "COULDDO");
 		check(has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
-				Literal.of("2026-11-03", Namespaces.XSD_DATE).toString()),
-				"CLOSED qualifies the status claim (day-name bounds the precision)");
+				Literal.of("2026-11-03T14:22", Namespaces.XSD_DATE_TIME).toString()),
+				"CLOSED qualifies the status claim at full written precision");
+		check(has(statements, idea,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
+				Literal.of("2026-11-01", Namespaces.XSD_DATE).toString()),
+				"bracketed drawer timestamps parse like any other date");
 		
 		String task = Namespaces.THINGIES_NS + "anchor:TestTypes:"
 				+ Identifiers.encodeKey("Explicit task");
