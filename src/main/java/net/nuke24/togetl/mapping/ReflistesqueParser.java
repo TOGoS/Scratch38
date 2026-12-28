@@ -23,7 +23,7 @@ import java.util.function.Function;
  *
  * <p>Comment handling is shared across shapes: balanced parenthesized groups
  * are pulled out whole, and everything after the first <em>comment</em>
- * semicolon (see {@link #commentSemicolon}) is one uninterpreted comment leaf;
+ * semicolon (see {@link #findCommentSemicolon}) is one uninterpreted comment leaf;
  * parens protect any separators or semicolons inside them.</p>
  */
 public final class ReflistesqueParser implements Function<String, ReflistesqueNode> {
@@ -73,18 +73,18 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	// and preserve order of the parts (don't move all the parenComments to the end)
 	@Override public ReflistesqueNode apply(String raw) {
 		String text = raw == null ? "" : raw;
-		int semi = commentSemicolon(text);
+		int semi = findCommentSemicolon(text);
 		String core = semi < 0 ? text : text.substring(0, semi);
 		String tail = semi < 0 ? "" : text.substring(semi + 1);
 		
 		List<ReflistesqueNode> parenComments = new ArrayList<ReflistesqueNode>();
-		String parenless = extractParens(core, parenComments);
+		String parenless = stripParenComments(core, parenComments);
 		
 		List<ReflistesqueNode> children = new ArrayList<ReflistesqueNode>();
 		children.addAll(tokenizeLevel(parenless, 0));
 		// Node order: core structure, then paren-comments, then the semicolon comment.
 		children.addAll(parenComments);
-		String tailText = collapse(tail);
+		String tailText = collapseWhitespace(tail);
 		if (!tailText.isEmpty()) {
 			children.add(ReflistesqueNode.leaf(
 				ReflistesqueNode.Type.SEMI_COMMENT, tailText));
@@ -99,13 +99,13 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	 * (whose semicolons are data, and whose successor counts as whitespace'd).
 	 * Returns -1 when there is none.
 	 */
-	private static int commentSemicolon(String text) {
+	private static int findCommentSemicolon(String text) {
 		boolean afterWhitespace = true; // start of value
 		int i = 0;
 		while (i < text.length()) {
 			char c = text.charAt(i);
 			if (c == '(' && opensComment(text, i)) {
-				int close = matchParen(text, i);
+				int close = indexOfClosingParen(text, i);
 				if (close > 0) {
 					i = close + 1;
 					afterWhitespace = true; // the group hoists to a space
@@ -155,15 +155,15 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	 * stays whole. Balanced non-comment groups are copied verbatim; an
 	 * unbalanced '(' is ordinary text.
 	 */
-	private static String extractParens(String text, List<ReflistesqueNode> into) {
+	private static String stripParenComments(String text, List<ReflistesqueNode> into) {
 		StringBuilder out = new StringBuilder();
 		int i = 0;
 		while (i < text.length()) {
 			if (text.charAt(i) == '(' && opensComment(text, i)) {
-				int close = matchParen(text, i);
+				int close = indexOfClosingParen(text, i);
 				if (close > 0) {
 					into.add(ReflistesqueNode.leaf(ReflistesqueNode.Type.PAREN_COMMENT,
-						collapse(text.substring(i + 1, close))));
+						collapseWhitespace(text.substring(i + 1, close))));
 					out.append(' ');
 					i = close + 1;
 					continue;
@@ -182,7 +182,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	}
 	
 	/** Index of the ')' closing the '(' at {@code open}, or -1 if unbalanced. */
-	private static int matchParen(String text, int open) {
+	private static int indexOfClosingParen(String text, int open) {
 		int depth = 0;
 		for (int i = open; i < text.length(); i++) {
 			char c = text.charAt(i);
@@ -199,7 +199,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	private static List<String> splitParts(String text, String delimiterRegex) {
 		List<String> out = new ArrayList<String>();
 		for (String part : text.split(delimiterRegex)) {
-			String collapsed = collapse(part);
+			String collapsed = collapseWhitespace(part);
 			if (!collapsed.isEmpty()) {
 				out.add(collapsed);
 			}
@@ -207,7 +207,7 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		return out;
 	}
 	
-	private static String collapse(String text) {
+	private static String collapseWhitespace(String text) {
 		return text.trim().replaceAll("\\s+", " ");
 	}
 }
