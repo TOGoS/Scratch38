@@ -538,18 +538,12 @@ It also said:
 - [/] Look into 'Simplification'
   - Note: with the hazard neutralized above, deleting annotation tolerance
     outright is now a pure style choice, not a correctness fix. Still open. -- Qwen
-  - Deleted: the interpreter's whitespace-salvage branch is gone; bare
-    "WSTYPE-4007 lid" is now unparsed-value + literal, so (parens) and
-    ; comments are the only annotation channels. reference-annotation
-    survives solely as the org table's text-won-over-href flag.
-    Tests flipped accordingly; demo unaffected. -- Qwen
-  - I think the root problem is that the parser isn't really a proper parser,
-    it searches for parentheses and then puts those into one array,
-    leaving non-parenthesized sections in a different array.
-    A one-character-at-a-time state machine might be cleaner.
-    That said, I don't think it really matters at the moment,
-    and I might change my mind about how these nodes should be parsed,
-    so let's put this off until it actually becomes a problem.
+  - Deleted: the interpreter's whitespace-salvage branch is gone;
+    "WSTYPE-4007 lid" is now unparsed-value + literal. -- Qwen
+  - Okay, so, I guess splitting phrases on whitespace and trying to interpret
+    the pieces happened in two places, and the second place was basically dead code,
+    so we deleted it.  It might still make sense to refactor reflistesque parsing
+    to use a more proper parsing state machine for other reasons. -- TOGoS
 
 - [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
   decide what to address.
