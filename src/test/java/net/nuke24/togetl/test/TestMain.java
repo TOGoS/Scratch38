@@ -1193,8 +1193,12 @@ public final class TestMain {
 				+ Identifiers.documentHash(namelessSource.getDocumentIri()) + ":"
 				+ Identifiers.encodeKey("Undated wander");
 		check(has(namelessStatements, docScopedAnchor,
-				Namespaces.RDF_TYPE, Namespaces.WORKSHOP_NS + "Anchor"),
-				"undated, directive-free org document imports with doc-hash anchor");
+				Namespaces.RDF_TYPE, Namespaces.WORKSHOP_NS + "Anchor")
+				&& has(namelessStatements, docScopedAnchor,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()),
+						Identifiers.observationIri(docScopedAnchor,
+								Namespaces.GENERAL_STATUS.toString(), "", "TODO")),
+				"undated, directive-free org document imports with doc-hash anchor and timeless status");
 	}
 	
 	/** Type rulings: declared beats guessed; identity never moves. */
@@ -1657,6 +1661,33 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("bares="),
 					"refusal names the offending token");
+		}
+		// Stray tab-separated columns after note must fail rather than
+		// silently dropping note options like bare=observe.
+		List<String> extraEntryCol = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"task\t${notesIri}\tworkshop:Task\tcontent=sioc:content\tcontent=description");
+		try {
+			MappingTable.parse("extraentry", extraEntryCol);
+			check(false, "extra entry columns should fail table load");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("too many columns"),
+					"extra entry column error explains why");
+		}
+		List<String> extraFieldCol = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"part\t${value}\tgeneral:Category\t",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\t*\tstatus\tgeneral:status\tobservation\t*\tresult=plain\tbare=observe");
+		try {
+			MappingTable.parse("extrafield", extraFieldCol);
+			check(false, "extra field columns should fail table load");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("too many columns"),
+					"extra field column error explains why");
 		}
 		// Unknown valueParser names must fail at table load, not at emission.
 		List<String> badParser = Arrays.asList(

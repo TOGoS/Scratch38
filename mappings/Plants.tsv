@@ -13,7 +13,7 @@ entryType	subjectTemplate	type	note
 item	${fullUri}	workshop:Organism	content=description
 terrarium	${fullUri}	workshop:Terrarium	content=description
 log	${notesIri}	general:LogEntry	content=sioc:content
-task	${notesIri}	workshop:Task	content=sioc:content	content=description
+task	${notesIri}	workshop:Task	content=sioc:content
 project	${fullUri}	workshop:Project	content=description
 batch	${fullUri}	workshop:Batch	content=description
 narration			skip=true
