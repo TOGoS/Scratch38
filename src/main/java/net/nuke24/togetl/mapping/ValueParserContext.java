@@ -11,10 +11,9 @@ import net.nuke24.togetl.rdf.IRI;
 import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.Node;
 import net.nuke24.togetl.rdf.StatementConsumer;
-import net.nuke24.togetl.tef.TEFHeader;
 
 /**
- * Everything a value parser needs to emit statements for one header.
+ * Everything a value parser needs to emit statements for one field.
  */
 public final class ValueParserContext {
 	private final DocumentImport source;
@@ -23,23 +22,23 @@ public final class ValueParserContext {
 	private final int entryIndex;
 	private final IRI subject;
 	private final FieldRule rule;
-	private final TEFHeader header;
-	private final int headerIndex;
+	private final MappedField field;
+	private final int fieldIndex;
 	private final StatementConsumer out;
 	private final ImportReport report;
 	private final ValueEmitter emitter;
 	
 	public ValueParserContext(
-			DocumentImport source,
-			String entryType,
-			int entryIndex,
-			IRI subject,
-			FieldRule rule,
-			TEFHeader header,
-			int headerIndex,
-			StatementConsumer out,
-			ImportReport report,
-			ValueEmitter emitter
+		DocumentImport source,
+		String entryType,
+		int entryIndex,
+		IRI subject,
+		FieldRule rule,
+		MappedField field,
+		int fieldIndex,
+		StatementConsumer out,
+		ImportReport report,
+		ValueEmitter emitter
 	) {
 		this.source = source;
 		this.documentHash = Identifiers.documentHash(source.getDocumentIri());
@@ -47,8 +46,8 @@ public final class ValueParserContext {
 		this.entryIndex = entryIndex;
 		this.subject = subject;
 		this.rule = rule;
-		this.header = header;
-		this.headerIndex = headerIndex;
+		this.field = field;
+		this.fieldIndex = fieldIndex;
 		this.out = out;
 		this.report = report;
 		this.emitter = emitter;
@@ -70,12 +69,20 @@ public final class ValueParserContext {
 		return rule;
 	}
 	
-	public TEFHeader getHeader() {
-		return header;
+	public MappedField getField() {
+		return field;
+	}
+	
+	public String getKey() {
+		return field.getKey();
+	}
+	
+	public String getValue() {
+		return field.getValue();
 	}
 	
 	public SourcePosition getPosition() {
-		return DialectSupport.positionOf(header.getSpan());
+		return field.getPosition();
 	}
 	
 	/** Emits through the dialect's cardinality and conflict handling. */
@@ -95,7 +102,7 @@ public final class ValueParserContext {
 	
 	public BlankNode blankNode(String kind, int index) {
 		return BlankNode.of(
-				kind + "-" + documentHash + "-" + entryIndex + "-" + headerIndex + "-" + index);
+			kind + "-" + documentHash + "-" + entryIndex + "-" + fieldIndex + "-" + index);
 	}
 	
 	public void report(String kind) {

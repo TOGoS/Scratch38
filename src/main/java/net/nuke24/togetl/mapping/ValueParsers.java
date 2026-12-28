@@ -209,7 +209,7 @@ public final class ValueParsers {
 	private static final class CoatParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String raw = context.getHeader().getValue().trim();
+			String raw = context.getValue().trim();
 			if (raw.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
@@ -255,7 +255,7 @@ public final class ValueParsers {
 	private static final class PlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			context.emit(Literal.of(context.getHeader().getValue()));
+			context.emit(Literal.of(context.getValue()));
 		}
 	}
 	
@@ -263,7 +263,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			emitIriOrAsWritten(context,
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()).text);
 		}
 	}
 	
@@ -271,7 +271,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			FileRef ref = parseFileRef(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()).text);
 			if (ref.uri == null && ref.name == null) {
 				// Nothing to describe: emit no dangling file node;
 				// The empty value itself is the reportable fact.
@@ -319,7 +319,7 @@ public final class ValueParsers {
 	private static final class CsvParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String[] values = splitCsv(context.getHeader().getValue());
+			String[] values = splitCsv(context.getValue());
 			if (values.length == 0) {
 				context.emit(Literal.of(""));
 				return;
@@ -336,7 +336,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			ReflistesqueInterpreter.REFS_STRICT.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -347,7 +347,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			ReflistesqueInterpreter.REFS_STRICT.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -355,7 +355,7 @@ public final class ValueParsers {
 	private static final class NumberParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim();
+			String value = context.getValue().trim();
 			if (value.matches("-?\\d+")) {
 				context.emit(Literal.of(value, Namespaces.XSD_INTEGER));
 			} else if (value.matches("-?\\d+\\.\\d+")) {
@@ -443,7 +443,7 @@ public final class ValueParsers {
 	private static final class OperationParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String raw = context.getHeader().getValue().trim();
+			String raw = context.getValue().trim();
 			String item = context.getSubject().toString();
 			String opClass = context.getRule().getOperationClass();
 			if (opClass == null) {
@@ -483,7 +483,7 @@ public final class ValueParsers {
 	private static final class QuantityParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim();
+			String value = context.getValue().trim();
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
@@ -513,7 +513,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			SLICER_REFS.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -538,7 +538,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			BARE_ITEM_REFS.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -549,7 +549,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			ReflistesqueInterpreter.REFS_OR_PROSE.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -573,8 +573,8 @@ public final class ValueParsers {
 	private static final class ObservationParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String key = context.getHeader().getKey();
-			String value = context.getHeader().getValue().trim();
+			String key = context.getKey();
+			String value = context.getValue().trim();
 			int slash = key.indexOf('/');
 			String keyQualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
 			String property = context.getRule().getPredicate();
@@ -753,7 +753,7 @@ public final class ValueParsers {
 	private static final class TimestampParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String raw = context.getHeader().getValue().trim();
+			String raw = context.getValue().trim();
 			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(raw);
 			StringBuilder phrase = new StringBuilder();
 			boolean cut = !tree.text.equals(raw);
@@ -785,14 +785,14 @@ public final class ValueParsers {
 	private static final class BoolParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim().toLowerCase(Locale.ROOT);
+			String value = context.getValue().trim().toLowerCase(Locale.ROOT);
 			if ("true".equals(value) || "yes".equals(value) || "1".equals(value)) {
 				context.emit(Literal.of("true", Namespaces.XSD_BOOLEAN));
 			} else if ("false".equals(value) || "no".equals(value) || "0".equals(value)) {
 				context.emit(Literal.of("false", Namespaces.XSD_BOOLEAN));
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
-				context.emit(Literal.of(context.getHeader().getValue()));
+				context.emit(Literal.of(context.getValue()));
 			}
 		}
 	}
@@ -801,7 +801,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			String value = ReflistesqueParser.REF_LIST_PARSER.apply(
-				context.getHeader().getValue()).text;
+				context.getValue()).text;
 			String prefix = "x-rdf-subject:";
 			if (value.startsWith(prefix)) {
 				value = value.substring(prefix.length()).trim();

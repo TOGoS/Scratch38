@@ -557,3 +557,13 @@ It also said:
     splitCsv note now records the keep-on-purpose ruling. -- Qwen
 
 - [ ] Qwen's response is in [[./.archived-docs/20261227T11-qwen-response.txt][20261227T11-qwen-response.txt]]
+
+** TODO S36CR-60 - Org: parse :LOGBOOK: `- State "X" from "Y" [ts]` lines into dated status claims
+  Current-state-only via the keyword (plus :CLOSED: qualification) is live;
+  full transition history needs the State-line scan, which the parser already
+  skips over as "arbitrary content". Requires enabling org state logging.
+
+** TODO S36CR-61 - Org: rule on :CREATED: (and SCHEDULED/DEADLINE) mappings
+  Planning lines are parsed but unconsumed except CLOSED->status.
+  Proposed: :CREATED: -> dcterms:created on the entry; SCHEDULED/DEADLINE
+  -> task planning predicates. Needs the architect's call per concept.

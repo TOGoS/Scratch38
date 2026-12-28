@@ -15,12 +15,6 @@ public final class TEFEntry {
 	private final String content;
 	private final List<TEFComment> comments;
 	private final List<TEFDirective> directives;
-	/**
-	 * Class explicitly declared for this entry, replacing the mapping rule's
-	 * inferred type. A bridge channel (format dialects computing entries from
-	 * non-TEF sources), never TEF syntax; null when none was declared.
-	 */
-	private final String declaredSubjectType;
 	
 	public TEFEntry(
 			String type,
@@ -31,19 +25,6 @@ public final class TEFEntry {
 			List<TEFComment> comments,
 			List<TEFDirective> directives
 	) {
-		this(type, value, span, headers, content, comments, directives, null);
-	}
-	
-	public TEFEntry(
-			String type,
-			String value,
-			TEFSpan span,
-			List<TEFHeader> headers,
-			String content,
-			List<TEFComment> comments,
-			List<TEFDirective> directives,
-			String declaredSubjectType
-	) {
 		this.type = type;
 		this.value = value;
 		this.span = span;
@@ -51,11 +32,6 @@ public final class TEFEntry {
 		this.content = content;
 		this.comments = Collections.unmodifiableList(new ArrayList<TEFComment>(comments));
 		this.directives = Collections.unmodifiableList(new ArrayList<TEFDirective>(directives));
-		this.declaredSubjectType = declaredSubjectType;
-	}
-	
-	public String getDeclaredSubjectType() {
-		return declaredSubjectType;
 	}
 	
 	public String getType() {

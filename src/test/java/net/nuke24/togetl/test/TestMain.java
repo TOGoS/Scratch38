@@ -1998,8 +1998,8 @@ public final class TestMain {
 				blob.withUri("https://example.com/x.tef"), "tef", "test/1", "vocab/1");
 		return new net.nuke24.togetl.mapping.ValueParserContext(
 				source, "part", 0, IRI.of("https://example.com/subject"), rule,
-				new net.nuke24.togetl.tef.TEFHeader(
-						rule.getHeader(), "", net.nuke24.togetl.tef.TEFSpan.NONE),
+				new net.nuke24.togetl.mapping.MappedField(
+						rule.getHeader(), "", net.nuke24.togetl.SourcePosition.none()),
 				0,
 				new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override public void accept(Statement statement) {
