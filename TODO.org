@@ -530,9 +530,16 @@ It also said:
     unparsed-value. TGx-family ids (TGC211b, TGE111y…) get their own
     provisional :togridpile: namespace instead. -- Qwen
 - [ ] We can drop asWritten from the output and just report it
-- [ ] Look into 'Simplification'
+- [\] Look into 'Simplification'
   - Note: with the hazard neutralized above, deleting annotation tolerance
     outright is now a pure style choice, not a correctness fix. Still open. -- Qwen
+  - I think the root problem is that the parser isn't really a proper parser,
+    it searches for parentheses and then puts those into one array,
+    leaving non-parenthesized sections in a different array.
+    A one-character-at-a-time state machine might be cleaner.
+    That said, I don't think it really matters at the moment,
+    and I might change my mind about how these nodes should be parsed,
+    so let's put this off until it actually becomes a problem.
 
 - [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
   decide what to address.

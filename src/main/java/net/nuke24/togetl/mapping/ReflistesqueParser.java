@@ -69,7 +69,9 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 		this.separators = Collections.unmodifiableList(
 			new ArrayList<Separator>(separators));
 	}
-	
+
+	// TODO: Rewrite this and referenced methods as a proper character-by-character parser,
+	// and preserve order of the parts (don't move all the parenComments to the end)
 	@Override public ReflistesqueNode apply(String raw) {
 		String text = raw == null ? "" : raw;
 		// Split on the FIRST top-level semicolon that starts a comment: one at
