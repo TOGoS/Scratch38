@@ -25,35 +25,35 @@ import net.nuke24.togetl.org.OrgTableRow;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
 /**
- * Org mapping dialect: classifies Org headings into the shared mapped-entry
- * IR ({@link net.nuke24.togetl.mapping.MappedEntry}) and feeds them to the
- * same {@link net.nuke24.togetl.mapping.MappingEngine} the TEF dialect uses -
- * value parsers, note tokens, patterns, conflicts all apply to org drawer
- * properties unchanged, no TEF structures forged in between (no porcelain).
+ * Org mapping dialect: classifies headings into mapped entries and hands
+ * them to the shared {@link MappingEngine}, which applies the same table
+ * rules, value parsers, and conflict tracking as for TEF sources.
  *
- * <p>Classification (per the file's own
- * {@code tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog} convention,
- * #2026-12-03-3pl-drawer-usage):</p>
+ * <p>Identity, per the file's own
+ * {@code tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog} convention
+ * (#2026-12-03-3pl-drawer-usage):</p>
+ *
  * <ul>
- * <li>heading with a print-slug CUSTOM_ID ({@code 2024-09-28T19:52-KM} or
- * basic {@code 20240928T1952-KM}) ->
- * entryType {@code print}, value = the slug (subject via ${printsIri});</li>
- * <li>heading with another registry-shaped CUSTOM_ID -> that id kind's
- * entryType (item, task, m4909t, ...); a dated CUSTOM_ID -> {@code note};
+ * <li>print-slug CUSTOM_ID ({@code 2024-09-28T19:52-KM} or basic
+ * {@code 20240928T1952-KM}) -> {@code print}, subject via ${printsIri};</li>
+ *
+ * <li>other registry-shaped CUSTOM_ID -> that id kind's entryType
+ * (item, task, m4909t, ...); a dated CUSTOM_ID -> {@code note};
  * any other id -> {@code anchor};</li>
- * <li>heading with no CUSTOM_ID but a keyword or drawer -> {@code anchor}
- * staged under its title; pure section headings are counted, reported once
+ *
+ * <li>no CUSTOM_ID but a keyword or drawer -> {@code anchor} staged
+ * under its title; pure section headings are counted and reported once
  * as {@code heading-without-id}.</li>
- * <li>type, strongest signal first: an explicit {@code :SUBJECT_TYPE:}
- * property; else the file's {@code #+TOGETL-TODO-SUBJECT-TYPE} class,
- * applied to keyword-statused headings; else the entry row's type
- * column. Declarations travel on the entry, never as fields.</li>
  * </ul>
  *
- * <p>Drawer :KEY: properties arrive as headers, except CUSTOM_ID (consumed
- * as identity). Section bodies become entry content with synthetic
- * {@code tef:content-type: text/org}, so the existing content machinery
- * types the data: URI media slot.</p>
+ * <p>Type, strongest signal first: an explicit {@code :SUBJECT_TYPE:}
+ * property; else the file's {@code #+TOGETL-TODO-SUBJECT-TYPE} class,
+ * applied to keyword-statused headings; else the entry row's guess.</p>
+ *
+ * <p>Drawer :KEY: properties arrive as fields unchanged, except the
+ * consumed CUSTOM_ID and SUBJECT_TYPE; the state word is a status claim,
+ * qualified by :CLOSED: when the heading logs one else the document's
+ * time scope; section bodies become entry content typed {@code text/org}.</p>
  */
 public final class MappingOrgDialect implements OrgDialect {
 	private static final Pattern ORG_LINK_CELL =
@@ -243,19 +243,14 @@ public final class MappingOrgDialect implements OrgDialect {
 					property.getKey(), property.getValue(),
 					SourcePosition.atOffset(property.getLineIndex(), property.getColumnIndex())));
 			}
-			// Type, strongest signal first: an explicit :SUBJECT_TYPE:, else
-			// the file's class for keyword-statused headings; the entry row's
-			// type column is the fallback guess.
+			// Priority per the class doc; the row's guess applies when null.
 			if (subjectType == null && heading.getTodoKeyword() != null) {
 				subjectType = todoSubjectType;
 			}
 			String declaredType = declaredTypeIri(subjectType, entryType,
 				heading.getLineIndex(), report);
-			// Flat org->RDF sourcing: the heading's state word IS
-			// a status claim, qualified by :CLOSED: when the heading logs
-			// one, else the document's time scope when it has one;
-			// tags are keyword claims. No synthetic-header framing:
-			// table rows name the concepts, the engine gathers values.
+			// Flat org->RDF sourcing: the heading's state word IS a status
+			// claim (no synthetic-header framing); tags are keyword claims.
 			if (heading.getTodoKeyword() != null) {
 				String statusDate = closedStatusDate(heading);
 				if (statusDate.isEmpty()) {

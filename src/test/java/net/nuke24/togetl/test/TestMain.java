@@ -1198,7 +1198,7 @@ public final class TestMain {
 				+ "#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:TestTypes\n"
 				+ "#+TOGETL-TODO-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Project\n"
 				+ "#+TODO: COULDDO(c) TODO(t) | DONE(d)\n"
-				+ "* COULDDO Plain idea\n"
+				+ "* DONE Plain idea\n"
 				+ "CLOSED: [2026-11-03 Tue 14:22]\n"
 				+ ":PROPERTIES:\n"
 				+ ":CREATED: [2026-11-01]\n"
@@ -1249,10 +1249,10 @@ public final class TestMain {
 		check(!has(statements, idea, type, Namespaces.WORKSHOP_NS + "Anchor"),
 				"the declared type replaces the guess, not joins it");
 		String statusObs = Identifiers.observationIri(idea,
-				Namespaces.GENERAL_STATUS.toString(), "2026-11-03T14:22", "COULDDO");
+				Namespaces.GENERAL_STATUS.toString(), "2026-11-03T14:22", "DONE");
 		check(has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
 				Literal.of("2026-11-03T14:22", Namespaces.XSD_DATE_TIME).toString()),
-				"CLOSED qualifies the status claim at full written precision");
+				"CLOSED dates the done-state claim it records entry into");
 		check(has(statements, idea,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
 				Literal.of("2026-11-01", Namespaces.XSD_DATE).toString()),
