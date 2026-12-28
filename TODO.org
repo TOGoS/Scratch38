@@ -529,7 +529,12 @@ It also said:
     mints thingies:gcode:M3 via annotation tolerance; it lands on
     unparsed-value. TGx-family ids (TGC211b, TGE111y…) get their own
     provisional :togridpile: namespace instead. -- Qwen
-- [ ] We can drop asWritten from the output and just report it
+- [/] We can drop asWritten from the output and just report it
+  - Done for the annotation case: ReflistesqueInterpreter no longer emits
+    <subj> togetl:asWritten "WSTYPE-4007 lid"; the reference-annotation
+    report row (kind/entry/field/position) locates it. Other asWritten
+    edges — header/type misspelling notes, hedge markers — stay: they
+    preserve corrected spellings, not noise. -- Qwen
 - [\] Look into 'Simplification'
   - Note: with the hazard neutralized above, deleting annotation tolerance
     outright is now a pure style choice, not a correctness fix. Still open. -- Qwen

@@ -170,13 +170,12 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 					continue;
 				}
 				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
-				// the leading token, keep the full text asWritten, report.
+				// the leading token; the report row pinpoints the header.
 				String[] tokens = phrases.get(i).split("\\s+", 2);
 				List<IRI> head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
 				if (head != null) {
 					emitDenotations(head, claimed, context);
 					context.report(ImportReport.REFERENCE_ANNOTATION);
-					context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(phrases.get(i)));
 				} else {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emit(Literal.of(phrases.get(i)));

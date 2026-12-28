@@ -2030,12 +2030,8 @@ public final class TestMain {
 			"the reference, not the annotation text");
 		check(reportHas(report, "reference-annotation", "part", "see-also"),
 			"annotation nudges the source to split header roles");
-		boolean sawAsWritten = false;
-		for (Statement s : rawEdges) {
-			sawAsWritten |= s.getPredicate().equals(Namespaces.TOGETL_AS_WRITTEN)
-				&& s.getObject().toString().equals(Literal.of("WSTYPE-4007 lid").toString());
-		}
-		check(sawAsWritten, "annotation keeps the full phrase asWritten");
+		check(rawEdges.isEmpty(),
+			"and that's all: no asWritten edge — the report row pinpoints the header");
 		
 		// STRICT: empty claims nothing but says so.
 		report = new ImportReport();
@@ -3179,9 +3175,9 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "stacksOnLidOf"),
 				Namespaces.WSITEM_NS + "4007"),
 				"stacks-on reference resolves past trailing 'lid'");
-		check(has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
+		check(!has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("WSTYPE-4007 lid").toString()),
-				"trailing annotation preserved as asWritten");
+				"annotation noise lives only in the report, not the stream");
 		check(reportHas(report, "reference-annotation", "type", "stacks-on"),
 				"trailing annotation softly reported (not a defect)");
 
