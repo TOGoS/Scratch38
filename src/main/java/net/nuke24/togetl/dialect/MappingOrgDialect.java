@@ -162,7 +162,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	private static String closedStatusDate(OrgHeading heading) {
 		for (OrgPlanning planning : heading.getPlanning()) {
 			if ("CLOSED".equalsIgnoreCase(planning.getKeyword())) {
-				Identifiers.DatedSlug slug = Identifiers.findDatedSlug(
+				Identifiers.DatedSlug slug = Identifiers.parseDate(
 					planning.getTimestamp().getText());
 				return slug == null ? "" : slug.toIso8601String();
 			}

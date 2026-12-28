@@ -370,11 +370,25 @@ public final class ValueParsers {
 	/**
 	 * Parses text that must be a whole date/time/period into a typed
 	 * literal, or returns null when it is not one. Shape recognition is
-	 * Identifiers.parseDatedSlug; this is the emission gate that applies
-	 * calendar and range checks and picks the datatype.
+	 * Identifiers.parseDate/parseDatedSlug; this is the emission gate that
+	 * applies calendar and range checks and picks the datatype.
 	 */
-	public static Literal parseTemporalLiteral(String text) {
-		Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(text);
+	/** Strips a full {@code [...]} / {@code <...>} timestamp wrapper; the
+	 *  notation belongs to formats, not to the date grammar. */
+	private static String unwrapTimestamp(String text) {
+		if (text == null) {
+			return null;
+		}
+		String t = text.trim();
+		if (t.length() >= 2 && ((t.startsWith("[") && t.endsWith("]"))
+			|| (t.startsWith("<") && t.endsWith(">")))) {
+			return t.substring(1, t.length() - 1).trim();
+		}
+		return text;
+	}
+	
+		public static Literal parseTemporalLiteral(String text) {
+		Identifiers.DatedSlug slug = Identifiers.parseDate(unwrapTimestamp(text));
 		if (slug == null || slug.hasSuffix()) {
 			return null;
 		}

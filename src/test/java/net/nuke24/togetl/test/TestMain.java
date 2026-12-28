@@ -3851,10 +3851,13 @@ public final class TestMain {
 		assertEquals("-0.15", root.getProperty("slicer_xy_compensation"), "custom property");
 		assertEquals(1, root.getPlanning().size(), "planning count");
 		assertEquals("SCHEDULED", root.getPlanning().get(0).getKeyword(), "planning keyword");
-		assertEquals("<2026-11-12 Thu>", root.getPlanning().get(0).getTimestamp().getText(),
-				"planning timestamp");
+		assertEquals("2026-11-12 Thu", root.getPlanning().get(0).getTimestamp().getText(),
+				"planning timestamp (wrapper stripped by the model)");
+		check(root.getPlanning().get(0).getTimestamp().isActive(),
+				"angle wrapper records active-ness");
 		assertEquals(1, root.getTimestamps().size(), "body timestamp count");
-		assertEquals("[2026-11-13 Fri]", root.getTimestamps().get(0).getText(), "body timestamp text");
+		assertEquals("2026-11-13 Fri", root.getTimestamps().get(0).getText(), "body timestamp text");
+		check(!root.getTimestamps().get(0).isActive(), "square wrapper is inactive");
 		assertEquals(1, root.getCheckboxes().size(), "root checkbox count");
 		assertEquals("checked", root.getCheckboxes().get(0).getState(), "root checkbox state");
 		assertEquals(1, root.getLinks().size(), "root link count");

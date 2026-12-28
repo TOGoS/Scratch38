@@ -546,11 +546,13 @@ public final class Identifiers {
 	 */
 	private static PeriodMatch matchPeriod(String text) {
 		Matcher m = DASHED_DATE.matcher(text);
-		if( m.find() ) return matchDayLevel(
+		if( m.find() ) return new PeriodMatch(
+		        Precision.DAY,
 			m.group(1) + m.group(2) + m.group(3),
 			text.substring(m.end())
 		);
-		if( (m = RUNON_DATE.matcher(text)).find() ) return matchDayLevel(
+		if( (m = RUNON_DATE.matcher(text)).find() ) return new PeriodMatch(
+			Precision.DAY,
 			m.group(1) + m.group(2) + m.group(3),
 			text.substring(m.end())
 		);
@@ -577,19 +579,6 @@ public final class Identifiers {
 		return null;
 	}
 	
-	/**
-	 * A day-level period head: the date part of a dated slug plus any
-	 * org/RFC weekday word written after it. Weekdays decorate dates only,
-	 * so coarse periods never shed one; the optional time that may follow
-	 * is parseDatedSlug's to consume.
-	 */
-	private static PeriodMatch matchDayLevel(String dateDigits, String afterDate) {
-		Matcher w = WEEKDAY_LEAD.matcher(afterDate);
-		if (w.lookingAt()) {
-			afterDate = afterDate.substring(w.end());
-		}
-		return new PeriodMatch(Precision.DAY, dateDigits, afterDate);
-	}
 	
 	/**
 	 * Canonical text for identity seeds: the slug rules when the input
@@ -609,7 +598,23 @@ public final class Identifiers {
 	 * text that is neither an optional time nor a '-note'.
 	 */
 	public static DatedSlug parseDatedSlug(String raw) {
-		return parseDatedSlug(raw, true);
+		return parseDatedSlug(raw, true, false);
+	}
+	
+	/**
+	 * Parses a whole written *date or period* — `2026-11-03`, `2026-W50`,
+	 * with an optional org/RFC weekday word and time on day-level dates
+	 * (`2026-11-03 Tue 14:22`).
+	 * Neighbour of {@link #parseDatedSlug}, deliberately wider and
+	 * narrower: wider because a date spelling carries the weekday word a
+	 * slug never does; narrower because a date carries no note suffix —
+	 * anything but a complete date/time is null, not a slug in disguise.
+	 * Notation wrappers ({@code [...]} / {@code <...>}) belong to the
+	 * producing format: its parser strips them before calling.
+	 */
+	public static DatedSlug parseDate(String text) {
+		DatedSlug slug = parseDatedSlug(text, true, true);
+		return slug != null && !slug.hasSuffix() ? slug : null;
 	}
 	
 	/**
@@ -622,20 +627,17 @@ public final class Identifiers {
 		if( text == null ) return null;
 		for( int i = 0; i < text.length(); i++ ) {
 			if( !Character.isDigit(text.charAt(i)) ) continue;
-			DatedSlug slug = parseDatedSlug(text.substring(i), false);
+			DatedSlug slug = parseDatedSlug(text.substring(i), false, false);
 			if( slug != null ) return slug;
 		}
 		return null;
 	}
 	
-	private static DatedSlug parseDatedSlug(String raw, boolean requireEnd) {
+	private static DatedSlug parseDatedSlug(String raw, boolean requireEnd, boolean dateForm) {
 		if (raw == null) {
 			return null;
 		}
 		String s = raw.trim();
-		if (!s.isEmpty() && (s.charAt(0) == '[' || s.charAt(0) == '<')) {
-			s = s.substring(1); // org timestamp wrapper; its twin is stripped as junk
-		}
 		while (!s.isEmpty() && ".,;:!)>]}\"'".indexOf(s.charAt(s.length() - 1)) >= 0) {
 			s = s.substring(0, s.length() - 1); // trailing prose junk
 		}
@@ -647,6 +649,15 @@ public final class Identifiers {
 		s = match.remainder;
 		Precision precision = match.precision;
 		String time = "";
+		
+		// The date form (never the slug form) tolerates an org/RFC weekday
+		// word decorating a day-level date: "2026-11-03 Tue 14:22".
+		if (dateForm && precision == Precision.DAY) {
+			Matcher w = WEEKDAY_LEAD.matcher(s);
+			if (w.lookingAt()) {
+				s = s.substring(w.end());
+			}
+		}
 		
 		// Optional time, introduced by 'T' or whitespace, day level only.
 		if (precision == Precision.DAY && !s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
