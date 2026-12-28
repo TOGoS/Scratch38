@@ -535,9 +535,14 @@ It also said:
     report row (kind/entry/field/position) locates it. Other asWritten
     edges — header/type misspelling notes, hedge markers — stay: they
     preserve corrected spellings, not noise. -- Qwen
-- [\] Look into 'Simplification'
+- [/] Look into 'Simplification'
   - Note: with the hazard neutralized above, deleting annotation tolerance
     outright is now a pure style choice, not a correctness fix. Still open. -- Qwen
+  - Deleted: the interpreter's whitespace-salvage branch is gone; bare
+    "WSTYPE-4007 lid" is now unparsed-value + literal, so (parens) and
+    ; comments are the only annotation channels. reference-annotation
+    survives solely as the org table's text-won-over-href flag.
+    Tests flipped accordingly; demo unaffected. -- Qwen
   - I think the root problem is that the parser isn't really a proper parser,
     it searches for parentheses and then puts those into one array,
     leaving non-parenthesized sections in a different array.

@@ -38,9 +38,8 @@ public final class ImportReport {
 	/** urn:oid:...44848 written in a source: typo of the registered 44868
 	 *  (Earthling Interactive); the importer canonicalizes and reports. */
 	public static final String OID_ENTERPRISE_TYPO = "oid-enterprise-typo";
-	/** reference with trailing annotation ("WSITEM-200551 (back, edges)"):
-	 *  the leading token resolved, the note lives on as togetl:asWritten.
-	 *  Soft by design - annotations are legitimate authoring, not defects. */
+	/** An org table's link href disagreed with its display text (a print slug
+	 *  shown under a WSITEM anchor): text won, flagged. Soft by design. */
 	public static final String REFERENCE_ANNOTATION = "reference-annotation";
 	/** A reference phrase denoted the same thing more than once (overlapping
 	 *  ranges/list members, e.g. {@code p1..3,2..4}); each denotation is

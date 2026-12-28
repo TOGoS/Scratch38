@@ -2018,20 +2018,21 @@ public final class TestMain {
 		check(reportHas(report, "unparsed-value", "part", "see-also"),
 			"the miss lands on the report (fix list)");
 		
-		// STRICT: trailing annotation tolerance ("WSTYPE-4007 lid").
+		// STRICT: bare trailing words are not salvaged — "WSTYPE-4007 lid"
+		// is a miss (parentheticals and ';' comments are the real channels).
 		report = new ImportReport();
 		claims.clear();
 		rawEdges.clear();
 		ReflistesqueInterpreter.REFS_STRICT.apply(
 			ReflistesqueParser.REF_LIST_PARSER.apply("WSTYPE-4007 lid"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
-		assertEquals(1, claims.size(), "annotation resolves the leading token once");
-		assertEquals(Identifiers.shortNameToUri("WSTYPE-4007"), claims.get(0).toString(),
-			"the reference, not the annotation text");
-		check(reportHas(report, "reference-annotation", "part", "see-also"),
-			"annotation nudges the source to split header roles");
-		check(rawEdges.isEmpty(),
-			"and that's all: no asWritten edge — the report row pinpoints the header");
+		assertEquals(1, claims.size(), "the miss still claims a literal");
+		assertEquals(Literal.of("WSTYPE-4007 lid").toString(), claims.get(0).toString(),
+			"the whole phrase, unsalvaged");
+		check(reportHas(report, "unparsed-value", "part", "see-also"),
+			"and reports as a defect");
+		check(!reportHas(report, "reference-annotation", "part", "see-also"),
+			"no annotation channel survives here");
 		
 		// STRICT: empty claims nothing but says so.
 		report = new ImportReport();
@@ -3169,17 +3170,18 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "similarTo"),
 				Namespaces.WSITEM_NS + "4016"),
 				"similar-to keeps its own predicate");
-		// Trailing-annotation tolerance: "WSTYPE-4007 lid" resolves the leading
-		// reference, keeps the full string as asWritten, and reports.
+		// No whitespace salvage: "WSTYPE-4007 lid" is a miss now — the
+		// structural channels are "(lid)" and "; lid".
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "stacksOnLidOf"),
-				Namespaces.WSITEM_NS + "4007"),
-				"stacks-on reference resolves past trailing 'lid'");
-		check(!has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("WSTYPE-4007 lid").toString()),
-				"annotation noise lives only in the report, not the stream");
-		check(reportHas(report, "reference-annotation", "type", "stacks-on"),
-				"trailing annotation softly reported (not a defect)");
+				"stacks-on claims the whole phrase as literal");
+		check(!has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "stacksOnLidOf"),
+				Namespaces.WSITEM_NS + "4007"),
+				"and not the salvaged leading token");
+		check(reportHas(report, "unparsed-value", "type", "stacks-on"),
+				"the miss is a defect, on the fix list");
 
 		// photo-ref is now a parent= synonym, not an asWritten merge.
 		check(!reportHas(report, "as-written-field", "type", "photo-ref"),

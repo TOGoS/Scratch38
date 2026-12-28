@@ -108,7 +108,8 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	 * refers to" - unioned into the statements emitted:
 	 * <ul>
 	 * <li>{@code null} - "that's not a reference!" Falls through to policy
-	 * miss handling (annotation tolerance, unparsed-value, prose collapse).</li>
+	 * miss handling: unparsed-value under strict, prose collapse under
+	 * {@link #REFS_OR_PROSE}.</li>
 	 * <li>{@code []} - "it refers to nothing!" The union of nothing is
 	 * nothing: no statements, no defect report. (For grammars with
 	 * deliberate void-values, e.g. {@code none}/{@code N/A} -
@@ -167,15 +168,6 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 					// includes the recognized-void empty list: union of nothing
 					// is nothing, and no miss was made
 					emitDenotations(denotations, claimed, context);
-					continue;
-				}
-				// Trailing-annotation tolerance ("WSTYPE-4007 lid"): resolve
-				// the leading token; the report row pinpoints the header.
-				String[] tokens = phrases.get(i).split("\\s+", 2);
-				List<IRI> head = tokens.length > 1 ? referenceCanonicalizer.apply(tokens[0]) : null;
-				if (head != null) {
-					emitDenotations(head, claimed, context);
-					context.report(ImportReport.REFERENCE_ANNOTATION);
 				} else {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emit(Literal.of(phrases.get(i)));
