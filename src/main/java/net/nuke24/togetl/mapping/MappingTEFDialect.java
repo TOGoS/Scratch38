@@ -165,7 +165,12 @@ public final class MappingTEFDialect implements TEFDialect {
 			IRI subject = IRI.of(subjectText);
 			SourcePosition entryPosition = DialectSupport.positionOf(entry.getSpan());
 			
-			if (entryRule.getTypeIri() != null) {
+			if (entry.getDeclaredSubjectType() != null) {
+				// Declared by the producing bridge (validated there); the
+				// entry row's type is a guess, and declared beats guessed.
+				DialectSupport.emit(source, out, entryPosition, subject,
+						Namespaces.RDF_TYPE, IRI.of(entry.getDeclaredSubjectType()));
+			} else if (entryRule.getTypeIri() != null) {
 				DialectSupport.emit(source, out, entryPosition, subject,
 						Namespaces.RDF_TYPE, IRI.of(entryRule.getTypeIri()));
 			}

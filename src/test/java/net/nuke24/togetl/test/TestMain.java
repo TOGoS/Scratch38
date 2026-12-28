@@ -147,6 +147,7 @@ public final class TestMain {
 		run("rdf exporter", TestMain::testRDFExporter);
 		run("mapping org dialect", TestMain::testMappingOrgDialect);
 		run("TOGProjectOrg ingestion", TestMain::testTogProjectOrg);
+		run("org subject typing", TestMain::testOrgSubjectTypes);
 		run("interpretation resolution", TestMain::testInterpretationResolution);
 		run("manifest reader", TestMain::testManifestReader);
 		run("manifest dialects", TestMain::testManifestDialects);
@@ -1188,6 +1189,91 @@ public final class TestMain {
 			threw = true;
 		}
 		check(threw, "unidentifiable org documents are refused, not misdated");
+	}
+	
+	/** Type rulings: declared beats guessed; identity never moves. */
+	private static void testOrgSubjectTypes() throws Exception {
+		String text =
+				"#+TITLE: Type Rulings Plan\n"
+				+ "#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:TestTypes\n"
+				+ "#+TOGETL-TODO-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Project\n"
+				+ "#+TODO: COULDDO(c) TODO(t) | DONE(d)\n"
+				+ "* COULDDO Plain idea\n"
+				+ "CLOSED: [2026-11-03 Tue 14:22]\n"
+				+ "idea body\n"
+				+ "** Untyped section\n"
+				+ "just a section\n"
+				+ "* TODO Explicit task\n"
+				+ ":PROPERTIES:\n"
+				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ ":END:\n"
+				+ "task body\n"
+				+ "* COULDDO Ruled print\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 20261109T1000-KM\n"
+				+ ":END:\n"
+				+ "a print-shaped heading in a statused-project file\n"
+				+ "* Drawer without status\n"
+				+ ":PROPERTIES:\n"
+				+ ":CREATED: 2026-11\n"
+				+ ":END:\n"
+				+ "no keyword, so the directive stays quiet\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
+		net.nuke24.togetl.etl.BlobInfo blob = net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(blob.getSha1Uri()), "org",
+				net.nuke24.togetl.Version.ORG_PARSER_VERSION, net.nuke24.togetl.Version.VOCAB_VERSION,
+				"TOGProjectOrg",
+				"tag:nuke24.net,2026-11:togetl:sources:TestTypes",
+				"types.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						statements.add(statement);
+					}
+				}, report);
+		
+		String project = Namespaces.WORKSHOP_NS + "Project";
+		net.nuke24.togetl.rdf.IRI type = Namespaces.RDF_TYPE;
+		String idea = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Plain idea");
+		check(has(statements, idea, type, project),
+				"keyword + file directive types the heading's entity Project");
+		check(!has(statements, idea, type, Namespaces.WORKSHOP_NS + "Anchor"),
+				"the declared type replaces the guess, not joins it");
+		String statusObs = Identifiers.observationIri(idea,
+				Namespaces.GENERAL_STATUS.toString(), "2026-11-03", "COULDDO");
+		check(has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2026-11-03", Namespaces.XSD_DATE).toString()),
+				"CLOSED qualifies the status claim (day-name bounds the precision)");
+		
+		String task = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Explicit task");
+		check(has(statements, task, type, Namespaces.WORKSHOP_NS + "Task"),
+				"heading :SUBJECT_TYPE: outranks the file directive");
+		check(!has(statements, task, type, project),
+				"exactly one declared type");
+		
+		String print = Identifiers.printsIri("20261109T1000-KM");
+		check(has(statements, print, type, project)
+				&& !has(statements, print, type, Namespaces.WORKSHOP_NS + "PrintEvent"),
+				"a statused print slug becomes whatever the file says it is");
+		
+		String drawer = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Ruled print");
+		check(!statements.toString().contains(drawer)
+				&& statements.toString().contains(print),
+				"print-slug identity survives the retype");
+		String plainAnchor = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Drawer without status");
+		check(has(statements, plainAnchor, type, Namespaces.WORKSHOP_NS + "Anchor"),
+				"no keyword means no promotion; the row's guess stands");
+		check(!statements.toString().contains(Identifiers.encodeKey("Untyped section")),
+				"section headings stay skipped");
 	}
 	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */

@@ -13,6 +13,7 @@ import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
+import net.nuke24.togetl.org.OrgPlanning;
 import net.nuke24.togetl.org.OrgProperty;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
@@ -38,6 +39,10 @@ import net.nuke24.togetl.rdf.StatementConsumer;
  * the id (subject via ${notesIri});</li>
  * <li>heading with neither -> counted, reported once as
  * {@code heading-without-id} (structural harvest keeps it).</li>
+ * <li>type, strongest signal first: an explicit {@code :SUBJECT_TYPE:}
+ * property; else the file's {@code #+TOGETL-TODO-SUBJECT-TYPE} class,
+ * applied to keyword-statused headings; else the entry row's type
+ * column. Declarations travel on the entry, never as headers.</li>
  * </ul>
  *
  * <p>Drawer :KEY: properties arrive as headers, except CUSTOM_ID (consumed
@@ -82,7 +87,8 @@ public final class MappingOrgDialect implements OrgDialect {
 					+ " date found in #+TITLE");
 		}
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
-		int mapped = mapHeadings(document, sink, report, printerCodes, scopeDate);
+		int mapped = mapHeadings(document, sink, report, printerCodes, scopeDate,
+				todoSubjectTypeDirective(document));
 		int registryRows = mapRegistryTables(document, sink, report, printerCodes);
 		sink.finish();
 		return mapped + registryRows;
@@ -114,12 +120,58 @@ public final class MappingOrgDialect implements OrgDialect {
 		return false;
 	}
 	
+	/** The class the file declares for its keyword-statused headings,
+	 *  {@code #+TOGETL-TODO-SUBJECT-TYPE: <uri>}; empty when absent. */
+	private static String todoSubjectTypeDirective(OrgDocument document) {
+		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+			if ("TOGETL-TODO-SUBJECT-TYPE".equalsIgnoreCase(d.getName())) {
+				return d.getValue();
+			}
+		}
+		return "";
+	}
+	
+	/** The heading's :CLOSED: planning timestamp as an ISO date(/time),
+	 *  or "" when it has none; the day-name token bounds the precision. */
+	private static String closedStatusDate(OrgHeading heading) {
+		for (OrgPlanning planning : heading.getPlanning()) {
+			if ("CLOSED".equalsIgnoreCase(planning.getKeyword())) {
+				Identifiers.DatedSlug slug = Identifiers.findDatedSlug(
+						planning.getTimestamp().getText());
+				return slug == null ? "" : slug.toIso8601String();
+			}
+		}
+		return "";
+	}
+	
+	/**
+	 * The declaration as an emit-ready IRI (alias-expanded, so drawer values
+	 * speak the same CURIE language as other claim values), or null when
+	 * absent; a malformed declaration reports invalid-iri and degrades to
+	 * the inferred type, leaving the fix list to name the line.
+	 */
+	private static String declaredTypeIri(String raw, String entryType, int lineIndex,
+			ImportReport report) {
+		if (raw == null || raw.trim().isEmpty()) {
+			return null;
+		}
+		String expanded = net.nuke24.togetl.Namespaces.newAliasTable()
+				.expand(raw.trim());
+		if (!net.nuke24.togetl.mapping.ValueParsers.isAcceptableIri(expanded)) {
+			report.record(ImportReport.INVALID_IRI, entryType, "SUBJECT_TYPE",
+					SourcePosition.atOffset(lineIndex, 0));
+			return null;
+		}
+		return expanded;
+	}
+	
 	private int mapHeadings(
 			OrgDocument document,
 			TEFDocumentSink sink,
 			ImportReport report,
 			java.util.Set<String> printerCodes,
-			String scopeDate
+			String scopeDate,
+			String todoSubjectType
 	) throws IOException {
 		int withoutId = 0;
 		for (OrgHeading heading : document.getHeadings()) {
@@ -171,9 +223,16 @@ public final class MappingOrgDialect implements OrgDialect {
 				continue;
 			}
 			List<TEFHeader> headers = new ArrayList<TEFHeader>();
+			String subjectType = null;
 			for (OrgProperty property : heading.getProperties()) {
 				if ("CUSTOM_ID".equalsIgnoreCase(property.getKey())) {
 					continue; // consumed as entry identity
+				}
+				if ("SUBJECT_TYPE".equalsIgnoreCase(property.getKey())) {
+					if (subjectType == null) {
+						subjectType = property.getValue(); // first wins
+					}
+					continue; // consumed as the type claim below
 				}
 				headers.add(new TEFHeader(
 						property.getKey(), property.getValue(),
@@ -183,13 +242,26 @@ public final class MappingOrgDialect implements OrgDialect {
 				headers.add(new TEFHeader("tef:content-type", "text/org",
 						TEFSpan.point(0, heading.getFirstContentLine(), 0)));
 			}
+			// Type, strongest signal first: an explicit :SUBJECT_TYPE:, else
+			// the file's class for keyword-statused headings; the entry row's
+			// type column is the fallback guess (engine suppression below).
+			if (subjectType == null && heading.getTodoKeyword() != null) {
+				subjectType = todoSubjectType;
+			}
+			String declaredType = declaredTypeIri(subjectType, entryType,
+					heading.getLineIndex(), report);
 			// Flat org->RDF sourcing: the heading's state word IS
-			// a status claim, qualified by the document's time scope when it
-			// has one; tags are keyword claims. No synthetic-header framing:
+			// a status claim, qualified by :CLOSED: when the heading logs
+			// one, else the document's time scope when it has one;
+			// tags are keyword claims. No synthetic-header framing:
 			// table rows name the concepts, the engine gathers values.
 			if (heading.getTodoKeyword() != null) {
+				String statusDate = closedStatusDate(heading);
+				if (statusDate.isEmpty()) {
+					statusDate = scopeDate;
+				}
 				headers.add(new TEFHeader(
-						scopeDate.isEmpty() ? "status" : "status/" + scopeDate,
+						statusDate.isEmpty() ? "status" : "status/" + statusDate,
 						heading.getTodoKeyword(),
 						TEFSpan.point(0, heading.getLineIndex(), 0)));
 			}
@@ -204,7 +276,8 @@ public final class MappingOrgDialect implements OrgDialect {
 					headers,
 					heading.getContentText(),
 					new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
-					new ArrayList<net.nuke24.togetl.tef.TEFDirective>());
+					new ArrayList<net.nuke24.togetl.tef.TEFDirective>(),
+					declaredType);
 			sink.entry(entry);
 		}
 		for (int i = 0; i < withoutId; i++) {
