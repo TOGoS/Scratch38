@@ -102,26 +102,6 @@ public final class ReflistesqueNode {
 		return new ReflistesqueNode(Type.VALUE, children, text);
 	}
 	
-	/**
-	 * The value as authored once decoration is dropped: phrases verbatim,
-	 * lists rejoined with their separator string, comments omitted. Unlike
-	 * joining collected phrases, this preserves list commas and slashes, so
-	 * non-reference text (statuses, quantities) round-trips unchanged.
-	 */
-	public String coreText() {
-		if (type == Type.PHRASE) return text;
-		if (type.isComment) return "";
-		String sep = type == Type.COMMA_LIST ? ", " : type == Type.SLASH_LIST ? " / " : " ";
-		StringBuilder sb = new StringBuilder();
-		for (ReflistesqueNode child : children) {
-			String part = child.coreText();
-			if (part.isEmpty()) continue;
-			if (sb.length() > 0) sb.append(sep);
-			sb.append(part);
-		}
-		return sb.toString();
-	}
-	
 	/** Compact structural rendering, for test pins and debugging. */
 	@Override public String toString() {
 		if( !type.takesChildren ) return type + "(\"" + text + "\")";

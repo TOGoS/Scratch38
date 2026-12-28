@@ -602,7 +602,7 @@ public final class ValueParsers {
 			// Value decorations split into dates (claim time),
 			// hedges (asWritten), and comments (rdfs:comment on the record).
 			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(value);
-			String core = tree.coreText();
+			String core = nonCommentText(tree);
 			List<String> parts = asideParts(tree);
 			if (core.isEmpty() && !parts.isEmpty()) {
 				core = value; // nothing separable survived; keep raw behavior
@@ -751,6 +751,23 @@ public final class ValueParsers {
 			}
 			parens.addAll(trailing);
 			return parens;
+		}
+		
+		/** The tree rendered back to one string with comments dropped: phrases
+		 *  verbatim, lists rejoined with their separator strings. */
+		private static String nonCommentText(ReflistesqueNode node) {
+			if (node.type == ReflistesqueNode.Type.PHRASE) return node.text;
+			if (node.type.isComment) return "";
+			String sep = node.type == ReflistesqueNode.Type.COMMA_LIST ? ", "
+				: node.type == ReflistesqueNode.Type.SLASH_LIST ? " / " : " ";
+			StringBuilder sb = new StringBuilder();
+			for (ReflistesqueNode child : node.children) {
+				String part = nonCommentText(child);
+				if (part.isEmpty()) continue;
+				if (sb.length() > 0) sb.append(sep);
+				sb.append(part);
+			}
+			return sb.toString();
 		}
 	}
 	
