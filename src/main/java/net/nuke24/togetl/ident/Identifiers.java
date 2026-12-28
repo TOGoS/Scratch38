@@ -89,15 +89,11 @@ public final class Identifiers {
 						.getBytes(StandardCharsets.UTF_8)));
 	}
 	
-	// Hmm: The optional " p<page>" suffix supports a particular notebook ID + page
-	// number syntax (e.g. "WSITEM-3424 p180") found in 3DPrintingData.tef.
-	// If we decide we like the "#<page>" fragment URI, we might want to change to
-	// simply allowing "#..." fragments after all our shorthand references, and update
-	// the source in that particular case to say "WSITEM-3424#p180", since resolving
-	// the reference would then be a direct expansion of the abbreviated part.
 	// Open letter part: ANY WS+-letters+-+digits shares the
 	// Workspool OID base; the prefix hints at the class, rdf:type refines it.
-	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)(?:\\s+(p\\d+))?$");
+	// ("ID p180"-style page suffixes are shorthand, expanded upstream by
+	// shortNameToUris - this grammar knows single ids only.)
+	static final Pattern   WSWHATEVER_PATTERN = Pattern.compile("^WS[A-Z]+-(\\d+)$");
 	// JARSB-<nnnn> (pickling jars) is its own OID arc (.262) under the same
 	// Earthling Interactive enterprise number as the Workspool arcs.
 	static final Pattern      JARSB_PATTERN = Pattern.compile("^JARSB-(\\d+)$");
@@ -110,16 +106,30 @@ public final class Identifiers {
 		wsAliases.put("WSIRDER", "WSORDER");
 		WS_PREFIX_ALIASES = Collections.unmodifiableMap(wsAliases);
 	}
-	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d+)$");
-	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d+)$");
-	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d+)$");
+	static final Pattern GFM_PARTNAME_PATTERN = Pattern.compile("^gfm(\\d{1,5})$");
+	static final Pattern  BT_PARTNAME_PATTERN = Pattern.compile( "^bt(\\d{1,5})$");
+	static final Pattern   P_PARTNAME_PATTERN = Pattern.compile(  "^p(\\d{1,5})$");
 	static final Pattern    M4909T_PATTERN = Pattern.compile("^M4909T-(\\d+)$");
-	// p1215a / bt008a / p2186a8c / TGC211b style: letter prefix + digits +
-	// open variant tail. Checked AFTER the exact part-base patterns, so
-	// bare p1150/gfm008/bt008 stay parts.
-	static final Pattern GCODE_VARIANT_PATTERN = Pattern.compile("^[A-Za-z]+\\d+[A-Za-z0-9]*$");
+	// Checked AFTER the bare part patterns: p1150 is a part, p1150a its gcode
+	// variant (lowercase-led tail). Five digits warns; it's been all typos.
+	private static final String PART_HEAD = "(?:p|gfm|bt)";
+	private static final String PART_NUMBER = "\\d{1,5}";
+	static final Pattern GCODE_VARIANT_PATTERN =
+		Pattern.compile("^" + PART_HEAD + PART_NUMBER + "[a-z][a-z0-9]{0,2}$");
 	static final Pattern SLICER_CONFIG_PATTERN = Pattern.compile("^S\\d+$");
-	static final Pattern PART_BASE_PATTERN = Pattern.compile("^(?:p|gfm|bt)\\d+$");
+	static final Pattern  PART_BASE_PATTERN = Pattern.compile("^" + PART_HEAD + PART_NUMBER + "$");
+	// TGx-family part/G-code IDs — TGC211, TGC211b, TGC11Hi, TGE111y, TGPA550e —
+	// deliberately loose; part/gcode/version roles are not distinguished, so
+	// the whole family shares one provisional namespace (Namespaces.TOGRIDPILE_NS).
+	static final Pattern TOGRIDPILE_PATTERN =
+		Pattern.compile("^TG[A-Z]{1,2}\\d{2}[0-9A-Za-z]{1,2}$");
+	
+	/** Part ids over four digits parse (up to five) but are all typos so far: warn. */
+	private static final Pattern OVERLONG_PART_ID =
+		Pattern.compile("^" + PART_HEAD + "\\d{5}");
+	public static boolean isOverlongPartId(String shortName) {
+		return shortName != null && OVERLONG_PART_ID.matcher(shortName).lookingAt();
+	}
 	
 	/** The canonical WS prefix when a shortName uses an alias spelling
 	 *  (WSTYLE-42 -> "WSTYPE"), else null. URI minting is unaffected: all
@@ -177,6 +187,9 @@ public final class Identifiers {
 		if( PART_BASE_PATTERN.matcher(k).matches() ) {
 			return "part";
 		}
+		if( TOGRIDPILE_PATTERN.matcher(k).matches() ) {
+			return "gcode"; // series ids and their tails share one staging kind
+		}
 		if( GCODE_VARIANT_PATTERN.matcher(k).matches() ) {
 			return "gcode";
 		}
@@ -202,8 +215,7 @@ public final class Identifiers {
 			return Namespaces.JARSB_NS + m.group(1);
 		}
 		if( (m = WSWHATEVER_PATTERN.matcher(shortName)).matches() ) {
-			String page = m.group(2);
-			return Namespaces.WSITEM_NS + m.group(1) + (page != null ? "#" + page : "");
+			return Namespaces.WSITEM_NS + m.group(1);
 		}
 		// TODO: These should probably only really be assumed within the context of
 		// certain files, since they're such short prefixes.
@@ -216,18 +228,158 @@ public final class Identifiers {
 		if( (m =   P_PARTNAME_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.PARTS3D_PARTS_NS + (  0 + Integer.valueOf(m.group(1)));
 		}
+		// TGx-family ids, bare or tailed, share one staging namespace.
+		if( TOGRIDPILE_PATTERN.matcher(shortName).matches() ) {
+			return Namespaces.TOGRIDPILE_NS + shortName;
+		}
 		// Slicer profiles (S0675) stage in the same thingies:slicer:print:
 		// space the table rows and slicerRef parser emit (four-slot grammar).
 		if( (m = SLICER_CONFIG_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "slicer:print:" + shortName;
 		}
-		// Variant gcode ids (p1610t, bt008a, p2186a8c, TGC211b, TGPA550e)
-		// name a slicing output of a base part; staged as gcode entities
-		// until the owner rules a real arc (shape deliberately generalized).
+		// Variant gcode ids (p1610t, bt008a, p2186a8c) name a slicing output
+		// of a base part; staged as gcode entities until the owner rules a
+		// real arc.
 		if( (m = GCODE_VARIANT_PATTERN.matcher(shortName)).matches() ) {
 			return Namespaces.THINGIES_NS + "gcode:" + shortName;
 		}
 		throw new IllegalArgumentException("Don't know how to URN-ify '"+shortName+"'");
+	}
+	
+	/**
+	 * The plural of {@link #shortNameToUri}, accepting the author's
+	 * list/range shorthand in the numeric part of a prefix-style id:
+	 * comma-separated numbers ({@code WSITEM-1234,567}, {@code p195,197}),
+	 * two-dot inclusive ranges ({@code p1009..1015}), and mixtures
+	 * ({@code p1001,1005..1009} - the range binds tighter than the comma).
+	 * A trailing space-separated page part takes the same syntax and
+	 * multiplies over the ids: {@code WSITEM-1234,567 p76,78} reads
+	 * "documented on pages 76 and 78 of each" - the page list iterates
+	 * over whatever the id list returned. A plain (non-shorthand) name
+	 * yields the one-element answer; null means nothing in the expansion
+	 * parses as a short name (including descending or over-cap ranges:
+	 * typos are miss-parsed, not fanned out).
+	 */
+	public static java.util.List<String> shortNameToUris(String shortName) {
+		if (shortName == null) {
+			return null;
+		}
+		String name = shortName.trim();
+		if (name.isEmpty()) {
+			return null;
+		}
+		// An id part, then optionally " p<pageRun>" (only page lists follow
+		// whitespace; ids themselves contain none).
+		String idPart = name;
+		String pageRun = null;
+		int sp = name.indexOf(' ');
+		if (sp >= 0) {
+			idPart = name.substring(0, sp);
+			String tail = name.substring(sp + 1).trim();
+			if (!tail.startsWith("p")) {
+				return null;
+			}
+			pageRun = tail.substring(1);
+			if (!NUM_RUN_PATTERN.matcher(pageRun).matches()) {
+				return null;
+			}
+		}
+		// Split the id into its prefix (through the first digit) and the run.
+		Matcher m = PREFIXED_RUN_PATTERN.matcher(idPart);
+		if (!m.matches()) {
+			return null;
+		}
+		java.util.List<String> ids = new java.util.ArrayList<String>();
+		java.util.List<String> numbers = expandRun(m.group(2));
+		if (numbers == null) {
+			return null;
+		}
+		for (String num : numbers) {
+			ids.add(m.group(1) + num);
+		}
+		java.util.List<String> pages = new java.util.ArrayList<String>();
+		pages.add(null);
+		if (pageRun != null) {
+			pages.clear();
+			java.util.List<String> pageNumbers = expandRun(pageRun);
+			if (pageNumbers == null) {
+				return null;
+			}
+			pages.addAll(pageNumbers);
+		}
+		if ((long) ids.size() * pages.size() > SHORTNAME_EXPANSION_LIMIT) {
+			return null;
+		}
+		java.util.List<String> uris = new java.util.ArrayList<String>();
+		for (String id : ids) {
+			String base;
+			try {
+				base = shortNameToUri(id);
+			} catch (IllegalArgumentException notAnId) {
+				return null; // reject whole: a half-expanding list is a typo
+			}
+			for (String page : pages) {
+				uris.add(page == null ? base : base + "#p" + page);
+			}
+		}
+		return uris;
+	}
+	
+	/** Cap on list/range fan-out: bigger is a typo (or a bomb), not an id list. */
+	public static final int SHORTNAME_EXPANSION_LIMIT = 100;
+	
+	/** One id's numeric part: bare numbers and lo..hi spans, comma-separated. */
+	private static final String RUN_SYNTAX = "\\d+(?:\\.\\.\\d+)?(?:,\\d+(?:\\.\\.\\d+)?)*";
+	private static final Pattern NUM_RUN_PATTERN =
+		Pattern.compile("^(" + RUN_SYNTAX + ")$");
+	private static final Pattern PREFIXED_RUN_PATTERN =
+		Pattern.compile("^([A-Za-z][A-Za-z0-9-]*?)(" + RUN_SYNTAX + ")$");
+	
+	/**
+	 * Expands one run to its member numbers, as written (single tokens keep
+	 * their exact spelling, incl. zero padding; spans fill inclusively,
+	 * padding to the wider endpoint). Returns {@code null} on a descending
+	 * span or when the member count would exceed
+	 * {@link #SHORTNAME_EXPANSION_LIMIT}; never returns more than that many
+	 * elements.
+	 */
+	private static java.util.List<String> expandRun(String run) {
+		java.util.List<String> out = new java.util.ArrayList<String>();
+		for (String item : run.split(",")) {
+			int dots = item.indexOf("..");
+			if (dots < 0) {
+				out.add(item);
+			} else {
+				String loText = item.substring(0, dots);
+				String hiText = item.substring(dots + 2);
+				long lo;
+				long hi;
+				try {
+					lo = Long.parseLong(loText);
+					hi = Long.parseLong(hiText);
+				} catch (NumberFormatException bogus) {
+					return null;
+				}
+				// hi - lo (not hi - lo + 1) so a lo=0, hi=Long.MAX_VALUE
+				// span can't overflow the count into passing the cap.
+				if (hi < lo || hi - lo >= SHORTNAME_EXPANSION_LIMIT) {
+					return null;
+				}
+				// "042..045" stays zero-padded; "1009..1015" stays plain.
+				boolean pad = (loText.length() > 1 && loText.charAt(0) == '0')
+						|| (hiText.length() > 1 && hiText.charAt(0) == '0');
+				int width = Math.max(loText.length(), hiText.length());
+				for (long n = lo; n <= hi; n++) {
+					out.add(pad ? String.format("%0" + width + "d", n) : Long.toString(n));
+				}
+			}
+			// Cumulative cap: a run of many small spans must not add up past
+			// the limit any more than one big span may.
+			if (out.size() > SHORTNAME_EXPANSION_LIMIT) {
+				return null;
+			}
+		}
+		return out;
 	}
 	
 	/** A short hash of the document IRI, safe for use in blank node labels. */

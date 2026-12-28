@@ -464,3 +464,96 @@ Format guesser buffers lines until it knows the format/dialect
 (no buffering required if it was explicitly indicated),
 then instantiates the parser and feeds the buffered lines
 and everything that comes later to it.
+
+** TODO - various clean-up
+
+- [/] WSWHATEVER_PATTERN does its own page number parsing.
+  It whouldn't be doing that; leave it to the reflinkesque parser.
+  - Pattern is now ^WS[A-Z]+-(\d+)$; the page run (comma/range) and the
+    #p<page> gluing live in Identifiers.shortNameToUris, so any short-name
+    base can carry pages, not just WS ids. Bonus: idKind no longer
+    classifies "X pN" prose tails. -- Qwen
+- [/] structure() is a noun for the recursive tokenizer method; tokenizeLevel or splitAtLevel says what it does.
+  Rename 'structure'.
+  - Renamed to tokenizeLevel. -- Qwen
+- [/] in testReflistesqueInterpreter, sawAsWritten = ... inside the loop overwrites instead of OR-ing (|=).
+  It passes only because there's exactly one raw edge; a second edge would silently clear it.
+  Fix.
+  - Fixed to |=. Also replaced the tautological withSlicerIds probe (S ids
+    were already resolvable by the default grammar) with sl-N, which the
+    gcode rule genuinely rejects, and refreshed a stale comment. -- Qwen
+- [/] expandRun javadoc "Returns an element null on a descending or over-cap span" is garbled — should be "Returns null".
+  - Already reworded by the cap-fix commit; verified the current text. -- Qwen
+- [/] "ValueParsers.referenceValue and ReflistesqueParser.commentSemicolon implement the same "leading or whitespace-preceded ;" rule,
+  with a subtle divergence: referenceValue starts its loop at i=1, so a leading semicolon is not a boundary there,
+  but is in the new parser. Since IriParser, FileRefParser, TimestampParser, XRdfSubjectParser still use the old helpers,
+  the drift risk is live. The javadoc says resolveRefOrPlain is "slated to collapse onto" the pipeline — good;
+  I'd extend that note to referenceValue/splitCsv so the end-state is one tokenizer." -- Reviewer Qwen4 Max
+  - One-line slated-collapse notes added to referenceValue and splitCsv. -- Qwen
+  - Done further: referenceValue and stripAsides deleted outright — Iri,
+    fileRef, x-rdf-subject and timestamp parsers now take the shared tree.
+    splitCsv kept on purpose (literal lists aren't reflistesque). The rest
+    of the collapse (resolveRefOrPlain, splitAsides) is the ObservationParser
+    port. -- Qwen
+
+[[./.archived-docs/20261227-gemini-reflistesque-review.txt][Gemini's review from 2026-12-27]] said we could simlify 
+ReflistesqueParser to keep only the bits we need
+and remove the p123...456 'cartesian product' stuff.
+I think I'd like to keep the ReflistesqueNodes mostly as they are for now,
+continuing to represent everything they do,
+though 'hoisting' all the parentheticals to the end seems wrong and maybe unnecessary.
+
+- [ ] See if we can avoid 'hoisting' all the parenthetical comments to the end of reflistesque parse results
+  - Partially related, done: '(' now opens a comment only at start or after
+    whitespace (so URI parens stay verbatim and don't forge split points for
+    ';'), but the hoist-to-end of real comments remains open. -- Qwen
+
+It also said:
+
+#+begin_quote
+- False-positive hazard: Because Identifiers.shortNameToUri ends with
+  GCODE_VARIANT_PATTERN (^[A-Za-z]+\d+[A-Za-z0-9]*$,
+  Identifiers.java:120), any unresolvable prose in a strict ref field
+  whose first word looks like Letters+Digits — e.g. "M3 bolts" or "v2
+  prototype" — will not report unparsed-value (exit 2). Instead it
+  silently mints a bogus tag:nuke24.net,2026-11:thingies:gcode:M3
+  statement and logs a soft reference-annotation!
+- RDF modeling wart: <subject> togetl:asWritten "WSTYPE-4007 lid"
+  doesn't even record which predicate had that raw text.
+- Simplification: ReflistesqueParser already strips (lid) and ;
+  lid. If the handful of bare trailing annotations in source docs are
+  parenthesized (WSTYPE-4007 (lid)) or moved to specific headers
+  (stacks-on-lid-of), lines 164–172 of ReflistesqueInterpreter can be
+  deleted outright; any remaining unparenthesized "WSTYPE-4007 lid"
+  lands on unparsed-value ("the report is the fix list").
+#+end_quote
+
+- [/] Fix the false-positive hazard
+  - GCODE_VARIANT_PATTERN is now ^(p|gfm|bt)\d{1,5}[a-z][a-z0-9]{0,2}$ —
+    heads are enumerated, tails must start lowercase. "M3 bolts" no longer
+    mints thingies:gcode:M3 via annotation tolerance; it lands on
+    unparsed-value. TGx-family ids (TGC211b, TGE111y…) get their own
+    provisional :togridpile: namespace instead. -- Qwen
+- [/] We can drop asWritten from the output and just report it
+  - Done for the annotation case: ReflistesqueInterpreter no longer emits
+    <subj> togetl:asWritten "WSTYPE-4007 lid"; the reference-annotation
+    report row (kind/entry/field/position) locates it. Other asWritten
+    edges — header/type misspelling notes, hedge markers — stay: they
+    preserve corrected spellings, not noise. -- Qwen
+- [/] Look into 'Simplification'
+  - Note: with the hazard neutralized above, deleting annotation tolerance
+    outright is now a pure style choice, not a correctness fix. Still open. -- Qwen
+  - Deleted: the interpreter's whitespace-salvage branch is gone;
+    "WSTYPE-4007 lid" is now unparsed-value + literal. -- Qwen
+  - Okay, so, I guess splitting phrases on whitespace and trying to interpret
+    the pieces happened in two places, and the second place was basically dead code,
+    so we deleted it.  It might still make sense to refactor reflistesque parsing
+    to use a more proper parsing state machine for other reasons. -- TOGoS
+
+- [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
+  decide what to address.
+  - §6 (comment bloat) done: duplicated VALUE.text/semicolon-rule/canonicalizer-contract
+    explanations cut to one home each; wrapper-class and Faction javadocs trimmed;
+    splitCsv note now records the keep-on-purpose ruling. -- Qwen
+
+- [ ] Qwen's response is in [[./.archived-docs/20261227T11-qwen-response.txt][20261227T11-qwen-response.txt]]

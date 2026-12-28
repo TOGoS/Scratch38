@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function; // Until/unless we decide to use TS34P10 functions instead!
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.cli.ImportCommand;
@@ -41,6 +42,9 @@ import net.nuke24.togetl.hash.TigerTree;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappingTEFDialect;
+import net.nuke24.togetl.mapping.ReflistesqueInterpreter;
+import net.nuke24.togetl.mapping.ReflistesqueNode;
+import net.nuke24.togetl.mapping.ReflistesqueParser;
 import net.nuke24.togetl.org.OrgDiagnostic;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
@@ -156,6 +160,8 @@ public final class TestMain {
 		run("strong format signal", TestMain::testStrongFormatSignals);
 		run("format head window", TestMain::testFormatHeadWindow);
 		run("multi sink order", TestMain::testMultiSinkOrder);
+		run("reflistesque tokenizer", TestMain::testReflistesqueTokenizer);
+		run("reflistesque interpreter", TestMain::testReflistesqueInterpreter);
 		run("identifiers", TestMain::testIdentifiers);
 		run("hash known answers", TestMain::testHashKnownAnswers);
 		run("unmapped reporting and provenance", TestMain::testUnmappedReporting);
@@ -869,7 +875,7 @@ public final class TestMain {
 		net.nuke24.togetl.dialect.MappingOrgDialect dialect =
 				new net.nuke24.togetl.dialect.MappingOrgDialect(
 						"3DPrintingLog",
-						net.nuke24.togetl.mapping.MappingTable.load("TOGProjectOrg"));
+						MappingTable.load("TOGProjectOrg"));
 		dialect.map(doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
 			@Override
 			public void accept(Statement statement) {
@@ -1142,9 +1148,10 @@ public final class TestMain {
 		check(
 			(  !has(statements, badWeekObs, Namespaces.SOSA_RESULT_TIME,
 			        Literal.of("2026W99", Namespaces.TOGETL_WEEK).toString())
-			&&  has(statements, badWeekObs, Namespaces.TOGETL_AS_WRITTEN,
-			        Literal.of("status/2026W99").toString())),
-			"out-of-range week is reported, not typed as togetl:week"
+			&&  !has(statements, badWeekObs, Namespaces.TOGETL_AS_WRITTEN,
+			        Literal.of("status/2026W99").toString())
+			&&  reportHas(report, "unparsed-value", "m4909t", "status/*")),
+			"out-of-range week is reported, not typed and not asWritten'd"
 		);
 		
 		// A second date aside is typed like the first instead of being fed
@@ -1440,8 +1447,7 @@ public final class TestMain {
 				"#field",
 				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
 				"field\tquirk\told-key\tgeneral:name\tplain\t1\tasWritten=old-key");
-		net.nuke24.togetl.mapping.MappingTable table =
-				net.nuke24.togetl.mapping.MappingTable.parse("dsl-test", lines);
+		MappingTable table = MappingTable.parse("dsl-test", lines);
 		assertEquals("quirk", table.entryRule("quirk").getAsWritten(), "entry note parsed");
 		assertEquals("old-key", table.fieldRule("quirk", "old-key").getAsWritten(), "field note parsed");
 		
@@ -1469,7 +1475,7 @@ public final class TestMain {
 				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
 				"field\t*\ttef:content-type\ttogetl:contentType\tplain\t1\t");
 		try {
-			net.nuke24.togetl.mapping.MappingTable.parse("dead-test", dead);
+			MappingTable.parse("dead-test", dead);
 			check(false, "mapping tef:content-type should be refused");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("tef:content-type"), "refusal names the header");
@@ -1484,7 +1490,7 @@ public final class TestMain {
 				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
 				"field\t*\tnum\tgeneral:name\tplain\t1\tbare-observe yes bares=never");
 		try {
-			net.nuke24.togetl.mapping.MappingTable.parse("badnote", badNote);
+			MappingTable.parse("badnote", badNote);
 			check(false, "typo note options should be refused");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("bares="),
@@ -1499,15 +1505,14 @@ public final class TestMain {
 				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
 				"field\t*\tnum\tgeneral:name\tnumbr\t1\t");
 		try {
-			net.nuke24.togetl.mapping.MappingTable.parse("badparser", badParser);
+			MappingTable.parse("badparser", badParser);
 			check(false, "unknown valueParser should fail table load");
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("numbr"), "unknown parser names the value");
 		}
 		// AGENTS.md: "-ref" representation suffixes must not reach predicates.
 		for (String tableName : Arrays.asList("Parts", "Namespaces")) {
-			net.nuke24.togetl.mapping.MappingTable table =
-					net.nuke24.togetl.mapping.MappingTable.load(tableName);
+			MappingTable table = MappingTable.load(tableName);
 			for (net.nuke24.togetl.mapping.FieldRule rule : table.getFieldRules()) {
 				String local = rule.getPredicate();
 				local = local.substring(local.lastIndexOf(':') + 1);
@@ -1762,6 +1767,473 @@ public final class TestMain {
 				log.toString(), "every target sees every item and the end, in order");
 	}
 	
+	/**
+	 * Pins the ReflistesqueParser tokenizer tree shapes. Infrastructure only:
+	 * the corpus cases the ref/file interpreters will consume later, and
+	 * the syntax boundaries (comma-without-space, spaced slashes, nested
+	 * parens) that make the see-also tag-URI mangling impossible.
+	 */
+	private static void testReflistesqueTokenizer() throws Exception {
+		Function<String, ReflistesqueNode> refs  = ReflistesqueParser.REF_LIST_PARSER;
+		Function<String, ReflistesqueNode> files = ReflistesqueParser.FILE_PARSER;
+		
+		// A comma not followed by whitespace is never a list separator, so
+		// RFC 4151 tag URIs (and p195,197,198-style shorthands) stay intact.
+		assertEquals("VALUE[PHRASE(\"tag:nuke24.net,2026-11:notes:20261103-large-terrarium\")]",
+			refs.apply("tag:nuke24.net,2026-11:notes:20261103-large-terrarium").toString(),
+			"tag-URI comma doesn't split");
+		assertEquals("VALUE[PHRASE(\"WSITEM-3408 p195,197,198\")]",
+			refs.apply("WSITEM-3408 p195,197,198").toString(),
+			"no-space shorthand is one phrase, for the interpreter to keep or expand");
+
+		// Parens are legal URI characters too: only whitespace-preceded (or
+		// leading) groups are comments. (The ';v=2' case fails to split both
+		// because ')' isn't whitespace and the group isn't hoisted to a space.)
+		assertEquals("VALUE[PHRASE(\"https://en.wikipedia.org/wiki/Grid_beam_(construction)\")]",
+			refs.apply("https://en.wikipedia.org/wiki/Grid_beam_(construction)").toString(),
+			"URI-embedded parens survive whole");
+		assertEquals("VALUE[PHRASE(\"https://example.com/a(b);v=2\")]",
+			refs.apply("https://example.com/a(b);v=2").toString(),
+			"no hoisting, so no phantom whitespace before the URI semicolon either");
+
+		assertEquals("VALUE[COMMA_LIST[PHRASE(\"p1541\"), PHRASE(\"p1542\"), PHRASE(\"p1543\")]]",
+			refs.apply("p1541, p1542, p1543").toString(), "comma+space splits a list");
+		assertEquals("VALUE[SLASH_LIST[PHRASE(\"p1248a\"), PHRASE(\"WSITEM-200773\")], PAREN_COMMENT(\"back\")]",
+			refs.apply("p1248a / WSITEM-200773 (back)").toString(),
+			"spaced slash list, trailing paren comment");
+		assertEquals("VALUE[COMMA_LIST[PHRASE(\"a\"), SLASH_LIST[PHRASE(\"b\"), PHRASE(\"c\")], PHRASE(\"d\")]]",
+			refs.apply("a, b / c, d").toString(), "slash groups nest inside comma items");
+		// The Separator list is constructor data: a COMMA-only parser has no
+		// slash level, so spaced slashes are just text inside one phrase.
+		assertEquals("VALUE[PHRASE(\"a / b\")]",
+			new ReflistesqueParser(
+				java.util.Arrays.asList(
+					ReflistesqueParser.Separator.COMMA))
+				.apply("a / b").toString(),
+			"nesting levels come from the constructor");
+		assertEquals("VALUE[PHRASE(\"a/b\")]", refs.apply("a/b").toString(),
+			"slash without surrounding whitespace is not a separator (5/16 survives)");
+		// Item+page idiom: the inner space is significant, so this stays one phrase.
+		assertEquals("VALUE[PHRASE(\"WSITEM-3424 p180\")]",
+			refs.apply("WSITEM-3424 p180").toString(), "WSITEM page idiom survives");
+		// "members: ... p15465" style typo-ish ref shapes are phrases; deciding
+		// they're references is the interpreter's job, not the tokenizer's.
+		assertEquals("VALUE[PHRASE(\"p15465\")]", refs.apply("p15465").toString(),
+			"ref-looking tokens are opaque phrases");
+
+		// Parenthesized groups hoist out whole, nesting and all.
+		assertEquals("VALUE[PAREN_COMMENT(\"foo bar baz (quux zzz)\")]",
+			refs.apply("(foo bar baz (quux zzz))").toString(),
+			"nested parens are one comment token");
+		assertEquals("VALUE[PHRASE(\"WSITEM-101060\"), PAREN_COMMENT(\"one side, ends, some holes\")]",
+			refs.apply("WSITEM-101060 (one side, ends, some holes)").toString(),
+			"commas inside parens are data, not separators");
+		assertEquals("VALUE[PHRASE(\"done\"), PAREN_COMMENT(\"2022-12\"), SEMI_COMMENT(\"though more could be done ; really\")]",
+			refs.apply("done (2022-12) ; though more could be done ; really").toString(),
+			"core first, then parens; everything after the first ';' is one comment");
+		assertEquals("VALUE[SEMI_COMMENT(\"hi there\")]", refs.apply("; hi there").toString(),
+			"a leading semicolon claims nothing");
+		// ';' is a legal URI character: only a comment-introducing one
+		// (leading, or after whitespace) splits the value.
+		assertEquals("VALUE[PHRASE(\"http://example.com/path;v=2;p=3\")]",
+			refs.apply("http://example.com/path;v=2;p=3").toString(),
+			"semicolon-heavy URI survives whole");
+		assertEquals("VALUE[PHRASE(\"tag:nuke24.net,2026-11:x;frag\")]",
+			refs.apply("tag:nuke24.net,2026-11:x;frag").toString(),
+			"tag URI with semicolon survives whole");
+		assertEquals("VALUE[PHRASE(\"a;b\")]", refs.apply("a;b").toString(),
+			"semicolon without preceding whitespace is not a comment boundary");
+		assertEquals("VALUE[PHRASE(\"p2404\"), PAREN_COMMENT(\"'oval nut' to go behind drywall\")]",
+			refs.apply("p2404 ('oval nut' to go behind drywall),").toString(),
+			"trailing comma tolerated, no empty item");
+		assertEquals("VALUE[PHRASE(\"a (b\")]", refs.apply("a (b").toString(),
+			"unbalanced paren is just text");
+		assertEquals("VALUE[]", refs.apply("").toString(), "empty value tokenizes to no children");
+
+		// The VALUE root carries the literal core in its text (computed once
+		// during the parse): source up to the comment semicolon, parens in
+		// place, whitespace as written, ends trimmed.
+		assertEquals("taped (mostly) the seam",
+			refs.apply("taped (mostly) the seam ; still holding").text,
+			"the root's text is the literal core, parenthetical in place");
+		assertEquals("p1, p2", refs.apply("  p1, p2  ").text,
+			"the root's text trims the ends but keeps internal spacing");
+		ReflistesqueNode listTree = refs.apply("p1, p2");
+		check(listTree.children.get(0).text == null,
+			"list containers are pure structure; only the root and leaves carry text");
+
+		// File-ish headers: whitespace is the separator, so the value's
+		// children are the tokens directly (name + urn, no wrapping list).
+		assertEquals("VALUE[PHRASE(\"p1328.png\"), PHRASE(\"urn:bitprint:AAAA.BBB\")]",
+			files.apply("p1328.png\t urn:bitprint:AAAA.BBB").toString(),
+			"whitespace splits file headers into direct children");
+		assertEquals("VALUE[PHRASE(\"a.stl\"), PHRASE(\"urn:X\"), SEMI_COMMENT(\"spare copy\")]",
+			files.apply("a.stl urn:X ; spare copy").toString(),
+			"semicolon comment shared with the ref-list shape");
+		assertEquals("VALUE[PHRASE(\"x\"), PAREN_COMMENT(\"y\")]", files.apply("x (y)").toString(),
+			"file mode still hoists parens (the interpreter warns); tokenizer stays mode-agnostic");
+
+		// Type-driven construction validation.
+		boolean threw = false;
+		try {
+			ReflistesqueNode.leaf(
+				ReflistesqueNode.Type.COMMA_LIST, "no");
+		} catch (IllegalArgumentException expected) {
+			threw = true;
+		}
+		check(threw, "a list type must not be built as a text leaf");
+
+		threw = false;
+		try {
+			ReflistesqueNode.container(
+				ReflistesqueNode.Type.PHRASE,
+				new ArrayList<ReflistesqueNode>()
+		        );
+		} catch (IllegalArgumentException expected) {
+			threw = true;
+		}
+		check(threw, "a leaf type must not be built as a children container");
+
+		// A leaf carries no children list (empty, not null); a container carries no text.
+		check(ReflistesqueNode
+				.leaf(ReflistesqueNode.Type.PHRASE, "p").children.isEmpty(),
+				"leaf children default to empty, never null");
+	}
+	
+	/** Context wired to capture emitted claims and raw edges, report supplied by caller. */
+	private static net.nuke24.togetl.mapping.ValueParserContext newInterpContext(
+			net.nuke24.togetl.mapping.FieldRule rule,
+			final List<net.nuke24.togetl.rdf.Node> claims,
+			final List<Statement> rawEdges,
+			ImportReport report) {
+		net.nuke24.togetl.etl.BlobInfo blob = net.nuke24.togetl.etl.BlobInfo.of(
+				"x".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		DocumentImport source = DocumentImport.of(
+				blob.withUri("https://example.com/x.tef"), "tef", "test/1", "vocab/1");
+		return new net.nuke24.togetl.mapping.ValueParserContext(
+				source, "part", 0, IRI.of("https://example.com/subject"), rule,
+				new net.nuke24.togetl.tef.TEFHeader(
+						rule.getHeader(), "", net.nuke24.togetl.tef.TEFSpan.NONE),
+				0,
+				new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override public void accept(Statement statement) {
+						rawEdges.add(statement);
+					}
+				},
+				report,
+				new net.nuke24.togetl.mapping.ValueEmitter() {
+					@Override public void emit(
+							net.nuke24.togetl.mapping.ValueParserContext c,
+							net.nuke24.togetl.rdf.Node object) {
+						claims.add(object);
+					}
+				});
+	}
+	
+	/** The Faction half: parsed tree + policy -> claims and reports. */
+	private static void testReflistesqueInterpreter() throws Exception {
+		List<String> lines = Arrays.asList(
+			"#entry",
+			"entryType\tsubjectTemplate\ttype",
+			"part\t${value}\tgeneral:Category",
+			"#field",
+			"field\tentryType\theader\tpredicate\tvalueParser\tcardinality",
+			"field\tpart\tsee-also\tgeneral:seeAlso\tplain\t*",
+			"field\tpart\tresult\tgeneral:status\tplain\t*"
+	        );
+		MappingTable table = MappingTable.parse("interp-test", lines);
+		net.nuke24.togetl.mapping.FieldRule seeAlso = table.fieldRule("part", "see-also");
+		net.nuke24.togetl.mapping.FieldRule result = table.fieldRule("part", "result");
+		
+		final List<net.nuke24.togetl.rdf.Node> claims = new ArrayList<net.nuke24.togetl.rdf.Node>();
+		final List<Statement> rawEdges = new ArrayList<Statement>();
+		
+		// STRICT, the regression case: a comma'd tag URI is ONE reference.
+		ImportReport report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply("tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot"),
+				newInterpContext(seeAlso, claims, rawEdges, report)
+	        );
+		assertEquals(1, claims.size(), "the reported see-also value yields exactly one claim");
+		assertEquals(
+			"tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot",
+			claims.get(0).toString(), "and it is the whole URI, not a fragment + literal"
+	        );
+		check(report.getRowCount() == 0, "a resolving tag URI reports nothing");
+		
+		// STRICT: comma-lists resolve phrase-by-phrase (tight commas are the
+		// canonicalizer's splatter, not a tokenizer split).
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p1234, p5678"),
+			newInterpContext(seeAlso, claims, rawEdges, report)
+	        );
+		assertEquals(2, claims.size(), "comma-list resolves item by item");
+		assertEquals(Identifiers.shortNameToUri("p1234"), claims.get(0).toString(), "first part ref");
+		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(), "second part ref");
+		
+		// Ids over four digits warn: five parses (all typos so far), six+ is
+		// overlong whether or not the grammar can resolve it.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p15465, p1234567"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "five-digit id resolves; six-digit claims its literal");
+		assertEquals(Identifiers.shortNameToUri("p15465"), claims.get(0).toString(), "same URI as ever");
+		check(reportHas(report, "overlong-part-id", "part", "see-also"),
+			"both spellings warn as overlong");
+		
+		// STRICT: alias short forms expand to their tag URIs.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("notes:20261103-hi-there"),
+			newInterpContext(seeAlso, claims, rawEdges, report)
+	        );
+		assertEquals("tag:nuke24.net,2026-11:notes:20261103-hi-there",
+			claims.get(0).toString(), "notes: alias expands through the resolver");
+		
+		// STRICT: print slugs resolve into the prints: space.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("2024-02-19T22:00-E3"),
+			newInterpContext(seeAlso, claims, rawEdges, report)
+	        );
+		assertEquals(Identifiers.printsIri("2024-02-19T22:00-E3"),
+				claims.get(0).toString(), "print slug becomes a prints: individual");
+		
+		// STRICT: prose fails as a defect; its paren comment is ignored (owner ruling).
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("some gridbeams (partial coats on outside)"),
+			newInterpContext(seeAlso, claims, rawEdges, report)
+	        );
+		assertEquals(1, claims.size(), "unresolvable phrase claims once, comment contributes nothing");
+		assertEquals(Literal.of("some gridbeams").toString(), claims.get(0).toString(),
+			"miss keeps the phrase as a literal, parenthetical dropped");
+		check(reportHas(report, "unparsed-value", "part", "see-also"),
+			"the miss lands on the report (fix list)");
+		
+		// STRICT: bare trailing words are not salvaged — "WSTYPE-4007 lid"
+		// is a miss (parentheticals and ';' comments are the real channels).
+		report = new ImportReport();
+		claims.clear();
+		rawEdges.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("WSTYPE-4007 lid"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "the miss still claims a literal");
+		assertEquals(Literal.of("WSTYPE-4007 lid").toString(), claims.get(0).toString(),
+			"the whole phrase, unsalvaged");
+		check(reportHas(report, "unparsed-value", "part", "see-also"),
+			"and reports as a defect");
+		check(!reportHas(report, "reference-annotation", "part", "see-also"),
+			"no annotation channel survives here");
+		
+		// STRICT: empty claims nothing but says so.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("(only a note)"),
+			newInterpContext(seeAlso, claims, rawEdges, report)
+	        );
+		check(claims.isEmpty(), "comments alone claim nothing");
+		check(
+			reportHas(report, "empty-value", "part", "see-also"),
+			"and the emptiness is reported, not silent"
+		);
+		
+		// PROSE mode: fully-resolving slash pair becomes references; comment ignored.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p1619 / WSITEM-200774 (front)"),
+			newInterpContext(result, claims, rawEdges, report)
+	        );
+		assertEquals(2, claims.size(), "spaced-slash pair both resolve");
+		assertEquals(Identifiers.shortNameToUri("p1619"), claims.get(0).toString(), "g-code side");
+		assertEquals(Identifiers.shortNameToUri("WSITEM-200774"), claims.get(1).toString(), "item side");
+		check(report.getRowCount() == 0, "prose-tolerant resolves silently");
+		
+		// PROSE mode: mixed list fails as one whole, with no report noise.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("Green Menards bucket with black Gamma Seal lid, WSITEM-200322"),
+			newInterpContext(result, claims, rawEdges, report)
+	        );
+		assertEquals(1, claims.size(), "one prose claim");
+		assertEquals(
+			Literal.of("Green Menards bucket with black Gamma Seal lid, WSITEM-200322").toString(),
+			claims.get(0).toString(), "prose is taken literally from the source (comment-free)");
+		check(report.getRowCount() == 0, "prose is a legitimate value: no defect reported");
+
+		// Prose collapse keeps parentheticals (they're part of the sentence),
+		// but the semicolon tail stays a dropped comment.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(
+						"taped it (well, mostly) ; still holding"),
+				newInterpContext(result, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "one prose claim");
+		assertEquals(Literal.of("taped it (well, mostly)").toString(), claims.get(0).toString(),
+				"parentheticals survive collapse; the ';' tail does not");
+
+		// Prose is taken literally, not re-rendered from the tree: a
+		// mid-sentence parenthetical keeps its place (the tree hoists parens
+		// to the end, so reconstructing from it would move this one).
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("taped (mostly) the seam"),
+			newInterpContext(result, claims, rawEdges, report));
+		assertEquals(1, claims.size(), "one prose claim");
+		assertEquals(Literal.of("taped (mostly) the seam").toString(), claims.get(0).toString(),
+			"mid-sentence parenthetical stays in place; whitespace as written");
+		
+		// Injected canonicalizer: a grammar the default can't resolve rides in
+		// the function, not the policy. (S\d+ would pass even without it — the
+		// default knows slicer ids — so the probe uses sl-N, which the gcode
+		// grammar's no-hyphen rule rejects.)
+		report = new ImportReport();
+		claims.clear();
+		Function<String, List<IRI>> withSlicerIds =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					if (phrase.matches("sl-\\d+")) {
+						return Collections.singletonList(IRI.of(Namespaces.THINGIES_NS + "slicer:legacy:" + phrase));
+					}
+					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
+				}
+			};
+		ReflistesqueInterpreter.refsStrict(withSlicerIds).execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("sl-42, p5678"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "injected grammar resolves alongside the default");
+		assertEquals(Namespaces.THINGIES_NS + "slicer:legacy:sl-42", claims.get(0).toString(),
+			"the injected rule claims its shape");
+		assertEquals(Identifiers.shortNameToUri("p5678"), claims.get(1).toString(),
+			"the default rules answer everything else");
+
+		// One phrase, many denotations: the canonicalizer splats, emitting one
+		// statement per URI - the door pNNN,MMM lists and p1009..p1015 ranges
+		// will walk through.
+		Function<String, List<IRI>> splatting =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					if ("dual".equals(phrase)) {
+						return Arrays.asList(IRI.of("urn:x:first"), IRI.of("urn:x:second"));
+					}
+					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
+				}
+			};
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.refsStrict(splatting).execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("dual"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(2, claims.size(), "a multi-denotation phrase splats into one claim per URI");
+		assertEquals("urn:x:first", claims.get(0).toString(), "first denotation emitted");
+		assertEquals("urn:x:second", claims.get(1).toString(), "second denotation emitted");
+		check(report.getRowCount() == 0, "splats are resolution, not a miss: nothing reported");
+
+		// 0 is just a small union: recognized, void, silent (unlike null's miss).
+		Function<String, List<IRI>> voids =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					return "none".equals(phrase) ? Collections.<IRI>emptyList() : null;
+				}
+			};
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.refsStrict(voids).execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("none"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		check(claims.isEmpty() && report.getRowCount() == 0,
+			"a void reference claims and reports nothing; only null is the special case");
+
+		// List/range shorthand splats through the vanilla canonicalizer —
+		// the see-also: WSITEM-3408 p195,197,198 probe case end-to-end.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p195,197,198"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(3, claims.size(), "tight-comma id list fans out to one claim per member");
+		assertEquals(Identifiers.shortNameToUri("p195"), claims.get(0).toString(), "first member");
+		assertEquals(Identifiers.shortNameToUri("p197"), claims.get(1).toString(), "middle member");
+		assertEquals(Identifiers.shortNameToUri("p198"), claims.get(2).toString(), "last member");
+		check(report.getRowCount() == 0, "expansion is resolution, nothing to report");
+
+		// Overlapping ranges: each denotation claimed once, overlap flagged.
+		report = new ImportReport();
+		claims.clear();
+		ReflistesqueInterpreter.REFS_STRICT.execute(
+			ReflistesqueParser.REF_LIST_PARSER.apply("p1..3,2..4"),
+			newInterpContext(seeAlso, claims, rawEdges, report));
+		assertEquals(4, claims.size(), "overlap collapses to one claim per distinct part");
+		assertEquals(Identifiers.shortNameToUri("p1"), claims.get(0).toString(), "first distinct part");
+		assertEquals(Identifiers.shortNameToUri("p2"), claims.get(1).toString(), "second distinct part");
+		assertEquals(Identifiers.shortNameToUri("p3"), claims.get(2).toString(), "third distinct part");
+		assertEquals(Identifiers.shortNameToUri("p4"), claims.get(3).toString(), "fourth distinct part");
+		check(reportHas(report, "reference-overlap", "part", "see-also"),
+			"the overlap is reported so the source can be tidied");
+
+		Function<String, List<IRI>> canon = ReflistesqueInterpreter.CANONICAL_REFERENCE;
+
+		// Range binds tighter than comma within one phrase.
+		assertEquals(Arrays.asList(
+				IRI.of(Identifiers.shortNameToUri("p1")),
+				IRI.of(Identifiers.shortNameToUri("p2")),
+				IRI.of(Identifiers.shortNameToUri("p3")),
+				IRI.of(Identifiers.shortNameToUri("p4")),
+				IRI.of(Identifiers.shortNameToUri("p9"))),
+			canon.apply("p1,2..4,9"),
+			"p1,2..4,9 means {p1, p2, p3, p4, p9}");
+
+		// Pages take the same comma/range syntax, multiplying over ids:
+		// "documented on pages 76 and 78 of each of those" is a valid read.
+		List<IRI> shelf = canon.apply("WSITEM-1234,567 p76,78..79");
+		assertEquals(6, shelf.size(), "two ids times three pages");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "1234#p76"), shelf.get(0), "id-major, page-minor order");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "1234#p78"), shelf.get(1), "range inside a page list");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "1234#p79"), shelf.get(2), "range endpoint inclusive");
+		assertEquals(IRI.of(Namespaces.WSITEM_NS + "567#p76"), shelf.get(3), "second id, first page");
+
+		// Zero-padded spans keep their padding ("S042..044" are slicer ids,
+		// whose URIs embed the written form).
+		List<IRI> configs = canon.apply("S042..044");
+		assertEquals(Arrays.asList(
+				IRI.of(Namespaces.THINGIES_NS + "slicer:print:S042"),
+				IRI.of(Namespaces.THINGIES_NS + "slicer:print:S043"),
+				IRI.of(Namespaces.THINGIES_NS + "slicer:print:S044")),
+			configs, "padded ranges expand padded");
+
+		// Rejected whole, not fanned: descending and over-cap spans are typos
+		// or bombs; a bare-number list has no prefix to share.
+		check(canon.apply("p5..1") == null, "descending range: not a reference");
+		check(canon.apply("p1..200") == null, "over-cap range: not a reference");
+		// lo=0, hi=Long.MAX_VALUE used to overflow hi-lo+1 past the cap and
+		// loop ~forever; the guard must reject it without expanding.
+		check(canon.apply("p0..9223372036854775807") == null,
+			"max-long span is rejected, not expanded (no overflow)");
+		// Many small spans must not add up past the cap either.
+		check(canon.apply("p1..60,100..160") == null,
+			"cumulative span members over cap: not a reference");
+		assertEquals(100, canon.apply("p1..100").size(),
+			"exactly the cap is allowed");
+		check(canon.apply("123,456") == null, "bare numbers are the void grammar's business, not this one");
+		assertEquals(Collections.singletonList(IRI.of(Identifiers.shortNameToUri("p1609t"))),
+			canon.apply("p1609t"),
+			"alphabetic-suffix variants fall through to the singular grammar");
+	}
+	
 	private static void testTefSpans() throws Exception {
 		TEFDocument document = readTef("=part p1310\nname: Widget\n\nSome content\n");
 		TEFEntry entry = document.getEntries().get(0);
@@ -1880,8 +2352,26 @@ public final class TestMain {
 				"any WS<LETTERS>-<digits> shares the Workspool base");
 		assertEquals(
 				"urn:oid:1.3.6.1.4.1.44868.260.3424#p180",
-				Identifiers.shortNameToUri("WSITEM-3424 p180"),
-				"page suffix still applies");
+				Identifiers.shortNameToUris("WSITEM-3424 p180").get(0),
+				"page shorthand applies at the plural (shorthand) level");
+		assertEquals("tag:nuke24.net,2026-11:togridpile:TGC211b",
+				Identifiers.shortNameToUri("TGC211b"),
+				"TGx-family ids mint to the togridpile staging namespace");
+		assertEquals("tag:nuke24.net,2026-11:togridpile:TGC11Hi",
+				Identifiers.shortNameToUri("TGC11Hi"),
+				"the digit-or-letter slot stays loose, not rejected");
+		try {
+			Identifiers.shortNameToUri("M3");
+			check(false, "bare M3 must not mint a gcode URI");
+		} catch (IllegalArgumentException expected) {
+			// the catch-all letters+digits rule is gone
+		}
+		try {
+			Identifiers.shortNameToUri("p1404A");
+			check(false, "uppercase variant tail is not a gcode id");
+		} catch (IllegalArgumentException expected) {
+		}
+		check(Identifiers.isOverlongPartId("p15465a"), "overlong warning covers variants and 6+ digits too");
 		assertEquals("urn:oid:1.3.6.1.4.1.44868.260.4007",
 				Identifiers.fixOidEnterpriseTypo("urn:oid:1.3.6.1.4.1.44848.260.4007"),
 				"legacy typo arc canonicalized");
@@ -2459,6 +2949,8 @@ public final class TestMain {
 				+ "status: blocked (needs glue)\n"
 				+ "satus/2023-11: in-progress\n"
 				+ "result: WSITEM-100874\n"
+				+ "result/2024-10-06: WSPROJECT-100550 (leftovers)\n"
+				+ "result/2024-10-07: WSITEM-3424 p180\n"
 				+ "ideated: 2022-06-03 (work on parts started sooner)\n"
 				+ "context: Marvin House\n"
 				+ "todo: link to photos\n"
@@ -2559,6 +3051,23 @@ public final class TestMain {
 				"refOrPlain resolved WSITEM result");
 		check(!reportHas(report, "unparsed-value", "project", "result"),
 				"prose-shaped result would NOT be a defect either (no report here)");
+		String resultPred = Namespaces.WORKSHOP_NS + "result";
+		String resultObs = Identifiers.observationIri(proj, resultPred,
+				"2024-10-06", "WSPROJECT-100550");
+		check(has(statements, proj,
+				net.nuke24.togetl.rdf.IRI.of(resultPred), resultObs),
+				"result/DATE reifies like status/DATE");
+		check(has(statements, resultObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Namespaces.WSITEM_NS + "100550"),
+				"result=refOrPlain resolves the observation's core through the pipeline");
+		check(has(statements, resultObs, Namespaces.RDFS_COMMENT,
+				Literal.of("leftovers").toString()),
+				"aside on a refOrPlain result stays a comment");
+		String pageObs = Identifiers.observationIri(proj, resultPred,
+				"2024-10-07", "WSITEM-3424 p180");
+		check(has(statements, pageObs, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+				Namespaces.WSITEM_NS + "3424#p180"),
+				"page shorthand splats onto the result edge, same grammar as see-also");
 		// parent= retired: related-to keeps only its own predicate
 		check(!has(statements, proj, Namespaces.GENERAL_SEE_ALSO, Namespaces.WSITEM_NS + "200365"),
 				"related-to no longer dual-emits seeAlso");
@@ -2681,17 +3190,18 @@ public final class TestMain {
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "similarTo"),
 				Namespaces.WSITEM_NS + "4016"),
 				"similar-to keeps its own predicate");
-		// Trailing-annotation tolerance: "WSTYPE-4007 lid" resolves the leading
-		// reference, keeps the full string as asWritten, and reports.
+		// No whitespace salvage: "WSTYPE-4007 lid" is a miss now — the
+		// structural channels are "(lid)" and "; lid".
 		check(has(statements, bin,
 				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "stacksOnLidOf"),
-				Namespaces.WSITEM_NS + "4007"),
-				"stacks-on reference resolves past trailing 'lid'");
-		check(has(statements, bin, Namespaces.TOGETL_AS_WRITTEN,
 				Literal.of("WSTYPE-4007 lid").toString()),
-				"trailing annotation preserved as asWritten");
-		check(reportHas(report, "reference-annotation", "type", "stacks-on"),
-				"trailing annotation softly reported (not a defect)");
+				"stacks-on claims the whole phrase as literal");
+		check(!has(statements, bin,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.WORKSHOP_NS + "stacksOnLidOf"),
+				Namespaces.WSITEM_NS + "4007"),
+				"and not the salvaged leading token");
+		check(reportHas(report, "unparsed-value", "type", "stacks-on"),
+				"the miss is a defect, on the fix list");
 
 		// photo-ref is now a parent= synonym, not an asWritten merge.
 		check(!reportHas(report, "as-written-field", "type", "photo-ref"),
@@ -2774,6 +3284,7 @@ public final class TestMain {
 				+ "short-description: Widget\n"
 				+ "tags: a, b\n"
 				+ "member-of: p2\n"
+				+ "see-also: tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot\n"
 				+ "stl-file: p2700.stl\turn:bitprint:ABC\n"
 				+ "stl-file:\n"
 				+ "csg-file: p2700.csg\turn:bitprint:ABC\n"
@@ -2804,6 +3315,11 @@ public final class TestMain {
 				"second tag");
 		check(has(statements, part, Namespaces.GENERAL_IS_MEMBER_OF,
 				Identifiers.shortNameToUri("p2")), "member-of resolves to a part IRI");
+		check(has(statements, part, Namespaces.GENERAL_SEE_ALSO,
+			"tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot"),
+			"csvPartRef passes a comma'd tag URI through whole (the see-also bug)");
+		check(!reportHas(report, "unparsed-value", "part", "see-also"),
+			"and the tag-URI see-also is not reported as a miss");
 		check(!has(statements, part, Namespaces.TOGETL_DOCUMENT_LINK, source.getDocumentIri()),
 				"mapped part should not be linked to source TEF document");
 		String stlResource = "http://3dp-files.nuke24.net/uri-res/raw/urn:bitprint:ABC/p2700.stl";

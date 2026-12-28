@@ -1,0 +1,41 @@
+I've now verified the review's claims against the current tree (which has moved since the review's baseline — your `6b55525`/`0e0b8c9`/`bb313fb`/`05a436c` already fixed or reframed several items). Here's my point-by-point verdict.
+
+## Where the review is right, and it's easy (good next-commit material)
+
+| # | Claim | Verified? | Fix cost |
+|---|---|---|---|
+| §5.1 | **`extractParens` mangles URIs** — `wikipedia.org/…(construction)` loses its parenthetical; worse, the inserted space after a stripped `(b)` makes `commentSemicolon` see ` ;v=2` as a comment split | Yes, both confirmed in current code | **~3 lines + 2 pins**: require index-0-or-whitespace before `(`, like `;` already does. This was *my* rule for `;` and I failed to apply it to parens. Clear agree. |
+| §5.3 | **`REFERENCE_OVERLAP` seen-set is per-phrase** (`emitDenotations` builds a fresh `LinkedHashSet`) so `p1..3, p2..4` (spaced) dup-silently while the tight form reports | Yes | **~5 lines**: hoist the set to `apply()` scope. |
+| §2.4/§5.2 | **`newAliasTable()` per phrase** (24-entry HashMap, hot path) | Yes | Easy: a shared static (AliasTable is write-once-at-construction here, so effectively immutable). |
+| §3 | **`referenceUri` is dead** (zero callers, main and test) | Yes — my keep-the-wrapper hedge from last session | Easy: delete + doc touch. |
+| §2.4 | Redundant `NUM_RUN` re-match after `PREFIXED_RUN` (group 2 is already run-anchored); redundant `collapse()` chain in the parser; `isPrintSlug`+`printsIri` double parse | All yes | Trivial individually. |
+| §5.5 | **`sawAsWritten =` overwrites in loop** (should `\|=`); **stale comment at 1953** ("no-space shorthands do NOT" — contradicted 100 lines later); **`withSlicerIds` test is tautological** — `S123` already resolves identically via `SLICER_CONFIG_PATTERN` in the vanilla grammar, so the injected branch is never proven | All yes. The tautology is my authoring error; the fix is a probe the default genuinely can't resolve (e.g. a lowercase `sl-42` pseudo-grammar) | Trivial each. (First one's already in your TODO.) |
+| §1.C | **`p1009..p1015` (repeated prefix) doesn't parse** — and the author demonstrably writes that shape (it appears in `3DPrintingData.tef:4299`… though I checked: that's *prose content*, not a header, so this is latent, not live). Cheap insurance either way | Grammar confirms `..\` requires bare digits | **~2-line** regex change (optional repeated prefix after `..`). |
+| §5.4 | **Formatter clamps away legit post-tab alignment** (`indent_for_width` re-encodes tabs+spaces by total width; `clamp_increases` counts columns) — would wreck `Identifiers`' aligned table; and `ends_opening` misses `) { // cuddled` lines | Yes, by construction — my script | Small: clamp on **leading-tab depth**, keep alignment spaces opaque; strip `//…` before opener check. |
+| §4 | The naming table mostly: `tokenizeLevel`/`findCommentSemicolon`/`indexOfClosingParen`/`stripParenComments`/`collapseWhitespace` | Agree; several are already your TODOs | Trivial sed + recompile, one batch. |
+| §6 | Comment bloat — genuinely over-written (especially the field-contract triple-documented and my `Faction` javadoc's "allocation-free" claim, which is **false** as written since the canonicalizers allocate lists anyway) | Yes | Easy trim; your call on how terse. |
+
+## Right, but not "easy" (real refactors — schedule deliberately)
+
+- **§1.E + §1.F (combined): collapse the five wrapper classes.** I agree with the direction more than the letter: `partRef`/`csvPartRef` being byte-identical is *pure residue* (verified), and having the interpreter itself be the `ValueParser` (constructor = mode + canonicalizer, parsing the header internally) would delete all five wrappers *and* the `Faction` interface's only client. It also makes `ObservationParser`-as-another-instance (§3's point, ③) natural. Medium-sized, touches every registration — but it *subsumes* your ③ plan rather than preceding it.
+- **§2.2: the four divergent resolution paths.** The live bug is real and confirmed: `resolveRefOrPlain` checks `isAcceptableIri` *before* alias expansion, so `notes:…` resolves in a `result:` plain row but not under `result/2026-11:` — exactly the kind of split-brain ③ exists to kill. No separate fix; do it in ③.
+- **§2.1: `splitCsv`'s paren-protection regex is broken** for two-commas-in-one-group (`(a,b,c)` → `"(a"`, `"b;c)"` — I traced the regex). Only `csv` (keyword/tag literal-lists) depends on it. Small-to-medium: port `csv` to the tree too (phrases→literals, comments pass through as data or drop per policy).
+- **§3: move `referenceUris` + the typo-fix into `ident/`.** Agree the phrase→URIs resolver doesn't live in a policy class; the *reporting* of typo/overlap is what pins it there today — so it needs the same treatment `expandRun` got (pure grammar down, reporting up). Medium rename-migration.
+- **§5.1-adjacent (also §1.D's first bullet): the `M3 bolts` false-positive.** Real — but **pre-existing**, not a regression: old `emitPartRef` had the same annotation-tolerance × `GCODE_VARIANT_PATTERN` interaction. The fix is a *policy choice*, not code size: (a) drop annotation tolerance and parenthesize source-side (review D, your TODO), (b) make `reference-annotation` a value-defect kind (nonzero exit), or (c) tighten the gcode grammar to require known prefixes. I'd want your ruling before touching it.
+- **§5-root-text caveat:** your `bb313fb` made prose fallback emit `tree.text` (pre-`;` raw) — good, but §3's OID point survives it: a phrase that *doesn't* resolve can still raise `oid-enterprise-typo` (exit 2) while the emitted prose carries the *unfixed* text. One-word fix either way (only report when resolution consumed the fix, or fix during render) — decide with §3.
+
+## Where I'd push back
+
+- **§1.B (kill page-tail parsing, move source to `#p180`, drop cross-products):** directly contradicts your rulings from last session ("we don't need to go out of our way to reject it"; the page parser iterates). The `#p180` source convention is attractive (it *would* delete the `WSWHATEVER` page tail and the space-splitting), but it's an owner/source-corpus decision, not a code-simplification I'd volunteer. Keep on the shelf; the review's related `idKind` misclassify note is minor (it's your TODO'd item anyway).
+- **§1.C ("drop tight-comma ID lists"):** this is the exact feature you asked for two commits ago ("Commas separate lists of numbers"). Its human-ambiguity argument (`WSITEM-1234,567`) is fair editorially, but it's *your* grammar now. I'd keep it.
+- **§1.F (drop recognized-void `[]`):** your three-way contract (`null`/`[]`/many, "only null is special") was an explicit owner ruling; "no caller returns `[]` today" is YAGNI-by-the-letter but it's the union semantics that makes the contract one-branch. Keep; at most reword the javadoc.
+- **§1.A wholesale ("Node doesn't earn its keep"):** half-right and self-healing — its "tree isn't sound for a pairing reader" critique is precisely your *other* open TODO (stop hoisting parens to the end), and `05a436c`+`bb313fb` already changed the landscape it measured. Do the positional-comments fix, *then* re-ask whether anything still doesn't earn keep.
+- **§4 (delete `refsStrict`/`refsOrProse` factories, public `Mode`+ctor):** taste; the factories read well at call sites and cost 6 lines. Skip.
+
+## Suggested ordering (when you switch me out of Plan mode)
+
+1. **Batch of trivially-agreed fixes** (one or two commits): paren-whitespace rule + per-header overlap set + shared alias table + delete `referenceUri` + the redundant-work trims + test fixes (`|=`/stale comment/tautology probe) + repeated-prefix ranges + formatter tab-depth clamp + naming batch + comment trim.
+2. **③ as the §1.E/§1.F/§2.2/§3 convergence point**: interpreter-becomes-ValueParser, wrappers die, `resolveRefOrPlain`/`splitAsides`/`stripAsides` collapse onto the tree, `notes:`-in-`result/`-rows bug dies with it.
+3. Deferred-owner-decisions list: `#p180` convention, `M3 bolts` policy, positional-comments (unless folded into 1), `csv`/`FILE_PARSER` fates.
+
+Want me to adjust any verdicts before you rule on the §1.D/§1.B pushbacks, or shall I line up batch 1 when you switch agents?

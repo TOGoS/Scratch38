@@ -211,6 +211,14 @@ so re-imports are idempotent and the same slug in two files is one entity.
 grep -c 'thingies:' over output streams is the punch list of entities
 awaiting a placement decision.
 
+=namespace tag:nuke24.net,2026-11:togridpile:
+short-description: TGx-family part/G-code IDs, roles undifferentiated
+
+`TGC211`, `TGC211b`, `TGC11Hi`, `TGE111y`, `TGPA550e`: bare and tailed ids
+both land here; which spellings name a part versus a gcode versus a minor
+version is the author's scheme, not encoded. The namespace name is
+provisional.
+
 =namespace urn:oid:1.3.6.1.4.1.44868.262.
 short-description: jar entities, referenced as JARSB-<nnnn> in the pickling notes
 

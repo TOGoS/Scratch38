@@ -1,10 +1,14 @@
 package net.nuke24.togetl.mapping;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import net.nuke24.togetl.Namespaces;
@@ -36,13 +40,13 @@ public final class ValueParsers {
 	private static final String PICTURE_GATEWAY_PREFIX = "http://picture-files.nuke24.net/uri-res/raw/";
 	// File name suffixes that unambiguously denote an image.
 	private static final String[] IMAGE_SUFFIXES = {
-			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
+		".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
 	};
 	// Any uri-res gateway on nuke24.net counts as canonical, including
 	// registry hosts not named below; hosts are validated at
 	// registry load (SourceRegistry), so this need not enumerate them.
 	private static final Pattern GATEWAY_URI_PATTERN = Pattern.compile(
-			"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
+		"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
 	private static final Map<String, ValueParser> PARSERS = new LinkedHashMap<String, ValueParser>();
 	
 	static {
@@ -101,7 +105,7 @@ public final class ValueParsers {
 		ValueParser parser = PARSERS.get(name);
 		if (parser == null) {
 			throw new IllegalArgumentException(
-					"Unknown value parser: " + name + " (known: " + PARSERS.keySet() + ")");
+				"Unknown value parser: " + name + " (known: " + PARSERS.keySet() + ")");
 		}
 		return parser;
 	}
@@ -130,15 +134,15 @@ public final class ValueParsers {
 		}
 		String scheme = value.substring(0, colon).toLowerCase(Locale.ROOT);
 		return "http".equals(scheme)
-				|| "https".equals(scheme)
-				|| "urn".equals(scheme)
-				|| "tag".equals(scheme)
-				|| "file".equals(scheme)
-				|| "ftp".equals(scheme)
-				|| "mailto".equals(scheme)
-				|| "data".equals(scheme)
-				|| "x-git-object".equals(scheme)
-				|| "doke-entry".equals(scheme);
+			|| "https".equals(scheme)
+			|| "urn".equals(scheme)
+			|| "tag".equals(scheme)
+			|| "file".equals(scheme)
+			|| "ftp".equals(scheme)
+			|| "mailto".equals(scheme)
+			|| "data".equals(scheme)
+			|| "x-git-object".equals(scheme)
+			|| "doke-entry".equals(scheme);
 	}
 	
 	private static boolean containsWhitespace(String value) {
@@ -150,20 +154,10 @@ public final class ValueParsers {
 		return false;
 	}
 	
-	/**
-	 * The reference part of a header value. A semicolon preceded by whitespace starts
-	 * an annotation (e.g. {@code p2326 ; shorter and slimmer}), which is not part of the
-	 * reference. A semicolon without preceding whitespace is part of the value.
-	 */
-	private static String referenceValue(String value) {
-		for (int i = 1; i < value.length(); ++i) {
-			if (value.charAt(i) == ';' && Character.isWhitespace(value.charAt(i - 1))) {
-				return value.substring(0, i).trim();
-			}
-		}
-		return value;
-	}
-	
+	/** Comma-split for literal lists ({@code csv}): a parenthetical there is
+	 *  part of the string ("brick (large, with holes)"), so csv values are
+	 *  deliberately kept off {@link ReflistesqueParser}, which would hoist it. */
+	// Current implementation kinda bad; TODO: merge with improved reflistesque parsing
 	private static String[] splitCsv(String value) {
 		// commas inside parentheses annotate, they do not separate lists
 		String[] raw = value.replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)").split(",");
@@ -201,41 +195,6 @@ public final class ValueParsers {
 		}
 	}
 	
-	private static void emitPartRef(ValueParserContext context, String value) throws IOException {
-		String trimmed = value.trim();
-		if (trimmed.isEmpty()) {
-			context.report(ImportReport.EMPTY_VALUE);
-			return;
-		}
-		String fixed = Identifiers.fixOidEnterpriseTypo(trimmed);
-		if (!fixed.equals(trimmed)) {
-			context.report(ImportReport.OID_ENTERPRISE_TYPO);
-		}
-		if (isAcceptableIri(fixed)) {
-			context.emit(IRI.of(fixed));
-			return;
-		}
-		try {
-			context.emit(IRI.of(Identifiers.shortNameToUri(fixed)));
-		} catch (IllegalArgumentException unresolved) {
-			// Trailing annotation ("WSTYPE-4007 lid"): resolve the leading
-			// reference token, keep the full as-written for provenance, and
-			// report so the source gets cleaned up. (Header renames to
-			// stacks-on-lid-of / nests-inside make the annotation redundant;
-			// this stays as the general tolerance for reference fields.)
-			String[] tokens = fixed.split("\\s+", 2);
-			try {
-				context.emit(IRI.of(Identifiers.shortNameToUri(tokens[0])));
-			} catch (IllegalArgumentException stillUnresolved) {
-				context.report(ImportReport.UNPARSED_VALUE);
-				context.emit(Literal.of(fixed));
-				return;
-			}
-			context.report(ImportReport.REFERENCE_ANNOTATION);
-			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(fixed));
-		}
-	}
-	
 	/**
 	 * Legacy free-text `coat:` header -> a conservative, LOSSLESS reification: mints a hash-keyed workshop:CoatApplication
 	 * activity (prov:Activity lineage) attached to the entry via
@@ -257,8 +216,8 @@ public final class ValueParsers {
 			}
 			String item = context.getSubject().toString();
 			String activity = Identifiers.mint("activities",
-					Identifiers.shortSha256(
-							(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+				Identifiers.shortSha256(
+					(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			IRI actIri = IRI.of(activity);
 			IRI coatClass = IRI.of(Namespaces.WORKSHOP_NS + "CoatApplication");
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, coatClass);
@@ -281,8 +240,8 @@ public final class ValueParsers {
 			// date anywhere in the string: only adopt when unambiguous (a
 			// standalone yyyy[-mm[-dd][Thh...]] token), else asWritten covers it
 			java.util.regex.Matcher m = java.util.regex.Pattern
-					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
-					.matcher(raw);
+				.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+				.matcher(raw);
 			if (m.find()) {
 				Literal atTime = parseTemporalLiteral(m.group(1));
 				if (atTime != null) {
@@ -303,14 +262,16 @@ public final class ValueParsers {
 	private static final class IriParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			emitIriOrAsWritten(context, referenceValue(context.getHeader().getValue()).trim());
+			emitIriOrAsWritten(context,
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
 		}
 	}
 	
 	private static final class FileRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			FileRef ref = parseFileRef(referenceValue(context.getHeader().getValue()));
+			FileRef ref = parseFileRef(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
 			if (ref.uri == null && ref.name == null) {
 				// Nothing to describe: emit no dangling file node;
 				// The empty value itself is the reportable fact.
@@ -318,24 +279,24 @@ public final class ValueParsers {
 				return;
 			}
 			boolean hasHashUri = ref.uri != null
-					&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
-							|| ref.uri.startsWith(SHA1Scheme.SHA1URNPREFIX));
+				&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
+					|| ref.uri.startsWith(SHA1Scheme.SHA1URNPREFIX));
 			boolean hasName = ref.name != null && !ref.name.isEmpty();
 			Node object;
 			if (ref.uri != null && isAcceptableIri(ref.uri)) {
 				object = IRI.of(hasName && hasHashUri
-						? gatewayUri(context.getSource(), ref)
-						: ref.uri);
+					? gatewayUri(context.getSource(), ref)
+					: ref.uri);
 			} else {
 				object = context.blankNode("file", 0);
 			}
 			context.emit(object);
 			boolean isCanonicalGatewayResource =
-					(object instanceof IRI)
-					&& isFileGatewayUri(object.toString());
+				(object instanceof IRI)
+				&& isFileGatewayUri(object.toString());
 			if (!isCanonicalGatewayResource
-					&& ref.name != null
-					&& !ref.name.isEmpty()) {
+				&& ref.name != null
+				&& !ref.name.isEmpty()) {
 				context.emitRaw(object, Namespaces.GENERAL_FILENAME, Literal.of(ref.name));
 			}
 			if (!isCanonicalGatewayResource) {
@@ -349,9 +310,9 @@ public final class ValueParsers {
 		
 		private static String gatewayUri(DocumentImport source, FileRef ref) {
 			return fileGatewayPrefix(source, ref.name)
-					+ Identifiers.encodeKey(ref.uri)
-					+ "/"
-					+ Identifiers.encodeKey(ref.name);
+				+ Identifiers.encodeKey(ref.uri)
+				+ "/"
+				+ Identifiers.encodeKey(ref.name);
 		}
 	}
 	
@@ -369,19 +330,25 @@ public final class ValueParsers {
 		}
 	}
 	
+	/** Reference lists: see-also / members / member-of / related-to / applied-to
+	 * and friends. */
 	private static final class CsvPartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
-				emitPartRef(context, value);
-			}
+			ReflistesqueInterpreter.REFS_STRICT.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
+	/** Single-reference headers (stacks-on, nests-inside, subject, stl ids): the
+	 * same strict pipeline; comma'd values now read as the lists they are. */
 	private static final class PartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			emitPartRef(context, referenceValue(context.getHeader().getValue()));
+			ReflistesqueInterpreter.REFS_STRICT.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
@@ -399,79 +366,6 @@ public final class ValueParsers {
 			}
 		}
 	}
-	
-	/**
-	 * Measurement values kept as compact {@code togetl:quantity}-typed
-	 * literals (mixed fractions, units, hedges and all): the stream carries
-	 * exactly what was written; parsing to value+unit is the loader's job.
-	 * Empty values report like other parsers instead of typing
-	 * an empty quantity.
-	 */
-	/** Trims " ; aside" / " (aside)" from a value, reporting asWritten when either was present. */
-	/** Core value plus its aside fragments; see splitAsides. */
-	private static final class Asides {
-		String core = "";
-		final java.util.List<String> parts = new java.util.ArrayList<String>();
-		boolean stripped;
-	}
-	
-	/**
-	 * Decomposes decorated claim values: `done (2022-12)`,
-	 * `done (a; 2023-07-08) ; though more could be done` - every parenthesized
-	 * group and every top-level semicolon segment beyond the first is an
-	 * aside; parts are returned in source order. Asides are classified by
-	 * callers (date -> claim time, hedge -> asWritten, else comment), so
-	 * `status: done (D)` and `status/D: done` mint the SAME observation node.
-	 */
-	private static Asides splitAsides(String raw) {
-		Asides out = new Asides();
-		// NB: raw here, unlike referenceValue()'s legacy drop-the-semicolon-
-		// tail behavior - that tail IS information (a comment).
-		String value = raw.trim();
-		out.stripped = !value.equals(raw);
-		java.util.List<String> parenParts = new java.util.ArrayList<String>();
-		java.util.regex.Matcher m = PAREN_GROUP.matcher(value);
-		StringBuffer rest = new StringBuffer();
-		while (m.find()) {
-			for (String part : m.group(1).trim().split("\\s*;\\s*")) {
-				if (!part.trim().isEmpty()) {
-					parenParts.add(part.trim());
-				}
-			}
-			out.stripped = true;
-			m.appendReplacement(rest, "");
-		}
-		m.appendTail(rest);
-		String[] segments = rest.toString().split("\\s*;\\s*");
-		StringBuilder kept = new StringBuilder();
-		for (int i = 0; i < segments.length; i++) {
-			String segment = segments[i].trim();
-			if (segment.isEmpty()) {
-				continue;
-			}
-			if (kept.length() == 0) {
-				kept.append(segment);
-			} else {
-				out.parts.add(segment);
-				out.stripped = true;
-			}
-		}
-		// in-paren fragments keep the position of their group; trailing
-		// semicolon segments follow them
-		java.util.List<String> trailing = new java.util.ArrayList<String>(out.parts);
-		out.parts.clear();
-		out.parts.addAll(parenParts);
-		out.parts.addAll(trailing);
-		out.core = kept.toString().trim();
-		if (out.core.isEmpty()) {
-			out.core = value; // nothing separable survived; keep raw behavior
-			out.parts.clear();
-		}
-		return out;
-	}
-	
-	private static final java.util.regex.Pattern PAREN_GROUP =
-		java.util.regex.Pattern.compile(" ?\\(([^()]*)\\)");
 	
 	/**
 	 * Parses text that must be a whole date/time/period into a typed
@@ -531,26 +425,6 @@ public final class ValueParsers {
 		return HEDGE_TOKEN_PAT.matcher(part).matches();
 	}
 	
-	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
-		String value = referenceValue(raw).trim();
-		boolean cut = !value.equals(raw);
-		int paren = value.indexOf(" (");
-		if (paren > 0 && value.endsWith(")")) {
-			value = value.substring(0, paren).trim();
-			cut = true;
-		}
-		String unhedged = HEDGE_TOKEN_AT_END_PAT.matcher(value).replaceAll("");
-		if (!unhedged.equals(value)) {
-			value = unhedged;
-			cut = true;
-		}
-		if (cut) {
-			context.report(ImportReport.AS_WRITTEN_FIELD);
-			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
-		}
-		return value;
-	}
-	
 	/** Silent drop (owner: "ignore the shit out of" certain fields): no statements, no report. */
 	private static final class IgnoreParser implements ValueParser {
 		@Override
@@ -580,15 +454,15 @@ public final class ValueParsers {
 				return;
 			}
 			String activity = Identifiers.mint("activities", Identifiers.shortSha256(
-					(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+				(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			IRI actIri = IRI.of(activity);
 			context.emit(actIri); // subject-predicate -> activity, e.g. item workshop:sanded act
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, IRI.of(opClass));
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
 			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
 			java.util.regex.Matcher m = java.util.regex.Pattern
-					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
-					.matcher(raw);
+				.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+				.matcher(raw);
 			if (m.find()) {
 				Literal atTime = parseTemporalLiteral(m.group(1));
 				if (atTime != null) {
@@ -599,6 +473,13 @@ public final class ValueParsers {
 		}
 	}
 	
+	/**
+	 * Measurement values kept as compact {@code togetl:quantity}-typed
+	 * literals (mixed fractions, units, hedges and all): the stream carries
+	 * exactly what was written; parsing to value+unit is the loader's job.
+	 * Empty values report like other parsers instead of typing
+	 * an empty quantity.
+	 */
 	private static final class QuantityParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -612,78 +493,64 @@ public final class ValueParsers {
 	}
 	
 	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
-	 *  (four-slot grammar; the print-settings slot is what these
-	 *  registry columns and GCODE drawer notes reference). */
+	 *  (four-slot grammar; the print-settings slot is what these registry
+	 *  columns and GCODE drawer notes reference). The narrow grammar rides in
+	 *  the canonicalizer. These fields must stay inner: the PARSERS static
+	 *  block runs before outer-class fields are assigned. */
 	private static final class SlicerRefParser implements ValueParser {
+		private static final Function<String, List<IRI>> SLICER_PROFILE_IDS =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					return phrase.matches("S\\d+")
+						? Collections.singletonList(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + phrase))
+						: null;
+				}
+			};
+		
+		private static final ReflistesqueInterpreter SLICER_REFS =
+			ReflistesqueInterpreter.refsStrict(SLICER_PROFILE_IDS);
+		
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
-				String token = value.trim();
-				if (token.matches("S\\d+")) {
-					context.emit(IRI.of(Namespaces.THINGIES_NS + "slicer:print:" + token));
-				} else {
-					context.report(ImportReport.UNPARSED_VALUE);
-					context.emit(Literal.of(token));
-				}
-			}
+			SLICER_REFS.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
-	/**
-	 * A value that is EITHER a resolvable reference (short name / absolute
-	 * IRI) OR prose (`result: WSITEM-100874` vs `result: taped the seam and
-	 * it held`). Resolves quietly to an IRI when possible; falls back to a
-	 * plain literal with NO defect report, since prose is a legitimate form
-	 * (owner: result is "the output", either shape).
-	 */
-	/** Bare Workspool numbers (spool ids, batch item numbers in tables) ->
-	 *  wsitem: IRIs; anything else falls back to refOrPlain behavior. */
+	/** Bare Workspool numbers -> wsitem: IRIs; lists thereof; prose collapses silently. */
 	private static final class BareItemRefParser implements ValueParser {
+		/** refOrPlain's grammar plus the bare-number rule: spool ids and batch
+		 *  item numbers in tables are wsitem: references without a WSITEM- prefix. */
+		private static final Function<String, List<IRI>> BARE_ITEM_REFERENCE =
+			new Function<String, List<IRI>>() {
+				@Override public List<IRI> apply(String phrase) {
+					if (phrase.matches("\\d{4,8}")) {
+						return Collections.singletonList(IRI.of(Namespaces.WSITEM_NS + phrase));
+					}
+					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
+				}
+			};
+		
+		private static final ReflistesqueInterpreter BARE_ITEM_REFS =
+			ReflistesqueInterpreter.refsOrProse(BARE_ITEM_REFERENCE);
+		
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			for (String value : splitCsv(referenceValue(context.getHeader().getValue()))) {
-				String token = value.trim();
-				if (token.matches("\\d{4,8}")) {
-					context.emit(IRI.of(Namespaces.WSITEM_NS + token));
-				} else {
-					context.emit(resolveRefOrPlain(context, token));
-				}
-			}
+			BARE_ITEM_REFS.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
+	/** EITHER all-resolving references or one silent prose literal:
+	 * {@code result: WSITEM-100874} vs {@code result: taped the seam and it held}. */
 	private static final class RefOrPlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			context.emit(resolveRefOrPlain(context, referenceValue(context.getHeader().getValue()).trim()));
-		}
-	}
-	
-	private static Node resolveRefOrPlain(ValueParserContext context, String value) {
-		if (value.isEmpty()) {
-			context.report(ImportReport.EMPTY_VALUE);
-			return Literal.of("");
-		}
-		String fixed = Identifiers.fixOidEnterpriseTypo(value);
-		if (!fixed.equals(value)) {
-			context.report(ImportReport.OID_ENTERPRISE_TYPO);
-		}
-		if (isAcceptableIri(fixed) && fixed.indexOf(' ') < 0) {
-			return IRI.of(Namespaces.newAliasTable().expand(fixed));
-		}
-		// Single-token short names only; multi-word prose is never partRef'd.
-		if (!fixed.matches("\\S+")) {
-			return Literal.of(value);
-		}
-		// print-event slugs (2024-02-19T22:00-E3, or basic 20240219T2200-E3)
-		// resolve into prints:
-		if (Identifiers.isPrintSlug(fixed)) {
-			return IRI.of(Identifiers.printsIri(fixed));
-		}
-		try {
-			return IRI.of(Identifiers.shortNameToUri(fixed));
-		} catch (IllegalArgumentException notARef) {
-			return Literal.of(value);
+			ReflistesqueInterpreter.REFS_OR_PROSE.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				context);
 		}
 	}
 	
@@ -695,8 +562,8 @@ public final class ValueParsers {
 	 * the two-roles pun in action) and the value (hasSimpleResult, parsed via
 	 * the row's `result=` parser). Qualifier classification is the hardcoded
 	 * list agreed in place of any mini-language:
-	 *   ISO date(/time) prefix -> sosa:resultTime (trailing suffix reported and
-	 *     preserved as togetl:asWritten);
+	 *   ISO date(/time) prefix -> sosa:resultTime (trailing suffix or
+	 *     non-canonical spelling reported as-written-field);
 	 *   plain kebab slug (without-lid) -> sosa:usedProcedure -> a reusable
 	 *     thingies:procedure:<slug> individual typed sosa:Procedure;
 	 *   anything else -> observation kept, qualifier warned.
@@ -716,13 +583,19 @@ public final class ValueParsers {
 			
 			// Value decorations split into dates (claim time),
 			// hedges (asWritten), and comments (rdfs:comment on the record).
-			Asides aside = splitAsides(value);
+			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(value);
+			String core = nonCommentText(tree);
+			List<String> parts = asideParts(tree);
+			if (core.isEmpty() && !parts.isEmpty()) {
+				core = value; // nothing separable survived; keep raw behavior
+				parts.clear();
+			}
 			StringBuilder asideDate = new StringBuilder();
-			java.util.List<Literal> extraDates = new java.util.ArrayList<Literal>();
-			java.util.List<String> comments = new java.util.ArrayList<String>();
+			List<Literal> extraDates = new ArrayList<Literal>();
+			List<String> comments = new ArrayList<String>();
 			boolean hedged = false;
-			for (String part : aside.parts) {
-				Literal date = parseTemporalLiteral(part.trim());
+			for (String part : parts) {
+				Literal date = parseTemporalLiteral(part);
 				if (date != null) {
 					if (asideDate.length() == 0) {
 						asideDate.append(part);
@@ -744,21 +617,19 @@ public final class ValueParsers {
 			// (measured durations) reify even without decorations.
 			String rpGate = context.getRule().getResultParser();
 			boolean bareUndecorated = fixed == null && slash < 0 && qualifier.isEmpty()
-					&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
-					&& !context.getRule().isBareObserve();
+				&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
+				&& !context.getRule().isBareObserve();
 			if (bareUndecorated) {
-				// Bare, undecorated status stays a DIRECT claim.
+				// Bare, undecorated status stays a DIRECT claim; the gate
+				// above already pins rpGate to "plain".
 				if (value.isEmpty()) {
 					context.report(ImportReport.EMPTY_VALUE);
 					return;
 				}
-				String rp0 = context.getRule().getResultParser();
-				context.emit("refOrPlain".equals(rp0)
-						? resolveRefOrPlain(context, value)
-						: Literal.of(aside.core));
+				context.emit(Literal.of(core));
 				return;
 			}
-			String obs = Identifiers.observationIri(subject, property, qualifier, aside.core);
+			String obs = Identifiers.observationIri(subject, property, qualifier, core);
 			IRI obsIri = IRI.of(obs);
 			// The entry subject OBSERVES this node - without emitting the
 			// main predicate link the whole observation cluster floats
@@ -769,7 +640,6 @@ public final class ValueParsers {
 			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
 			if (hedged) {
 				context.report(ImportReport.AS_WRITTEN_FIELD);
-				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(value));
 			}
 			for (String comment : comments) {
 				context.emitRaw(obsIri, Namespaces.RDFS_COMMENT, Literal.of(comment));
@@ -777,7 +647,7 @@ public final class ValueParsers {
 			if (fixed != null) {
 				// `ideated: 2022-06-03 (aside)` style: the VALUE is the time,
 				// the claim is the row's value= token (status "conceived").
-				Literal asideTime = parseTemporalLiteral(aside.core);
+				Literal asideTime = parseTemporalLiteral(core);
 				if (asideTime == null) {
 					context.report(ImportReport.UNPARSED_VALUE);
 					context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, Literal.of(value));
@@ -787,16 +657,25 @@ public final class ValueParsers {
 				}
 				return;
 			}
-			if (aside.core.isEmpty()) {
+			if (core.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
+			} else if ("refOrPlain".equals(context.getRule().getResultParser())) {
+				// Same policy as a bare result= line: refs if the phrases all
+				// resolve, else one prose literal; multi-denotation phrases splat.
+				List<Node> results = ReflistesqueInterpreter.REFS_OR_PROSE.claimNodes(
+					ReflistesqueParser.REF_LIST_PARSER.apply(core), context);
+				if (results == null) {
+					context.report(ImportReport.EMPTY_VALUE);
+				} else {
+					for (Node result : results) {
+						context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+					}
+				}
 			} else {
-				String rp = context.getRule().getResultParser();
-				Node result = "quantity".equals(rp)
-						? Literal.of(aside.core, Namespaces.TOGETL_QUANTITY)
-						: "refOrPlain".equals(rp)
-								? resolveRefOrPlain(context, aside.core)
-								: Literal.of(aside.core);
-				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
+				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT,
+					"quantity".equals(context.getRule().getResultParser())
+						? Literal.of(core, Namespaces.TOGETL_QUANTITY)
+						: Literal.of(core));
 			}
 			// A date both in the header and in an aside: accept both, warn
 			// same-ISO duplicates collapse in the set.
@@ -820,13 +699,12 @@ public final class ValueParsers {
 			if (qualifierDate != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
 				// A non-canonical spelling (basic form, space-separated time)
-				// keeps its asWritten; the full qualifier stays in the
-				// deterministic IRI. A qualifier that is neither date nor
-				// clean slug is reported below.
+				// reports; the full qualifier stays in the deterministic IRI.
+				// A qualifier that is neither date nor clean slug is reported below.
 				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
 				String isoDateString = slug == null ? null : slug.toIso8601String();
 				if (isoDateString != null && !isoDateString.equals(qualifier)) {
-					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
+					context.report(ImportReport.AS_WRITTEN_FIELD);
 				}
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
@@ -834,8 +712,41 @@ public final class ValueParsers {
 				context.emitRaw(IRI.of(proc), Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE);
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
-				context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 			}
+		}
+		
+		/** Aside fragments in the legacy order: semicolon-segments of the
+		 *  parenthesized groups first, then those of the ';' tail. */
+		private static List<String> asideParts(ReflistesqueNode tree) {
+			List<String> parens = new ArrayList<String>();
+			List<String> trailing = new ArrayList<String>();
+			for (ReflistesqueNode child : tree.children) {
+				List<String> into = child.type == ReflistesqueNode.Type.PAREN_COMMENT ? parens
+					: child.type == ReflistesqueNode.Type.SEMI_COMMENT ? trailing : null;
+				if (into == null) continue;
+				for (String part : child.text.split("\\s*;\\s*")) {
+					if (!part.trim().isEmpty()) into.add(part.trim());
+				}
+			}
+			parens.addAll(trailing);
+			return parens;
+		}
+		
+		/** The tree rendered back to one string with comments dropped: phrases
+		 *  verbatim, lists rejoined with their separator strings. */
+		private static String nonCommentText(ReflistesqueNode node) {
+			if (node.type == ReflistesqueNode.Type.PHRASE) return node.text;
+			if (node.type.isComment) return "";
+			String sep = node.type == ReflistesqueNode.Type.COMMA_LIST ? ", "
+				: node.type == ReflistesqueNode.Type.SLASH_LIST ? " / " : " ";
+			StringBuilder sb = new StringBuilder();
+			for (ReflistesqueNode child : node.children) {
+				String part = nonCommentText(child);
+				if (part.isEmpty()) continue;
+				if (sb.length() > 0) sb.append(sep);
+				sb.append(part);
+			}
+			return sb.toString();
 		}
 	}
 	
@@ -843,7 +754,20 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			String raw = context.getHeader().getValue().trim();
-			String value = stripAsides(context, raw);
+			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(raw);
+			StringBuilder phrase = new StringBuilder();
+			boolean cut = !tree.text.equals(raw);
+			for (ReflistesqueNode child : tree.children) {
+				if (child.type == ReflistesqueNode.Type.PHRASE) {
+					if (phrase.length() > 0) phrase.append(' ');
+					phrase.append(child.text);
+				} else if (child.type == ReflistesqueNode.Type.PAREN_COMMENT) {
+					cut = true;
+				}
+			}
+			String value = HEDGE_TOKEN_AT_END_PAT.matcher(phrase).replaceAll("");
+			if (value.length() != phrase.length()) cut = true;
+			if (cut) context.report(ImportReport.AS_WRITTEN_FIELD);
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
@@ -876,7 +800,8 @@ public final class ValueParsers {
 	private static final class XRdfSubjectParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = referenceValue(context.getHeader().getValue()).trim();
+			String value = ReflistesqueParser.REF_LIST_PARSER.apply(
+				context.getHeader().getValue()).text;
 			String prefix = "x-rdf-subject:";
 			if (value.startsWith(prefix)) {
 				value = value.substring(prefix.length()).trim();

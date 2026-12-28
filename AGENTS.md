@@ -13,6 +13,12 @@ Primary references:
   (provenance: commit messages and tests; the pre-2026-12 brainstorm log
   is archived in git history - `git log --oneline -- ONTOLOGY-BRAINSTORM.md`)
 
+## Java style conventions
+
+See [JAVASTYLE.md](./JAVASTYLE.md) and/or TSoft40's
+[java-style-guide](../../docs/TSoft40/2026/ai-coding/java-style-guide.md)
+(which should in theory say the same thing, but aren't necessarily kept in sync).
+
 ## Local terms (project-specific)
 
 - **TEF**: vaguely MIME-like source document format parsed into entries (`=type value`), headers (`key: value`), content, comments, directives.
