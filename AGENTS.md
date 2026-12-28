@@ -142,6 +142,16 @@ races between checkouts notwithstanding (but this should not happen
 given that you will normally only write new tasks in response to a
 conversation with the architect).
 
+## Self-review before committing
+
+Before committing, do a self-review make sure you didn't add more code than you needed,
+that the comments are useful, concise, and don't digress into history,
+method names are verb-ish descriptions (or, if more idiomatic, at least describe what they return,
+a la `indexOf` or static factories),
+and that you didn't accidentally introduce a separate way of doing something
+that we already had machinery for (if said machinery would need new parameters,
+think whether those parameters make sense for the domain, and/or ask the architect).
+
 ## Commit attribution
 
 When an agent makes a commit entirely on its own, set author identity per commit command
