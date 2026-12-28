@@ -39,13 +39,13 @@ public final class ValueParsers {
 	private static final String PICTURE_GATEWAY_PREFIX = "http://picture-files.nuke24.net/uri-res/raw/";
 	// File name suffixes that unambiguously denote an image.
 	private static final String[] IMAGE_SUFFIXES = {
-			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
+		".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"
 	};
 	// Any uri-res gateway on nuke24.net counts as canonical, including
 	// registry hosts not named below; hosts are validated at
 	// registry load (SourceRegistry), so this need not enumerate them.
 	private static final Pattern GATEWAY_URI_PATTERN = Pattern.compile(
-			"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
+		"^https?://[A-Za-z0-9_-]+\\.nuke24\\.net/uri-res/raw/.*");
 	private static final Map<String, ValueParser> PARSERS = new LinkedHashMap<String, ValueParser>();
 	
 	static {
@@ -104,7 +104,7 @@ public final class ValueParsers {
 		ValueParser parser = PARSERS.get(name);
 		if (parser == null) {
 			throw new IllegalArgumentException(
-					"Unknown value parser: " + name + " (known: " + PARSERS.keySet() + ")");
+				"Unknown value parser: " + name + " (known: " + PARSERS.keySet() + ")");
 		}
 		return parser;
 	}
@@ -133,15 +133,15 @@ public final class ValueParsers {
 		}
 		String scheme = value.substring(0, colon).toLowerCase(Locale.ROOT);
 		return "http".equals(scheme)
-				|| "https".equals(scheme)
-				|| "urn".equals(scheme)
-				|| "tag".equals(scheme)
-				|| "file".equals(scheme)
-				|| "ftp".equals(scheme)
-				|| "mailto".equals(scheme)
-				|| "data".equals(scheme)
-				|| "x-git-object".equals(scheme)
-				|| "doke-entry".equals(scheme);
+			|| "https".equals(scheme)
+			|| "urn".equals(scheme)
+			|| "tag".equals(scheme)
+			|| "file".equals(scheme)
+			|| "ftp".equals(scheme)
+			|| "mailto".equals(scheme)
+			|| "data".equals(scheme)
+			|| "x-git-object".equals(scheme)
+			|| "doke-entry".equals(scheme);
 	}
 	
 	private static boolean containsWhitespace(String value) {
@@ -151,22 +151,6 @@ public final class ValueParsers {
 			}
 		}
 		return false;
-	}
-	
-	/**
-	 * The reference part of a header value. A semicolon preceded by whitespace starts
-	 * an annotation (e.g. {@code p2326 ; shorter and slimmer}), which is not part of the
-	 * reference. A semicolon without preceding whitespace is part of the value.
-	 * Slated to collapse onto {@link ReflistesqueParser} once its remaining callers
-	 * ({@code iri}, {@code fileRef}, {@code timestamp}) take the shared tokenizer.
-	 */
-	private static String referenceValue(String value) {
-		for (int i = 1; i < value.length(); ++i) {
-			if (value.charAt(i) == ';' && Character.isWhitespace(value.charAt(i - 1))) {
-				return value.substring(0, i).trim();
-			}
-		}
-		return value;
 	}
 	
 	/** Comma-split for literal lists ({@code csv}); its single-comma-per-paren
@@ -230,8 +214,8 @@ public final class ValueParsers {
 			}
 			String item = context.getSubject().toString();
 			String activity = Identifiers.mint("activities",
-					Identifiers.shortSha256(
-							(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+				Identifiers.shortSha256(
+					(item + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			IRI actIri = IRI.of(activity);
 			IRI coatClass = IRI.of(Namespaces.WORKSHOP_NS + "CoatApplication");
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, coatClass);
@@ -254,8 +238,8 @@ public final class ValueParsers {
 			// date anywhere in the string: only adopt when unambiguous (a
 			// standalone yyyy[-mm[-dd][Thh...]] token), else asWritten covers it
 			java.util.regex.Matcher m = java.util.regex.Pattern
-					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
-					.matcher(raw);
+				.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+				.matcher(raw);
 			if (m.find()) {
 				Literal atTime = parseTemporalLiteral(m.group(1));
 				if (atTime != null) {
@@ -276,14 +260,16 @@ public final class ValueParsers {
 	private static final class IriParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			emitIriOrAsWritten(context, referenceValue(context.getHeader().getValue()).trim());
+			emitIriOrAsWritten(context,
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
 		}
 	}
 	
 	private static final class FileRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			FileRef ref = parseFileRef(referenceValue(context.getHeader().getValue()));
+			FileRef ref = parseFileRef(
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
 			if (ref.uri == null && ref.name == null) {
 				// Nothing to describe: emit no dangling file node;
 				// The empty value itself is the reportable fact.
@@ -291,24 +277,24 @@ public final class ValueParsers {
 				return;
 			}
 			boolean hasHashUri = ref.uri != null
-					&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
-							|| ref.uri.startsWith(SHA1Scheme.SHA1URNPREFIX));
+				&& (ref.uri.startsWith(BitprintScheme.BITPRINTURNPREFIX)
+					|| ref.uri.startsWith(SHA1Scheme.SHA1URNPREFIX));
 			boolean hasName = ref.name != null && !ref.name.isEmpty();
 			Node object;
 			if (ref.uri != null && isAcceptableIri(ref.uri)) {
 				object = IRI.of(hasName && hasHashUri
-						? gatewayUri(context.getSource(), ref)
-						: ref.uri);
+					? gatewayUri(context.getSource(), ref)
+					: ref.uri);
 			} else {
 				object = context.blankNode("file", 0);
 			}
 			context.emit(object);
 			boolean isCanonicalGatewayResource =
-					(object instanceof IRI)
-					&& isFileGatewayUri(object.toString());
+				(object instanceof IRI)
+				&& isFileGatewayUri(object.toString());
 			if (!isCanonicalGatewayResource
-					&& ref.name != null
-					&& !ref.name.isEmpty()) {
+				&& ref.name != null
+				&& !ref.name.isEmpty()) {
 				context.emitRaw(object, Namespaces.GENERAL_FILENAME, Literal.of(ref.name));
 			}
 			if (!isCanonicalGatewayResource) {
@@ -322,9 +308,9 @@ public final class ValueParsers {
 		
 		private static String gatewayUri(DocumentImport source, FileRef ref) {
 			return fileGatewayPrefix(source, ref.name)
-					+ Identifiers.encodeKey(ref.uri)
-					+ "/"
-					+ Identifiers.encodeKey(ref.name);
+				+ Identifiers.encodeKey(ref.uri)
+				+ "/"
+				+ Identifiers.encodeKey(ref.name);
 		}
 	}
 	
@@ -415,8 +401,7 @@ public final class ValueParsers {
 	 */
 	private static Asides splitAsides(String raw) {
 		Asides out = new Asides();
-		// NB: raw here, unlike referenceValue()'s legacy drop-the-semicolon-
-		// tail behavior - that tail IS information (a comment).
+		// NB: raw here: the ';' tail IS information (a comment).
 		String value = raw.trim();
 		out.stripped = !value.equals(raw);
 		java.util.List<String> parenParts = new java.util.ArrayList<String>();
@@ -521,26 +506,6 @@ public final class ValueParsers {
 		return HEDGE_TOKEN_PAT.matcher(part).matches();
 	}
 	
-	private static String stripAsides(ValueParserContext context, String raw) throws IOException {
-		String value = referenceValue(raw).trim();
-		boolean cut = !value.equals(raw);
-		int paren = value.indexOf(" (");
-		if (paren > 0 && value.endsWith(")")) {
-			value = value.substring(0, paren).trim();
-			cut = true;
-		}
-		String unhedged = HEDGE_TOKEN_AT_END_PAT.matcher(value).replaceAll("");
-		if (!unhedged.equals(value)) {
-			value = unhedged;
-			cut = true;
-		}
-		if (cut) {
-			context.report(ImportReport.AS_WRITTEN_FIELD);
-			context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
-		}
-		return value;
-	}
-	
 	/** Silent drop (owner: "ignore the shit out of" certain fields): no statements, no report. */
 	private static final class IgnoreParser implements ValueParser {
 		@Override
@@ -570,15 +535,15 @@ public final class ValueParsers {
 				return;
 			}
 			String activity = Identifiers.mint("activities", Identifiers.shortSha256(
-					(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+				(item + "\n" + opClass + "\n" + raw).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			IRI actIri = IRI.of(activity);
 			context.emit(actIri); // subject-predicate -> activity, e.g. item workshop:sanded act
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, IRI.of(opClass));
 			context.emitRaw(actIri, Namespaces.RDF_TYPE, Namespaces.PROV_ACTIVITY);
 			context.emitRaw(actIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
 			java.util.regex.Matcher m = java.util.regex.Pattern
-					.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
-					.matcher(raw);
+				.compile("(?<!\\d)(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?(?:T\\d{2}(?::\\d{2}(?::\\d{2})?)?)?)(?!\\d)")
+				.matcher(raw);
 			if (m.find()) {
 				Literal atTime = parseTemporalLiteral(m.group(1));
 				if (atTime != null) {
@@ -759,8 +724,8 @@ public final class ValueParsers {
 			// (measured durations) reify even without decorations.
 			String rpGate = context.getRule().getResultParser();
 			boolean bareUndecorated = fixed == null && slash < 0 && qualifier.isEmpty()
-					&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
-					&& !context.getRule().isBareObserve();
+				&& comments.isEmpty() && !hedged && "plain".equals(rpGate)
+				&& !context.getRule().isBareObserve();
 			if (bareUndecorated) {
 				// Bare, undecorated status stays a DIRECT claim.
 				if (value.isEmpty()) {
@@ -769,8 +734,8 @@ public final class ValueParsers {
 				}
 				String rp0 = context.getRule().getResultParser();
 				context.emit("refOrPlain".equals(rp0)
-						? resolveRefOrPlain(context, value)
-						: Literal.of(aside.core));
+					? resolveRefOrPlain(context, value)
+					: Literal.of(aside.core));
 				return;
 			}
 			String obs = Identifiers.observationIri(subject, property, qualifier, aside.core);
@@ -807,10 +772,10 @@ public final class ValueParsers {
 			} else {
 				String rp = context.getRule().getResultParser();
 				Node result = "quantity".equals(rp)
-						? Literal.of(aside.core, Namespaces.TOGETL_QUANTITY)
-						: "refOrPlain".equals(rp)
-								? resolveRefOrPlain(context, aside.core)
-								: Literal.of(aside.core);
+					? Literal.of(aside.core, Namespaces.TOGETL_QUANTITY)
+					: "refOrPlain".equals(rp)
+						? resolveRefOrPlain(context, aside.core)
+						: Literal.of(aside.core);
 				context.emitRaw(obsIri, Namespaces.SOSA_HAS_SIMPLE_RESULT, result);
 			}
 			// A date both in the header and in an aside: accept both, warn
@@ -858,7 +823,27 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			String raw = context.getHeader().getValue().trim();
-			String value = stripAsides(context, raw);
+			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(raw);
+			StringBuilder phrase = new StringBuilder();
+			boolean cut = !tree.text.equals(raw);
+			for (ReflistesqueNode child : tree.children) {
+				if (child.type == ReflistesqueNode.Type.PHRASE) {
+					if (phrase.length() > 0) {
+						phrase.append(' ');
+					}
+					phrase.append(child.text);
+				} else if (child.type == ReflistesqueNode.Type.PAREN_COMMENT) {
+					cut = true;
+				}
+			}
+			String value = HEDGE_TOKEN_AT_END_PAT.matcher(phrase).replaceAll("");
+			if (value.length() != phrase.length()) {
+				cut = true;
+			}
+			if (cut) {
+				context.report(ImportReport.AS_WRITTEN_FIELD);
+				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
+			}
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
@@ -891,7 +876,8 @@ public final class ValueParsers {
 	private static final class XRdfSubjectParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = referenceValue(context.getHeader().getValue()).trim();
+			String value = ReflistesqueParser.REF_LIST_PARSER.apply(
+				context.getHeader().getValue()).text;
 			String prefix = "x-rdf-subject:";
 			if (value.startsWith(prefix)) {
 				value = value.substring(prefix.length()).trim();

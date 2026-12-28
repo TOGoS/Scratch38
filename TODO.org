@@ -490,6 +490,11 @@ and everything that comes later to it.
   the drift risk is live. The javadoc says resolveRefOrPlain is "slated to collapse onto" the pipeline — good;
   I'd extend that note to referenceValue/splitCsv so the end-state is one tokenizer." -- Reviewer Qwen4 Max
   - One-line slated-collapse notes added to referenceValue and splitCsv. -- Qwen
+  - Done further: referenceValue and stripAsides deleted outright — Iri,
+    fileRef, x-rdf-subject and timestamp parsers now take the shared tree.
+    splitCsv kept on purpose (literal lists aren't reflistesque). The rest
+    of the collapse (resolveRefOrPlain, splitAsides) is the ObservationParser
+    port. -- Qwen
 
 [[./.archived-docs/20261227-gemini-reflistesque-review.txt][Gemini's review from 2026-12-27]] said we could simlify 
 ReflistesqueParser to keep only the bits we need
