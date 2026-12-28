@@ -44,31 +44,17 @@ public final class MappedEntry {
 		this.declaredSubjectType = declaredSubjectType;
 	}
 	
-	public String getType() {
-		return type;
-	}
+	public String getType() { return type; }
 	
-	public String getValue() {
-		return value;
-	}
+	public String getValue() { return value; }
 	
-	public SourcePosition getPosition() {
-		return position;
-	}
+	public SourcePosition getPosition() { return position; }
 	
-	public List<MappedField> getFields() {
-		return fields;
-	}
+	public List<MappedField> getFields() { return fields; }
 	
-	public String getContent() {
-		return content;
-	}
+	public String getContent() { return content; }
 	
-	public String getContentMediaType() {
-		return contentMediaType;
-	}
+	public String getContentMediaType() { return contentMediaType; }
 	
-	public String getDeclaredSubjectType() {
-		return declaredSubjectType;
-	}
+	public String getDeclaredSubjectType() { return declaredSubjectType; }
 }

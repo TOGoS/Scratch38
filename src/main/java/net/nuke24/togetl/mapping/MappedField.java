@@ -18,15 +18,9 @@ public final class MappedField {
 		this.position = position == null ? SourcePosition.none() : position;
 	}
 	
-	public String getKey() {
-		return key;
-	}
+	public String getKey() { return key; }
 	
-	public String getValue() {
-		return value;
-	}
+	public String getValue() { return value; }
 	
-	public SourcePosition getPosition() {
-		return position;
-	}
+	public SourcePosition getPosition() { return position; }
 }

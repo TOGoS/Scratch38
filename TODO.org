@@ -564,8 +564,13 @@ It also said:
   skips over as "arbitrary content". Requires enabling org state logging.
 
 ** TODO S36CR-61 - Org: rule on SCHEDULED/DEADLINE mappings
-  Planning lines are parsed but unconsumed except CLOSED->status.
-  Proposed: :CREATED: -> dcterms:created on the entry; SCHEDULED/DEADLINE
-  -> task planning predicates. Needs the architect's call per concept.
-  - :CREATED: resolved: maps to dcterms:created via the timestamp parser,
-    matching TEF's created: row. SCHEDULED/DEADLINE still need a ruling. -- Qwen
+  Those planning lines are parsed but unconsumed (CLOSED qualifies the
+  status claim; CREATED maps to dcterms:created). Needs the architect's
+  call per concept; RFC candidates: dcterms:temporal vs a workshop: term.
+
+** TODO S36CR-62 - Untangle the mapping/dialect package cycle
+  MappingEngine imports DialectSupport (a TEF-shaped helper in dialect/),
+  and document-metadata emission has two owners (DialectSupport.
+  DocumentSession.finish and MappingEngine.Session.finish, guarded only by
+  a comment). Move format-neutral emission to the mapping side; possibly
+  relocate MappingTEFDialect (a thin front end) beside the other dialects.

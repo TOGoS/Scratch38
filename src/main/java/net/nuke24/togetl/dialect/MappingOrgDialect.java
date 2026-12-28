@@ -13,15 +13,15 @@ import net.nuke24.togetl.mapping.MappingTable;
 import net.nuke24.togetl.mapping.MappedEntry;
 import net.nuke24.togetl.mapping.MappedField;
 import net.nuke24.togetl.mapping.MappingEngine;
+import net.nuke24.togetl.mapping.ValueParsers;
+import net.nuke24.togetl.Namespaces;
+import net.nuke24.togetl.org.OrgDirective;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
 import net.nuke24.togetl.org.OrgPlanning;
 import net.nuke24.togetl.org.OrgProperty;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
-
-
-
 import net.nuke24.togetl.rdf.StatementConsumer;
 
 /**
@@ -80,7 +80,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		ImportReport report
 	) throws IOException {
 		MappingEngine engine = new MappingEngine(name, table);
-		MappingEngine.Document engineDoc = engine.start(source, out, report);
+		MappingEngine.Session engineDoc = engine.begin(source, out, report);
 		// Identifiability: a mapped org file must say who it is,
 		// by #+TOGETL-* keyword or by a date readable from title/filename.
 		// Without either, statuses could only be minted as timeless "now"
@@ -91,9 +91,10 @@ public final class MappingOrgDialect implements OrgDialect {
 				"unidentifiable org document: no #+TOGETL- keyword and no"
 				+ " date found in #+TITLE");
 		}
+		reportUnknownTogetlDirectives(document, report);
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
 		int mapped = mapHeadings(document, engineDoc, report, printerCodes, scopeDate,
-			todoSubjectTypeDirective(document));
+			fileSubjectType(document, report));
 		int registryRows = mapRegistryTables(document, engineDoc, report, printerCodes);
 		engineDoc.finish();
 		return mapped + registryRows;
@@ -107,7 +108,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	 * may not).
 	 */
 	private static String documentTimeScope(OrgDocument document) {
-		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+		for (OrgDirective d : document.getDirectives()) {
 			if ("TITLE".equalsIgnoreCase(d.getName())) {
 				Identifiers.DatedSlug slug = Identifiers.findDatedSlug(d.getValue());
 				return slug == null ? "" : slug.toIso8601String();
@@ -117,7 +118,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	}
 	
 	private static boolean declaresTogetlIdentity(OrgDocument document) {
-		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+		for (OrgDirective d : document.getDirectives()) {
 			if (d.getName().toUpperCase(java.util.Locale.ROOT).startsWith("TOGETL-")) {
 				return true;
 			}
@@ -125,15 +126,35 @@ public final class MappingOrgDialect implements OrgDialect {
 		return false;
 	}
 	
-	/** The class the file declares for its keyword-statused headings,
-	 *  {@code #+TOGETL-TODO-SUBJECT-TYPE: <uri>}; empty when absent. */
-	private static String todoSubjectTypeDirective(OrgDocument document) {
-		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+	/**
+	 * The file's declared class for keyword-statused headings, validated
+	 * once: a malformed value reports invalid-iri at the directive's line
+	 * (not once per heading) and counts as absent.
+	 */
+	private static String fileSubjectType(OrgDocument document, ImportReport report) {
+		for (OrgDirective d : document.getDirectives()) {
 			if ("TOGETL-TODO-SUBJECT-TYPE".equalsIgnoreCase(d.getName())) {
-				return d.getValue();
+				return declaredTypeIri(d.getValue(), "", "TOGETL-TODO-SUBJECT-TYPE",
+					SourcePosition.atOffset(d.getLineIndex(), d.getColumnIndex()), report);
 			}
 		}
-		return "";
+		return null;
+	}
+	
+	/** Known TOGETL- directives; a typo'd one otherwise satisfies the
+	 *  identifiability guard, so unknown names must not vanish silently. */
+	private static void reportUnknownTogetlDirectives(OrgDocument document, ImportReport report) {
+		for (OrgDirective d : document.getDirectives()) {
+			String name = d.getName().toUpperCase(java.util.Locale.ROOT);
+			if (!name.startsWith("TOGETL-")) {
+				continue;
+			}
+			if (!"TOGETL-FILE-ID".equals(name) && !"TOGETL-SOURCE-DIALECT".equals(name)
+				&& !"TOGETL-TODO-SUBJECT-TYPE".equals(name)) {
+				report.record(ImportReport.UNMAPPED_FIELD, "", d.getName(),
+					SourcePosition.atOffset(d.getLineIndex(), d.getColumnIndex()));
+			}
+		}
 	}
 	
 	/** The heading's :CLOSED: planning timestamp as an ISO date(/time),
@@ -152,19 +173,18 @@ public final class MappingOrgDialect implements OrgDialect {
 	/**
 	 * The declaration as an emit-ready IRI (alias-expanded, so drawer values
 	 * speak the same CURIE language as other claim values), or null when
-	 * absent; a malformed declaration reports invalid-iri and degrades to
-	 * the inferred type, leaving the fix list to name the line.
+	 * absent; a malformed declaration reports invalid-iri at its own line
+	 * and yields to the next signal.
 	 */
-	private static String declaredTypeIri(String raw, String entryType, int lineIndex,
-		ImportReport report) {
+	private static String declaredTypeIri(String raw, String entryType, String field,
+		SourcePosition position, ImportReport report) {
 		if (raw == null || raw.trim().isEmpty()) {
 			return null;
 		}
-		String expanded = net.nuke24.togetl.Namespaces.newAliasTable()
+		String expanded = Namespaces.newAliasTable()
 			.expand(raw.trim());
-		if (!net.nuke24.togetl.mapping.ValueParsers.isAcceptableIri(expanded)) {
-			report.record(ImportReport.INVALID_IRI, entryType, "SUBJECT_TYPE",
-				SourcePosition.atOffset(lineIndex, 0));
+		if (!ValueParsers.isAcceptableIri(expanded)) {
+			report.record(ImportReport.INVALID_IRI, entryType, field, position);
 			return null;
 		}
 		return expanded;
@@ -172,7 +192,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	private int mapHeadings(
 		OrgDocument document,
-		MappingEngine.Document engineDoc,
+		MappingEngine.Session engineDoc,
 		ImportReport report,
 		java.util.Set<String> printerCodes,
 		String scopeDate,
@@ -227,28 +247,35 @@ public final class MappingOrgDialect implements OrgDialect {
 				withoutId++;
 				continue;
 			}
-			List<MappedField> headers = new ArrayList<MappedField>();
+			List<MappedField> fields = new ArrayList<MappedField>();
 			String subjectType = null;
+			SourcePosition subjectTypePosition = null;
 			for (OrgProperty property : heading.getProperties()) {
 				if ("CUSTOM_ID".equalsIgnoreCase(property.getKey())) {
 					continue; // consumed as entry identity
 				}
 				if ("SUBJECT_TYPE".equalsIgnoreCase(property.getKey())) {
 					if (subjectType == null) {
-						subjectType = property.getValue(); // first wins
+						subjectType = property.getValue();
+						subjectTypePosition = SourcePosition.atOffset(
+							property.getLineIndex(), property.getColumnIndex());
+					} else if (!subjectType.equals(property.getValue())) {
+						report.conflict(entryType, "SUBJECT_TYPE", SourcePosition.atOffset(
+							property.getLineIndex(), property.getColumnIndex()));
 					}
 					continue; // consumed as the type claim below
 				}
-				headers.add(new MappedField(
+				fields.add(new MappedField(
 					property.getKey(), property.getValue(),
 					SourcePosition.atOffset(property.getLineIndex(), property.getColumnIndex())));
 			}
-			// Priority per the class doc; the row's guess applies when null.
-			if (subjectType == null && heading.getTodoKeyword() != null) {
-				subjectType = todoSubjectType;
+			// Priority per the class doc: the heading's own declaration; an
+			// invalid one reports and falls through to the file's (pre-validated).
+			String declaredType = declaredTypeIri(subjectType, entryType, "SUBJECT_TYPE",
+				subjectTypePosition, report);
+			if (declaredType == null && heading.getTodoKeyword() != null) {
+				declaredType = todoSubjectType;
 			}
-			String declaredType = declaredTypeIri(subjectType, entryType,
-				heading.getLineIndex(), report);
 			// Flat org->RDF sourcing: the heading's state word IS a status
 			// claim (no synthetic-header framing); tags are keyword claims.
 			if (heading.getTodoKeyword() != null) {
@@ -256,29 +283,29 @@ public final class MappingOrgDialect implements OrgDialect {
 				if (statusDate.isEmpty()) {
 					statusDate = scopeDate;
 				}
-				headers.add(new MappedField(
+				fields.add(new MappedField(
 					statusDate.isEmpty() ? "status" : "status/" + statusDate,
 					heading.getTodoKeyword(),
 					SourcePosition.atOffset(heading.getLineIndex(), 0)));
 			}
 			for (String tag : heading.getTags()) {
-				headers.add(new MappedField("tags", tag,
+				fields.add(new MappedField("tags", tag,
 					SourcePosition.atOffset(heading.getLineIndex(), 0)));
 			}
 			MappedEntry entry = new MappedEntry(
 				entryType,
 				customId,
 				SourcePosition.atOffset(heading.getLineIndex(), 0),
-				headers,
+				fields,
 				heading.getContentText(),
 				heading.getContentLines().isEmpty() ? null : "text/org",
 				declaredType);
-			engineDoc.mappedEntry(entry);
+			engineDoc.mapEntry(entry);
 		}
 		for (int i = 0; i < withoutId; i++) {
 			// aggregated report rows: counts show how many were skipped
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "heading-without-id", "",
-				net.nuke24.togetl.SourcePosition.none());
+				SourcePosition.none());
 		}
 		return document.getHeadings().size() - withoutId;
 	}
@@ -299,7 +326,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	 */
 	private int mapRegistryTables(
 		OrgDocument document,
-		MappingEngine.Document engineDoc,
+		MappingEngine.Session engineDoc,
 		ImportReport report,
 		java.util.Set<String> printerCodes
 	) throws IOException {
@@ -339,7 +366,7 @@ public final class MappingOrgDialect implements OrgDialect {
 				if (id == null) {
 					report.record(ImportReport.TABLE_ROW_SKIPPED,
 						kind + ":" + t.getName(), candidates.get(0),
-						net.nuke24.togetl.SourcePosition.atOffset(row.getLineIndex(), 0));
+						SourcePosition.atOffset(row.getLineIndex(), 0));
 					continue;
 				}
 				if (rescued) {
@@ -347,7 +374,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					// slug displayed under a WSITEM anchor); text wins, flagged
 					report.record(ImportReport.REFERENCE_ANNOTATION,
 						kind + ":" + t.getName(), rawId,
-						net.nuke24.togetl.SourcePosition.atOffset(row.getLineIndex(), 0));
+						SourcePosition.atOffset(row.getLineIndex(), 0));
 				}
 				if ("print_item".equals(kind)) {
 					// bare WSITEM numbers in these tables; the full form is the
@@ -357,7 +384,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					id = "WSBATCH-" + id;
 				}
 				
-				List<MappedField> entryHeaders = new ArrayList<MappedField>();
+				List<MappedField> entryFields = new ArrayList<MappedField>();
 				for (int c = 0; c < row.getCellCount(); c++) {
 					if (c == idCol) {
 						continue;
@@ -368,12 +395,12 @@ public final class MappingOrgDialect implements OrgDialect {
 					}
 					String key = c < headers.length && !headers[c].isEmpty()
 						? headers[c] : "col" + c;
-					entryHeaders.add(new MappedField(key, cell,
+					entryFields.add(new MappedField(key, cell,
 						SourcePosition.atOffset(row.getLineIndex(), 0)));
 				}
-				checkPrinterCode(kind, id, entryHeaders, t, row.getLineIndex(), report, printerCodes);
-				engineDoc.mappedEntry(new MappedEntry(kind, id, SourcePosition.atOffset(row.getLineIndex(), 0),
-					entryHeaders, "", null, null));
+				checkPrinterCode(kind, id, entryFields, t, row.getLineIndex(), report, printerCodes);
+				engineDoc.mapEntry(new MappedEntry(kind, id, SourcePosition.atOffset(row.getLineIndex(), 0),
+					entryFields, "", null, null));
 				rows++;
 			}
 		}
@@ -384,7 +411,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	private static void checkPrinterCode(
 		String kind,
 		String id,
-		List<MappedField> rowHeaders,
+		List<MappedField> rowFields,
 		OrgTable table,
 		int lineIndex,
 		ImportReport report,
@@ -396,7 +423,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		} else if ("print_item".equals(kind)) {
 			// the slug lives in the print_id column (already validated there
 			// for shape, now for registry membership)
-			for (MappedField h : rowHeaders) {
+			for (MappedField h : rowFields) {
 				if ("print_id".equals(h.getKey())) {
 					slug = h.getValue();
 					break;
@@ -411,7 +438,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		String code = Identifiers.extractPrinterCodeFromSlug(slug);
 		if (code != null && !printerCodes.contains(code)) {
 			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
-				code, net.nuke24.togetl.SourcePosition.atOffset(lineIndex, 0));
+				code, SourcePosition.atOffset(lineIndex, 0));
 		}
 	}
 	

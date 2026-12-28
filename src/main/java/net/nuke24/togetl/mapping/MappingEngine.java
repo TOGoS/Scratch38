@@ -47,12 +47,12 @@ public final class MappingEngine {
 	}
 	
 	/**
-	 * Opens one document's mapping. The returned Document owns the dedup
+	 * Opens one document's mapping. The returned Session owns the dedup
 	 * filter mapped output passes through; front ends emitting their own
 	 * document-level statements should route them through
-	 * {@link Document#statements()} to share it.
+	 * {@link Session#getStatementConsumer()} to share it.
 	 */
-	public Document start(DocumentImport source, StatementConsumer out, ImportReport report) {
+	public Session begin(DocumentImport source, StatementConsumer out, ImportReport report) {
 		// Mapped dialects describe the document's claims as a SET: an
 		// identical triple emitted twice by one document (e.g. the same
 		// slicer profile listed in both the Print-conf and Filmt-conf
@@ -71,10 +71,10 @@ public final class MappingEngine {
 				}
 			}
 		};
-		return new Document(source, dedup, report);
+		return new Session(source, dedup, report);
 	}
 	
-	public final class Document {
+	public final class Session {
 		private final DocumentImport source;
 		private final StatementConsumer out;
 		private final ImportReport report;
@@ -84,7 +84,7 @@ public final class MappingEngine {
 		private final CardinalityEmitter emitter;
 		private int entryCount;
 		
-		private Document(DocumentImport source, StatementConsumer out, ImportReport report) {
+		private Session(DocumentImport source, StatementConsumer out, ImportReport report) {
 			this.source = source;
 			this.out = out;
 			this.report = report;
@@ -94,16 +94,16 @@ public final class MappingEngine {
 			this.emitter = new CardinalityEmitter(out, report, conflicts);
 		}
 		
-		public StatementConsumer statements() {
+		public StatementConsumer getStatementConsumer() {
 			return out;
 		}
 		
-		public void mappedEntry(MappedEntry entry) throws IOException {
+		public void mapEntry(MappedEntry entry) throws IOException {
 			mapEntry(entry, entryCount++);
 		}
 		
-		/** Writes the import's document metadata edges; front ends that own
-		 *  their document lifecycle (TEF's session) must not call it twice. */
+		/** Writes the import's document metadata edges; front ends with their own
+		 *  document lifecycle must not call it twice. */
 		public void finish() throws IOException {
 			DialectSupport.emitDocumentMetadata(source, out, name);
 		}

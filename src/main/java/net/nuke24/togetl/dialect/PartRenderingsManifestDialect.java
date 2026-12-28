@@ -17,9 +17,6 @@ import net.nuke24.togetl.mapping.MappingEngine;
 import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.StatementConsumer;
 
-
-
-
 /**
  * Part-rendering manifest dialect: scans a TSVFileManifestV1
  * document for files whose names look like OpenSCAD part renderings
@@ -44,7 +41,7 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 	// p + digits, optional suffix, .png (case-insensitive suffix)
 	private static final Pattern RENDERING =
 		Pattern.compile("^(p\\d+)[A-Za-z0-9._-]*\\.png$", Pattern.CASE_INSENSITIVE);
-	private static final String RENDERING_HEADER = "openscad-rendering-ref";
+	private static final String RENDERING_FIELD = "openscad-rendering-ref";
 	
 	private final String name;
 	private final MappingTable table;
@@ -67,7 +64,7 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 		ImportReport report
 	) throws IOException {
 		MappingEngine engine = new MappingEngine(name, table);
-		MappingEngine.Document engineDoc = engine.start(source, out, report);
+		MappingEngine.Session engineDoc = engine.begin(source, out, report);
 		int matched = 0;
 		int unmatched = 0;
 		for (ManifestEntry entry : document.getEntries()) {
@@ -79,16 +76,16 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 				continue;
 			}
 			String partId = m.group(1);
-			List<MappedField> headers = new ArrayList<MappedField>();
+			List<MappedField> fields = new ArrayList<MappedField>();
 			String ref = entry.getContentUri() == null
 				? basename : basename + " " + entry.getContentUri();
-			headers.add(new MappedField(RENDERING_HEADER, ref,
+			fields.add(new MappedField(RENDERING_FIELD, ref,
 				SourcePosition.atOffset(entry.getLineIndex(), 0)));
-			engineDoc.mappedEntry(new MappedEntry(
+			engineDoc.mapEntry(new MappedEntry(
 				"part",
 				partId,
 				SourcePosition.atOffset(entry.getLineIndex(), 0),
-				headers,
+				fields,
 				"",
 				null,
 				null));

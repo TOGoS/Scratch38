@@ -58,21 +58,21 @@ public final class MappingTEFDialect implements TEFDialect {
 		StatementConsumer out,
 		ImportReport report
 	) throws IOException {
-		final MappingEngine.Document document = engine.start(source, out, report);
+		final MappingEngine.Session document = engine.begin(source, out, report);
 		return new Session(source, document, report);
 	}
 	
 	private final class Session extends DialectSupport.DocumentSession {
-		private final MappingEngine.Document document;
+		private final MappingEngine.Session document;
 		
 		Session(
 			DocumentImport source,
-			MappingEngine.Document document,
+			MappingEngine.Session document,
 			ImportReport report
 		) {
 			// The engine's dedup filter is shared: document-level statements
 			// and mapped entries collapse as one set.
-			super(source, document.statements(), report);
+			super(source, document.getStatementConsumer(), report);
 			this.document = document;
 		}
 		
@@ -109,7 +109,7 @@ public final class MappingTEFDialect implements TEFDialect {
 					header.getKey(), header.getValue(),
 					DialectSupport.positionOf(header.getSpan())));
 			}
-			document.mappedEntry(new MappedEntry(
+			document.mapEntry(new MappedEntry(
 				entry.getType(),
 				entry.getValue(),
 				DialectSupport.positionOf(entry.getSpan()),

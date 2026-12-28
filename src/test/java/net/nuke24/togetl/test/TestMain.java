@@ -1201,7 +1201,7 @@ public final class TestMain {
 				+ "* DONE Plain idea\n"
 				+ "CLOSED: [2026-11-03 Tue 14:22]\n"
 				+ ":PROPERTIES:\n"
-				+ ":CREATED: [2026-11-01]\n"
+				+ ":CREATED: <2026-11-01>\n"
 				+ ":END:\n"
 				+ "idea body\n"
 				+ "** Untyped section\n"
@@ -1209,6 +1209,7 @@ public final class TestMain {
 				+ "* TODO Explicit task\n"
 				+ ":PROPERTIES:\n"
 				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Widget\n"
 				+ ":END:\n"
 				+ "task body\n"
 				+ "* COULDDO Ruled print\n"
@@ -1285,6 +1286,45 @@ public final class TestMain {
 				":CREATED: lands on dcterms:created exactly like TEF's created:");
 		check(!statements.toString().contains(Identifiers.encodeKey("Untyped section")),
 				"section headings stay skipped");
+		check(reportHas(report, "conflict", "anchor", "SUBJECT_TYPE"),
+				"differing duplicate declarations conflict on the fix list");
+		
+		// Bad file-level directives report once, at their own lines.
+		String bogusText =
+				"#+TITLE: Bogus Types Plan\n"
+				+ "#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:TestBogusTypes\n"
+				+ "#+TOGETL-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ "#+TOGETL-TODO-SUBJECT-TYPE: not a valid uri\n"
+				+ "#+TODO: COULDDO(c) | DONE(d)\n"
+				+ "* COULDDO Bogus heading\n";
+		byte[] bogusBytes = bogusText.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.etl.BlobInfo bogusBlob =
+				net.nuke24.togetl.etl.BlobInfo.of(bogusBytes);
+		ImportReport bogusReport = new ImportReport();
+		final List<Statement> bogusStatements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				orgRead(bogusBytes),
+				DocumentImport.of(bogusBlob.withUri(bogusBlob.getSha1Uri()), "org",
+						net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+						net.nuke24.togetl.Version.VOCAB_VERSION,
+						"TOGProjectOrg",
+						"tag:nuke24.net,2026-11:togetl:sources:TestBogusTypes",
+						"bogus.org", null),
+				new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						bogusStatements.add(statement);
+					}
+				}, bogusReport);
+		check(reportHas(bogusReport, "invalid-iri", "", "TOGETL-TODO-SUBJECT-TYPE"),
+				"malformed class declared once at the directive, not per heading");
+		check(reportHas(bogusReport, "unmapped-field", "", "TOGETL-SUBJECT-TYPE"),
+				"a typo'd directive name surfaces instead of riding the identity guard");
+		String bogusSubject = Namespaces.THINGIES_NS + "anchor:TestBogusTypes:"
+				+ Identifiers.encodeKey("Bogus heading");
+		check(has(bogusStatements, bogusSubject, Namespaces.RDF_TYPE,
+				Namespaces.WORKSHOP_NS + "Anchor"),
+				"an invalid file declaration degrades to the row's guess");
 	}
 	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */

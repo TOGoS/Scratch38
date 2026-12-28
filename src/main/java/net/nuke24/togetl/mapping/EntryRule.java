@@ -3,8 +3,6 @@ package net.nuke24.togetl.mapping;
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.ident.Identifiers;
 
-
-
 /**
  * One entry-type mapping rule from a mapping table.
  */

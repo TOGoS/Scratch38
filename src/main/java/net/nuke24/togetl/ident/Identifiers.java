@@ -413,10 +413,10 @@ public final class Identifiers {
 	private static final Pattern BARE_YEAR = Pattern.compile("^(\\d{4})(?!\\d)");
 	private static final Pattern TIME = Pattern.compile("^(\\d{2})(?::?(\\d{2})(?::?(\\d{2})(\\.\\d+)?)?)?");
 	// Org/RFC weekday word decorating a day date ("2026-11-03 Tue 14:22");
-	// the lookahead keeps glued words ("Sundyke") and dash-notes
-	// ("Tue-rewrite") from reading as weekdays.
+	// a required gap plus the trailing lookahead keep glued words
+	// ("Sundyke", "20261103Sun") and dash-notes ("Tue-rewrite") unread.
 	private static final Pattern WEEKDAY_LEAD = Pattern.compile(
-		"^\\s*(Mon|Monday|Tue|Tues|Tuesday|Wed|Wednes|Wednesday|Thu|Thurs|Thursday"
+		"^\\s+(Mon|Monday|Tue|Tues|Tuesday|Wed|Wednes|Wednesday|Thu|Thurs|Thursday"
 		+ "|Fri|Friday|Sat|Satur|Saturday|Sun|Sunday)(?![-A-Za-z])",
 		Pattern.CASE_INSENSITIVE);
 	
@@ -636,7 +636,7 @@ public final class Identifiers {
 		if (!s.isEmpty() && (s.charAt(0) == '[' || s.charAt(0) == '<')) {
 			s = s.substring(1); // org timestamp wrapper; its twin is stripped as junk
 		}
-		while (!s.isEmpty() && ".,;:!)]}\"'".indexOf(s.charAt(s.length() - 1)) >= 0) {
+		while (!s.isEmpty() && ".,;:!)>]}\"'".indexOf(s.charAt(s.length() - 1)) >= 0) {
 			s = s.substring(0, s.length() - 1); // trailing prose junk
 		}
 		
