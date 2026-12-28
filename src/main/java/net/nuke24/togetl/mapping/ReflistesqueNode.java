@@ -15,9 +15,8 @@ import java.util.List;
  *
  * <p>Tree shape conventions:</p>
  * <ul>
- * <li>{@link Type#VALUE} - the root: the whole header value, its children
- * being the core structure followed by the comments found in it, and its
- * {@link #text} the literal core (what a prose collapse emits).</li>
+ * <li>{@link Type#VALUE} - the root: core structure first, then the comments
+ * found in it.</li>
  * <li>{@link Type#COMMA_LIST} / {@link Type#SLASH_LIST} - two-or-more
  * siblings that were separated by {@code ", "} / {@code " / "} respectively.
  * The separator type is preserved in the node: a slash-group asserts a
@@ -29,10 +28,8 @@ import java.util.List;
  * <li>{@link Type#PAREN_COMMENT} / {@link Type#SEMI_COMMENT} - comment
  * decorations; content kept as written (minus outer parens for the former),
  * including any nested parens, so an interpreter may recursively re-tokenize
- * it. A semicolon comment starts at the first {@code ;} that begins a
- * comment - at the start or preceded by whitespace, since bare {@code ;} is
- * a legal URI character - and runs to the end: one uninterpreted block,
- * however many semicolons it contains. What to do
+ * it. A semicolon comment is one uninterpreted block, however many
+ * semicolons it contains; where it starts is the parser's rule. What to do
  * with comments (store, warn, ignore) is per-header policy.</li>
  * </ul>
  */
@@ -60,12 +57,10 @@ public final class ReflistesqueNode {
 	/** Children for the container kinds; empty for leaves. */
 	public final List<ReflistesqueNode> children;
 	/**
-	 * Literal source text of this node: the phrase/comment content for the leaf
-	 * kinds, the literal core for the {@link Type#VALUE} root (the value up to
-	 * the comment semicolon, parentheticals in place, whitespace as written,
-	 * ends trimmed); null for the list kinds, which are pure structure. A prose
-	 * collapse emits the root's text directly rather than re-deriving it from
-	 * the (lossy) tree.
+	 * Literal source text: leaf content for the leaf kinds; for the
+	 * {@link Type#VALUE} root, the pre-comment-semicolon core as authored
+	 * (parentheticals in place), which a prose collapse emits instead of
+	 * re-rendering the lossy tree; null for the pure-structure list kinds.
 	 */
 	public final String text;
 	

@@ -154,9 +154,9 @@ public final class ValueParsers {
 		return false;
 	}
 	
-	/** Comma-split for literal lists ({@code csv}); its single-comma-per-paren
-	 *  protection is weaker than {@link ReflistesqueParser}'s, slated to collapse
-	 *  onto it when csv rows port. */
+	/** Comma-split for literal lists ({@code csv}): a parenthetical there is
+	 *  part of the string ("brick (large, with holes)"), so csv values are
+	 *  deliberately kept off {@link ReflistesqueParser}, which would hoist it. */
 	private static String[] splitCsv(String value) {
 		// commas inside parentheses annotate, they do not separate lists
 		String[] raw = value.replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)").split(",");
@@ -329,15 +329,8 @@ public final class ValueParsers {
 		}
 	}
 	
-	/**
-	 * see-also / members / member-of / related-to / applied-to and friends: a
-	 * reference list. Routed through the tokenize-then-interpret pipeline -
-	 * {@link ReflistesqueParser#REF_LIST_PARSER} splits on {@code ", "} and
-	 * spaced {@code " / "} (so tag-URI commas and item+page idioms survive),
-	 * then {@link ReflistesqueInterpreter#REFS_STRICT} requires every phrase
-	 * to resolve, reporting + literalizing any miss. Comment leaves are
-	 * ignored (owner ruling for see-also-style headers).
-	 */
+	/** Reference lists: see-also / members / member-of / related-to / applied-to
+	 * and friends. */
 	private static final class CsvPartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -347,12 +340,8 @@ public final class ValueParsers {
 		}
 	}
 	
-	/**
-	 * Single-reference headers (stacks-on, nests-inside, subject, stl ids):
-	 * the same strict pipeline as csvPartRef - values that were always single
-	 * behave identically, and the ones that quietly weren't (comma'd rows) now
-	 * read as the lists they are.
-	 */
+	/** Single-reference headers (stacks-on, nests-inside, subject, stl ids): the
+	 * same strict pipeline; comma'd values now read as the lists they are. */
 	private static final class PartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
@@ -504,11 +493,9 @@ public final class ValueParsers {
 	
 	/** S#### slicer-profile ids -> thingies:slicer:print:<id> staging slots
 	 *  (four-slot grammar; the print-settings slot is what these registry
-	 *  columns and GCODE drawer notes reference). The one narrow grammar is
-	 *  just a canonicalizer: same interpreter, same tree, only the phrase→IRI
-	 *  function allows nothing but S ids. Declared inside the parser class,
-	 *  before its use: the PARSERS static block runs while ValueParsers is
-	 *  still initializing, so outer-class fields aren't assigned yet. */
+	 *  columns and GCODE drawer notes reference). The narrow grammar rides in
+	 *  the canonicalizer. These fields must stay inner: the PARSERS static
+	 *  block runs before outer-class fields are assigned. */
 	private static final class SlicerRefParser implements ValueParser {
 		private static final Function<String, List<IRI>> SLICER_PROFILE_IDS =
 			new Function<String, List<IRI>>() {
@@ -555,14 +542,8 @@ public final class ValueParsers {
 		}
 	}
 	
-	/**
-	 * A value that is EITHER resolvable reference(s) (short names, absolute
-	 * IRIs, comma/slash lists of them) OR prose ({@code result: WSITEM-100874}
-	 * vs {@code result: taped the seam and it held}). References emit quietly;
-	 * any miss makes the whole value one silent literal - prose is a
-	 * legitimate form, and the semantic sloppiness gets its TODO on
-	 * {@link ReflistesqueInterpreter#REFS_OR_PROSE}.
-	 */
+	/** EITHER all-resolving references or one silent prose literal:
+	 * {@code result: WSITEM-100874} vs {@code result: taped the seam and it held}. */
 	private static final class RefOrPlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {

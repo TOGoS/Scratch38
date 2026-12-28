@@ -19,16 +19,13 @@ import net.nuke24.togetl.util.Faction;
  * The interpretation half of the tokenize-then-interpret pipeline for
  * structure-bearing TEF headers (see-also / members / result / stl-file and
  * friends): consumes a {@link ReflistesqueParser} tree and emits claims
- * through a {@link ValueParserContext}. Phrase recognition is supplied as a
- * {@code Function<String,List<IRI>>}: null means "not a reference" (the only
- * special case); a list of zero or more URIs means "these are what it refers
- * to," unioned into the emitted statements - one per URI, so a phrase
- * denoting two things splats into two edges (see
- * {@link #referenceCanonicalizer}'s contract) - so the reference grammar is
- * decided independently of the strict/prose policy:
- * {@link #CANONICAL_REFERENCE} is the shared default (alias-expanded IRIs,
- * print slugs, and {@link Identifiers}' short-name grammars), and callers can
- * extend or swap it (bare item numbers, slicer ids, ...) via
+ * through a {@link ValueParserContext}. Phrase recognition is an injected
+ * {@code Function<String,List<IRI>>} (its contract lives on
+ * {@link #referenceCanonicalizer}), so the reference grammar is decided
+ * independently of the strict/prose policy: {@link #CANONICAL_REFERENCE} is
+ * the shared default (alias-expanded IRIs, print slugs, and
+ * {@link Identifiers}' short-name grammars), and callers can extend or swap
+ * it (bare item numbers, slicer ids, ...) via
  * {@link #refsStrict(Function)}/{@link #refsOrProse(Function)}. Reifying
  * consumers that own their predicate wiring (the observation parser) take
  * {@link #claimNodes} instead of letting {@link #apply} emit.</p>
@@ -44,13 +41,12 @@ import net.nuke24.togetl.util.Faction;
  * prose is a legitimate value for these, not a defect.</li>
  * </ul>
  *
- * <p>Lists of either separator kind flatten alike: the COMMA/SLASH
- * distinction is preserved in the tree for a future pairing-aware reader,
- * but neither policy interprets it yet. Semicolon tails are comments under
- * every policy and never claim text. Parentheticals are ignored when the
- * value resolves as references (owner ruling for see-also/result), but are
- * kept inside the literal when {@link #REFS_OR_PROSE} collapses a value to
- * prose - then they were part of the sentence.</p>
+ * <p>Lists of either separator kind flatten alike (the COMMA/SLASH
+ * distinction is preserved in the tree for a future pairing-aware reader, but
+ * neither policy uses it yet). Semicolon tails are comments under every
+ * policy and never claim text; parentheticals are ignored when the value
+ * resolves as references, kept inside the literal when it collapses to
+ * prose.</p>
  */
 public final class ReflistesqueInterpreter
 implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
@@ -58,14 +54,11 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	protected enum Mode { REFS_STRICT, REFS_OR_PROSE }
 	
 	/**
-	 * The central phrase→reference canonicalizer: delegates to
-	 * {@link #referenceUris(String)}, so it answers "not a reference" (null)
-	 * or one-to-many URIs - list/range shorthand splats via
-	 * {@link Identifiers#shortNameToUris(String)} - never the recognized-void
-	 * empty list, which is for grammars that know about deliberate
-	 * none-values. Passed to {@link #refsStrict(Function)}/{@link
-	 * #refsOrProse(Function)} to derive policy variants with extra or
-	 * different grammars (bare item numbers, slicer ids, ...).
+	 * The default canonicalizer: delegates to {@link #referenceUris(String)},
+	 * answering "not a reference" (null) or one-to-many URIs - list/range
+	 * shorthand splats via {@link Identifiers#shortNameToUris(String)}. Passed
+	 * to {@link #refsStrict(Function)}/{@link #refsOrProse(Function)} to
+	 * derive variants with extra or different grammars.
 	 */
 	public static final Function<String, List<IRI>> CANONICAL_REFERENCE =
 		new Function<String, List<IRI>>() {
@@ -104,24 +97,14 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 	
 	private final Mode mode;
 	/**
-	 * The injected phrase→references mapping. Null is the only special
-	 * case; zero or more URIs are one answer - "these are the things it
-	 * refers to" - unioned into the statements emitted:
-	 * <ul>
-	 * <li>{@code null} - "that's not a reference!" Falls through to policy
-	 * miss handling: unparsed-value under strict, prose collapse under
-	 * {@link #REFS_OR_PROSE}.</li>
-	 * <li>{@code []} - "it refers to nothing!" The union of nothing is
-	 * nothing: no statements, no defect report. (For grammars with
-	 * deliberate void-values, e.g. {@code none}/{@code N/A} -
-	 * {@link #CANONICAL_REFERENCE} never answers this way.)</li>
-	 * <li>{@code [iri, ...]} - "it refers to these; splat one statement per
-	 * URI," each sharing the context's subject and predicate -
-	 * {@code subj pred obj0}, {@code subj pred obj1}. Multi-URI answers are
-	 * how page lists ({@code WSITEM-3424 p180,190}) and {@code p1009..p1015}
-	 * ranges will express themselves without touching the tokenizer or
-	 * either policy.</li>
-	 * </ul>
+	 * The injected phrase→references mapping - the contract, stated once here:
+	 * {@code null} = "not a reference," falls through to the policy's miss
+	 * handling (strict reports unparsed-value + literalizes the phrase; {@link
+	 * #REFS_OR_PROSE} collapses the whole value to one silent prose literal);
+	 * {@code []} = recognized void, refers to nothing: no statements, no
+	 * defect; {@code [iri, ...]} = refers to these, one statement per URI,
+	 * the union over the value, so multi-URI answers ({@code WSITEM-3424
+	 * p180,190}) splat into multiple edges.
 	 */
 	private final Function<String, List<IRI>> referenceCanonicalizer;
 	
@@ -172,13 +155,9 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			for (int i = 0; i < refs.size(); i++) {
 				List<IRI> denotations = refs.get(i);
 				if (denotations == null) {
-					// structural edge, unresolvable phrase: report the miss
-					// and keep the phrase as a literal so the claim survives
 					context.report(ImportReport.UNPARSED_VALUE);
 					out.add(Literal.of(phrases.get(i)));
 				} else {
-					// includes the recognized-void empty list: union of nothing
-					// is nothing, and no miss was made
 					out.addAll(denotations);
 				}
 			}
@@ -198,9 +177,6 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 				out.addAll(denotations);
 			}
 		} else {
-			// Collapsed prose is the literal core the parser carried on the root
-			// (source up to the comment semicolon, parentheticals in place,
-			// whitespace as written) - not a re-rendering of the lossy tree.
 			out.add(Literal.of(tree.text));
 		}
 		return out;
@@ -212,11 +188,9 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 			context.report(ImportReport.EMPTY_VALUE);
 			return null;
 		}
-		// Emission-side policy: first-seen order, and a claimed set shared
-		// across the header means overlapping ranges or repeated members
-		// (p1..3,2..4, p1, p1) claim their overlap once and report
-		// REFERENCE_OVERLAP so the source can be tidied. The grammar layer
-		// returns literal expansions; collapsing duplicates lives here.
+		// Emission-side policy: dupes share a header-wide claimed set, so
+		// overlapping ranges or repeated members (p1..3,2..4) claim the
+		// overlap once and report REFERENCE_OVERLAP for the source author.
 		LinkedHashSet<IRI> claimed = new LinkedHashSet<IRI>();
 		for (Node node : nodes) {
 			if (node instanceof IRI && !claimed.add((IRI) node)) {

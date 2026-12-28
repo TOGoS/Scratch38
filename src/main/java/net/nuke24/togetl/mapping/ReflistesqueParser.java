@@ -23,9 +23,8 @@ import java.util.function.Function;
  *
  * <p>Comment handling is shared across shapes: balanced parenthesized groups
  * are pulled out whole, and everything after the first <em>comment</em>
- * semicolon (at the start or preceded by whitespace - bare {@code ;} is a
- * legal URI character, so {@code path;v=2} never splits) is one uninterpreted
- * comment leaf; parens protect any separators or semicolons inside them.</p>
+ * semicolon (see {@link #commentSemicolon}) is one uninterpreted comment leaf;
+ * parens protect any separators or semicolons inside them.</p>
  */
 public final class ReflistesqueParser implements Function<String, ReflistesqueNode> {
 	
@@ -74,11 +73,6 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 	// and preserve order of the parts (don't move all the parenComments to the end)
 	@Override public ReflistesqueNode apply(String raw) {
 		String text = raw == null ? "" : raw;
-		// Split on the FIRST top-level semicolon that starts a comment: one at
-		// the beginning, or preceded by whitespace. Bare ';' is a legal URI
-		// character, so `http://x/path;v=2` must never split there.
-		// Everything after the boundary is one uninterpreted comment (further
-		// semantics are the interpreter's).
 		int semi = commentSemicolon(text);
 		String core = semi < 0 ? text : text.substring(0, semi);
 		String tail = semi < 0 ? "" : text.substring(semi + 1);
@@ -95,16 +89,15 @@ public final class ReflistesqueParser implements Function<String, ReflistesqueNo
 			children.add(ReflistesqueNode.leaf(
 				ReflistesqueNode.Type.SEMI_COMMENT, tailText));
 		}
-		// The literal core rides on the root so a prose collapse emits it
-		// directly - no re-scanning the source, no re-rendering the tree.
 		return ReflistesqueNode.value(children, core.trim());
 	}
 	
 	/**
 	 * Index of the semicolon that begins the value's comment: the first one at
-	 * the start or after whitespace, skipping comment-introducing paren groups
-	 * (whose semicolons are data, and which hoist to a space, so the group's
-	 * successor counts as whitespace-preceded). Returns -1 when there is none.
+	 * the start or after whitespace - bare {@code ;} is a legal URI character, so
+	 * {@code path;v=2} never splits - skipping comment-introducing paren groups
+	 * (whose semicolons are data, and whose successor counts as whitespace'd).
+	 * Returns -1 when there is none.
 	 */
 	private static int commentSemicolon(String text) {
 		boolean afterWhitespace = true; // start of value

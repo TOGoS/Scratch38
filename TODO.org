@@ -552,5 +552,8 @@ It also said:
 
 - [ ] Read the rest of Gemini's review, continuing from "2. Unnecessarily Duplicated Logic",
   decide what to address.
+  - §6 (comment bloat) done: duplicated VALUE.text/semicolon-rule/canonicalizer-contract
+    explanations cut to one home each; wrapper-class and Faction javadocs trimmed;
+    splitCsv note now records the keep-on-purpose ruling. -- Qwen
 
 - [ ] Qwen's response is in [[./.archived-docs/20261227T11-qwen-response.txt][20261227T11-qwen-response.txt]]
