@@ -828,22 +828,15 @@ public final class ValueParsers {
 			boolean cut = !tree.text.equals(raw);
 			for (ReflistesqueNode child : tree.children) {
 				if (child.type == ReflistesqueNode.Type.PHRASE) {
-					if (phrase.length() > 0) {
-						phrase.append(' ');
-					}
+					if (phrase.length() > 0) phrase.append(' ');
 					phrase.append(child.text);
 				} else if (child.type == ReflistesqueNode.Type.PAREN_COMMENT) {
 					cut = true;
 				}
 			}
 			String value = HEDGE_TOKEN_AT_END_PAT.matcher(phrase).replaceAll("");
-			if (value.length() != phrase.length()) {
-				cut = true;
-			}
-			if (cut) {
-				context.report(ImportReport.AS_WRITTEN_FIELD);
-				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(raw));
-			}
+			if (value.length() != phrase.length()) cut = true;
+			if (cut) context.report(ImportReport.AS_WRITTEN_FIELD);
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
