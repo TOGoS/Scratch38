@@ -147,6 +147,7 @@ public final class TestMain {
 		run("rdf exporter", TestMain::testRDFExporter);
 		run("mapping org dialect", TestMain::testMappingOrgDialect);
 		run("TOGProjectOrg ingestion", TestMain::testTogProjectOrg);
+		run("org subject typing", TestMain::testOrgSubjectTypes);
 		run("interpretation resolution", TestMain::testInterpretationResolution);
 		run("manifest reader", TestMain::testManifestReader);
 		run("manifest dialects", TestMain::testManifestDialects);
@@ -1166,28 +1167,193 @@ public final class TestMain {
 			"a second date aside is typed, not crashed on"
 		);
 		
-		// Identifiability error: no TOGETL keyword, no date anywhere.
-		String nameless = "* COULDDO Undated wander\nprose\n";
+		// An undated org document with no #+TOGETL-* directives still imports
+		// when a dialect is chosen explicitly: anchors fall back to the
+		// document hash and statuses mint timeless observations, matching TEF.
+		String nameless = "* TODO Undated wander\nprose\n";
 		byte[] nb = nameless.getBytes(StandardCharsets.UTF_8);
-		boolean threw = false;
-		try {
-			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
-					orgRead(nb),
-					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
-							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
-							"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
-							net.nuke24.togetl.Version.VOCAB_VERSION, "TOGProjectOrg",
-							null, "wander.org", null),
-					new net.nuke24.togetl.rdf.StatementConsumer() {
-						@Override
-						public void accept(Statement statement) {
-						}
-					},
-					new ImportReport());
-		} catch (IllegalArgumentException expected) {
-			threw = true;
-		}
-		check(threw, "unidentifiable org documents are refused, not misdated");
+		net.nuke24.togetl.etl.BlobInfo namelessBlob = net.nuke24.togetl.etl.BlobInfo.of(nb);
+		DocumentImport namelessSource = DocumentImport.of(
+				namelessBlob.withUri(namelessBlob.getSha1Uri()),
+				"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				net.nuke24.togetl.Version.VOCAB_VERSION, "TOGProjectOrg",
+				null, "wander.org", null);
+		final List<Statement> namelessStatements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				orgRead(nb),
+				namelessSource,
+				new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						namelessStatements.add(statement);
+					}
+				},
+				new ImportReport());
+		String docScopedAnchor = Namespaces.THINGIES_NS + "anchor:doc-"
+				+ Identifiers.documentHash(namelessSource.getDocumentIri()) + ":"
+				+ Identifiers.encodeKey("Undated wander");
+		check(has(namelessStatements, docScopedAnchor,
+				Namespaces.RDF_TYPE, Namespaces.WORKSHOP_NS + "Anchor")
+				&& has(namelessStatements, docScopedAnchor,
+						net.nuke24.togetl.rdf.IRI.of(Namespaces.GENERAL_STATUS.toString()),
+						Identifiers.observationIri(docScopedAnchor,
+								Namespaces.GENERAL_STATUS.toString(), "", "TODO")),
+				"undated, directive-free org document imports with doc-hash anchor and timeless status");
+	}
+	
+	/** Type rulings: declared beats guessed; identity never moves. */
+	private static void testOrgSubjectTypes() throws Exception {
+		String text =
+				"#+TITLE: Type Rulings Plan\n"
+				+ "#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:TestTypes\n"
+				+ "#+TOGETL-TODO-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Project\n"
+				+ "#+TODO: COULDDO(c) TODO(t) | DONE(d)\n"
+				+ "* DONE Plain idea\n"
+				+ "CLOSED: [2026-11-03 Tue 14:22]\n"
+				+ ":PROPERTIES:\n"
+				+ ":CREATED: <2026-11-01>\n"
+				+ ":END:\n"
+				+ "idea body\n"
+				+ "** Untyped section\n"
+				+ "just a section\n"
+				+ "* TODO Explicit task\n"
+				+ ":PROPERTIES:\n"
+				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Widget\n"
+				+ ":END:\n"
+				+ "task body\n"
+				+ "* COULDDO Ruled print\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: 20261109T1000-KM\n"
+				+ ":END:\n"
+				+ "a print-shaped heading in a statused-project file\n"
+				+ "* Drawer without status\n"
+				+ ":PROPERTIES:\n"
+				+ ":CREATED: 2026-11\n"
+				+ ":END:\n"
+				+ "no keyword, so the directive stays quiet\n";
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.org.OrgDocument doc = orgRead(bytes);
+		net.nuke24.togetl.etl.BlobInfo blob = net.nuke24.togetl.etl.BlobInfo.of(bytes);
+		DocumentImport source = DocumentImport.of(
+				blob.withUri(blob.getSha1Uri()), "org",
+				net.nuke24.togetl.Version.ORG_PARSER_VERSION, net.nuke24.togetl.Version.VOCAB_VERSION,
+				"TOGProjectOrg",
+				"tag:nuke24.net,2026-11:togetl:sources:TestTypes",
+				"types.org", null);
+		ImportReport report = new ImportReport();
+		final List<Statement> statements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				doc, source, new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						statements.add(statement);
+					}
+				}, report);
+		
+		String project = Namespaces.WORKSHOP_NS + "Project";
+		net.nuke24.togetl.rdf.IRI type = Namespaces.RDF_TYPE;
+		String idea = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Plain idea");
+		check(has(statements, idea, type, project),
+				"keyword + file directive types the heading's entity Project");
+		check(!has(statements, idea, type, Namespaces.WORKSHOP_NS + "Anchor"),
+				"the declared type replaces the guess, not joins it");
+		String statusObs = Identifiers.observationIri(idea,
+				Namespaces.GENERAL_STATUS.toString(), "2026-11-03T14:22", "DONE");
+		check(has(statements, statusObs, Namespaces.SOSA_RESULT_TIME,
+				Literal.of("2026-11-03T14:22", Namespaces.XSD_DATE_TIME).toString()),
+				"CLOSED dates the done-state claim it records entry into");
+		check(has(statements, idea,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
+				Literal.of("2026-11-01", Namespaces.XSD_DATE).toString()),
+				"bracketed drawer timestamps parse like any other date");
+		
+		String task = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Explicit task");
+		check(has(statements, task, type, Namespaces.WORKSHOP_NS + "Task"),
+				"heading :SUBJECT_TYPE: outranks the file directive");
+		check(!has(statements, task, type, project),
+				"exactly one declared type");
+		
+		String print = Identifiers.printsIri("20261109T1000-KM");
+		check(has(statements, print, type, project)
+				&& !has(statements, print, type, Namespaces.WORKSHOP_NS + "PrintEvent"),
+				"a statused print slug becomes whatever the file says it is");
+		
+		String drawer = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Ruled print");
+		check(!statements.toString().contains(drawer)
+				&& statements.toString().contains(print),
+				"print-slug identity survives the retype");
+		String plainAnchor = Namespaces.THINGIES_NS + "anchor:TestTypes:"
+				+ Identifiers.encodeKey("Drawer without status");
+		check(has(statements, plainAnchor, type, Namespaces.WORKSHOP_NS + "Anchor"),
+				"no keyword means no promotion; the row's guess stands");
+		check(has(statements, plainAnchor,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
+				Literal.of("2026-11", Namespaces.XSD_GYEAR_MONTH).toString()),
+				":CREATED: lands on dcterms:created exactly like TEF's created:");
+		check(!statements.toString().contains(Identifiers.encodeKey("Untyped section")),
+				"section headings stay skipped");
+		check(reportHas(report, "conflict", "anchor", "SUBJECT_TYPE"),
+				"differing duplicate declarations conflict on the fix list");
+		
+		// Bad file-level directives report once, at their own lines.
+		String bogusText =
+				"#+TITLE: Bogus Types Plan\n"
+				+ "#+TOGETL-FILE-ID: tag:nuke24.net,2026-11:togetl:sources:TestBogusTypes\n"
+				+ "#+TOGETL-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ "#+TOGETL-TODO-SUBJECT-TYPE: not a valid uri\n"
+				+ "#+TODO: COULDDO(c) | DONE(d)\n"
+				+ "* COULDDO Bogus heading\n"
+				+ "* DONE Bad closed date\n"
+				+ "CLOSED: [2026-11-03 Tueday 14:22]\n"
+				+ ":PROPERTIES:\n"
+				+ ":SUBJECT_TYPE: workshop:Task\n"
+				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ ":END:\n"
+				+ "* TODO Invalid second type\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-900\n"
+				+ ":SUBJECT_TYPE: workshop:Task\n"
+				+ ":SUBJECT_TYPE: not a uri\n"
+				+ ":END:\n";
+		byte[] bogusBytes = bogusText.getBytes(StandardCharsets.UTF_8);
+		net.nuke24.togetl.etl.BlobInfo bogusBlob =
+				net.nuke24.togetl.etl.BlobInfo.of(bogusBytes);
+		ImportReport bogusReport = new ImportReport();
+		final List<Statement> bogusStatements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				orgRead(bogusBytes),
+				DocumentImport.of(bogusBlob.withUri(bogusBlob.getSha1Uri()), "org",
+						net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+						net.nuke24.togetl.Version.VOCAB_VERSION,
+						"TOGProjectOrg",
+						"tag:nuke24.net,2026-11:togetl:sources:TestBogusTypes",
+						"bogus.org", null),
+				new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						bogusStatements.add(statement);
+					}
+				}, bogusReport);
+		check(reportHas(bogusReport, "invalid-iri", "", "TOGETL-TODO-SUBJECT-TYPE"),
+				"malformed class declared once at the directive, not per heading");
+		check(reportHas(bogusReport, "unmapped-field", "", "TOGETL-SUBJECT-TYPE"),
+				"a typo'd directive name surfaces on the report");
+		check(reportHas(bogusReport, "unparsed-value", "anchor", "CLOSED"),
+				"malformed CLOSED timestamp reports unparsed-value instead of vanishing");
+		check(!reportHas(bogusReport, "conflict", "anchor", "SUBJECT_TYPE"),
+				"equivalent CURIE and full-URI :SUBJECT_TYPE: spellings do not conflict");
+		check(reportHas(bogusReport, "invalid-iri", "m4909t", "SUBJECT_TYPE")
+				&& !reportHas(bogusReport, "conflict", "m4909t", "SUBJECT_TYPE"),
+				"malformed second :SUBJECT_TYPE: reports invalid-iri, not conflict");
+		String bogusSubject = Namespaces.THINGIES_NS + "anchor:TestBogusTypes:"
+				+ Identifiers.encodeKey("Bogus heading");
+		check(has(bogusStatements, bogusSubject, Namespaces.RDF_TYPE,
+				Namespaces.WORKSHOP_NS + "Anchor"),
+				"an invalid file declaration degrades to the row's guess");
 	}
 	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
@@ -1495,6 +1661,33 @@ public final class TestMain {
 		} catch (IllegalArgumentException expected) {
 			check(expected.getMessage().contains("bares="),
 					"refusal names the offending token");
+		}
+		// Stray tab-separated columns after note must fail rather than
+		// silently dropping note options like bare=observe.
+		List<String> extraEntryCol = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"task\t${notesIri}\tworkshop:Task\tcontent=sioc:content\tcontent=description");
+		try {
+			MappingTable.parse("extraentry", extraEntryCol);
+			check(false, "extra entry columns should fail table load");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("too many columns"),
+					"extra entry column error explains why");
+		}
+		List<String> extraFieldCol = Arrays.asList(
+				"#entry",
+				"entryType\tsubjectTemplate\ttype\tnote",
+				"part\t${value}\tgeneral:Category\t",
+				"#field",
+				"field\tentryType\theader\tpredicate\tvalueParser\tcardinality\tnote",
+				"field\t*\tstatus\tgeneral:status\tobservation\t*\tresult=plain\tbare=observe");
+		try {
+			MappingTable.parse("extrafield", extraFieldCol);
+			check(false, "extra field columns should fail table load");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("too many columns"),
+					"extra field column error explains why");
 		}
 		// Unknown valueParser names must fail at table load, not at emission.
 		List<String> badParser = Arrays.asList(
@@ -1912,8 +2105,8 @@ public final class TestMain {
 				blob.withUri("https://example.com/x.tef"), "tef", "test/1", "vocab/1");
 		return new net.nuke24.togetl.mapping.ValueParserContext(
 				source, "part", 0, IRI.of("https://example.com/subject"), rule,
-				new net.nuke24.togetl.tef.TEFHeader(
-						rule.getHeader(), "", net.nuke24.togetl.tef.TEFSpan.NONE),
+				new net.nuke24.togetl.mapping.MappedField(
+						rule.getHeader(), "", net.nuke24.togetl.SourcePosition.none()),
 				0,
 				new net.nuke24.togetl.rdf.StatementConsumer() {
 					@Override public void accept(Statement statement) {
@@ -2438,6 +2631,9 @@ public final class TestMain {
 		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
 				"observation identity ignores period spelling");
+		check(Identifiers.observationIri("feat", "prop", "2026-11-03 Tue 14:22", "v")
+						.equals(Identifiers.observationIri("feat", "prop", "2026-11-03T14:22", "v")),
+				"observation identity canonicalizes weekday-bearing dates");
 		check(!Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026-W51", "v")),
 				"different weeks stay different observations");
@@ -2704,7 +2900,7 @@ public final class TestMain {
 				StandardCharsets.UTF_8));
 		Path out3 = dir.resolve("claimed.togetltsv");
 		assertEquals(1, ImportCommand.run(new String[] {
-				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
+				"--dialect", "Parts", "--derive-source-uri", "bitprint",
 				"-o", out3.toString(), claim.toString()
 		}), "a format declaration past the head window is refused");
 		check(!Files.exists(out3) || Files.size(out3) == 0,
@@ -2944,6 +3140,8 @@ public final class TestMain {
 				+ "status: done\n"
 				+ "status/2024-10-05: done\n"
 				+ "status: done (2024-10-05)\n"
+				+ "status: done (<2024-10-05>)\n"
+				+ "status: done (2024-10-05 Sat)\n"
 				+ "status: tabled (2023-11-15; parent project is already \u2018done\u2019) ; reconsider later\n"
 				+ "status/2022-01-01: in-progress (2022-05-05)\n"
 				+ "status: blocked (needs glue)\n"
@@ -3018,7 +3216,9 @@ public final class TestMain {
 		String eqObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2024-10-05", "done");
 		check(countObject(statements, statusPred, eqObs) == 1,
-				"status: done (DATE) merges into the status/DATE: node (one line)");
+				"status: done (DATE) merges into the status/DATE: node across bracket/weekday spellings");
+		check(reportHas(report, "as-written-field", "project", "status"),
+				"weekday date aside reports non-canonical spelling");
 		String tabledObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2023-11-15", "tabled");
 		check(has(statements, tabledObs, Namespaces.SOSA_RESULT_TIME,
@@ -3714,10 +3914,13 @@ public final class TestMain {
 		assertEquals("-0.15", root.getProperty("slicer_xy_compensation"), "custom property");
 		assertEquals(1, root.getPlanning().size(), "planning count");
 		assertEquals("SCHEDULED", root.getPlanning().get(0).getKeyword(), "planning keyword");
-		assertEquals("<2026-11-12 Thu>", root.getPlanning().get(0).getTimestamp().getText(),
-				"planning timestamp");
+		assertEquals("2026-11-12 Thu", root.getPlanning().get(0).getTimestamp().getText(),
+				"planning timestamp (wrapper stripped by the model)");
+		check(root.getPlanning().get(0).getTimestamp().isActive(),
+				"angle wrapper records active-ness");
 		assertEquals(1, root.getTimestamps().size(), "body timestamp count");
-		assertEquals("[2026-11-13 Fri]", root.getTimestamps().get(0).getText(), "body timestamp text");
+		assertEquals("2026-11-13 Fri", root.getTimestamps().get(0).getText(), "body timestamp text");
+		check(!root.getTimestamps().get(0).isActive(), "square wrapper is inactive");
 		assertEquals(1, root.getCheckboxes().size(), "root checkbox count");
 		assertEquals("checked", root.getCheckboxes().get(0).getState(), "root checkbox state");
 		assertEquals(1, root.getLinks().size(), "root link count");

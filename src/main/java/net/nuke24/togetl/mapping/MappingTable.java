@@ -171,10 +171,18 @@ public final class MappingTable {
 	
 	private static void parseEntry(MappingTable table, AliasTable aliases, String[] parts) {
 		if ("entryType".equals(parts[0])) {
+			if (parts.length > 4) {
+				throw new IllegalArgumentException(
+					"entry header row has too many columns (" + parts.length + ", max 4)");
+			}
 			return;
 		}
 		if (parts.length < 3) {
 			throw new IllegalArgumentException("entry row needs entryType, subjectTemplate, and type");
+		}
+		if (parts.length > 4) {
+			throw new IllegalArgumentException(
+				"entry row has too many columns (" + parts.length + ", expected 3 or 4)");
 		}
 		String entryType = parts[0].trim();
 		String subjectTemplate = parts[1].trim();
@@ -218,11 +226,19 @@ public final class MappingTable {
 	
 	private static void parseField(MappingTable table, AliasTable aliases, String[] parts) {
 		if (parts.length >= 2 && "field".equals(parts[0]) && "entryType".equals(parts[1])) {
+			if (parts.length > 7) {
+				throw new IllegalArgumentException(
+					"field header row has too many columns (" + parts.length + ", max 7)");
+			}
 			return;
 		}
 		if (parts.length < 6) {
 			throw new IllegalArgumentException(
-					"field row needs field, entryType, header, predicate, valueParser, cardinality");
+				"field row needs field, entryType, header, predicate, valueParser, cardinality");
+		}
+		if (parts.length > 7) {
+			throw new IllegalArgumentException(
+				"field row has too many columns (" + parts.length + ", expected 6 or 7)");
 		}
 		String entryType = parts[1].trim();
 		String header = parts[2].trim();

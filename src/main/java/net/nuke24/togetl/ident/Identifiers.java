@@ -31,7 +31,7 @@ public final class Identifiers {
 	public static String mint(String type, String key) {
 		return mintNamespace(Namespaces.TOGETL_NS, type, key);
 	}
-		
+	
 	public static String mintNamespace(String namespace, String type, String key) {
 		checkType(type);
 		if (namespace == null || namespace.isEmpty()) {
@@ -57,11 +57,11 @@ public final class Identifiers {
 	
 	/** A deterministic identifier for one interpretation of one document. */
 	public static String documentImportIri(
-			String documentIri,
-			String formatTag,
-			String dialectName,
-			String parserVersion,
-			String vocabVersion
+		String documentIri,
+		String formatTag,
+		String dialectName,
+		String parserVersion,
+		String vocabVersion
 	) {
 		if (documentIri == null || documentIri.isEmpty()) {
 			throw new IllegalArgumentException("documentIri must not be empty");
@@ -82,11 +82,11 @@ public final class Identifiers {
 		// parsers must rotate import IDs even when no parser version string
 		// changed.
 		return mint(
-				"document-imports",
-				shortSha256((documentIri + "\n" + formatTag + "\n"
-						+ (dialectName == null ? "" : dialectName) + "\n"
-						+ parserVersion + "\n" + vocabVersion)
-						.getBytes(StandardCharsets.UTF_8)));
+			"document-imports",
+			shortSha256((documentIri + "\n" + formatTag + "\n"
+				+ (dialectName == null ? "" : dialectName) + "\n"
+				+ parserVersion + "\n" + vocabVersion)
+				.getBytes(StandardCharsets.UTF_8)));
 	}
 	
 	// Open letter part: ANY WS+-letters+-+digits shares the
@@ -153,8 +153,8 @@ public final class Identifiers {
 	public static String fixOidEnterpriseTypo(String iri) {
 		final String legacy = "urn:oid:1.3.6.1.4.1.44848.";
 		return iri.startsWith(legacy)
-				? "urn:oid:1.3.6.1.4.1.44868." + iri.substring(legacy.length())
-				: iri;
+			? "urn:oid:1.3.6.1.4.1.44868." + iri.substring(legacy.length())
+			: iri;
 	}
 	
 	/**
@@ -367,7 +367,7 @@ public final class Identifiers {
 				}
 				// "042..045" stays zero-padded; "1009..1015" stays plain.
 				boolean pad = (loText.length() > 1 && loText.charAt(0) == '0')
-						|| (hiText.length() > 1 && hiText.charAt(0) == '0');
+					|| (hiText.length() > 1 && hiText.charAt(0) == '0');
 				int width = Math.max(loText.length(), hiText.length());
 				for (long n = lo; n <= hi; n++) {
 					out.add(pad ? String.format("%0" + width + "d", n) : Long.toString(n));
@@ -412,6 +412,13 @@ public final class Identifiers {
 	private static final Pattern MONTH_PERIOD = Pattern.compile("^(\\d{4})-?(\\d{2})(?!-?\\d)");
 	private static final Pattern BARE_YEAR = Pattern.compile("^(\\d{4})(?!\\d)");
 	private static final Pattern TIME = Pattern.compile("^(\\d{2})(?::?(\\d{2})(?::?(\\d{2})(\\.\\d+)?)?)?");
+	// Org/RFC weekday word decorating a day date ("2026-11-03 Tue 14:22");
+	// a required gap plus the trailing lookahead keep glued words
+	// ("Sundyke", "20261103Sun") and dash-notes ("Tue-rewrite") unread.
+	private static final Pattern WEEKDAY_LEAD = Pattern.compile(
+		"^\\s+(Mon|Monday|Tue|Tues|Tuesday|Wed|Wednes|Wednesday|Thu|Thurs|Thursday"
+		+ "|Fri|Friday|Sat|Satur|Saturday|Sun|Sunday)(?![-A-Za-z])",
+		Pattern.CASE_INSENSITIVE);
 	
 	/**
 	 * Temporal precision of a recognized date-like slug, coarsest to
@@ -543,12 +550,12 @@ public final class Identifiers {
 		        Precision.DAY,
 			m.group(1) + m.group(2) + m.group(3),
 			text.substring(m.end())
-	        );
+		);
 		if( (m = RUNON_DATE.matcher(text)).find() ) return new PeriodMatch(
 			Precision.DAY,
 			m.group(1) + m.group(2) + m.group(3),
 			text.substring(m.end())
-	        );
+		);
 		if( (m = WEEK_PERIOD.matcher(text)).find() ) return new PeriodMatch(
 			Precision.WEEK,
 			m.group(1) + "W" + pad2(m.group(2)),
@@ -572,12 +579,16 @@ public final class Identifiers {
 		return null;
 	}
 	
+	
 	/**
 	 * Canonical text for identity seeds: the slug rules when the input
 	 * reads date-like, the input as written otherwise.
 	 */
 	public static String canonicalizePeriod(String raw) {
 		DatedSlug slug = parseDatedSlug(raw);
+		if (slug == null) {
+			slug = parseDate(raw);
+		}
 		return slug != null ? slug.toCanonicalSlug() : raw;
 	}
 	
@@ -590,7 +601,23 @@ public final class Identifiers {
 	 * text that is neither an optional time nor a '-note'.
 	 */
 	public static DatedSlug parseDatedSlug(String raw) {
-		return parseDatedSlug(raw, true);
+		return parseDatedSlug(raw, true, false);
+	}
+	
+	/**
+	 * Parses a whole written *date or period* — `2026-11-03`, `2026-W50`,
+	 * with an optional org/RFC weekday word and time on day-level dates
+	 * (`2026-11-03 Tue 14:22`).
+	 * Neighbour of {@link #parseDatedSlug}, deliberately wider and
+	 * narrower: wider because a date spelling carries the weekday word a
+	 * slug never does; narrower because a date carries no note suffix —
+	 * anything but a complete date/time is null, not a slug in disguise.
+	 * Notation wrappers ({@code [...]} / {@code <...>}) belong to the
+	 * producing format: its parser strips them before calling.
+	 */
+	public static DatedSlug parseDate(String text) {
+		DatedSlug slug = parseDatedSlug(text, true, true);
+		return slug != null && !slug.hasSuffix() ? slug : null;
 	}
 	
 	/**
@@ -603,18 +630,18 @@ public final class Identifiers {
 		if( text == null ) return null;
 		for( int i = 0; i < text.length(); i++ ) {
 			if( !Character.isDigit(text.charAt(i)) ) continue;
-			DatedSlug slug = parseDatedSlug(text.substring(i), false);
+			DatedSlug slug = parseDatedSlug(text.substring(i), false, false);
 			if( slug != null ) return slug;
 		}
 		return null;
 	}
 	
-	private static DatedSlug parseDatedSlug(String raw, boolean requireEnd) {
+	private static DatedSlug parseDatedSlug(String raw, boolean requireEnd, boolean dateForm) {
 		if (raw == null) {
 			return null;
 		}
 		String s = raw.trim();
-		while (!s.isEmpty() && ".,;:!)]}\"'".indexOf(s.charAt(s.length() - 1)) >= 0) {
+		while (!s.isEmpty() && ".,;:!)>]}\"'".indexOf(s.charAt(s.length() - 1)) >= 0) {
 			s = s.substring(0, s.length() - 1); // trailing prose junk
 		}
 		
@@ -625,6 +652,15 @@ public final class Identifiers {
 		s = match.remainder;
 		Precision precision = match.precision;
 		String time = "";
+		
+		// The date form (never the slug form) tolerates an org/RFC weekday
+		// word decorating a day-level date: "2026-11-03 Tue 14:22".
+		if (dateForm && precision == Precision.DAY) {
+			Matcher w = WEEKDAY_LEAD.matcher(s);
+			if (w.lookingAt()) {
+				s = s.substring(w.end());
+			}
+		}
 		
 		// Optional time, introduced by 'T' or whitespace, day level only.
 		if (precision == Precision.DAY && !s.isEmpty() && (s.charAt(0) == 'T' || s.charAt(0) == ' ')) {
@@ -708,15 +744,15 @@ public final class Identifiers {
 	 * (no blank-node re-anonymization).
 	 */
 	public static String observationIri(String feature, String property,
-			String qualifier, String rawValue) {
+		String qualifier, String rawValue) {
 		// The qualifier hashes in canonical period form, so `2026-W50` and
 		// `2026W50` re-derive the same node; non-period qualifiers (like
 		// procedure slugs) pass through as written.
 		String seed = String.join("\n",
-				feature == null ? "" : feature,
-				property == null ? "" : property,
-				qualifier == null ? "" : canonicalizePeriod(qualifier),
-				rawValue == null ? "" : rawValue);
+			feature == null ? "" : feature,
+			property == null ? "" : property,
+			qualifier == null ? "" : canonicalizePeriod(qualifier),
+			rawValue == null ? "" : rawValue);
 		return mint("observations", shortSha256(seed.getBytes(StandardCharsets.UTF_8)));
 	}
 	

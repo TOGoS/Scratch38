@@ -209,7 +209,7 @@ public final class ValueParsers {
 	private static final class CoatParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String raw = context.getHeader().getValue().trim();
+			String raw = context.getValue().trim();
 			if (raw.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
@@ -255,7 +255,7 @@ public final class ValueParsers {
 	private static final class PlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			context.emit(Literal.of(context.getHeader().getValue()));
+			context.emit(Literal.of(context.getValue()));
 		}
 	}
 	
@@ -263,7 +263,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			emitIriOrAsWritten(context,
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()).text);
 		}
 	}
 	
@@ -271,7 +271,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			FileRef ref = parseFileRef(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()).text);
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()).text);
 			if (ref.uri == null && ref.name == null) {
 				// Nothing to describe: emit no dangling file node;
 				// The empty value itself is the reportable fact.
@@ -319,7 +319,7 @@ public final class ValueParsers {
 	private static final class CsvParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String[] values = splitCsv(context.getHeader().getValue());
+			String[] values = splitCsv(context.getValue());
 			if (values.length == 0) {
 				context.emit(Literal.of(""));
 				return;
@@ -336,7 +336,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			ReflistesqueInterpreter.REFS_STRICT.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -347,7 +347,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			ReflistesqueInterpreter.REFS_STRICT.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -355,7 +355,7 @@ public final class ValueParsers {
 	private static final class NumberParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim();
+			String value = context.getValue().trim();
 			if (value.matches("-?\\d+")) {
 				context.emit(Literal.of(value, Namespaces.XSD_INTEGER));
 			} else if (value.matches("-?\\d+\\.\\d+")) {
@@ -367,14 +367,34 @@ public final class ValueParsers {
 		}
 	}
 	
+	/** Strips a full {@code [...]} / {@code <...>} timestamp wrapper; the
+	 *  notation belongs to formats, not to the date grammar. */
+	private static String unwrapTimestamp(String text) {
+		if (text == null) {
+			return null;
+		}
+		String t = text.trim();
+		if (t.length() >= 2 && ((t.startsWith("[") && t.endsWith("]"))
+			|| (t.startsWith("<") && t.endsWith(">")))) {
+			return t.substring(1, t.length() - 1).trim();
+		}
+		return text;
+	}
+	
 	/**
 	 * Parses text that must be a whole date/time/period into a typed
-	 * literal, or returns null when it is not one. Shape recognition is
-	 * Identifiers.parseDatedSlug; this is the emission gate that applies
-	 * calendar and range checks and picks the datatype.
+	 * literal, or returns null when it is not one.
 	 */
 	public static Literal parseTemporalLiteral(String text) {
-		Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(text);
+		return toTemporalLiteral(Identifiers.parseDate(unwrapTimestamp(text)));
+	}
+	
+	/**
+	 * Converts a shape-parsed date/period into a calendar-validated typed
+	 * literal, or returns null when null, suffix-bearing, or out of range
+	 * (e.g. Feb 30, W99, Q5).
+	 */
+	public static Literal toTemporalLiteral(Identifiers.DatedSlug slug) {
 		if (slug == null || slug.hasSuffix()) {
 			return null;
 		}
@@ -443,7 +463,7 @@ public final class ValueParsers {
 	private static final class OperationParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String raw = context.getHeader().getValue().trim();
+			String raw = context.getValue().trim();
 			String item = context.getSubject().toString();
 			String opClass = context.getRule().getOperationClass();
 			if (opClass == null) {
@@ -483,7 +503,7 @@ public final class ValueParsers {
 	private static final class QuantityParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim();
+			String value = context.getValue().trim();
 			if (value.isEmpty()) {
 				context.report(ImportReport.EMPTY_VALUE);
 				return;
@@ -513,7 +533,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			SLICER_REFS.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -538,7 +558,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			BARE_ITEM_REFS.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -549,7 +569,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			ReflistesqueInterpreter.REFS_OR_PROSE.execute(
-				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
+				ReflistesqueParser.REF_LIST_PARSER.apply(context.getValue()),
 				context);
 		}
 	}
@@ -573,8 +593,8 @@ public final class ValueParsers {
 	private static final class ObservationParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String key = context.getHeader().getKey();
-			String value = context.getHeader().getValue().trim();
+			String key = context.getKey();
+			String value = context.getValue().trim();
 			int slash = key.indexOf('/');
 			String keyQualifier = slash < 0 ? "" : key.substring(slash + 1).trim();
 			String property = context.getRule().getPredicate();
@@ -598,7 +618,7 @@ public final class ValueParsers {
 				Literal date = parseTemporalLiteral(part);
 				if (date != null) {
 					if (asideDate.length() == 0) {
-						asideDate.append(part);
+						asideDate.append(unwrapTimestamp(part));
 					} else {
 						extraDates.add(date);
 					}
@@ -695,15 +715,14 @@ public final class ValueParsers {
 			if (qualifier.isEmpty()) {
 				return;
 			}
-			Literal qualifierDate = parseTemporalLiteral(qualifier);
+			Identifiers.DatedSlug qualifierSlug = Identifiers.parseDate(unwrapTimestamp(qualifier));
+			Literal qualifierDate = toTemporalLiteral(qualifierSlug);
 			if (qualifierDate != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
-				// A non-canonical spelling (basic form, space-separated time)
+				// A non-canonical spelling (basic form, space-separated time, weekday)
 				// reports; the full qualifier stays in the deterministic IRI.
 				// A qualifier that is neither date nor clean slug is reported below.
-				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
-				String isoDateString = slug == null ? null : slug.toIso8601String();
-				if (isoDateString != null && !isoDateString.equals(qualifier)) {
+				if (!qualifierSlug.toIso8601String().equals(qualifier)) {
 					context.report(ImportReport.AS_WRITTEN_FIELD);
 				}
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
@@ -753,7 +772,7 @@ public final class ValueParsers {
 	private static final class TimestampParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String raw = context.getHeader().getValue().trim();
+			String raw = context.getValue().trim();
 			ReflistesqueNode tree = ReflistesqueParser.REF_LIST_PARSER.apply(raw);
 			StringBuilder phrase = new StringBuilder();
 			boolean cut = !tree.text.equals(raw);
@@ -785,14 +804,14 @@ public final class ValueParsers {
 	private static final class BoolParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			String value = context.getHeader().getValue().trim().toLowerCase(Locale.ROOT);
+			String value = context.getValue().trim().toLowerCase(Locale.ROOT);
 			if ("true".equals(value) || "yes".equals(value) || "1".equals(value)) {
 				context.emit(Literal.of("true", Namespaces.XSD_BOOLEAN));
 			} else if ("false".equals(value) || "no".equals(value) || "0".equals(value)) {
 				context.emit(Literal.of("false", Namespaces.XSD_BOOLEAN));
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
-				context.emit(Literal.of(context.getHeader().getValue()));
+				context.emit(Literal.of(context.getValue()));
 			}
 		}
 	}
@@ -801,7 +820,7 @@ public final class ValueParsers {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
 			String value = ReflistesqueParser.REF_LIST_PARSER.apply(
-				context.getHeader().getValue()).text;
+				context.getValue()).text;
 			String prefix = "x-rdf-subject:";
 			if (value.startsWith(prefix)) {
 				value = value.substring(prefix.length()).trim();

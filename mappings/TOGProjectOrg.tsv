@@ -47,6 +47,8 @@ part	${fullUri}		content=description
 
 #field
 field	entryType	header	predicate	valueParser	cardinality	note
+# Org-native sibling of TEF's `created:` row (drawer keys are uppercase).
+field	*	CREATED	dcterms:created	timestamp	?
 field	*	title	dcterms:title	plain	?
 field	print	Z_OFFSET	workshop:zOffset	quantity	*
 field	print	NOZZLE_TEMP	workshop:nozzleTemp	quantity	*
@@ -169,7 +171,7 @@ field	slicing	cost	workshop:costUsd	quantity	*
 # observation (a "current" claim), keeping one shape for all statuses.
 # ABOUT_PROJECT_ID is aboutness (primaryTopic alias), distinct
 # from PROJECT_ID's participation (workshop:forProject) above.
-field	*	status	general:status	observation	*	result=plain	bare=observe
+field	*	status	general:status	observation	*	result=plain bare=observe
 field	*	status/*	general:status	observation	*	result=plain
 field	*	ABOUT_PROJECT_ID	foaf:primaryTopic	csvPartRef	*
 field	*	SUBTASK_OF	workshop:subtaskOf	csvPartRef	*

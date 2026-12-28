@@ -557,3 +557,20 @@ It also said:
     splitCsv note now records the keep-on-purpose ruling. -- Qwen
 
 - [ ] Qwen's response is in [[./.archived-docs/20261227T11-qwen-response.txt][20261227T11-qwen-response.txt]]
+
+** TODO S36CR-60 - Org: parse :LOGBOOK: `- State "X" from "Y" [ts]` lines into dated status claims
+  Current-state-only via the keyword (plus :CLOSED: qualification) is live;
+  full transition history needs the State-line scan, which the parser already
+  skips over as "arbitrary content". Requires enabling org state logging.
+
+** TODO S36CR-61 - Org: rule on SCHEDULED/DEADLINE mappings
+  Those planning lines are parsed but unconsumed (CLOSED qualifies the
+  status claim; CREATED maps to dcterms:created). Needs the architect's
+  call per concept; RFC candidates: dcterms:temporal vs a workshop: term.
+
+** TODO S36CR-62 - Untangle the mapping/dialect package cycle
+  MappingEngine imports DialectSupport (a TEF-shaped helper in dialect/),
+  and document-metadata emission has two owners (DialectSupport.
+  DocumentSession.finish and MappingEngine.Session.finish, guarded only by
+  a comment). Move format-neutral emission to the mapping side; possibly
+  relocate MappingTEFDialect (a thin front end) beside the other dialects.

@@ -10,44 +10,57 @@ import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.ident.Identifiers;
 import net.nuke24.togetl.mapping.MappingTable;
-import net.nuke24.togetl.mapping.MappingTEFDialect;
+import net.nuke24.togetl.mapping.MappedEntry;
+import net.nuke24.togetl.mapping.MappedField;
+import net.nuke24.togetl.mapping.MappingEngine;
+import net.nuke24.togetl.mapping.ValueParsers;
+import net.nuke24.togetl.Namespaces;
+import net.nuke24.togetl.org.OrgDirective;
 import net.nuke24.togetl.org.OrgDocument;
 import net.nuke24.togetl.org.OrgHeading;
+import net.nuke24.togetl.org.OrgPlanning;
 import net.nuke24.togetl.org.OrgProperty;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
-import net.nuke24.togetl.tef.TEFEntry;
-import net.nuke24.togetl.tef.TEFSpan;
-import net.nuke24.togetl.tef.TEFHeader;
+import net.nuke24.togetl.org.OrgTimestamp;
 import net.nuke24.togetl.rdf.StatementConsumer;
+import net.nuke24.togetl.togetltsv.AliasTable;
 
 /**
- * Org mapping dialect: classifies Org headings into the
- * entry model and feeds the existing {@link MappingTEFDialect} machinery -
- * value parsers, note tokens, patterns, conflicts all apply to org drawer
- * properties unchanged, no TEF file ever exists (no porcelain).
+ * Org mapping dialect: classifies headings into mapped entries and hands
+ * them to the shared {@link MappingEngine}, which applies the same table
+ * rules, value parsers, and conflict tracking as for TEF sources.
  *
- * <p>Classification (per the file's own
- * {@code tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog} convention,
- * #2026-12-03-3pl-drawer-usage):</p>
+ * <p>Identity, per the file's own
+ * {@code tag:nuke24.net,2026-11:togetl:sources:3DPrintingLog} convention
+ * (#2026-12-03-3pl-drawer-usage):</p>
+ *
  * <ul>
- * <li>heading with a print-slug CUSTOM_ID ({@code 2024-09-28T19:52-KM} or
- * basic {@code 20240928T1952-KM}) ->
- * entryType {@code print}, value = the slug (subject via ${printsIri});</li>
- * <li>heading with any other CUSTOM_ID -> entryType {@code note}, value =
- * the id (subject via ${notesIri});</li>
- * <li>heading with neither -> counted, reported once as
- * {@code heading-without-id} (structural harvest keeps it).</li>
+ * <li>print-slug CUSTOM_ID ({@code 2024-09-28T19:52-KM} or basic
+ * {@code 20240928T1952-KM}) -> {@code print}, subject via ${printsIri};</li>
+ *
+ * <li>other registry-shaped CUSTOM_ID -> that id kind's entryType
+ * (item, task, m4909t, ...); a dated CUSTOM_ID -> {@code note};
+ * any other id -> {@code anchor};</li>
+ *
+ * <li>no CUSTOM_ID but a keyword or drawer -> {@code anchor} staged
+ * under its title; pure section headings are counted and reported once
+ * as {@code heading-without-id}.</li>
  * </ul>
  *
- * <p>Drawer :KEY: properties arrive as headers, except CUSTOM_ID (consumed
- * as identity). Section bodies become entry content with synthetic
- * {@code tef:content-type: text/org}, so the existing content machinery
- * types the data: URI media slot.</p>
+ * <p>Type, strongest signal first: an explicit {@code :SUBJECT_TYPE:}
+ * property; else the file's {@code #+TOGETL-TODO-SUBJECT-TYPE} class,
+ * applied to keyword-statused headings; else the entry row's guess.</p>
+ *
+ * <p>Drawer :KEY: properties arrive as fields unchanged, except the
+ * consumed CUSTOM_ID and SUBJECT_TYPE; the state word is a status claim,
+ * qualified by :CLOSED: when the heading logs one else the document's
+ * time scope; section bodies become entry content typed {@code text/org}.</p>
  */
 public final class MappingOrgDialect implements OrgDialect {
 	private static final Pattern ORG_LINK_CELL =
-			Pattern.compile("^\\[\\[#?([^\\]][^\\]]*)\\]\\[([^\\]]*)\\]\\]$");
+		Pattern.compile("^\\[\\[#?([^\\]][^\\]]*)\\]\\[([^\\]]*)\\]\\]$");
+	private static final AliasTable DEFAULT_ALIASES = Namespaces.newAliasTable();
 	
 	private final String name;
 	private final MappingTable table;
@@ -69,22 +82,15 @@ public final class MappingOrgDialect implements OrgDialect {
 		StatementConsumer out,
 		ImportReport report
 	) throws IOException {
-		MappingTEFDialect inner = new MappingTEFDialect(name, table);
-		TEFDocumentSink sink = inner.begin(source, out, report);
-		// Identifiability: a mapped org file must say who it is,
-		// by #+TOGETL-* keyword or by a date readable from title/filename.
-		// Without either, statuses could only be minted as timeless "now"
-		// claims from an unknown snapshot - refuse instead.
+		MappingEngine engine = new MappingEngine(name, table);
+		MappingEngine.Session engineDoc = engine.begin(source, out, report);
 		String scopeDate = documentTimeScope(document);
-		if (scopeDate.isEmpty() && !declaresTogetlIdentity(document)) {
-			throw new IllegalArgumentException(
-					"unidentifiable org document: no #+TOGETL- keyword and no"
-					+ " date found in #+TITLE");
-		}
+		reportUnknownTogetlDirectives(document, report);
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
-		int mapped = mapHeadings(document, sink, report, printerCodes, scopeDate);
-		int registryRows = mapRegistryTables(document, sink, report, printerCodes);
-		sink.finish();
+		int mapped = mapHeadings(document, engineDoc, report, printerCodes, scopeDate,
+			fileSubjectType(document, report));
+		int registryRows = mapRegistryTables(document, engineDoc, report, printerCodes);
+		engineDoc.finish();
 		return mapped + registryRows;
 	}
 	
@@ -96,7 +102,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	 * may not).
 	 */
 	private static String documentTimeScope(OrgDocument document) {
-		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
+		for (OrgDirective d : document.getDirectives()) {
 			if ("TITLE".equalsIgnoreCase(d.getName())) {
 				Identifiers.DatedSlug slug = Identifiers.findDatedSlug(d.getValue());
 				return slug == null ? "" : slug.toIso8601String();
@@ -105,21 +111,91 @@ public final class MappingOrgDialect implements OrgDialect {
 		return "";
 	}
 	
-	private static boolean declaresTogetlIdentity(OrgDocument document) {
-		for (net.nuke24.togetl.org.OrgDirective d : document.getDirectives()) {
-			if (d.getName().toUpperCase(java.util.Locale.ROOT).startsWith("TOGETL-")) {
-				return true;
+	/**
+	 * The file's declared class for keyword-statused headings, validated
+	 * once: malformed values report invalid-iri at their directive's line,
+	 * and differing duplicates report conflict (first valid value wins).
+	 */
+	private static String fileSubjectType(OrgDocument document, ImportReport report) {
+		String found = null;
+		for (OrgDirective d : document.getDirectives()) {
+			if (!"TOGETL-TODO-SUBJECT-TYPE".equalsIgnoreCase(d.getName())) {
+				continue;
+			}
+			SourcePosition position = SourcePosition.atOffset(d.getLineIndex(), d.getColumnIndex());
+			String candidate = declaredTypeIri(d.getValue(), "", "TOGETL-TODO-SUBJECT-TYPE",
+				position, report);
+			if (candidate == null) {
+				continue;
+			}
+			if (found == null) {
+				found = candidate;
+			} else if (!found.equals(candidate)) {
+				report.conflict("", "TOGETL-TODO-SUBJECT-TYPE", position);
 			}
 		}
-		return false;
+		return found;
+	}
+	
+	/** Known TOGETL- directives; unknown names report so typos don't vanish silently. */
+	private static void reportUnknownTogetlDirectives(OrgDocument document, ImportReport report) {
+		for (OrgDirective d : document.getDirectives()) {
+			String name = d.getName().toUpperCase(java.util.Locale.ROOT);
+			if (!name.startsWith("TOGETL-")) {
+				continue;
+			}
+			if (!"TOGETL-FILE-ID".equals(name) && !"TOGETL-SOURCE-DIALECT".equals(name)
+				&& !"TOGETL-TODO-SUBJECT-TYPE".equals(name)) {
+				report.record(ImportReport.UNMAPPED_FIELD, "", d.getName(),
+					SourcePosition.atOffset(d.getLineIndex(), d.getColumnIndex()));
+			}
+		}
+	}
+	
+	/** The heading's :CLOSED: planning timestamp as a validated ISO date(/time),
+	 *  or "" when absent or unparseable (reporting unparsed-value in the latter case). */
+	private static String closedStatusDate(OrgHeading heading, String entryType, ImportReport report) {
+		for (OrgPlanning planning : heading.getPlanning()) {
+			if ("CLOSED".equalsIgnoreCase(planning.getKeyword())) {
+				OrgTimestamp ts = planning.getTimestamp();
+				Identifiers.DatedSlug slug = Identifiers.parseDate(ts.getText());
+				if (ValueParsers.toTemporalLiteral(slug) == null) {
+					report.record(ImportReport.UNPARSED_VALUE, entryType, "CLOSED",
+						SourcePosition.atOffset(ts.getLineIndex(), ts.getColumnIndex()));
+					return "";
+				}
+				return slug.toIso8601String();
+			}
+		}
+		return "";
+	}
+	
+	/**
+	 * The declaration as an emit-ready IRI (alias-expanded, so drawer values
+	 * speak the same CURIE language as other claim values), or null when
+	 * absent; a malformed declaration reports invalid-iri at its own line
+	 * and yields to the next signal.
+	 */
+	private static String declaredTypeIri(String raw, String entryType, String field,
+		SourcePosition position, ImportReport report) {
+		if (raw == null || raw.trim().isEmpty()) {
+			return null;
+		}
+		String expanded = DEFAULT_ALIASES.expand(raw.trim());
+		if (!ValueParsers.isAcceptableIri(expanded)) {
+			report.record(ImportReport.INVALID_IRI, entryType, field, position);
+			return null;
+		}
+		return expanded;
 	}
 	
 	private int mapHeadings(
-			OrgDocument document,
-			TEFDocumentSink sink,
-			ImportReport report,
-			java.util.Set<String> printerCodes,
-			String scopeDate
+		OrgDocument document,
+		MappingEngine.Session engineDoc,
+		ImportReport report,
+		java.util.Set<String> printerCodes,
+		String scopeDate,
+		String todoSubjectType
 	) throws IOException {
 		int withoutId = 0;
 		for (OrgHeading heading : document.getHeadings()) {
@@ -170,47 +246,63 @@ public final class MappingOrgDialect implements OrgDialect {
 				withoutId++;
 				continue;
 			}
-			List<TEFHeader> headers = new ArrayList<TEFHeader>();
+			List<MappedField> fields = new ArrayList<MappedField>();
+			String declaredType = null;
 			for (OrgProperty property : heading.getProperties()) {
 				if ("CUSTOM_ID".equalsIgnoreCase(property.getKey())) {
 					continue; // consumed as entry identity
 				}
-				headers.add(new TEFHeader(
-						property.getKey(), property.getValue(),
-						TEFSpan.point(0, property.getLineIndex(), property.getColumnIndex())));
+				SourcePosition propertyPosition = SourcePosition.atOffset(
+					property.getLineIndex(), property.getColumnIndex());
+				if ("SUBJECT_TYPE".equalsIgnoreCase(property.getKey())) {
+					String candidate = declaredTypeIri(property.getValue(), entryType,
+						"SUBJECT_TYPE", propertyPosition, report);
+					if (candidate != null) {
+						if (declaredType == null) {
+							declaredType = candidate;
+						} else if (!declaredType.equals(candidate)) {
+							report.conflict(entryType, "SUBJECT_TYPE", propertyPosition);
+						}
+					}
+					continue; // consumed as the type claim below
+				}
+				fields.add(new MappedField(property.getKey(), property.getValue(), propertyPosition));
 			}
-			if (!heading.getContentLines().isEmpty()) {
-				headers.add(new TEFHeader("tef:content-type", "text/org",
-						TEFSpan.point(0, heading.getFirstContentLine(), 0)));
+			// Priority per the class doc: the heading's own declaration; an
+			// invalid one reports and falls through to the file's (pre-validated).
+			if (declaredType == null && heading.getTodoKeyword() != null) {
+				declaredType = todoSubjectType;
 			}
-			// Flat org->RDF sourcing: the heading's state word IS
-			// a status claim, qualified by the document's time scope when it
-			// has one; tags are keyword claims. No synthetic-header framing:
-			// table rows name the concepts, the engine gathers values.
+			// Flat org->RDF sourcing: the heading's state word IS a status
+			// claim (no synthetic-header framing); tags are keyword claims.
 			if (heading.getTodoKeyword() != null) {
-				headers.add(new TEFHeader(
-						scopeDate.isEmpty() ? "status" : "status/" + scopeDate,
-						heading.getTodoKeyword(),
-						TEFSpan.point(0, heading.getLineIndex(), 0)));
+				String statusDate = closedStatusDate(heading, entryType, report);
+				if (statusDate.isEmpty()) {
+					statusDate = scopeDate;
+				}
+				fields.add(new MappedField(
+					statusDate.isEmpty() ? "status" : "status/" + statusDate,
+					heading.getTodoKeyword(),
+					SourcePosition.atOffset(heading.getLineIndex(), 0)));
 			}
 			for (String tag : heading.getTags()) {
-				headers.add(new TEFHeader("tags", tag,
-						TEFSpan.point(0, heading.getLineIndex(), 0)));
+				fields.add(new MappedField("tags", tag,
+					SourcePosition.atOffset(heading.getLineIndex(), 0)));
 			}
-			TEFEntry entry = new TEFEntry(
-					entryType,
-					customId,
-					TEFSpan.point(0, heading.getLineIndex(), 0),
-					headers,
-					heading.getContentText(),
-					new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
-					new ArrayList<net.nuke24.togetl.tef.TEFDirective>());
-			sink.entry(entry);
+			MappedEntry entry = new MappedEntry(
+				entryType,
+				customId,
+				SourcePosition.atOffset(heading.getLineIndex(), 0),
+				fields,
+				heading.getContentText(),
+				heading.getContentLines().isEmpty() ? null : "text/org",
+				declaredType);
+			engineDoc.mapEntry(entry);
 		}
 		for (int i = 0; i < withoutId; i++) {
 			// aggregated report rows: counts show how many were skipped
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "heading-without-id", "",
-					net.nuke24.togetl.SourcePosition.none());
+				SourcePosition.none());
 		}
 		return document.getHeadings().size() - withoutId;
 	}
@@ -230,10 +322,10 @@ public final class MappingOrgDialect implements OrgDialect {
 	 * unmapped-field report rows (the report is the doc-fix to-do list).</p>
 	 */
 	private int mapRegistryTables(
-			OrgDocument document,
-			TEFDocumentSink sink,
-			ImportReport report,
-			java.util.Set<String> printerCodes
+		OrgDocument document,
+		MappingEngine.Session engineDoc,
+		ImportReport report,
+		java.util.Set<String> printerCodes
 	) throws IOException {
 		int rows = 0;
 		for (OrgTable t : document.getTables()) {
@@ -254,7 +346,7 @@ public final class MappingOrgDialect implements OrgDialect {
 					continue;
 				}
 				String rawId = idCol >= 0 && idCol < row.getCellCount()
-						? row.getCell(idCol).trim() : "";
+					? row.getCell(idCol).trim() : "";
 				List<String> candidates = linkCandidates(rawId);
 				String id = null;
 				boolean rescued = false;
@@ -270,16 +362,16 @@ public final class MappingOrgDialect implements OrgDialect {
 				}
 				if (id == null) {
 					report.record(ImportReport.TABLE_ROW_SKIPPED,
-							kind + ":" + t.getName(), candidates.get(0),
-							net.nuke24.togetl.SourcePosition.atOffset(row.getLineIndex(), 0));
+						kind + ":" + t.getName(), candidates.get(0),
+						SourcePosition.atOffset(row.getLineIndex(), 0));
 					continue;
 				}
 				if (rescued) {
 					// the link target disagreed with the cell text (e.g. a print
 					// slug displayed under a WSITEM anchor); text wins, flagged
 					report.record(ImportReport.REFERENCE_ANNOTATION,
-							kind + ":" + t.getName(), rawId,
-							net.nuke24.togetl.SourcePosition.atOffset(row.getLineIndex(), 0));
+						kind + ":" + t.getName(), rawId,
+						SourcePosition.atOffset(row.getLineIndex(), 0));
 				}
 				if ("print_item".equals(kind)) {
 					// bare WSITEM numbers in these tables; the full form is the
@@ -288,8 +380,8 @@ public final class MappingOrgDialect implements OrgDialect {
 				} else if ("print_batch".equals(kind)) {
 					id = "WSBATCH-" + id;
 				}
-
-				List<TEFHeader> entryHeaders = new ArrayList<TEFHeader>();
+				
+				List<MappedField> entryFields = new ArrayList<MappedField>();
 				for (int c = 0; c < row.getCellCount(); c++) {
 					if (c == idCol) {
 						continue;
@@ -299,15 +391,13 @@ public final class MappingOrgDialect implements OrgDialect {
 						continue;
 					}
 					String key = c < headers.length && !headers[c].isEmpty()
-							? headers[c] : "col" + c;
-					entryHeaders.add(new TEFHeader(key, cell,
-							TEFSpan.point(0, row.getLineIndex(), 0)));
+						? headers[c] : "col" + c;
+					entryFields.add(new MappedField(key, cell,
+						SourcePosition.atOffset(row.getLineIndex(), 0)));
 				}
-				checkPrinterCode(kind, id, entryHeaders, t, row.getLineIndex(), report, printerCodes);
-				sink.entry(new TEFEntry(kind, id, TEFSpan.point(0, row.getLineIndex(), 0),
-						entryHeaders, "",
-						new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
-						new ArrayList<net.nuke24.togetl.tef.TEFDirective>()));
+				checkPrinterCode(kind, id, entryFields, t, row.getLineIndex(), report, printerCodes);
+				engineDoc.mapEntry(new MappedEntry(kind, id, SourcePosition.atOffset(row.getLineIndex(), 0),
+					entryFields, "", null, null));
 				rows++;
 			}
 		}
@@ -316,13 +406,13 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	/** Flags print ids whose machine code is not in the printer registries. */
 	private static void checkPrinterCode(
-			String kind,
-			String id,
-			List<TEFHeader> rowHeaders,
-			OrgTable table,
-			int lineIndex,
-			ImportReport report,
-			java.util.Set<String> printerCodes
+		String kind,
+		String id,
+		List<MappedField> rowFields,
+		OrgTable table,
+		int lineIndex,
+		ImportReport report,
+		java.util.Set<String> printerCodes
 	) {
 		String slug = null;
 		if ("print".equals(kind)) {
@@ -330,7 +420,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		} else if ("print_item".equals(kind)) {
 			// the slug lives in the print_id column (already validated there
 			// for shape, now for registry membership)
-			for (TEFHeader h : rowHeaders) {
+			for (MappedField h : rowFields) {
 				if ("print_id".equals(h.getKey())) {
 					slug = h.getValue();
 					break;
@@ -345,7 +435,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		String code = Identifiers.extractPrinterCodeFromSlug(slug);
 		if (code != null && !printerCodes.contains(code)) {
 			report.record(ImportReport.UNKNOWN_PRINTER_CODE, "print:" + table.getName(),
-					code, net.nuke24.togetl.SourcePosition.atOffset(lineIndex, 0));
+				code, SourcePosition.atOffset(lineIndex, 0));
 		}
 	}
 	
@@ -354,7 +444,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		java.util.Set<String> codes = new java.util.HashSet<String>();
 		for (OrgTable t : document.getTables()) {
 			if (t.getName() == null
-					|| !t.getName().toLowerCase(java.util.Locale.ROOT).matches("printer_\\d+")) {
+				|| !t.getName().toLowerCase(java.util.Locale.ROOT).matches("printer_\\d+")) {
 				continue;
 			}
 			List<OrgTableRow> tableRows = t.getRows();
@@ -405,9 +495,9 @@ public final class MappingOrgDialect implements OrgDialect {
 			return "print";
 		}
 		if (name.matches("(prunt|print)_item_\\d+")
-				|| name.matches("item_\\d{6}(_et_al)?")
-				|| name.matches("item_0")
-				|| name.matches("wsbatch_\\d+_item")) {
+			|| name.matches("item_\\d{6}(_et_al)?")
+			|| name.matches("item_0")
+			|| name.matches("wsbatch_\\d+_item")) {
 			// includes the legacy item_0: quirky (Desc prose, Item# column),
 			// but part -> item derivations survive it (owner ruling)
 			return "print_item";
@@ -519,7 +609,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	private static void addPaddingFree(List<String> out, String value) {
 		if (value != null && !value.isEmpty() && !value.matches("^\\.+$")
-				&& !out.contains(value)) {
+			&& !out.contains(value)) {
 			out.add(value);
 		}
 	}
@@ -552,8 +642,8 @@ public final class MappingOrgDialect implements OrgDialect {
 				sb.append(cell);
 			}
 			merged[c] = sb.toString().toLowerCase(java.util.Locale.ROOT)
-					.replaceAll("[^a-z0-9]+", "_")
-					.replaceAll("^_+|_+$", "");
+				.replaceAll("[^a-z0-9]+", "_")
+				.replaceAll("^_+|_+$", "");
 		}
 		return merged;
 	}

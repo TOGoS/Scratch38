@@ -2,8 +2,6 @@ package net.nuke24.togetl.mapping;
 
 import net.nuke24.togetl.Namespaces;
 import net.nuke24.togetl.ident.Identifiers;
-import net.nuke24.togetl.tef.TEFEntry;
-import net.nuke24.togetl.tef.TEFHeader;
 
 /**
  * One entry-type mapping rule from a mapping table.
@@ -30,7 +28,7 @@ public final class EntryRule {
 	}
 	
 	EntryRule(String entryType, String subjectTemplate, String typeIri, String asWritten, boolean skip,
-			String contentPredicate) {
+		String contentPredicate) {
 		this.entryType = entryType;
 		this.subjectTemplate = subjectTemplate;
 		this.typeIri = typeIri;
@@ -97,7 +95,7 @@ public final class EntryRule {
 	 * @return the subject IRI text, or null when the rule cannot produce one.
 	 */
 	public String buildSubject(
-		TEFEntry entry,
+		MappedEntry entry,
 		String documentIri,
 		String documentHash,
 		int ordinal
@@ -106,7 +104,7 @@ public final class EntryRule {
 	}
 	
 	public String buildSubject(
-		TEFEntry entry,
+		MappedEntry entry,
 		String documentIri,
 		String documentHash,
 		int ordinal,
@@ -162,7 +160,7 @@ public final class EntryRule {
 			int close = result.indexOf('}', open);
 			String kind = result.substring(open, close);
 			result = result.replace("${thingiesIri:" + kind + "}",
-					Namespaces.THINGIES_NS + kind + ":" + Identifiers.encodeKey(value));
+				Namespaces.THINGIES_NS + kind + ":" + Identifiers.encodeKey(value));
 		}
 		if (result.contains("${anchorIri}")) {
 			// Arbitrary org CUSTOM_ID anchors: staged in thingies:, pending
@@ -214,7 +212,7 @@ public final class EntryRule {
 				return null;
 			}
 			String name = result.substring(start + "${header:".length(), end);
-			String headerValue = firstHeaderValue(entry, name);
+			String headerValue = firstFieldValue(entry, name);
 			if (headerValue == null) {
 				return null;
 			}
@@ -228,10 +226,10 @@ public final class EntryRule {
 		return result;
 	}
 	
-	private static String firstHeaderValue(TEFEntry entry, String name) {
-		for (TEFHeader header : entry.getHeaders()) {
-			if (header.getKey().equals(name)) {
-				return header.getValue().trim();
+	private static String firstFieldValue(MappedEntry entry, String name) {
+		for (MappedField field : entry.getFields()) {
+			if (field.getKey().equals(name)) {
+				return field.getValue().trim();
 			}
 		}
 		return null;

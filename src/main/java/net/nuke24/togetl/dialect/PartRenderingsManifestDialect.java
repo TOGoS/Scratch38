@@ -11,18 +11,18 @@ import net.nuke24.togetl.etl.DocumentImport;
 import net.nuke24.togetl.manifest.ManifestDocument;
 import net.nuke24.togetl.manifest.ManifestEntry;
 import net.nuke24.togetl.mapping.MappingTable;
-import net.nuke24.togetl.mapping.MappingTEFDialect;
+import net.nuke24.togetl.mapping.MappedEntry;
+import net.nuke24.togetl.mapping.MappedField;
+import net.nuke24.togetl.mapping.MappingEngine;
 import net.nuke24.togetl.SourcePosition;
 import net.nuke24.togetl.rdf.StatementConsumer;
-import net.nuke24.togetl.tef.TEFEntry;
-import net.nuke24.togetl.tef.TEFHeader;
-import net.nuke24.togetl.tef.TEFSpan;
 
 /**
  * Part-rendering manifest dialect: scans a TSVFileManifestV1
  * document for files whose names look like OpenSCAD part renderings
- * ({@code p<number><optional suffix>.png}) and feeds synthetic {@code =part}
- * entries through the existing parts mapping table - so the part IRI comes
+ * ({@code p<number><optional suffix>.png}) and feeds synthetic {@code part}
+ * entries through the shared mapping engine and the existing parts mapping
+ * table - so the part IRI comes
  * from {@code ${fullUri}} and the picture-files gateway URL from the
  * {@code fileRef} value parser, both unchanged. The scan predicate is
  * baked-in domain knowledge (owner ruling: format parsing is generic;
@@ -40,8 +40,8 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 	
 	// p + digits, optional suffix, .png (case-insensitive suffix)
 	private static final Pattern RENDERING =
-			Pattern.compile("^(p\\d+)[A-Za-z0-9._-]*\\.png$", Pattern.CASE_INSENSITIVE);
-	private static final String RENDERING_HEADER = "openscad-rendering-ref";
+		Pattern.compile("^(p\\d+)[A-Za-z0-9._-]*\\.png$", Pattern.CASE_INSENSITIVE);
+	private static final String RENDERING_FIELD = "openscad-rendering-ref";
 	
 	private final String name;
 	private final MappingTable table;
@@ -58,45 +58,45 @@ public final class PartRenderingsManifestDialect implements ManifestDialect {
 	
 	@Override
 	public long map(
-			ManifestDocument document,
-			DocumentImport source,
-			StatementConsumer out,
-			ImportReport report
+		ManifestDocument document,
+		DocumentImport source,
+		StatementConsumer out,
+		ImportReport report
 	) throws IOException {
-		MappingTEFDialect inner = new MappingTEFDialect(name, table);
-		TEFDocumentSink sink = inner.begin(source, out, report);
+		MappingEngine engine = new MappingEngine(name, table);
+		MappingEngine.Session engineDoc = engine.begin(source, out, report);
 		int matched = 0;
 		int unmatched = 0;
 		for (ManifestEntry entry : document.getEntries()) {
 			String basename = entry.getBasename();
 			Matcher m = basename == null
-					? null : RENDERING.matcher(basename);
+				? null : RENDERING.matcher(basename);
 			if (m == null || !m.matches()) {
 				unmatched++;
 				continue;
 			}
 			String partId = m.group(1);
-			List<TEFHeader> headers = new ArrayList<TEFHeader>();
+			List<MappedField> fields = new ArrayList<MappedField>();
 			String ref = entry.getContentUri() == null
-					? basename : basename + " " + entry.getContentUri();
-			headers.add(new TEFHeader(RENDERING_HEADER, ref,
-					TEFSpan.point(0, entry.getLineIndex(), 0)));
-			sink.entry(new TEFEntry(
-					"part",
-					partId,
-					TEFSpan.point(0, entry.getLineIndex(), 0),
-					headers,
-					"",
-					new ArrayList<net.nuke24.togetl.tef.TEFComment>(),
-					new ArrayList<net.nuke24.togetl.tef.TEFDirective>()));
+				? basename : basename + " " + entry.getContentUri();
+			fields.add(new MappedField(RENDERING_FIELD, ref,
+				SourcePosition.atOffset(entry.getLineIndex(), 0)));
+			engineDoc.mapEntry(new MappedEntry(
+				"part",
+				partId,
+				SourcePosition.atOffset(entry.getLineIndex(), 0),
+				fields,
+				"",
+				null,
+				null));
 			matched++;
 		}
 		for (int i = 0; i < unmatched; i++) {
 			// aggregated report rows; the count is the interesting part
 			report.record(ImportReport.UNMAPPED_ENTRY_TYPE, "manifest-entry-unmatched", "",
-					SourcePosition.none());
+				SourcePosition.none());
 		}
-		sink.finish();
+		engineDoc.finish();
 		return matched;
 	}
 }
