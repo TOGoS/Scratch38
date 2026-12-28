@@ -1148,9 +1148,10 @@ public final class TestMain {
 		check(
 			(  !has(statements, badWeekObs, Namespaces.SOSA_RESULT_TIME,
 			        Literal.of("2026W99", Namespaces.TOGETL_WEEK).toString())
-			&&  has(statements, badWeekObs, Namespaces.TOGETL_AS_WRITTEN,
-			        Literal.of("status/2026W99").toString())),
-			"out-of-range week is reported, not typed as togetl:week"
+			&&  !has(statements, badWeekObs, Namespaces.TOGETL_AS_WRITTEN,
+			        Literal.of("status/2026W99").toString())
+			&&  reportHas(report, "unparsed-value", "m4909t", "status/*")),
+			"out-of-range week is reported, not typed and not asWritten'd"
 		);
 		
 		// A second date aside is typed like the first instead of being fed
@@ -1875,8 +1876,8 @@ public final class TestMain {
 		// Type-driven construction validation.
 		boolean threw = false;
 		try {
-			net.nuke24.togetl.mapping.ReflistesqueNode.leaf(
-				net.nuke24.togetl.mapping.ReflistesqueNode.Type.COMMA_LIST, "no");
+			ReflistesqueNode.leaf(
+				ReflistesqueNode.Type.COMMA_LIST, "no");
 		} catch (IllegalArgumentException expected) {
 			threw = true;
 		}
@@ -1884,9 +1885,9 @@ public final class TestMain {
 
 		threw = false;
 		try {
-			net.nuke24.togetl.mapping.ReflistesqueNode.container(
+			ReflistesqueNode.container(
 				ReflistesqueNode.Type.PHRASE,
-				new ArrayList<net.nuke24.togetl.mapping.ReflistesqueNode>()
+				new ArrayList<ReflistesqueNode>()
 		        );
 		} catch (IllegalArgumentException expected) {
 			threw = true;
@@ -1894,8 +1895,8 @@ public final class TestMain {
 		check(threw, "a leaf type must not be built as a children container");
 
 		// A leaf carries no children list (empty, not null); a container carries no text.
-		check(net.nuke24.togetl.mapping.ReflistesqueNode
-				.leaf(net.nuke24.togetl.mapping.ReflistesqueNode.Type.PHRASE, "p").children.isEmpty(),
+		check(ReflistesqueNode
+				.leaf(ReflistesqueNode.Type.PHRASE, "p").children.isEmpty(),
 				"leaf children default to empty, never null");
 	}
 	
@@ -2076,8 +2077,8 @@ public final class TestMain {
 		// but the semicolon tail stays a dropped comment.
 		report = new ImportReport();
 		claims.clear();
-		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_OR_PROSE.execute(
-				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
+				ReflistesqueParser.REF_LIST_PARSER.apply(
 						"taped it (well, mostly) ; still holding"),
 				newInterpContext(result, claims, rawEdges, report));
 		assertEquals(1, claims.size(), "one prose claim");

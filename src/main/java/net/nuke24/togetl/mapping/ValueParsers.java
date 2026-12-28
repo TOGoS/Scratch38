@@ -157,6 +157,7 @@ public final class ValueParsers {
 	/** Comma-split for literal lists ({@code csv}): a parenthetical there is
 	 *  part of the string ("brick (large, with holes)"), so csv values are
 	 *  deliberately kept off {@link ReflistesqueParser}, which would hoist it. */
+	// Current implementation kinda bad; TODO: merge with improved reflistesque parsing
 	private static String[] splitCsv(String value) {
 		// commas inside parentheses annotate, they do not separate lists
 		String[] raw = value.replaceAll("\\(([^)]*),([^)]*)\\)", "($1;$2)").split(",");
@@ -561,8 +562,8 @@ public final class ValueParsers {
 	 * the two-roles pun in action) and the value (hasSimpleResult, parsed via
 	 * the row's `result=` parser). Qualifier classification is the hardcoded
 	 * list agreed in place of any mini-language:
-	 *   ISO date(/time) prefix -> sosa:resultTime (trailing suffix reported and
-	 *     preserved as togetl:asWritten);
+	 *   ISO date(/time) prefix -> sosa:resultTime (trailing suffix or
+	 *     non-canonical spelling reported as-written-field);
 	 *   plain kebab slug (without-lid) -> sosa:usedProcedure -> a reusable
 	 *     thingies:procedure:<slug> individual typed sosa:Procedure;
 	 *   anything else -> observation kept, qualifier warned.
@@ -639,7 +640,6 @@ public final class ValueParsers {
 			context.emitRaw(obsIri, Namespaces.SOSA_OBSERVED_PROPERTY, IRI.of(property));
 			if (hedged) {
 				context.report(ImportReport.AS_WRITTEN_FIELD);
-				context.emitRaw(context.getSubject(), Namespaces.TOGETL_AS_WRITTEN, Literal.of(value));
 			}
 			for (String comment : comments) {
 				context.emitRaw(obsIri, Namespaces.RDFS_COMMENT, Literal.of(comment));
@@ -699,13 +699,12 @@ public final class ValueParsers {
 			if (qualifierDate != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
 				// A non-canonical spelling (basic form, space-separated time)
-				// keeps its asWritten; the full qualifier stays in the
-				// deterministic IRI. A qualifier that is neither date nor
-				// clean slug is reported below.
+				// reports; the full qualifier stays in the deterministic IRI.
+				// A qualifier that is neither date nor clean slug is reported below.
 				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
 				String isoDateString = slug == null ? null : slug.toIso8601String();
 				if (isoDateString != null && !isoDateString.equals(qualifier)) {
-					context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
+					context.report(ImportReport.AS_WRITTEN_FIELD);
 				}
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
 				String proc = Identifiers.procedureIri(qualifier);
@@ -713,7 +712,6 @@ public final class ValueParsers {
 				context.emitRaw(IRI.of(proc), Namespaces.RDF_TYPE, Namespaces.SOSA_PROCEDURE);
 			} else {
 				context.report(ImportReport.UNPARSED_VALUE);
-				context.emitRaw(obsIri, Namespaces.TOGETL_AS_WRITTEN, Literal.of(key));
 			}
 		}
 		
