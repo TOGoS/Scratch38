@@ -84,16 +84,7 @@ public final class MappingOrgDialect implements OrgDialect {
 	) throws IOException {
 		MappingEngine engine = new MappingEngine(name, table);
 		MappingEngine.Session engineDoc = engine.begin(source, out, report);
-		// Identifiability: a mapped org file must say who it is,
-		// by #+TOGETL-* keyword or by a date readable from title/filename.
-		// Without either, statuses could only be minted as timeless "now"
-		// claims from an unknown snapshot - refuse instead.
 		String scopeDate = documentTimeScope(document);
-		if (scopeDate.isEmpty() && !declaresTogetlIdentity(document)) {
-			throw new IllegalArgumentException(
-				"unidentifiable org document: no #+TOGETL- keyword and no"
-				+ " date found in #+TITLE");
-		}
 		reportUnknownTogetlDirectives(document, report);
 		java.util.Set<String> printerCodes = collectPrinterCodes(document);
 		int mapped = mapHeadings(document, engineDoc, report, printerCodes, scopeDate,
@@ -118,16 +109,6 @@ public final class MappingOrgDialect implements OrgDialect {
 			}
 		}
 		return "";
-	}
-	
-	private static boolean declaresTogetlIdentity(OrgDocument document) {
-		for (OrgDirective d : document.getDirectives()) {
-			String name = d.getName().toUpperCase(java.util.Locale.ROOT);
-			if ("TOGETL-FILE-ID".equals(name) || "TOGETL-SOURCE-DIALECT".equals(name)) {
-				return true;
-			}
-		}
-		return false;
 	}
 	
 	/**

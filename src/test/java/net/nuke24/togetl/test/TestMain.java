@@ -1167,28 +1167,34 @@ public final class TestMain {
 			"a second date aside is typed, not crashed on"
 		);
 		
-		// Identifiability error: no TOGETL keyword, no date anywhere.
-		String nameless = "* COULDDO Undated wander\nprose\n";
+		// An undated org document with no #+TOGETL-* directives still imports
+		// when a dialect is chosen explicitly: anchors fall back to the
+		// document hash and statuses mint timeless observations, matching TEF.
+		String nameless = "* TODO Undated wander\nprose\n";
 		byte[] nb = nameless.getBytes(StandardCharsets.UTF_8);
-		boolean threw = false;
-		try {
-			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
-					orgRead(nb),
-					DocumentImport.of(net.nuke24.togetl.etl.BlobInfo.of(nb).withUri(
-							net.nuke24.togetl.etl.BlobInfo.of(nb).getSha1Uri()),
-							"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
-							net.nuke24.togetl.Version.VOCAB_VERSION, "TOGProjectOrg",
-							null, "wander.org", null),
-					new net.nuke24.togetl.rdf.StatementConsumer() {
-						@Override
-						public void accept(Statement statement) {
-						}
-					},
-					new ImportReport());
-		} catch (IllegalArgumentException expected) {
-			threw = true;
-		}
-		check(threw, "unidentifiable org documents are refused, not misdated");
+		net.nuke24.togetl.etl.BlobInfo namelessBlob = net.nuke24.togetl.etl.BlobInfo.of(nb);
+		DocumentImport namelessSource = DocumentImport.of(
+				namelessBlob.withUri(namelessBlob.getSha1Uri()),
+				"org", net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+				net.nuke24.togetl.Version.VOCAB_VERSION, "TOGProjectOrg",
+				null, "wander.org", null);
+		final List<Statement> namelessStatements = new ArrayList<Statement>();
+		net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+				orgRead(nb),
+				namelessSource,
+				new net.nuke24.togetl.rdf.StatementConsumer() {
+					@Override
+					public void accept(Statement statement) {
+						namelessStatements.add(statement);
+					}
+				},
+				new ImportReport());
+		String docScopedAnchor = Namespaces.THINGIES_NS + "anchor:doc-"
+				+ Identifiers.documentHash(namelessSource.getDocumentIri()) + ":"
+				+ Identifiers.encodeKey("Undated wander");
+		check(has(namelessStatements, docScopedAnchor,
+				Namespaces.RDF_TYPE, Namespaces.WORKSHOP_NS + "Anchor"),
+				"undated, directive-free org document imports with doc-hash anchor");
 	}
 	
 	/** Type rulings: declared beats guessed; identity never moves. */
@@ -1344,32 +1350,6 @@ public final class TestMain {
 		check(has(bogusStatements, bogusSubject, Namespaces.RDF_TYPE,
 				Namespaces.WORKSHOP_NS + "Anchor"),
 				"an invalid file declaration degrades to the row's guess");
-		
-		// A typo'd #+TOGETL-* directive alone must not satisfy identifiability.
-		byte[] typoIdentityBytes = (
-				"#+TITLE: Undated Plan\n"
-				+ "#+TOGETL-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
-				+ "* TODO Something\n"
-		).getBytes(StandardCharsets.UTF_8);
-		boolean refusedTypoIdentity = false;
-		try {
-			net.nuke24.togetl.etl.BlobInfo tb = net.nuke24.togetl.etl.BlobInfo.of(typoIdentityBytes);
-			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
-					orgRead(typoIdentityBytes),
-					DocumentImport.of(tb.withUri(tb.getSha1Uri()), "org",
-							net.nuke24.togetl.Version.ORG_PARSER_VERSION,
-							net.nuke24.togetl.Version.VOCAB_VERSION,
-							"TOGProjectOrg", null, "typo.org", null),
-					new net.nuke24.togetl.rdf.StatementConsumer() {
-						@Override
-						public void accept(Statement statement) {
-						}
-					},
-					new ImportReport());
-		} catch (IllegalArgumentException expected) {
-			refusedTypoIdentity = true;
-		}
-		check(refusedTypoIdentity, "a typo'd #+TOGETL- directive cannot satisfy identifiability");
 	}
 	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
@@ -2889,7 +2869,7 @@ public final class TestMain {
 				StandardCharsets.UTF_8));
 		Path out3 = dir.resolve("claimed.togetltsv");
 		assertEquals(1, ImportCommand.run(new String[] {
-				"--dialect", "3DPrintingLog", "--derive-source-uri", "bitprint",
+				"--dialect", "Parts", "--derive-source-uri", "bitprint",
 				"-o", out3.toString(), claim.toString()
 		}), "a format declaration past the head window is refused");
 		check(!Files.exists(out3) || Files.size(out3) == 0,

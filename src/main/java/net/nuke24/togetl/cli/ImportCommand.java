@@ -253,10 +253,9 @@ public final class ImportCommand {
 					result = importStaged(file, "-".equals(spec), report, finalOut, registry);
 				} catch (IllegalArgumentException refusal) {
 					// A file whose interpretation cannot be resolved (no
-					// dialect, declaration conflict, unidentifiable org
-					// document) is refused on its own: sibling files and
-					// already-streamed output stand, the exit status
-					// records the refusal. Only reader give-ups wipe.
+					// dialect, declaration conflict) is refused on its own:
+					// sibling files and already-streamed output stand, the exit
+					// status records the refusal. Only reader give-ups wipe.
 					System.err.println("togetl import: " + file + ": " + refusal.getMessage());
 					if (status == 0) {
 						status = 1;
