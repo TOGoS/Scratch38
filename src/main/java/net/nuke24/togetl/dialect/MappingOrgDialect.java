@@ -159,7 +159,7 @@ public final class MappingOrgDialect implements OrgDialect {
 			if ("CLOSED".equalsIgnoreCase(planning.getKeyword())) {
 				OrgTimestamp ts = planning.getTimestamp();
 				Identifiers.DatedSlug slug = Identifiers.parseDate(ts.getText());
-				if (slug == null || ValueParsers.parseTemporalLiteral(ts.getText()) == null) {
+				if (ValueParsers.toTemporalLiteral(slug) == null) {
 					report.record(ImportReport.UNPARSED_VALUE, entryType, "CLOSED",
 						SourcePosition.atOffset(ts.getLineIndex(), ts.getColumnIndex()));
 					return "";

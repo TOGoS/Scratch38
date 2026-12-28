@@ -383,13 +383,19 @@ public final class ValueParsers {
 	
 	/**
 	 * Parses text that must be a whole date/time/period into a typed
-	 * literal, or returns null when it is not one. Shape recognition is
-	 * {@link Identifiers#parseDate}; this is the emission gate that
-	 * applies calendar and range checks and picks the datatype.
+	 * literal, or returns null when it is not one.
 	 */
 	public static Literal parseTemporalLiteral(String text) {
-		Identifiers.DatedSlug slug = Identifiers.parseDate(unwrapTimestamp(text));
-		if (slug == null) {
+		return toTemporalLiteral(Identifiers.parseDate(unwrapTimestamp(text)));
+	}
+	
+	/**
+	 * Converts a shape-parsed date/period into a calendar-validated typed
+	 * literal, or returns null when null, suffix-bearing, or out of range
+	 * (e.g. Feb 30, W99, Q5).
+	 */
+	public static Literal toTemporalLiteral(Identifiers.DatedSlug slug) {
+		if (slug == null || slug.hasSuffix()) {
 			return null;
 		}
 		String isoDateString = slug.toIso8601String();
@@ -709,15 +715,14 @@ public final class ValueParsers {
 			if (qualifier.isEmpty()) {
 				return;
 			}
-			Literal qualifierDate = parseTemporalLiteral(qualifier);
+			Identifiers.DatedSlug qualifierSlug = Identifiers.parseDate(unwrapTimestamp(qualifier));
+			Literal qualifierDate = toTemporalLiteral(qualifierSlug);
 			if (qualifierDate != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
 				// A non-canonical spelling (basic form, space-separated time, weekday)
 				// reports; the full qualifier stays in the deterministic IRI.
 				// A qualifier that is neither date nor clean slug is reported below.
-				Identifiers.DatedSlug slug = Identifiers.parseDate(unwrapTimestamp(qualifier));
-				String isoDateString = slug == null ? null : slug.toIso8601String();
-				if (isoDateString != null && !isoDateString.equals(qualifier)) {
+				if (!qualifierSlug.toIso8601String().equals(qualifier)) {
 					context.report(ImportReport.AS_WRITTEN_FIELD);
 				}
 			} else if (qualifier.matches("^[a-z0-9][a-z0-9-]*$") && qualifier.matches(".*[a-z].*")) {
