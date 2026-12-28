@@ -586,6 +586,9 @@ public final class Identifiers {
 	 */
 	public static String canonicalizePeriod(String raw) {
 		DatedSlug slug = parseDatedSlug(raw);
+		if (slug == null) {
+			slug = parseDate(raw);
+		}
 		return slug != null ? slug.toCanonicalSlug() : raw;
 	}
 	

@@ -367,12 +367,6 @@ public final class ValueParsers {
 		}
 	}
 	
-	/**
-	 * Parses text that must be a whole date/time/period into a typed
-	 * literal, or returns null when it is not one. Shape recognition is
-	 * Identifiers.parseDate/parseDatedSlug; this is the emission gate that
-	 * applies calendar and range checks and picks the datatype.
-	 */
 	/** Strips a full {@code [...]} / {@code <...>} timestamp wrapper; the
 	 *  notation belongs to formats, not to the date grammar. */
 	private static String unwrapTimestamp(String text) {
@@ -387,9 +381,15 @@ public final class ValueParsers {
 		return text;
 	}
 	
-		public static Literal parseTemporalLiteral(String text) {
+	/**
+	 * Parses text that must be a whole date/time/period into a typed
+	 * literal, or returns null when it is not one. Shape recognition is
+	 * {@link Identifiers#parseDate}; this is the emission gate that
+	 * applies calendar and range checks and picks the datatype.
+	 */
+	public static Literal parseTemporalLiteral(String text) {
 		Identifiers.DatedSlug slug = Identifiers.parseDate(unwrapTimestamp(text));
-		if (slug == null || slug.hasSuffix()) {
+		if (slug == null) {
 			return null;
 		}
 		String isoDateString = slug.toIso8601String();
@@ -612,7 +612,7 @@ public final class ValueParsers {
 				Literal date = parseTemporalLiteral(part);
 				if (date != null) {
 					if (asideDate.length() == 0) {
-						asideDate.append(part);
+						asideDate.append(unwrapTimestamp(part));
 					} else {
 						extraDates.add(date);
 					}
@@ -712,10 +712,10 @@ public final class ValueParsers {
 			Literal qualifierDate = parseTemporalLiteral(qualifier);
 			if (qualifierDate != null) {
 				context.emitRaw(obsIri, Namespaces.SOSA_RESULT_TIME, qualifierDate);
-				// A non-canonical spelling (basic form, space-separated time)
+				// A non-canonical spelling (basic form, space-separated time, weekday)
 				// reports; the full qualifier stays in the deterministic IRI.
 				// A qualifier that is neither date nor clean slug is reported below.
-				Identifiers.DatedSlug slug = Identifiers.parseDatedSlug(qualifier);
+				Identifiers.DatedSlug slug = Identifiers.parseDate(unwrapTimestamp(qualifier));
 				String isoDateString = slug == null ? null : slug.toIso8601String();
 				if (isoDateString != null && !isoDateString.equals(qualifier)) {
 					context.report(ImportReport.AS_WRITTEN_FIELD);

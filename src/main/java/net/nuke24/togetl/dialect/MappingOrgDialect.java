@@ -22,7 +22,9 @@ import net.nuke24.togetl.org.OrgPlanning;
 import net.nuke24.togetl.org.OrgProperty;
 import net.nuke24.togetl.org.OrgTable;
 import net.nuke24.togetl.org.OrgTableRow;
+import net.nuke24.togetl.org.OrgTimestamp;
 import net.nuke24.togetl.rdf.StatementConsumer;
+import net.nuke24.togetl.togetltsv.AliasTable;
 
 /**
  * Org mapping dialect: classifies headings into mapped entries and hands
@@ -58,6 +60,7 @@ import net.nuke24.togetl.rdf.StatementConsumer;
 public final class MappingOrgDialect implements OrgDialect {
 	private static final Pattern ORG_LINK_CELL =
 		Pattern.compile("^\\[\\[#?([^\\]][^\\]]*)\\]\\[([^\\]]*)\\]\\]$");
+	private static final AliasTable DEFAULT_ALIASES = Namespaces.newAliasTable();
 	
 	private final String name;
 	private final MappingTable table;
@@ -119,7 +122,8 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	private static boolean declaresTogetlIdentity(OrgDocument document) {
 		for (OrgDirective d : document.getDirectives()) {
-			if (d.getName().toUpperCase(java.util.Locale.ROOT).startsWith("TOGETL-")) {
+			String name = d.getName().toUpperCase(java.util.Locale.ROOT);
+			if ("TOGETL-FILE-ID".equals(name) || "TOGETL-SOURCE-DIALECT".equals(name)) {
 				return true;
 			}
 		}
@@ -128,21 +132,31 @@ public final class MappingOrgDialect implements OrgDialect {
 	
 	/**
 	 * The file's declared class for keyword-statused headings, validated
-	 * once: a malformed value reports invalid-iri at the directive's line
-	 * (not once per heading) and counts as absent.
+	 * once: malformed values report invalid-iri at their directive's line,
+	 * and differing duplicates report conflict (first valid value wins).
 	 */
 	private static String fileSubjectType(OrgDocument document, ImportReport report) {
+		String found = null;
 		for (OrgDirective d : document.getDirectives()) {
-			if ("TOGETL-TODO-SUBJECT-TYPE".equalsIgnoreCase(d.getName())) {
-				return declaredTypeIri(d.getValue(), "", "TOGETL-TODO-SUBJECT-TYPE",
-					SourcePosition.atOffset(d.getLineIndex(), d.getColumnIndex()), report);
+			if (!"TOGETL-TODO-SUBJECT-TYPE".equalsIgnoreCase(d.getName())) {
+				continue;
+			}
+			SourcePosition position = SourcePosition.atOffset(d.getLineIndex(), d.getColumnIndex());
+			String candidate = declaredTypeIri(d.getValue(), "", "TOGETL-TODO-SUBJECT-TYPE",
+				position, report);
+			if (candidate == null) {
+				continue;
+			}
+			if (found == null) {
+				found = candidate;
+			} else if (!found.equals(candidate)) {
+				report.conflict("", "TOGETL-TODO-SUBJECT-TYPE", position);
 			}
 		}
-		return null;
+		return found;
 	}
 	
-	/** Known TOGETL- directives; a typo'd one otherwise satisfies the
-	 *  identifiability guard, so unknown names must not vanish silently. */
+	/** Known TOGETL- directives; unknown names report so typos don't vanish silently. */
 	private static void reportUnknownTogetlDirectives(OrgDocument document, ImportReport report) {
 		for (OrgDirective d : document.getDirectives()) {
 			String name = d.getName().toUpperCase(java.util.Locale.ROOT);
@@ -157,14 +171,19 @@ public final class MappingOrgDialect implements OrgDialect {
 		}
 	}
 	
-	/** The heading's :CLOSED: planning timestamp as an ISO date(/time),
-	 *  or "" when it has none. */
-	private static String closedStatusDate(OrgHeading heading) {
+	/** The heading's :CLOSED: planning timestamp as a validated ISO date(/time),
+	 *  or "" when absent or unparseable (reporting unparsed-value in the latter case). */
+	private static String closedStatusDate(OrgHeading heading, String entryType, ImportReport report) {
 		for (OrgPlanning planning : heading.getPlanning()) {
 			if ("CLOSED".equalsIgnoreCase(planning.getKeyword())) {
-				Identifiers.DatedSlug slug = Identifiers.parseDate(
-					planning.getTimestamp().getText());
-				return slug == null ? "" : slug.toIso8601String();
+				OrgTimestamp ts = planning.getTimestamp();
+				Identifiers.DatedSlug slug = Identifiers.parseDate(ts.getText());
+				if (slug == null || ValueParsers.parseTemporalLiteral(ts.getText()) == null) {
+					report.record(ImportReport.UNPARSED_VALUE, entryType, "CLOSED",
+						SourcePosition.atOffset(ts.getLineIndex(), ts.getColumnIndex()));
+					return "";
+				}
+				return slug.toIso8601String();
 			}
 		}
 		return "";
@@ -181,8 +200,7 @@ public final class MappingOrgDialect implements OrgDialect {
 		if (raw == null || raw.trim().isEmpty()) {
 			return null;
 		}
-		String expanded = Namespaces.newAliasTable()
-			.expand(raw.trim());
+		String expanded = DEFAULT_ALIASES.expand(raw.trim());
 		if (!ValueParsers.isAcceptableIri(expanded)) {
 			report.record(ImportReport.INVALID_IRI, entryType, field, position);
 			return null;
@@ -248,38 +266,36 @@ public final class MappingOrgDialect implements OrgDialect {
 				continue;
 			}
 			List<MappedField> fields = new ArrayList<MappedField>();
-			String subjectType = null;
-			SourcePosition subjectTypePosition = null;
+			String declaredType = null;
 			for (OrgProperty property : heading.getProperties()) {
 				if ("CUSTOM_ID".equalsIgnoreCase(property.getKey())) {
 					continue; // consumed as entry identity
 				}
+				SourcePosition propertyPosition = SourcePosition.atOffset(
+					property.getLineIndex(), property.getColumnIndex());
 				if ("SUBJECT_TYPE".equalsIgnoreCase(property.getKey())) {
-					if (subjectType == null) {
-						subjectType = property.getValue();
-						subjectTypePosition = SourcePosition.atOffset(
-							property.getLineIndex(), property.getColumnIndex());
-					} else if (!subjectType.equals(property.getValue())) {
-						report.conflict(entryType, "SUBJECT_TYPE", SourcePosition.atOffset(
-							property.getLineIndex(), property.getColumnIndex()));
+					String candidate = declaredTypeIri(property.getValue(), entryType,
+						"SUBJECT_TYPE", propertyPosition, report);
+					if (candidate != null) {
+						if (declaredType == null) {
+							declaredType = candidate;
+						} else if (!declaredType.equals(candidate)) {
+							report.conflict(entryType, "SUBJECT_TYPE", propertyPosition);
+						}
 					}
 					continue; // consumed as the type claim below
 				}
-				fields.add(new MappedField(
-					property.getKey(), property.getValue(),
-					SourcePosition.atOffset(property.getLineIndex(), property.getColumnIndex())));
+				fields.add(new MappedField(property.getKey(), property.getValue(), propertyPosition));
 			}
 			// Priority per the class doc: the heading's own declaration; an
 			// invalid one reports and falls through to the file's (pre-validated).
-			String declaredType = declaredTypeIri(subjectType, entryType, "SUBJECT_TYPE",
-				subjectTypePosition, report);
 			if (declaredType == null && heading.getTodoKeyword() != null) {
 				declaredType = todoSubjectType;
 			}
 			// Flat org->RDF sourcing: the heading's state word IS a status
 			// claim (no synthetic-header framing); tags are keyword claims.
 			if (heading.getTodoKeyword() != null) {
-				String statusDate = closedStatusDate(heading);
+				String statusDate = closedStatusDate(heading, entryType, report);
 				if (statusDate.isEmpty()) {
 					statusDate = scopeDate;
 				}

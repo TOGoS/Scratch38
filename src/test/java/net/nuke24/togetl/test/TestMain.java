@@ -1296,7 +1296,19 @@ public final class TestMain {
 				+ "#+TOGETL-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
 				+ "#+TOGETL-TODO-SUBJECT-TYPE: not a valid uri\n"
 				+ "#+TODO: COULDDO(c) | DONE(d)\n"
-				+ "* COULDDO Bogus heading\n";
+				+ "* COULDDO Bogus heading\n"
+				+ "* DONE Bad closed date\n"
+				+ "CLOSED: [2026-11-03 Tueday 14:22]\n"
+				+ ":PROPERTIES:\n"
+				+ ":SUBJECT_TYPE: workshop:Task\n"
+				+ ":SUBJECT_TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ ":END:\n"
+				+ "* TODO Invalid second type\n"
+				+ ":PROPERTIES:\n"
+				+ ":CUSTOM_ID: M4909T-900\n"
+				+ ":SUBJECT_TYPE: workshop:Task\n"
+				+ ":SUBJECT_TYPE: not a uri\n"
+				+ ":END:\n";
 		byte[] bogusBytes = bogusText.getBytes(StandardCharsets.UTF_8);
 		net.nuke24.togetl.etl.BlobInfo bogusBlob =
 				net.nuke24.togetl.etl.BlobInfo.of(bogusBytes);
@@ -1319,12 +1331,45 @@ public final class TestMain {
 		check(reportHas(bogusReport, "invalid-iri", "", "TOGETL-TODO-SUBJECT-TYPE"),
 				"malformed class declared once at the directive, not per heading");
 		check(reportHas(bogusReport, "unmapped-field", "", "TOGETL-SUBJECT-TYPE"),
-				"a typo'd directive name surfaces instead of riding the identity guard");
+				"a typo'd directive name surfaces on the report");
+		check(reportHas(bogusReport, "unparsed-value", "anchor", "CLOSED"),
+				"malformed CLOSED timestamp reports unparsed-value instead of vanishing");
+		check(!reportHas(bogusReport, "conflict", "anchor", "SUBJECT_TYPE"),
+				"equivalent CURIE and full-URI :SUBJECT_TYPE: spellings do not conflict");
+		check(reportHas(bogusReport, "invalid-iri", "m4909t", "SUBJECT_TYPE")
+				&& !reportHas(bogusReport, "conflict", "m4909t", "SUBJECT_TYPE"),
+				"malformed second :SUBJECT_TYPE: reports invalid-iri, not conflict");
 		String bogusSubject = Namespaces.THINGIES_NS + "anchor:TestBogusTypes:"
 				+ Identifiers.encodeKey("Bogus heading");
 		check(has(bogusStatements, bogusSubject, Namespaces.RDF_TYPE,
 				Namespaces.WORKSHOP_NS + "Anchor"),
 				"an invalid file declaration degrades to the row's guess");
+		
+		// A typo'd #+TOGETL-* directive alone must not satisfy identifiability.
+		byte[] typoIdentityBytes = (
+				"#+TITLE: Undated Plan\n"
+				+ "#+TOGETL-SUBJECT-TYPE: tag:nuke24.net,2026-11:workshop:Task\n"
+				+ "* TODO Something\n"
+		).getBytes(StandardCharsets.UTF_8);
+		boolean refusedTypoIdentity = false;
+		try {
+			net.nuke24.togetl.etl.BlobInfo tb = net.nuke24.togetl.etl.BlobInfo.of(typoIdentityBytes);
+			net.nuke24.togetl.dialect.Dialects.org(net.nuke24.togetl.dialect.Dialect.TOGPROJECTORG).map(
+					orgRead(typoIdentityBytes),
+					DocumentImport.of(tb.withUri(tb.getSha1Uri()), "org",
+							net.nuke24.togetl.Version.ORG_PARSER_VERSION,
+							net.nuke24.togetl.Version.VOCAB_VERSION,
+							"TOGProjectOrg", null, "typo.org", null),
+					new net.nuke24.togetl.rdf.StatementConsumer() {
+						@Override
+						public void accept(Statement statement) {
+						}
+					},
+					new ImportReport());
+		} catch (IllegalArgumentException expected) {
+			refusedTypoIdentity = true;
+		}
+		check(refusedTypoIdentity, "a typo'd #+TOGETL- directive cannot satisfy identifiability");
 	}
 	
 	/** TSVFileManifestV1 format parsing, spec examples verbatim where possible. */
@@ -2575,6 +2620,9 @@ public final class TestMain {
 		check(Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026W50", "v")),
 				"observation identity ignores period spelling");
+		check(Identifiers.observationIri("feat", "prop", "2026-11-03 Tue 14:22", "v")
+						.equals(Identifiers.observationIri("feat", "prop", "2026-11-03T14:22", "v")),
+				"observation identity canonicalizes weekday-bearing dates");
 		check(!Identifiers.observationIri("feat", "prop", "2026-W50", "v")
 						.equals(Identifiers.observationIri("feat", "prop", "2026-W51", "v")),
 				"different weeks stay different observations");
@@ -3081,6 +3129,8 @@ public final class TestMain {
 				+ "status: done\n"
 				+ "status/2024-10-05: done\n"
 				+ "status: done (2024-10-05)\n"
+				+ "status: done (<2024-10-05>)\n"
+				+ "status: done (2024-10-05 Sat)\n"
 				+ "status: tabled (2023-11-15; parent project is already \u2018done\u2019) ; reconsider later\n"
 				+ "status/2022-01-01: in-progress (2022-05-05)\n"
 				+ "status: blocked (needs glue)\n"
@@ -3155,7 +3205,9 @@ public final class TestMain {
 		String eqObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2024-10-05", "done");
 		check(countObject(statements, statusPred, eqObs) == 1,
-				"status: done (DATE) merges into the status/DATE: node (one line)");
+				"status: done (DATE) merges into the status/DATE: node across bracket/weekday spellings");
+		check(reportHas(report, "as-written-field", "project", "status"),
+				"weekday date aside reports non-canonical spelling");
 		String tabledObs = Identifiers.observationIri(proj, Namespaces.GENERAL_STATUS.toString(),
 				"2023-11-15", "tabled");
 		check(has(statements, tabledObs, Namespaces.SOSA_RESULT_TIME,
