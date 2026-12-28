@@ -10,5 +10,5 @@ package net.nuke24.togetl.util;
  * @param <E> thrown checked exception type
  */
 public interface Faction<I, C, R, E extends Throwable> {
-	R apply(I input, C context) throws E;
+	R execute(I input, C context) throws E;
 }

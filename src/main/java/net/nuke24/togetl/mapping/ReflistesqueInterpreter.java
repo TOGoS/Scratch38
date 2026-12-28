@@ -182,7 +182,7 @@ implements Faction<ReflistesqueNode, ValueParserContext, Void, IOException>
 		return out;
 	}
 	
-	@Override public Void apply(ReflistesqueNode tree, ValueParserContext context) throws IOException {
+	@Override public Void execute(ReflistesqueNode tree, ValueParserContext context) throws IOException {
 		List<Node> nodes = claimNodes(tree, context);
 		if (nodes == null) {
 			context.report(ImportReport.EMPTY_VALUE);

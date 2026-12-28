@@ -334,7 +334,7 @@ public final class ValueParsers {
 	private static final class CsvPartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			ReflistesqueInterpreter.REFS_STRICT.apply(
+			ReflistesqueInterpreter.REFS_STRICT.execute(
 				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
 				context);
 		}
@@ -345,7 +345,7 @@ public final class ValueParsers {
 	private static final class PartRefParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			ReflistesqueInterpreter.REFS_STRICT.apply(
+			ReflistesqueInterpreter.REFS_STRICT.execute(
 				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
 				context);
 		}
@@ -511,7 +511,7 @@ public final class ValueParsers {
 		
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			SLICER_REFS.apply(
+			SLICER_REFS.execute(
 				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
 				context);
 		}
@@ -536,7 +536,7 @@ public final class ValueParsers {
 		
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			BARE_ITEM_REFS.apply(
+			BARE_ITEM_REFS.execute(
 				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
 				context);
 		}
@@ -547,7 +547,7 @@ public final class ValueParsers {
 	private static final class RefOrPlainParser implements ValueParser {
 		@Override
 		public void parse(ValueParserContext context) throws IOException {
-			ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+			ReflistesqueInterpreter.REFS_OR_PROSE.execute(
 				ReflistesqueParser.REF_LIST_PARSER.apply(context.getHeader().getValue()),
 				context);
 		}

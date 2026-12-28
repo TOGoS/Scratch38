@@ -1950,7 +1950,7 @@ public final class TestMain {
 		// STRICT, the regression case: a comma'd tag URI is ONE reference.
 		ImportReport report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 				ReflistesqueParser.REF_LIST_PARSER.apply("tag:nuke24.net,2026-11:notes:20261103-large-terrarium-with-large-water-pot"),
 				newInterpContext(seeAlso, claims, rawEdges, report)
 	        );
@@ -1965,7 +1965,7 @@ public final class TestMain {
 		// canonicalizer's splatter, not a tokenizer split).
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("p1234, p5678"),
 			newInterpContext(seeAlso, claims, rawEdges, report)
 	        );
@@ -1977,7 +1977,7 @@ public final class TestMain {
 		// overlong whether or not the grammar can resolve it.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("p15465, p1234567"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(2, claims.size(), "five-digit id resolves; six-digit claims its literal");
@@ -1988,7 +1988,7 @@ public final class TestMain {
 		// STRICT: alias short forms expand to their tag URIs.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("notes:20261103-hi-there"),
 			newInterpContext(seeAlso, claims, rawEdges, report)
 	        );
@@ -1998,7 +1998,7 @@ public final class TestMain {
 		// STRICT: print slugs resolve into the prints: space.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("2024-02-19T22:00-E3"),
 			newInterpContext(seeAlso, claims, rawEdges, report)
 	        );
@@ -2008,7 +2008,7 @@ public final class TestMain {
 		// STRICT: prose fails as a defect; its paren comment is ignored (owner ruling).
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("some gridbeams (partial coats on outside)"),
 			newInterpContext(seeAlso, claims, rawEdges, report)
 	        );
@@ -2023,7 +2023,7 @@ public final class TestMain {
 		report = new ImportReport();
 		claims.clear();
 		rawEdges.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("WSTYPE-4007 lid"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(1, claims.size(), "the miss still claims a literal");
@@ -2037,7 +2037,7 @@ public final class TestMain {
 		// STRICT: empty claims nothing but says so.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("(only a note)"),
 			newInterpContext(seeAlso, claims, rawEdges, report)
 	        );
@@ -2050,7 +2050,7 @@ public final class TestMain {
 		// PROSE mode: fully-resolving slash pair becomes references; comment ignored.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("p1619 / WSITEM-200774 (front)"),
 			newInterpContext(result, claims, rawEdges, report)
 	        );
@@ -2062,7 +2062,7 @@ public final class TestMain {
 		// PROSE mode: mixed list fails as one whole, with no report noise.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("Green Menards bucket with black Gamma Seal lid, WSITEM-200322"),
 			newInterpContext(result, claims, rawEdges, report)
 	        );
@@ -2076,7 +2076,7 @@ public final class TestMain {
 		// but the semicolon tail stays a dropped comment.
 		report = new ImportReport();
 		claims.clear();
-		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+		net.nuke24.togetl.mapping.ReflistesqueInterpreter.REFS_OR_PROSE.execute(
 				net.nuke24.togetl.mapping.ReflistesqueParser.REF_LIST_PARSER.apply(
 						"taped it (well, mostly) ; still holding"),
 				newInterpContext(result, claims, rawEdges, report));
@@ -2089,7 +2089,7 @@ public final class TestMain {
 		// to the end, so reconstructing from it would move this one).
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_OR_PROSE.apply(
+		ReflistesqueInterpreter.REFS_OR_PROSE.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("taped (mostly) the seam"),
 			newInterpContext(result, claims, rawEdges, report));
 		assertEquals(1, claims.size(), "one prose claim");
@@ -2111,7 +2111,7 @@ public final class TestMain {
 					return ReflistesqueInterpreter.CANONICAL_REFERENCE.apply(phrase);
 				}
 			};
-		ReflistesqueInterpreter.refsStrict(withSlicerIds).apply(
+		ReflistesqueInterpreter.refsStrict(withSlicerIds).execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("sl-42, p5678"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(2, claims.size(), "injected grammar resolves alongside the default");
@@ -2134,7 +2134,7 @@ public final class TestMain {
 			};
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.refsStrict(splatting).apply(
+		ReflistesqueInterpreter.refsStrict(splatting).execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("dual"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(2, claims.size(), "a multi-denotation phrase splats into one claim per URI");
@@ -2151,7 +2151,7 @@ public final class TestMain {
 			};
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.refsStrict(voids).apply(
+		ReflistesqueInterpreter.refsStrict(voids).execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("none"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		check(claims.isEmpty() && report.getRowCount() == 0,
@@ -2161,7 +2161,7 @@ public final class TestMain {
 		// the see-also: WSITEM-3408 p195,197,198 probe case end-to-end.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("p195,197,198"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(3, claims.size(), "tight-comma id list fans out to one claim per member");
@@ -2173,7 +2173,7 @@ public final class TestMain {
 		// Overlapping ranges: each denotation claimed once, overlap flagged.
 		report = new ImportReport();
 		claims.clear();
-		ReflistesqueInterpreter.REFS_STRICT.apply(
+		ReflistesqueInterpreter.REFS_STRICT.execute(
 			ReflistesqueParser.REF_LIST_PARSER.apply("p1..3,2..4"),
 			newInterpContext(seeAlso, claims, rawEdges, report));
 		assertEquals(4, claims.size(), "overlap collapses to one claim per distinct part");
