@@ -563,7 +563,9 @@ It also said:
   full transition history needs the State-line scan, which the parser already
   skips over as "arbitrary content". Requires enabling org state logging.
 
-** TODO S36CR-61 - Org: rule on :CREATED: (and SCHEDULED/DEADLINE) mappings
+** TODO S36CR-61 - Org: rule on SCHEDULED/DEADLINE mappings
   Planning lines are parsed but unconsumed except CLOSED->status.
   Proposed: :CREATED: -> dcterms:created on the entry; SCHEDULED/DEADLINE
   -> task planning predicates. Needs the architect's call per concept.
+  - :CREATED: resolved: maps to dcterms:created via the timestamp parser,
+    matching TEF's created: row. SCHEDULED/DEADLINE still need a ruling. -- Qwen

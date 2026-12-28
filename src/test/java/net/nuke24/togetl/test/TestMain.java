@@ -1272,6 +1272,10 @@ public final class TestMain {
 				+ Identifiers.encodeKey("Drawer without status");
 		check(has(statements, plainAnchor, type, Namespaces.WORKSHOP_NS + "Anchor"),
 				"no keyword means no promotion; the row's guess stands");
+		check(has(statements, plainAnchor,
+				net.nuke24.togetl.rdf.IRI.of(Namespaces.DCTERMS_NS + "created"),
+				Literal.of("2026-11", Namespaces.XSD_GYEAR_MONTH).toString()),
+				":CREATED: lands on dcterms:created exactly like TEF's created:");
 		check(!statements.toString().contains(Identifiers.encodeKey("Untyped section")),
 				"section headings stay skipped");
 	}
