@@ -312,7 +312,7 @@ Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 	assertThrows(
 		() => instantiateOperation(parseOperationSpec("to-polyhedron")),
 		Error,
-		"needs an exact, marching-cubes, or exact-or-marching-cubes modifier, got none",
+		"to-polyhedron modifier must be one of exact, marching-cubes, exact-or-marching-cubes, marching-tetrahedrons, exact-or-marching-tetrahedrons, got none",
 	);
 	assertThrows(
 		() =>
@@ -320,10 +320,15 @@ Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 				parseOperationSpec("to-polyhedron/surface-nets"),
 			),
 		Error,
-		"needs an exact, marching-cubes, or exact-or-marching-cubes modifier, got surface-nets",
+		", got surface-nets",
 	);
 	for (
-		const modifier of ["marching-cubes", "exact-or-marching-cubes"]
+		const modifier of [
+			"marching-cubes",
+			"exact-or-marching-cubes",
+			"marching-tetrahedrons",
+			"exact-or-marching-tetrahedrons",
+		]
 	) {
 		assertThrows(
 			() =>
@@ -360,12 +365,13 @@ Deno.test("to-polyhedron needs a known modifier and a resolution", () => {
 	);
 });
 
-Deno.test("to-polyhedron/exact and exact-or-marching-cubes leave one polyhedron alone", async () => {
+Deno.test("exact and exact-or-* to-polyhedron modifiers leave one polyhedron alone", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
 	for (
 		const operation of [
 			"to-polyhedron/exact",
 			"to-polyhedron/exact-or-marching-cubes::8",
+			"to-polyhedron/exact-or-marching-tetrahedrons::8",
 		]
 	) {
 		const [result] = await instantiateOperation(
@@ -375,15 +381,22 @@ Deno.test("to-polyhedron/exact and exact-or-marching-cubes leave one polyhedron 
 	}
 });
 
-Deno.test("to-polyhedron/marching-cubes samples even an exact polyhedron", async () => {
+Deno.test("sampling to-polyhedron modifiers sample even an exact polyhedron", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
-	const [result] = await instantiateOperation(
-		parseOperationSpec("to-polyhedron/marching-cubes::8"),
-	).apply([object]);
-	assert(!isSdfObject3d(result));
-	assert(!isUnionObject3d(result));
-	assert(result !== object);
-	checkManifold(result);
+	for (
+		const op of [
+			"to-polyhedron/marching-cubes::8",
+			"to-polyhedron/marching-tetrahedrons::8",
+		]
+	) {
+		const [result] = await instantiateOperation(
+			parseOperationSpec(op),
+		).apply([object]);
+		assert(!isSdfObject3d(result));
+		assert(!isUnionObject3d(result));
+		assert(result !== object);
+		checkManifold(result);
+	}
 });
 
 Deno.test("to-polyhedron of an unchanging SDF returns its source when asked to be exact", async () => {
@@ -431,6 +444,8 @@ Deno.test("to-polyhedron merges a union into one polyhedron", async () => {
 		const operation of [
 			"to-polyhedron/marching-cubes::8",
 			"to-polyhedron/exact-or-marching-cubes::8",
+			"to-polyhedron/marching-tetrahedrons::8",
+			"to-polyhedron/exact-or-marching-tetrahedrons::8",
 		]
 	) {
 		const [result] = await instantiateOperation(
@@ -485,20 +500,22 @@ Deno.test("to-polyhedron samples an SDF that wraps a union", async () => {
 	checkManifold(result);
 });
 
-Deno.test("expand, then marching cubes, produces a manifold polyhedron", async () => {
+Deno.test("expand, then marching cubes or marching tetrahedrons, produces a manifold polyhedron", async () => {
 	const object = makeObject3dFromPolygonLoops([boxPrism()]);
-	const stack = await runOperationsOnStack([
-		"to-sdf",
-		"expand::0.5",
-		"to-polyhedron/marching-cubes::8",
-	], [object]);
-	assertEquals(stack.length, 1);
-	const result = stack[0];
-	assert(!isSdfObject3d(result));
-	checkManifold(result);
-	const bounds = boundsOfObject3d(result);
-	assertAlmostEquals(bounds.min[0], -0.5, 0.13);
-	assertAlmostEquals(bounds.max[0], 2.5, 0.13);
+	for (const sampler of ["marching-cubes", "marching-tetrahedrons"]) {
+		const stack = await runOperationsOnStack([
+			"to-sdf",
+			"expand::0.5",
+			`to-polyhedron/${sampler}::8`,
+		], [object]);
+		assertEquals(stack.length, 1);
+		const result = stack[0];
+		assert(!isSdfObject3d(result));
+		checkManifold(result);
+		const bounds = boundsOfObject3d(result);
+		assertAlmostEquals(bounds.min[0], -0.5, 0.13);
+		assertAlmostEquals(bounds.max[0], 2.5, 0.13);
+	}
 });
 
 Deno.test("shrinking a slender object to nothing converts to an empty polyhedron", async () => {
@@ -522,7 +539,7 @@ Deno.test("polyhedron operations ask for a conversion of an SDF", async () => {
 	assertThrows(
 		() => polyhedronLeaves(sdf[0]),
 		Error,
-		"to-polyhedron/exact-or-marching-cubes::<resolution> first",
+		"to-polyhedron/exact-or-marching-cubes::<resolution> (or exact-or-marching-tetrahedrons) first",
 	);
 });
 

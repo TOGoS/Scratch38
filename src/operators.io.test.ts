@@ -289,7 +289,7 @@ Deno.test("store/stl asks for a conversion of an SDF", async () => {
 					parseOperationSpec(`store/stl/text::${dir}/out.stl`),
 				).apply([sdf]),
 			Error,
-			"to-polyhedron/exact-or-marching-cubes::<resolution> first",
+			"to-polyhedron/exact-or-marching-cubes::<resolution> (or exact-or-marching-tetrahedrons) first",
 		);
 	} finally {
 		await Deno.remove(dir, { recursive: true });

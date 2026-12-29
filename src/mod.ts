@@ -26,6 +26,7 @@ export {
 	sdfOf,
 } from "./sdf.ts";
 export { marchingCubes } from "./marchingCubes.ts";
+export { marchingTetrahedrons } from "./marchingTetrahedrons.ts";
 export { fixPolygons } from "./fixPolygons.ts";
 export type { FixTarget } from "./fixPolygons.ts";
 export { formatObj, parseObj } from "./obj.ts";

@@ -235,6 +235,6 @@ Deno.test("polyhedron operations reject SDFs", () => {
 	assertThrows(
 		() => polyhedronLeaves(sdf),
 		Error,
-		"to-polyhedron/exact-or-marching-cubes::<resolution> first",
+		"to-polyhedron/exact-or-marching-cubes::<resolution> (or exact-or-marching-tetrahedrons) first",
 	);
 });

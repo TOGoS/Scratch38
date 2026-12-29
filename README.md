@@ -29,6 +29,9 @@ and to grow or shink SDFs, e.g.:
 deno run jsr:@togos/s38s39@0.2.2/cli load/stl::http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:LTFDDGP46STJJ6IAFFN664Y5ZF6XBJDS.RCOIHD62WOWYAXIJ232D2UPXWSXBBQBSH75LGMI/p2658.stl "to-sdf" "expand::2" to-polyhedron/marching-cubes::200 simplify prune "store/stl/autofix::./p2658-expand2-mc200-simplify.stl"
 ```
 
+`to-polyhedron/marching-tetrahedrons::<resolution>` (and `exact-or-marching-tetrahedrons`) works
+the same way, but decomposes each grid cube into six tetrahedra instead of using marching cubes.
+
 (That one may take a while; `simplify` could probably be optimized a bit more.)
 
 Exit status is 0 if every operation succeeds.
@@ -264,7 +267,7 @@ as an empty mesh and a lone member writes as that polyhedron.
 `autofix` does not make an exception for unions: the members may overlap, and this tool
 cannot yet prove that flattening them would produce one valid solid. To merge a union,
 convert it with `to-polyhedron/marching-cubes::<resolution>` or
-`to-polyhedron/exact-or-marching-cubes::<resolution>`.
+`to-polyhedron/marching-tetrahedrons::<resolution>` (or the matching `exact-or-...` form).
 An `SDFObject3D` still needs an explicit `to-polyhedron` conversion, because sampling requires a resolution.
 OBJ writes each polyhedron as an unnamed object (`o` line), since the object has no names,
 and writes each polygon's single boundary as one `f` line.
@@ -382,14 +385,18 @@ Modifiers (one required):
   Fails if the result is still a union or a moved SDF.
 - `marching-cubes` - sample the object's signed distance function on a cubic grid and connect the
   samples into one triangle mesh.  It always samples, even when the geometry is already exact.
+- `marching-tetrahedrons` - like `marching-cubes`, but decompose each cube into six tetrahedra
+  before interpolating the surface.  This avoids marching-cubes saddle-case ambiguity, at the cost
+  of more triangles.
 - `exact-or-marching-cubes` - return the exact geometry when it is already one polyhedron,
   otherwise sample as `marching-cubes` does.
+- `exact-or-marching-tetrahedrons` - like `exact-or-marching-cubes`, but samples with
+  `marching-tetrahedrons`.
 
 Parameters:
 - `resolution` (default) - the number of cells along the longest axis of the object's bounds.
   Must be an integer of at least 2. Sampling cost grows with its cube, and with the number of
-  triangles in the source geometry.  Required by `marching-cubes` and `exact-or-marching-cubes`,
-  and not accepted by `exact`.
+  triangles in the source geometry.  Required by the sampling modifiers, and not accepted by `exact`.
 
 Every variant produces one `Polyhedron3D`, possibly empty, or fails, never a union, so a program's
 result type does not depend on an object's current representation.  The exact paths return the

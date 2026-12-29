@@ -301,7 +301,7 @@ export function collapseUnions(object: Object3D): Object3D {
 }
 
 const CONVERT_SDF_TO_POLYHEDRON =
-	"convert it with to-polyhedron/exact-or-marching-cubes::<resolution> first";
+	"convert it with to-polyhedron/exact-or-marching-cubes::<resolution> (or exact-or-marching-tetrahedrons) first";
 	
 /** Every `Polyhedron3D` in an object, in order, however its unions are nested. */
 export function polyhedronLeaves(object: Object3D): Polyhedron3D[] {

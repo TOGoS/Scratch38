@@ -614,6 +614,28 @@ Simplifying `to-polyhedron/marching-cubes` output exposed three interacting bugs
   closed-segment touches, area tolerances scale with the face's own projected area, strictly convex
   ears are preferred before collinear ones, and non-spur ears are always emitted.
 
+## 2026-12-29 - Marching tetrahedrons - Master Pickle
+
+Added `marchingTetrahedrons` (`src/marchingTetrahedrons.ts`, exported from `src/mod.ts`) and the
+`to-polyhedron/marching-tetrahedrons::<resolution>` and `exact-or-marching-tetrahedrons::<resolution>`
+modifiers as counterparts to marching cubes.  Grid sampling, bounds padding, and canonical grid-edge
+vertex caching mirror `marchingCubes`.
+
+- Each cube is split into 6 tetrahedra around the `0-6` body diagonal.  This shares the same face
+  diagonals (`0-2`/`4-6` on z, `0-7`/`1-6` on x, `0-5`/`3-6` on y) with every axis-adjacent cube, so
+  adjacent cubes agree on every shared face.  Tetrahedra have only 1/3 and 2/2 inside/outside splits
+  (no saddle ambiguity), but need more triangles than marching cubes.
+- Triangle winding is chosen per tetrahedron from the direction between the inside and outside
+  corner centroids (`outwardDir`), with quads oriented from the combined normal of both halves so a
+  slightly non-planar quad never flips one half relative to the other.
+- Near-zero samples (`|d| <= 1e-3 * step`) snap to `+1e-3 * step` rather than `0` (or `-zeroTolerance`).
+  Snapping to exact `0` collapses cross-section polygons onto lines/corners in a way that depends on
+  the apex sign, breaking shared-face edge cancellation.  Keeping all values strictly positive at
+  snap points guarantees every shared face cuts along one identical segment.  Using `1e-3` of a cell
+  (positive matches `0` being outside) rather than `1e-9` keeps the offset well above float32 ULPs;
+  a `1e-9` offset produced microscopic triangles along exact-zero grid planes that merged into
+  non-manifold vertices after binary STL float32 rounding, and broke `simplify` + triangulation.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.
@@ -641,7 +663,7 @@ Keep this section at the end of the devlog until we have a more formal task list
 - Collections are deferred; see Punted.
 - Add numbers and strings to the stack (README's Internal Model anticipates this), so `expand` and
   `shrink` can take their distance from the stack instead of an operator parameter.
-- Consider other `to-polyhedron` algorithms, e.g. surface nets or marching tetrahedra, as modifiers.
+- Consider other `to-polyhedron` algorithms, e.g. surface nets, as modifiers.
   Marching cubes is cubey; the operation name keeps the algorithm visible for a reason.
 - `expand` is a true (Minkowski) offset, which rounds sharp corners.  A mitered offset that keeps
   planar faces would be a separate operation, with its own clipping problems.
