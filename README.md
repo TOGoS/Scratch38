@@ -419,7 +419,25 @@ The program writes the message to standard error and exits with status 1.
   - I/O-free dialect implied by subroutine reference unless a special modifier is used
 - command-line dialect allows load/store
 
-### COULDDO Dual Countouring as altternative to Marching Cubes for SDF -> polyhedron approximation (2026-12-29T10)
+### TABLED: Dual Countouring as altternative to Marching Cubes for SDF -> polyhedron approximation (2026-12-29T10)
+
+Pickle says, regarding "should we also try dual contouring?":
+
+> the practical takeaway on alternatives is:
+> 
+> - Stick with marching cubes as the default. For curved surfaces like
+>   the fillets from expand, it's already doing the right thing, and
+>   increasing resolution refines the curves directly.
+> 
+> - Where dual contouring would still differ is narrow: reconstructing
+>   sharp concave creases (or sharp edges of an un-offset polyhedron)
+>   that MC slightly bevels within one cell width, plus potentially
+>   quad meshes with fewer, larger faces after simplify. It wouldn't
+>   make curved surfaces "rounder" in any fundamental way -- and
+>   Surface Nets (its simpler cousin) would make them blobbier, which
+>   sounds like the opposite of what you want.
+> 
+> So unless you run into a model where one-voxel beveling on concave creases or fine features is visibly bothering you, there's no pressing reason to replace or supplement MC right now.
 
 ### COULDDO Formalize language as TScript44
 
