@@ -319,3 +319,16 @@ Parameters:
 Shape: `(--)`
 
 The program writes the message to standard error and exits with status 1.
+
+## Future ideas
+
+### TODO I/O-free decode/encode functions
+
+- load/store with no modifiers just load/store byte blobs,
+  decoupling encoding/decoding from I/O
+- I/O-free dialect of the language doesn't allow filesystem read or write
+  - it might allow loading by hash or data URN
+  - I/O-free dialect implied by subroutine reference unless a special modifier is used
+- command-line dialect allows load/store
+
+### COULDDO Dual Countouring as altternative to Marching Cubes for SDF -> polyhedron approximation (2026-12-29T10)
