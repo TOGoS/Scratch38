@@ -13,14 +13,23 @@ It's a 'concatenative' language.
 To run straight from JSR:
 
 ```sh
-deno run jsr:@togos/s38s39@0.2.0/cli
+deno run jsr:@togos/s38s39@0.2.2/cli
 ```
 
 For example, to load an STL, simplify the polygons, and write the result as a `.obj`:
 
 ```sh
-deno run jsr:@togos/s38s39@0.2.0/cli load/stl::http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:XU6BP2VS22D3ZLQA3O5HFV5JBN7TW6VA.MDAM4QMA5GWYFLDGHVA4IDF6DCO5BRWAGAEHXTI/p2652.stl simplify prune store/obj/autofix::p2652-simplified.obj
+deno run jsr:@togos/s38s39@0.2.2/cli load/stl::http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:XU6BP2VS22D3ZLQA3O5HFV5JBN7TW6VA.MDAM4QMA5GWYFLDGHVA4IDF6DCO5BRWAGAEHXTI/p2652.stl simplify prune store/obj/autofix::p2652-simplified.obj
 ```
+
+There are also operations to convert between meshes and signed distance functions (SDFs),
+and to grow or shink SDFs, e.g.:
+
+```sh
+deno run jsr:@togos/s38s39@0.2.2/cli load/stl::http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:LTFDDGP46STJJ6IAFFN664Y5ZF6XBJDS.RCOIHD62WOWYAXIJ232D2UPXWSXBBQBSH75LGMI/p2658.stl "to-sdf" "expand::2" to-polyhedron/marching-cubes::200 simplify prune "store/stl/autofix::./p2658-expand2-mc200-simplify.stl"
+```
+
+(That one may take a while; `simplify` could probably be optimized a bit more.)
 
 Exit status is 0 if every operation succeeds.
 If an operation fails, its error message is written to standard error and the exit status is 1.
