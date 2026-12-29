@@ -55,6 +55,73 @@ function properlyCrosses(
 	return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
+function samePoint2(a: Point2, b: Point2): boolean {
+	return a[0] === b[0] && a[1] === b[1];
+}
+
+/**
+ * Whether ray `b -> p` points strictly into the polygon interior at directed boundary corner
+ * `a -> b -> c` (where the polygon's interior lies to the left of `a -> b` and `b -> c`).
+ */
+function inCone(a: Point2, b: Point2, c: Point2, p: Point2): boolean {
+	const turn = cross2(a, b, c);
+	const convexOrStraight = turn > 0 ||
+		(turn === 0 &&
+			(a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1]) <=
+				0);
+	if (convexOrStraight) {
+		return cross2(a, b, p) > 0 && cross2(b, c, p) > 0;
+	}
+	return cross2(a, b, p) > 0 || cross2(b, c, p) > 0;
+}
+
+function pointOnClosedSegment(
+	a: Point2,
+	b: Point2,
+	p: Point2,
+	epsilon: number,
+): boolean {
+	if (Math.abs(cross2(a, b, p)) > epsilon) return false;
+	return (p[0] - a[0]) * (p[0] - b[0]) + (p[1] - a[1]) * (p[1] - b[1]) <= 0;
+}
+
+/** Whether obstacle edge `c-d` crosses, touches, or overlaps bridge `a-b` apart from a shared endpoint. */
+function blocksBridge(
+	a: Point2,
+	b: Point2,
+	c: Point2,
+	d: Point2,
+	epsilon: number,
+): boolean {
+	if (
+		(samePoint2(a, c) && samePoint2(b, d)) ||
+		(samePoint2(a, d) && samePoint2(b, c))
+	) {
+		return true;
+	}
+	if (samePoint2(a, c)) {
+		return pointOnClosedSegment(a, b, d, epsilon) ||
+			pointOnClosedSegment(a, d, b, epsilon);
+	}
+	if (samePoint2(a, d)) {
+		return pointOnClosedSegment(a, b, c, epsilon) ||
+			pointOnClosedSegment(a, c, b, epsilon);
+	}
+	if (samePoint2(b, c)) {
+		return pointOnClosedSegment(a, b, d, epsilon) ||
+			pointOnClosedSegment(b, d, a, epsilon);
+	}
+	if (samePoint2(b, d)) {
+		return pointOnClosedSegment(a, b, c, epsilon) ||
+			pointOnClosedSegment(b, c, a, epsilon);
+	}
+	return properlyCrosses(a, b, c, d) ||
+		pointOnClosedSegment(a, b, c, epsilon) ||
+		pointOnClosedSegment(a, b, d, epsilon) ||
+		pointOnClosedSegment(c, d, a, epsilon) ||
+		pointOnClosedSegment(c, d, b, epsilon);
+}
+
 /**
  * Splits the region bounded by a face's loops into triangles. The loops are an outer boundary
  * and any holes, with the face's outward normal given by the loops' vector area. Holes are joined to the
@@ -68,9 +135,10 @@ export function triangulateLoops(loops: Vertex[][]): Vertex[][] {
 		(best, c, k) => (Math.abs(c) > Math.abs(normal[best]) ? k : best),
 		0,
 	);
-	if (Math.abs(normal[axis]) < EPSILON) {
+	if (!(Math.abs(normal[axis]) > 0)) {
 		throw new Error("cannot triangulate a polygon with no area");
 	}
+	const epsilon = Math.abs(normal[axis]) * EPSILON;
 	// Projecting along an axis keeps orientation when the normal points along that axis, and reverses it otherwise.
 	const sign = normal[axis] < 0 ? -1 : 1;
 	
@@ -105,22 +173,35 @@ export function triangulateLoops(loops: Vertex[][]): Vertex[][] {
 	);
 	for (const hole of byMaxX) {
 		const m = hole.reduce(
-			(best, i, k) => (pts[i][0] > pts[hole[best]][0] ? k : best),
+			(best, i, k) =>
+				pts[i][0] > pts[hole[best]][0] ||
+					(pts[i][0] === pts[hole[best]][0] &&
+						pts[i][1] < pts[hole[best]][1])
+					? k
+					: best,
 			0,
 		);
 		const from = hole[m];
+		const holePrev = pts[hole[(m - 1 + hole.length) % hole.length]];
+		const holeCurr = pts[from];
+		const holeNext = pts[hole[(m + 1) % hole.length]];
 		const obstacles = [...edgesOf(ring), ...holeEdges];
 		const distance = (i: number) =>
-			(pts[ring[i]][0] - pts[from][0]) ** 2 +
-			(pts[ring[i]][1] - pts[from][1]) ** 2;
+			(pts[ring[i]][0] - holeCurr[0]) ** 2 +
+			(pts[ring[i]][1] - holeCurr[1]) ** 2;
 		const candidates = ring.map((_, pos) => pos).sort((p, q) =>
 			distance(p) - distance(q)
 		);
 		const pos = candidates.find((p) => {
 			const to = ring[p];
+			const ringPrev = pts[ring[(p - 1 + ring.length) % ring.length]];
+			const ringCurr = pts[to];
+			const ringNext = pts[ring[(p + 1) % ring.length]];
+			if (samePoint2(holeCurr, ringCurr)) return false;
+			if (!inCone(holePrev, holeCurr, holeNext, ringCurr)) return false;
+			if (!inCone(ringPrev, ringCurr, ringNext, holeCurr)) return false;
 			return obstacles.every(([c, d]) =>
-				c === from || c === to || d === from || d === to ||
-				!properlyCrosses(pts[from], pts[to], pts[c], pts[d])
+				!blocksBridge(holeCurr, ringCurr, pts[c], pts[d], epsilon)
 			);
 		});
 		if (pos === undefined) {
@@ -150,35 +231,41 @@ export function triangulateLoops(loops: Vertex[][]): Vertex[][] {
 			if (r === a || r === b || r === c) return false;
 			const p = pts[r];
 			if (
-				(p[0] === pts[a][0] && p[1] === pts[a][1]) ||
-				(p[0] === pts[b][0] && p[1] === pts[b][1]) ||
-				(p[0] === pts[c][0] && p[1] === pts[c][1])
+				samePoint2(p, pts[a]) ||
+				samePoint2(p, pts[b]) ||
+				samePoint2(p, pts[c])
 			) {
 				return false;
 			}
-			return cross2(pts[a], pts[b], p) >= -EPSILON &&
-				cross2(pts[b], pts[c], p) >= -EPSILON &&
-				cross2(pts[c], pts[a], p) >= -EPSILON;
+			return cross2(pts[a], pts[b], p) >= -epsilon &&
+				cross2(pts[b], pts[c], p) >= -epsilon &&
+				cross2(pts[c], pts[a], p) >= -epsilon;
 		});
 		
 	while (ring.length > 3) {
 		const n = ring.length;
-		let index = -1;
-		let zeroArea = false;
-		for (let i = 0; i < n; i++) {
-			const a = ring[(i + n - 1) % n];
-			const b = ring[i];
-			const c = ring[(i + 1) % n];
-			const turn = cross2(pts[a], pts[b], pts[c]);
-			if (Math.abs(turn) < EPSILON) {
-				index = i;
-				zeroArea = true;
-				break;
-			}
-			if (turn < 0 || containsOtherPoint(a, b, c)) continue;
-			index = i;
-			break;
+		const spur = ring.findIndex((_, i) =>
+			samePoint2(pts[ring[(i + n - 1) % n]], pts[ring[(i + 1) % n]])
+		);
+		if (spur >= 0) {
+			const drop = new Set([spur, (spur + 1) % n]);
+			ring = ring.filter((_, k) => !drop.has(k));
+			continue;
 		}
+		const findEar = (minTurn: number, strict: boolean): number => {
+			for (let i = 0; i < n; i++) {
+				const a = ring[(i + n - 1) % n];
+				const b = ring[i];
+				const c = ring[(i + 1) % n];
+				const turn = cross2(pts[a], pts[b], pts[c]);
+				const ok = strict ? turn > minTurn : turn >= minTurn;
+				if (ok && !containsOtherPoint(a, b, c)) return i;
+			}
+			return -1;
+		};
+		let index = findEar(epsilon, true);
+		if (index < 0) index = findEar(0, true);
+		if (index < 0) index = findEar(0, false);
 		if (index < 0) {
 			throw new Error(
 				"cannot triangulate: the outline appears to cross itself",
@@ -187,12 +274,20 @@ export function triangulateLoops(loops: Vertex[][]): Vertex[][] {
 		const a = ring[(index + n - 1) % n];
 		const b = ring[index];
 		const c = ring[(index + 1) % n];
-		if (!zeroArea) emit(a, b, c);
+		if (
+			!samePoint2(pts[a], pts[b]) &&
+			!samePoint2(pts[b], pts[c]) &&
+			!samePoint2(pts[a], pts[c])
+		) {
+			emit(a, b, c);
+		}
 		ring.splice(index, 1);
 	}
 	if (
 		ring.length === 3 &&
-		Math.abs(cross2(pts[ring[0]], pts[ring[1]], pts[ring[2]])) >= EPSILON
+		!samePoint2(pts[ring[0]], pts[ring[1]]) &&
+		!samePoint2(pts[ring[1]], pts[ring[2]]) &&
+		!samePoint2(pts[ring[0]], pts[ring[2]])
 	) {
 		emit(ring[0], ring[1], ring[2]);
 	}

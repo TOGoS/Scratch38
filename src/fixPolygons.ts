@@ -16,6 +16,8 @@ const TARGETS: readonly FixTarget[] = ["single-loop", "convex", "triangles"];
 /** Whether a single loop turns the same way at every corner, as seen from its own normal. */
 function isConvexLoop(loop: Loop): boolean {
 	const normal = vectorAreaOfLoops([loop]);
+	const tolerance = 1e-9 *
+		(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2);
 	return loop.every((a, i) => {
 		const b = loop[(i + 1) % loop.length];
 		const c = loop[(i + 2) % loop.length];
@@ -27,7 +29,7 @@ function isConvexLoop(loop: Loop): boolean {
 			e1[0] * e2[1] - e1[1] * e2[0],
 		];
 		return turn[0] * normal[0] + turn[1] * normal[1] +
-				turn[2] * normal[2] >= -1e-9;
+				turn[2] * normal[2] >= -tolerance;
 	});
 }
 

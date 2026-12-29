@@ -581,6 +581,39 @@ way to spell an empty object.  An empty object is a union of nothing, which is a
   so STL accepts a union of zero or one polyhedron and still rejects larger unions, which are
   the only ones whose members might overlap.
 
+## 2026-12-29 - Marching cubes winding, pinched coplanar merges, and triangulation - Master Gemini
+
+Simplifying `to-polyhedron/marching-cubes` output exposed three interacting bugs:
+
+- `marchingCubes` (`src/marchingCubes.ts`) was orienting each triangle independently against a
+  finite-difference gradient at its centroid (`h = step / 2`).  On coarse grids or thin features,
+  that finite difference disagreed with the surface normal on individual triangles and flipped them
+  relative to their neighbours, producing non-manifold meshes.  Paul Bourke's triangle table is
+  already consistently oriented (clockwise viewed from the `>= 0` side), so reversing every table
+  triple to `[a, c, b]` gives counter-clockwise outward winding everywhere without extra SDF calls.
+  Grid samples within `1e-9 * step` of zero are snapped to `0`, and triangles with two identical
+  vertexes (from edges meeting at a zero corner) are dropped, avoiding 1-ULP slivers when a grid
+  plane lands on a flat face such as `bounds.min`.
+- `mergeAcross` (`src/simplify.ts`) without `singleLoop` allowed coplanar merges whose boundary,
+  even after cancelling opposite shared edge runs, still visited a vertex more than once (for
+  example, a flat ring closing around a bump that touches another bump at one corner).  Because
+  `Polyhedron3DData` stores each polygon as an unordered edge list grouped back into cycles by
+  `loopsOfEdges`, no vertex in a polygon may start more than one edge.  `mergeAcross` now refuses
+  merges whose remaining directed edges share a start vertex; temporary pinches are retried once
+  an adjacent coplanar face bridges the corner.  `keyOf` caches vertex keys in a `WeakMap`,
+  `mergeAcross` indexes `g`'s directed edges, `mergeCoplanar` avoids duplicate queued pairs, and
+  `removeCollinearVertexes` maintains an index of vertex neighbours and incident loops instead of
+  rebuilding both after each removal.
+- `triangulateLoops` (`src/triangulate.ts`) previously treated any turn below an absolute `1e-9`
+  as a zero-area ear and dropped it without emitting a triangle, deleting collinear boundary
+  vertexes shared with neighbouring faces and breaking manifoldness, and rejected small valid
+  polygons whose projected area was below `1e-9`.  Hole bridging also tested only strict open-segment
+  crossings, so a bridge to the nearest ring vertex could cut through the hole's own interior, cross
+  through a grid-aligned vertex of another loop, or attach to the wrong side of an earlier bridge at
+  a repeated ring vertex.  Bridges now require interior cone visibility at both endpoints and reject
+  closed-segment touches, area tolerances scale with the face's own projected area, strictly convex
+  ears are preferred before collinear ones, and non-spur ears are always emitted.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.
