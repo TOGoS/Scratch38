@@ -7,19 +7,19 @@ Loading and saving are just more operations.
 It's a 'concatenative' language.
 
 ```sh
-./stlmod load/stl:<URI, filename, or "-" for stdin> some-op:params some-other-op:more-params store/stl/bin:<output filename or "-" for stdout> 
+./stlmod load/stl::<URI, filename, or "-" for stdin> some-op::params some-other-op::more-params store/stl/bin::<output filename or "-" for stdout> 
 ```
 
 To run straight from JSR:
 
 ```sh
-deno run jsr:@togos/s38s39@0.1.2/cli
+deno run jsr:@togos/s38s39@0.2.0/cli
 ```
 
 For example, to load an STL, simplify the polygons, and write the result as a `.obj`:
 
 ```sh
-deno run jsr:@togos/s38s39@0.1.2/cli load/stl:http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:XU6BP2VS22D3ZLQA3O5HFV5JBN7TW6VA.MDAM4QMA5GWYFLDGHVA4IDF6DCO5BRWAGAEHXTI/p2652.stl simplify prune store/obj/autofix:p2652-simplified.obj
+deno run jsr:@togos/s38s39@0.2.0/cli load/stl::http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:XU6BP2VS22D3ZLQA3O5HFV5JBN7TW6VA.MDAM4QMA5GWYFLDGHVA4IDF6DCO5BRWAGAEHXTI/p2652.stl simplify prune store/obj/autofix::p2652-simplified.obj
 ```
 
 Exit status is 0 if every operation succeeds.
@@ -70,12 +70,15 @@ Operation names can be any string of text, but for now let's have them all
 follow the format:
 
 ```
-<op name> ("/" <modifier>) (";" <percent-encoded parameter name> ("=" <percent-encoded parameter value>)?)* (":" <value of default parameter>)?
+<op name> ("/" <modifier>) (";" <percent-encoded parameter name> ("=" <percent-encoded parameter value>)?)* ("::" <value of default parameter>)?
 ```
 
-The `":" <xyz>` form at the end is equivalent to specifying `<default parameter name> "=" <xyz, but percent-encoded>`
+The `"::" <xyz>` form at the end is equivalent to specifying `<default parameter name> "=" <xyz, but percent-encoded>`
 in the named parameter values section.  This way any literal string can be supplied for that
 default parameter (whatever the operator calls it) without having to percent-encode it.
+Only the first `::` is the delimiter, so the default value itself may contain further colons.
+Single colons in `;`-delimited parameter values are also literal; percent-encode them as `%3A`
+only when two adjacent colons would form the delimiter.
 
 ## Resource Names
 
@@ -127,7 +130,7 @@ so `UnionObject3D` is the union-based representation of an `Object3D`.
 The types that play it are listed by the TypeScript type `Object3D`:
 
 ```
-type Object3D = Polyhedron3D | UnionObject3D;
+type Object3D = Polyhedron3D | UnionObject3D | SDFObject3D;
 ```
 
 - `Polyhedron3D`: a reference to one polyhedron within a `Polyhedron3DData`.
@@ -135,6 +138,15 @@ type Object3D = Polyhedron3D | UnionObject3D;
   A union of `Polyhedron3D`s is the way to represent several polyhedrons together.
   (Whether a given operation is possible for every member, given its representation, is a separate question.)
   Its member list is therefore an `Object3D[]`.
+  A union with no members is the empty object.
+- `SDFObject3D`: an object represented by a signed distance function: negative inside, positive outside.
+  It keeps the object it was derived from, so bounds and exact distances stay available without sampling.
+  `to-sdf` wraps any object this way and leaves the distance function to be derived on demand;
+  operations that move the surface store a distance function of their own.
+
+The bounds of an empty object are an inverted infinite region: `min` is +infinity on every axis
+and `max` is -infinity.  That is the identity for union bounds, so adding an empty member never
+widens the result.
 
 `Polyhedron3DData` holds the geometry that these refer to:
 - A list of vertexes, each of which is (x, y, z), where x, y, and z are numbers
@@ -187,6 +199,10 @@ e.g. there could be a `PrunedObject3D` type that simply wraps
 another `Object3D`.  The runtime would not need to calculate
 the pruning until specific data (like what's the actual coordinate of vertex #0) is actually needed.
 
+`SDFObject3D` is one such representation.  `to-sdf` records the source object and defers working out
+distances until an operation needs them.  `expand` and `shrink` then replace the distance function
+without changing the recorded geometry, so repeated offsets do not compound sampling error.
+
 ## Operators
 
 Note: 'modify' is used as shorthand to describe a transformation between
@@ -233,7 +249,14 @@ It applies the changes needed for the format, without changing the object on the
 - STL: `fix-polygons/triangles`, so every polygon is a triangle.
 
 Without `autofix`, storing an object that the format cannot express is an error.
-STL writes every polyhedron of the object as one solid, and only accepts triangles.
+STL only accepts triangles, and rejects a union of more than one polyhedron rather than
+flattening its members.  A union of zero or one is collapsed first, so an empty object writes
+as an empty mesh and a lone member writes as that polyhedron.
+`autofix` does not make an exception for unions: the members may overlap, and this tool
+cannot yet prove that flattening them would produce one valid solid. To merge a union,
+convert it with `to-polyhedron/marching-cubes::<resolution>` or
+`to-polyhedron/exact-or-marching-cubes::<resolution>`.
+An `SDFObject3D` still needs an explicit `to-polyhedron` conversion, because sampling requires a resolution.
 OBJ writes each polyhedron as an unnamed object (`o` line), since the object has no names,
 and writes each polygon's single boundary as one `f` line.
 OBJ faces cannot express holes, so storing a polygon with holes fails.
@@ -308,6 +331,62 @@ Modifiers (required):
 - `triangles` - every polygon is a triangle, suitable for STL export.
 
 Shape: `(input:Object3D -- output:Object3D)`
+
+### `to-sdf`
+
+Wraps an object in an `SDFObject3D`, without changing it.  If the object is already an SDF, it is
+left alone.  The distances start out unresolved: the conversion engine derives them from the object
+when an operation needs them.
+
+Operations that need polyhedrons (`simplify`, `prune`, `validate`, `fix-polygons`, `store`, and the
+OBJ writer) reject an SDF; convert it with `to-polyhedron` first.
+
+Shape: `(input:Object3D -- output:SDFObject3D)`
+
+### `expand`
+
+Parameters:
+- `distance` (default) - how far to move the surface outward. Must be positive.
+
+Subtracts `distance` from every point's signed distance, so the faces move outward and convex edges
+and corners gain round fillets.  Accepts any `Object3D`, converting it to an SDF as needed.  The
+distance is an operator parameter because the stack has no numbers yet.
+
+Shape: `(input:Object3D -- output:SDFObject3D)`
+
+### `shrink`
+
+Like `expand`, but adds the distance, so the surface moves inward.  Concave edges and corners
+round inward.
+
+Parameters:
+- `distance` (default) - how far to move the surface inward. Must be positive.
+
+Shape: `(input:Object3D -- output:SDFObject3D)`
+
+### `to-polyhedron`
+
+Modifiers (one required):
+- `exact` - return the object's current geometry unchanged.
+  Nested unions are flattened and unions of zero or one member are collapsed first, so an
+  empty union becomes the empty polyhedron and a one-member union becomes that member.
+  Fails if the result is still a union or a moved SDF.
+- `marching-cubes` - sample the object's signed distance function on a cubic grid and connect the
+  samples into one triangle mesh.  It always samples, even when the geometry is already exact.
+- `exact-or-marching-cubes` - return the exact geometry when it is already one polyhedron,
+  otherwise sample as `marching-cubes` does.
+
+Parameters:
+- `resolution` (default) - the number of cells along the longest axis of the object's bounds.
+  Must be an integer of at least 2. Sampling cost grows with its cube, and with the number of
+  triangles in the source geometry.  Required by `marching-cubes` and `exact-or-marching-cubes`,
+  and not accepted by `exact`.
+
+Every variant produces one `Polyhedron3D`, possibly empty, or fails, never a union, so a program's
+result type does not depend on an object's current representation.  The exact paths return the
+existing polyhedron unchanged instead of copying it; that is an optimization, not a different result.
+
+Shape: `(input:Object3D -- output:Polyhedron3D)`
 
 ### `crash`
 

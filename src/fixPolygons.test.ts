@@ -165,6 +165,112 @@ Deno.test("triangles: fixing twice changes nothing more", () => {
 	assertEquals(facesOf(twice).length, facesOf(once).length);
 });
 
+Deno.test("triangles: collinear vertexes shared with adjacent faces stay manifold", () => {
+	const faces: Loop[][] = [
+		[[[0, 0, 1], [1, 0, 1], [1, 2, 1], [0, 2, 1]]],
+		[[[1, 0, 1], [2, 0, 1], [2, 2, 1], [1, 2, 1]]],
+		[[[0, 0, 0], [0, 2, 0], [2, 2, 0], [2, 0, 0]]],
+		[[[0, 0, 0], [2, 0, 0], [2, 0, 1], [1, 0, 1], [0, 0, 1]]],
+		[[[2, 0, 0], [2, 2, 0], [2, 2, 1], [2, 0, 1]]],
+		[[[1, 2, 1], [2, 2, 1], [2, 2, 0], [0, 2, 0], [0, 2, 1]]],
+		[[[0, 2, 0], [0, 0, 0], [0, 0, 1], [0, 2, 1]]],
+	];
+	const input = makeObject3dFromPolygonLoops([faces]);
+	checkManifold(input);
+	assertSameSurface(input, fixPolygons(input, "triangles"));
+	assertSameSurface(input, fixPolygons(input, "convex"));
+	assertSameSurface(input, fixPolygons(input, "single-loop"));
+});
+
+Deno.test("triangles: tiny faces well below unit scale can still be triangulated", () => {
+	const scale = 1e-6;
+	const tinyPocket = pocketBox().map((loops) =>
+		loops.map((loop) =>
+			loop.map(([x, y, z]): Vertex => [x * scale, y * scale, z * scale])
+		)
+	);
+	const input = makeObject3dFromPolygonLoops([tinyPocket]);
+	const output = fixPolygons(input, "triangles");
+	checkManifold(output);
+});
+
+Deno.test("triangles: hole bridging does not cut across the hole or through another vertex", () => {
+	// The nearest outer vertex to the hole's rightmost corner (3, 1) is (0, 4); the line between
+	// them runs right through the hole's interior and exits through its opposite corner (1, 3).
+	const outer = [[-2, -4], [8, -4], [8, 8], [0, 4]];
+	const hole = [[1, 1], [1, 3], [2.9, 3], [3, 1]];
+	const at = (xy: number[][], z: number): Vertex[] =>
+		xy.map(([x, y]): Vertex => [x, y, z]);
+	const polygons: Loop[][] = [
+		[at(outer, 1), at(hole, 1)],
+		[at(outer, 0).reverse()],
+		[at(hole, 0.5).reverse()],
+	];
+	outer.forEach((_, i) => {
+		const j = (i + 1) % outer.length;
+		polygons.push([[
+			[outer[i][0], outer[i][1], 0],
+			[outer[j][0], outer[j][1], 0],
+			[outer[j][0], outer[j][1], 1],
+			[outer[i][0], outer[i][1], 1],
+		]]);
+	});
+	hole.forEach((_, i) => {
+		const j = (i + 1) % hole.length;
+		polygons.push([[
+			[hole[i][0], hole[i][1], 0.5],
+			[hole[j][0], hole[j][1], 0.5],
+			[hole[j][0], hole[j][1], 1],
+			[hole[i][0], hole[i][1], 1],
+		]]);
+	});
+	const input = makeObject3dFromPolygonLoops([polygons]);
+	checkManifold(input);
+	assertSameSurface(input, fixPolygons(input, "triangles"));
+	assertSameSurface(input, fixPolygons(input, "single-loop"));
+});
+
+Deno.test("triangles: two holes bridging to the same vertex pick the matching side of the first bridge", () => {
+	const outer = [[0, 0], [5, 0], [8, 1], [7, 5], [0, 6]];
+	const holes = [
+		// Bridges first (maxX = 5.2, at (5.2, 1.8)) to (5, 0), splitting (5, 0) into two occurrences.
+		[[4.2, 1.8], [4.2, 3], [5, 3], [5.2, 1.8]],
+		// Bridges second (maxX = 5.1) from (5.1, 0.5), which lies to the right of the first bridge.
+		[[4.6, 0.5], [4.6, 0.9], [5, 0.9], [5.1, 0.5]],
+	];
+	const at = (xy: number[][], z: number): Vertex[] =>
+		xy.map(([x, y]): Vertex => [x, y, z]);
+	const polygons: Loop[][] = [
+		[at(outer, 1), ...holes.map((h) => at(h, 1))],
+		[at(outer, 0).reverse()],
+		...holes.map((h) => [at(h, 0.5).reverse()]),
+	];
+	outer.forEach((_, i) => {
+		const j = (i + 1) % outer.length;
+		polygons.push([[
+			[outer[i][0], outer[i][1], 0],
+			[outer[j][0], outer[j][1], 0],
+			[outer[j][0], outer[j][1], 1],
+			[outer[i][0], outer[i][1], 1],
+		]]);
+	});
+	for (const h of holes) {
+		h.forEach((_, i) => {
+			const j = (i + 1) % h.length;
+			polygons.push([[
+				[h[i][0], h[i][1], 0.5],
+				[h[j][0], h[j][1], 0.5],
+				[h[j][0], h[j][1], 1],
+				[h[i][0], h[i][1], 1],
+			]]);
+		});
+	}
+	const input = makeObject3dFromPolygonLoops([polygons]);
+	checkManifold(input);
+	assertSameSurface(input, fixPolygons(input, "triangles"));
+	assertSameSurface(input, fixPolygons(input, "single-loop"));
+});
+
 // --- Errors --------------------------------------------------------------
 
 Deno.test("fixPolygons rejects an unknown target", () => {

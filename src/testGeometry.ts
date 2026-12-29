@@ -58,3 +58,42 @@ export function pocketBox(): Loop[][] {
 export function boxPrism(): Loop[][] {
 	return prism([[0, 0], [2, 0], [2, 1], [0, 1]], 1);
 }
+
+/**
+ * A UV sphere of radius 1 centered at the origin, as the polygons of one polyhedron.
+ * `stacks` divides it from pole to pole and `slices` goes around, so the faceted
+ * surface lies just inside the ideal sphere.
+ */
+export function uvSphere(stacks: number, slices: number): Loop[][] {
+	const at = (i: number, j: number): Vertex => {
+		const phi = Math.PI * i / stacks;
+		const theta = 2 * Math.PI * j / slices;
+		return [
+			Math.sin(phi) * Math.cos(theta),
+			Math.cos(phi),
+			Math.sin(phi) * Math.sin(theta),
+		];
+	};
+	const polygons: Loop[][] = [];
+	for (let i = 0; i < stacks; i++) {
+		for (let j = 0; j < slices; j++) {
+			if (i === 0) {
+				polygons.push([[at(0, 0), at(1, j + 1), at(1, j)]]);
+			} else if (i === stacks - 1) {
+				polygons.push([[
+					at(stacks - 1, j),
+					at(stacks - 1, j + 1),
+					at(stacks, 0),
+				]]);
+			} else {
+				polygons.push([[
+					at(i, j),
+					at(i, j + 1),
+					at(i + 1, j + 1),
+					at(i + 1, j),
+				]]);
+			}
+		}
+	}
+	return polygons;
+}

@@ -1,7 +1,17 @@
-import { assertEquals, assertStrictEquals, assertThrows } from "@std/assert";
+import {
+	assert,
+	assertEquals,
+	assertStrictEquals,
+	assertThrows,
+} from "@std/assert";
 import type { Triangle, Vertex } from "./stl.ts";
 import {
+	boundsOfObject3d,
 	checkManifold,
+	collapseUnions,
+	EMPTY_BOUNDS,
+	isEmptyBounds,
+	isUnionObject3d,
 	makeObject3d,
 	makeObject3dFromPolygonLoops,
 	Object3D,
@@ -59,6 +69,48 @@ Deno.test("polyhedronLeaves flattens nested unions", () => {
 		members: [one, nested],
 	};
 	assertEquals(polyhedronLeaves(object).length, 3);
+});
+
+Deno.test("an empty object has empty bounds", () => {
+	const empty = makeObject3d([]);
+	assert(isUnionObject3d(empty));
+	assertStrictEquals(boundsOfObject3d(empty), EMPTY_BOUNDS);
+	assert(isEmptyBounds(EMPTY_BOUNDS));
+});
+
+Deno.test("an empty union member does not widen the bounds", () => {
+	const box = makeObject3d([TETRAHEDRON]);
+	const empty = makeObject3d([]);
+	const object: Object3D = {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members: [empty, box],
+	};
+	assertEquals(boundsOfObject3d(object), boundsOfObject3d(box));
+});
+
+Deno.test("collapseUnions flattens nested unions and collapses singletons", () => {
+	const box = makeObject3d([TETRAHEDRON]);
+	const singleton: Object3D = {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members: [box],
+	};
+	const nested: Object3D = {
+		classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+		members: [
+			{
+				classRef: "tag:nuke24.net,2026-11:s38s39:UnionObject3D-v1",
+				members: [singleton],
+			},
+		],
+	};
+	assertStrictEquals(collapseUnions(singleton), box);
+	assertStrictEquals(collapseUnions(nested), box);
+});
+
+Deno.test("collapseUnions turns an empty union into an empty polyhedron", () => {
+	const collapsed = collapseUnions(makeObject3d([]));
+	assert(!isUnionObject3d(collapsed));
+	assertEquals(trianglesOfObject3d(collapsed), []);
 });
 
 Deno.test("triangles round-trip through the data", () => {

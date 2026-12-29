@@ -4,12 +4,16 @@ import type { StackValue } from "./operation/Operation.ts";
 import type Operator from "./operator/Operator.ts";
 import type { OperatorArguments } from "./operator/Operator.ts";
 import crash from "./operator/crash.ts";
+import expand from "./operator/expand.ts";
 import fixPolygons from "./operator/fixPolygons.ts";
 import dup from "./operator/dup.ts";
 import load from "./operator/load.ts";
 import prune from "./operator/prune.ts";
+import shrink from "./operator/shrink.ts";
 import simplify from "./operator/simplify.ts";
 import store from "./operator/store.ts";
+import toPolyhedron from "./operator/toPolyhedron.ts";
+import toSdf from "./operator/toSdf.ts";
 import validate from "./operator/validate.ts";
 
 const operators: Operator[] = [
@@ -21,6 +25,10 @@ const operators: Operator[] = [
 	simplify,
 	prune,
 	fixPolygons,
+	toSdf,
+	expand,
+	shrink,
+	toPolyhedron,
 ];
 
 const operatorsByName = new Map(operators.map((o) => [o.name, o]));

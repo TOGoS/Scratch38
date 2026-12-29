@@ -315,3 +315,85 @@ Deno.test("single-loop-polygons still merges faces that share one run of edges",
 	assertEquals(polygons[0].length, 1);
 	assertEquals(polygons[0][0].length, 4);
 });
+
+// A 3x3 grid of unit squares on z=1, indexed by column and row in 0..2.
+function gridSquare(col: number, row: number, z = 1): Vertex[] {
+	return [
+		[col, row, z],
+		[col + 1, row, z],
+		[col + 1, row + 1, z],
+		[col, row + 1, z],
+	];
+}
+
+// Closes the 3x3x1 slab (0..3 x 0..3 x 0..1) given the loops replacing its top (z=1) surface.
+function slabWithTop(top: Vertex[][]): Vertex[][] {
+	const bottom: Vertex[] = [[0, 0, 0], [0, 3, 0], [3, 3, 0], [3, 0, 0]];
+	const walls: Vertex[][] = [
+		[[0, 0, 0], [3, 0, 0], [3, 0, 1], [2, 0, 1], [1, 0, 1], [0, 0, 1]],
+		[[3, 0, 0], [3, 3, 0], [3, 3, 1], [3, 2, 1], [3, 1, 1], [3, 0, 1]],
+		[[3, 3, 0], [0, 3, 0], [0, 3, 1], [1, 3, 1], [2, 3, 1], [3, 3, 1]],
+		[[0, 3, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 2, 1], [0, 3, 1]],
+	];
+	return [...top, bottom, ...walls];
+}
+
+function pyramidOverSquare(
+	col: number,
+	row: number,
+	apexZ: number,
+): Vertex[][] {
+	const [a, b, c, d] = gridSquare(col, row, 1);
+	const apex: Vertex = [col + 0.5, row + 0.5, apexZ];
+	return [[a, b, apex], [b, c, apex], [c, d, apex], [d, a, apex]];
+}
+
+Deno.test("simplify refuses a coplanar merge that would pinch a polygon at a shared vertex", () => {
+	// Seven flat squares on z=1 wrap around the center bump (1,1) and touch the NW bump (0,2)
+	// at vertex (1,2,1). Merging all seven into one polygon would visit (1,2,1) twice without
+	// a shared cut line, leaving two outgoing edges from one vertex in the same polygon.
+	const flatCells: [number, number][] = [
+		[1, 2],
+		[2, 2],
+		[2, 1],
+		[2, 0],
+		[1, 0],
+		[0, 0],
+		[0, 1],
+	];
+	const top = [
+		...flatCells.map(([c, r]) => gridSquare(c, r)),
+		...pyramidOverSquare(0, 2, 1.5),
+		...pyramidOverSquare(1, 1, 1.5),
+	];
+	const object = makeObject3d([slabWithTop(top)]);
+	checkManifold(object);
+	const simplified = pruneObject3d(simplifyObject3d(object));
+	checkManifold(simplified);
+});
+
+Deno.test("simplify still closes an annulus into one holed face when the corner arrives last", () => {
+	// All eight squares around the center bump are flat, but (0,2) comes last, so merging the
+	// first seven temporarily pinches at (1,2,1) until (0,2) bridges across it.
+	const ringCells: [number, number][] = [
+		[1, 2],
+		[2, 2],
+		[2, 1],
+		[2, 0],
+		[1, 0],
+		[0, 0],
+		[0, 1],
+		[0, 2],
+	];
+	const top = [
+		...ringCells.map(([c, r]) => gridSquare(c, r)),
+		...pyramidOverSquare(1, 1, 1.5),
+	];
+	const object = makeObject3d([slabWithTop(top)]);
+	checkManifold(object);
+	const simplified = pruneObject3d(simplifyObject3d(object));
+	checkManifold(simplified);
+	const [leaf] = leavesOf(simplified);
+	// 1 holed top face + 4 pyramid faces + 1 bottom + 4 outer walls = 10 polygons.
+	assertEquals(leaf.data.polygons.length, 10);
+});
