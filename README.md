@@ -322,6 +322,24 @@ The program writes the message to standard error and exits with status 1.
 
 ## Future ideas
 
+### TODO Fix `simplify`
+
+On the sdf-shapes branch @ 9373d3cfe1c67b32fc48098e331a95881aad3dba,
+skipping simplification works fine, but simplify always crashes:
+
+```
+$ ./stlmod "load/stl::../../.test-data/p2658.stl" "to-sdf" "expand::2" to-polyhedron/marching-cubes::20  "store/stl/autofix::../../.test-data/p2658-expand2-mc20.stl"
+$ ./stlmod "load/stl::../../.test-data/p2658.stl" "to-sdf" "expand::2" to-polyhedron/marching-cubes::200 "store/stl/autofix::../../.test-data/p2658-expand2-mc200.stl"
+# Works fine
+
+$ ./stlmod "load/stl::../../.test-data/p2658.stl" "to-sdf" "expand::2" to-polyhedron/marching-cubes::20 simplify prune "store/stl/autofix::../../.test-data/p2658-expand2-mc20-simplify.stl"
+stlmod: Cannot group edges into loops: vertex -29.5,8.600000381469734,-1.8499999940395355 starts more than one edge
+```
+
+The reason I'd like to simplify is that `p2658-expand2-mc200.stl` is 68 megabytes!
+
+It [loaded okay into Slic3r](http://picture-files.nuke24.net/uri-res/raw/urn:bitprint:ZRJCYTGJHD7IVVUW5SLTZDJZBFWSPEG2.BIZZXP7EBWLCHMWTRJ35AWDZM6URHYK5DCVXTLI/20261229T11-p2658-expand2-mc200.png), though.
+
 ### TODO I/O-free decode/encode functions
 
 - load/store with no modifiers just load/store byte blobs,
