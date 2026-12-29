@@ -332,3 +332,22 @@ The program writes the message to standard error and exits with status 1.
 - command-line dialect allows load/store
 
 ### COULDDO Dual Countouring as altternative to Marching Cubes for SDF -> polyhedron approximation (2026-12-29T10)
+
+### COULDDO Formalize language as TScript44
+
+- Decide on convention for expanded op URIs
+  - Possibly same as current scheme, just normalized to `tag:example.com,2027:S36S39/Op/SomeOpConstructor/foo=bar;baz=quux`
+  - Note the `Op/SomeOpConstructor` vs `Ops/SomeOp` convention, matching TScript34
+  - Conceptually, the path segment separator
+    (either `/` or `:` for these tag URIs, but I used `/` in the
+    example above since it's easier to distinguish from `;`)
+    is the 'apply function' operator (like space in ML languages);
+    namespaces are functions that return the named thing,
+    and that op constructor takes `;`-delimited parameters and returns an op;
+    you could have another `/something` afterwards.
+    This actually matches how I use `/` + maps-are-just-functions (e.g. in Scala).
+- Support scripts loaded from files
+
+Note that:
+- TScript44 repo just contains documentation
+- TScript41 repo contains brainstorming notes about wider TS44/TDAR/etc ecosystem.
