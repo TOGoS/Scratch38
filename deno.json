@@ -15,7 +15,7 @@
 	},
 	"tasks": {
 		"fmt": "deno fmt && deno run --allow-read --allow-write tools/fix-blank-lines.ts src tools stlmod",
-		"test:unit": "deno test --ignore='**/*.io.test.ts'",
+		"test:unit": "deno test --ignore='**/*.io.test.ts' src tools",
 		"test:io": "deno test --allow-read --allow-write --allow-run --allow-net=127.0.0.1,example.com 'src/**/*.io.test.ts'",
 		"test": "deno task test:unit && deno task test:io",
 		"check": "deno check stlmod src tools"
