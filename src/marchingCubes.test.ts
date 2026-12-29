@@ -46,6 +46,29 @@ Deno.test("marching cubes surfaces are manifold", () => {
 	checkManifold(makeObject3d([triangles]));
 });
 
+Deno.test("marching cubes stays manifold on a thin feature and exact-zero grid corners", () => {
+	// A thin rounded slab whose thickness is smaller than the grid step, and a box whose faces
+	// lie directly on grid planes so many grid corners evaluate to 0.
+	const slab = marchingCubes(
+		([x, y, z]) =>
+			Math.max(Math.hypot(x, y) - 0.8, Math.abs(z - 0.08 * x) - 0.09),
+		SPHERE_BOUNDS,
+		7,
+	);
+	assert(slab.length > 0);
+	assert(volumeOf(slab) > 0);
+	checkManifold(makeObject3d([slab]));
+	
+	const boxOnGrid = marchingCubes(
+		([x, y, z]) => Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) - 0.5,
+		SPHERE_BOUNDS,
+		4,
+	);
+	assert(boxOnGrid.length > 0);
+	assert(volumeOf(boxOnGrid) > 0);
+	checkManifold(makeObject3d([boxOnGrid]));
+});
+
 Deno.test("marching cubes returns nothing for empty bounds", () => {
 	assertEquals(
 		marchingCubes(sphereDistance, {

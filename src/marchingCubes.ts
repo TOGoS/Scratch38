@@ -135,14 +135,16 @@ export function marchingCubes(
 	const values = new Float64Array(counts[0] * counts[1] * counts[2]);
 	const valueIndex = (i: number, j: number, k: number): number =>
 		(i * counts[1] + j) * counts[2] + k;
+	// Snap distances within floating-point noise of the surface to 0, so a grid plane landing on a
+	// flat face (such as bounds.min) collapses to the corner rather than emitting 1-ULP slivers.
+	const zeroTolerance = 1e-9 * step;
 	for (let i = 0; i < counts[0]; i++) {
 		for (let j = 0; j < counts[1]; j++) {
 			for (let k = 0; k < counts[2]; k++) {
-				values[valueIndex(i, j, k)] = distance([
-					start[0] + i * step,
-					start[1] + j * step,
-					start[2] + k * step,
-				]);
+				const d = distance(gridPoint(start, step, [i, j, k]));
+				values[valueIndex(i, j, k)] = Math.abs(d) <= zeroTolerance
+					? 0
+					: d;
 			}
 		}
 	}
@@ -165,12 +167,19 @@ export function marchingCubes(
 		if (cached !== undefined) return cached;
 		const firstValue = values[valueIndex(first[0], first[1], first[2])];
 		const secondValue = values[valueIndex(second[0], second[1], second[2])];
-		const t = firstValue / (firstValue - secondValue);
-		const position: Vertex = [
-			start[0] + (first[0] + t * (second[0] - first[0])) * step,
-			start[1] + (first[1] + t * (second[1] - first[1])) * step,
-			start[2] + (first[2] + t * (second[2] - first[2])) * step,
-		];
+		let position: Vertex;
+		if (firstValue === 0) {
+			position = gridPoint(start, step, first);
+		} else if (secondValue === 0) {
+			position = gridPoint(start, step, second);
+		} else {
+			const t = firstValue / (firstValue - secondValue);
+			position = [
+				start[0] + (first[0] + t * (second[0] - first[0])) * step,
+				start[1] + (first[1] + t * (second[1] - first[1])) * step,
+				start[2] + (first[2] + t * (second[2] - first[2])) * step,
+			];
+		}
 		const index = positions.length;
 		positions.push(position);
 		vertexIndexes.set(key, index);
@@ -178,19 +187,11 @@ export function marchingCubes(
 	};
 	
 	const triangles: Triangle[] = [];
+	// IMPLIED WINDING ORDER APPLIES HERE
 	const addTriangle = (a: Vertex, b: Vertex, c: Vertex): void => {
-		const normal = cross(subtract(b, a), subtract(c, a));
-		if (dot(normal, normal) === 0) return;
-		const centroid: Vertex = [
-			(a[0] + b[0] + c[0]) / 3,
-			(a[1] + b[1] + c[1]) / 3,
-			(a[2] + b[2] + c[2]) / 3,
-		];
-		const gradient = gradientAt(distance, centroid, step);
-		const triangle: Triangle = dot(normal, gradient) < 0
-			? [a, c, b]
-			: [a, b, c];
-		triangles.push(triangle);
+		if (sameVertex(a, b) || sameVertex(b, c) || sameVertex(a, c)) return;
+		// Bourke's table lists vertexes clockwise when viewed from the >= 0 (outside) side.
+		triangles.push([a, c, b]);
 	};
 	
 	for (let i = 0; i < counts[0] - 1; i++) {
@@ -254,34 +255,18 @@ function comparePoints(
 	return 0;
 }
 
-function gradientAt(
-	distance: (point: Vertex) => number,
-	point: Vertex,
+function sameVertex(a: Vertex, b: Vertex): boolean {
+	return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
+function gridPoint(
+	start: Vertex,
 	step: number,
+	point: readonly [number, number, number],
 ): Vertex {
-	const h = step / 2;
 	return [
-		distance([point[0] + h, point[1], point[2]]) -
-		distance([point[0] - h, point[1], point[2]]),
-		distance([point[0], point[1] + h, point[2]]) -
-		distance([point[0], point[1] - h, point[2]]),
-		distance([point[0], point[1], point[2] + h]) -
-		distance([point[0], point[1], point[2] - h]),
-	];
-}
-
-function subtract(a: Vertex, b: Vertex): Vertex {
-	return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function dot(a: Vertex, b: Vertex): number {
-	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function cross(a: Vertex, b: Vertex): Vertex {
-	return [
-		a[1] * b[2] - a[2] * b[1],
-		a[2] * b[0] - a[0] * b[2],
-		a[0] * b[1] - a[1] * b[0],
+		start[0] + point[0] * step,
+		start[1] + point[1] * step,
+		start[2] + point[2] * step,
 	];
 }
