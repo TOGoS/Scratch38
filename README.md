@@ -369,3 +369,15 @@ It [loaded okay into Slic3r](http://picture-files.nuke24.net/uri-res/raw/urn:bit
 Note that:
 - TScript44 repo just contains documentation
 - TScript41 repo contains brainstorming notes about wider TS44/TDAR/etc ecosystem.
+
+### COULDDO Use ShapeSheet to render 3D objects as images
+
+And then either:
+- Encode as PNG
+- Display in terminal
+
+### COULDDO Make `simplify` a lot faster
+
+Throw the problem at the clankers.
+
+After `sdf-shapes` is merged, there'll be a few more tests they can lean on.
