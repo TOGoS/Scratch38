@@ -14,8 +14,15 @@ import {
 /** Tolerance for coplanarity and collinearity checks, which are only approximate. */
 const EPSILON = 1e-6;
 
+const vertexKeys = new WeakMap<Vertex, string>();
+
 function keyOf(v: Vertex): string {
-	return v.join(",");
+	let key = vertexKeys.get(v);
+	if (key === undefined) {
+		key = v.join(",");
+		vertexKeys.set(v, key);
+	}
+	return key;
 }
 
 /** A key for the undirected line between two vertexes. */
@@ -110,14 +117,16 @@ function isBetweenCollinear(p: Vertex, v: Vertex, q: Vertex): boolean {
  */
 export function removeSpurs(loop: Loop): Loop {
 	let result = loop;
+	let keys = result.map(keyOf);
 	let found = true;
 	while (found && result.length >= 4) {
 		found = false;
 		const n = result.length;
 		for (let i = 0; i < n; i++) {
-			if (keyOf(result[(i - 1 + n) % n]) === keyOf(result[(i + 1) % n])) {
+			if (keys[(i - 1 + n) % n] === keys[(i + 1) % n]) {
 				const drop = new Set([i, (i + 1) % n]);
 				result = result.filter((_, k) => !drop.has(k));
+				keys = keys.filter((_, k) => !drop.has(k));
 				found = true;
 				break;
 			}
@@ -143,9 +152,11 @@ function touchesItself(loop: Loop): boolean {
 /**
  * Joins two loops across a run of consecutive edges they share, traversed in opposite directions.
  * Normally the longest run is merged and any other shared runs are left in place, which can leave a
- * polygon with a hole. With `singleLoop`, the merge is refused unless f and g share exactly one run,
- * and the result has no repeated vertex or self-touching line. Gluing two disks along one arc, and nowhere
- * else, gives a disk, so the outline stays a single loop.
+ * polygon with a hole; a merge is still refused if, even after cancelling opposite shared runs, the
+ * boundary would pinch at a repeated vertex (two edges of the same polygon starting at one vertex).
+ * With `singleLoop`, the merge is refused unless f and g share exactly one run, and the result has
+ * no repeated vertex or self-touching line. Gluing two disks along one arc, and nowhere else, gives
+ * a disk, so the outline stays a single loop.
  */
 export function mergeAcross(
 	f: Loop,
@@ -156,12 +167,19 @@ export function mergeAcross(
 	const gKeys = g.map(keyOf);
 	const n = f.length;
 	const m = g.length;
+	const gEdges = new Map<string, number[]>();
+	for (let s = 0; s < m; s++) {
+		const edge = `${gKeys[s]}>${gKeys[(s + 1) % m]}`;
+		let starts = gEdges.get(edge);
+		if (starts === undefined) {
+			starts = [];
+			gEdges.set(edge, starts);
+		}
+		starts.push(s);
+	}
 	if (singleLoop) {
 		const shared = f.map((_, i) =>
-			gKeys.some((_, j) =>
-				gKeys[j] === fKeys[(i + 1) % n] &&
-				gKeys[(j + 1) % m] === fKeys[i]
-			)
+			gEdges.has(`${fKeys[(i + 1) % n]}>${fKeys[i]}`)
 		);
 		const sharedCount = shared.filter((s) => s).length;
 		const runs = shared.filter((s, i) =>
@@ -171,12 +189,9 @@ export function mergeAcross(
 	}
 	let best: { i: number; s: number; length: number } | undefined;
 	for (let i = 0; i < n; i++) {
-		for (let s = 0; s < m; s++) {
-			// A run of one edge: g[s] = f[i+1] and g[s+1] = f[i]. The run in g then reads f backwards.
-			if (
-				gKeys[s] !== fKeys[(i + 1) % n] ||
-				gKeys[(s + 1) % m] !== fKeys[i]
-			) continue;
+		const starts = gEdges.get(`${fKeys[(i + 1) % n]}>${fKeys[i]}`);
+		if (starts === undefined) continue;
+		for (const s of starts) {
 			let length = 1;
 			let start = s;
 			while (
@@ -194,7 +209,7 @@ export function mergeAcross(
 	if (best === undefined) return undefined;
 	
 	const { i, s, length } = best;
-	if (singleLoop && length !== sharedCountOf(fKeys, gKeys)) return undefined;
+	if (singleLoop && length !== sharedCountOf(fKeys, gEdges)) return undefined;
 	// From the end of the run around f to its start, then from the start around g to its end.
 	const fPart = Array.from(
 		{ length: n - length + 1 },
@@ -205,60 +220,85 @@ export function mergeAcross(
 		(_, t) => g[(s + length + t) % m],
 	);
 	const merged = removeSpurs(cleanLoop([...fPart, ...gPart.slice(1, -1)]));
+	if (merged.length < 3) return undefined;
+	const mergedKeys = merged.map(keyOf);
+	const hasRepeatedVertex = new Set(mergedKeys).size !== merged.length;
 	// A repeated vertex is a pinch: the pieces touch at a point as well as along the shared arc, which is not a disk.
+	if (singleLoop) {
+		return touchesItself(merged) || hasRepeatedVertex ? undefined : merged;
+	}
+	if (!hasRepeatedVertex) return merged;
+	const remaining = remainingEdges(merged);
 	if (
-		singleLoop &&
-		(touchesItself(merged) ||
-			new Set(merged.map(keyOf)).size !== merged.length)
+		remaining.length < 3 ||
+		new Set(remaining.map(([from]) => keyOf(from))).size !==
+			remaining.length
 	) {
 		return undefined;
 	}
-	return merged.length >= 3 ? merged : undefined;
+	return merged;
 }
 
 /** How many of f's edges are traversed backwards by g. */
-function sharedCountOf(fKeys: string[], gKeys: string[]): number {
+function sharedCountOf(
+	fKeys: string[],
+	gEdges: ReadonlyMap<string, number[]>,
+): number {
 	const n = fKeys.length;
-	const m = gKeys.length;
 	return fKeys.filter((_, i) =>
-		gKeys.some((_, j) =>
-			gKeys[j] === fKeys[(i + 1) % n] && gKeys[(j + 1) % m] === fKeys[i]
-		)
+		gEdges.has(`${fKeys[(i + 1) % n]}>${fKeys[i]}`)
 	).length;
 }
 
 /**
- * Splits a loop that uses a line twice in opposite directions into loops that do not share lines.
- * Such a doubled line is a cut between a polygon's outer boundary and a hole; dropping both uses
- * leaves the boundaries as separate loops. The remaining edges are then grouped into loops by
- * `loopsOfEdges`. Returns one loop if there is no such line.
+ * The directed edges of a loop after dropping pairs that traverse the same line in opposite
+ * directions. Such a doubled line is a cut between a polygon's outer boundary and a hole.
  */
-export function splitSharedLines(loop: Loop): Loop[] {
+function remainingEdges(loop: Loop): [Vertex, Vertex][] {
+	const keys = loop.map(keyOf);
 	const edges: [Vertex, Vertex][] = loop.map((
 		v,
 		i,
 	) => [v, loop[(i + 1) % loop.length]]);
 	const uses = new Map<string, number[]>();
-	edges.forEach((edge, i) => {
-		const key = edgeKey(edge[0], edge[1]);
-		uses.set(key, [...(uses.get(key) ?? []), i]);
+	edges.forEach((_, i) => {
+		const ka = keys[i];
+		const kb = keys[(i + 1) % loop.length];
+		const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+		let list = uses.get(key);
+		if (list === undefined) {
+			list = [];
+			uses.set(key, list);
+		}
+		list.push(i);
 	});
 	const removed = new Set<number>();
 	for (const positions of uses.values()) {
+		if (positions.length < 2) continue;
 		const unmatched = [...positions];
 		while (unmatched.length >= 2) {
 			const i = unmatched.shift()!;
+			const fromI = keys[i];
+			const toI = keys[(i + 1) % loop.length];
 			const partner = unmatched.findIndex((j) =>
-				keyOf(edges[i][0]) === keyOf(edges[j][1]) &&
-				keyOf(edges[i][1]) === keyOf(edges[j][0])
+				fromI === keys[(j + 1) % loop.length] && toI === keys[j]
 			);
 			if (partner < 0) continue;
 			removed.add(i);
 			removed.add(unmatched.splice(partner, 1)[0]);
 		}
 	}
-	if (removed.size === 0) return [loop];
-	return loopsOfEdges(edges.filter((_, i) => !removed.has(i)), keyOf);
+	return removed.size === 0 ? edges : edges.filter((_, i) => !removed.has(i));
+}
+
+/**
+ * Splits a loop that uses a line twice in opposite directions into loops that do not share lines.
+ * Such a doubled line is a cut between a polygon's outer boundary and a hole; dropping both uses
+ * leaves the boundaries as separate loops. The remaining edges are then grouped into loops by
+ * `loopsOfEdges`.
+ */
+export function splitSharedLines(loop: Loop): Loop[] {
+	return loopsOfEdges(remainingEdges(loop), keyOf);
 }
 
 /**
@@ -339,9 +379,18 @@ function mergeCoplanar(loops: Loop[], singleLoop: boolean): Loop[] {
 	
 	const versions = entries.map(() => 0);
 	const pending: [number, number][] = [];
+	const inPending = new Set<string>();
 	const tried = new Map<string, string>();
 	const enqueue = (a: number, b: number) => {
-		if (a !== b) pending.push(a < b ? [a, b] : [b, a]);
+		if (a === b) return;
+		const pair: [number, number] = a < b ? [a, b] : [b, a];
+		const key = `${pair[0]}:${pair[1]}`;
+		if (inPending.has(key)) return;
+		if (tried.get(key) === `${versions[pair[0]]},${versions[pair[1]]}`) {
+			return;
+		}
+		inPending.add(key);
+		pending.push(pair);
 	};
 	// Every pair sharing a line is a possible merge to start with.
 	for (const using of byLine.values()) {
@@ -367,9 +416,10 @@ function mergeCoplanar(loops: Loop[], singleLoop: boolean): Loop[] {
 	// A merge changes only the survivor's loop, so only its partner pairs need revisiting.
 	for (let next = 0; next < pending.length; next++) {
 		const [a, b] = pending[next];
+		const key = `${a}:${b}`;
+		inPending.delete(key);
 		if (!entries[a].alive || !entries[b].alive) continue;
 		const stamp = `${versions[a]},${versions[b]}`;
-		const key = `${a}:${b}`;
 		if (tried.get(key) === stamp) continue;
 		tried.set(key, stamp);
 		if (!coplanar(a, b)) continue;
@@ -410,44 +460,78 @@ function mergeCoplanar(loops: Loop[], singleLoop: boolean): Loop[] {
  * Mutates the given loops.
  */
 function removeCollinearVertexes(loops: Loop[]): void {
-	let changed = true;
-	while (changed) {
-		changed = false;
-		const coords = new Map<string, Vertex>();
-		const neighbours = new Map<string, Set<string>>();
-		const link = (a: string, b: string) => {
-			neighbours.set(a, (neighbours.get(a) ?? new Set()).add(b));
-			neighbours.set(b, (neighbours.get(b) ?? new Set()).add(a));
-		};
-		for (const loop of loops) {
-			loop.forEach((v, i) => {
-				coords.set(keyOf(v), v);
-				link(keyOf(v), keyOf(loop[(i + 1) % loop.length]));
-			});
+	const coords = new Map<string, Vertex>();
+	const neighbours = new Map<string, Set<string>>();
+	const usingLoops = new Map<string, Set<number>>();
+	const link = (a: string, b: string) => {
+		let setA = neighbours.get(a);
+		if (setA === undefined) {
+			setA = new Set();
+			neighbours.set(a, setA);
 		}
-		
-		for (const [key, set] of neighbours) {
-			if (set.size !== 2) continue;
-			const [p, q] = [...set];
-			if (
-				!isBetweenCollinear(
-					coords.get(p)!,
-					coords.get(key)!,
-					coords.get(q)!,
-				)
-			) {
-				continue;
-			}
-			const affected = loops.filter((loop) =>
-				loop.some((v) => keyOf(v) === key)
-			);
-			if (affected.some((loop) => loop.length - 1 < 3)) continue;
-			for (const loop of affected) {
-				loop.splice(loop.findIndex((v) => keyOf(v) === key), 1);
-			}
-			changed = true;
-			break;
+		setA.add(b);
+		let setB = neighbours.get(b);
+		if (setB === undefined) {
+			setB = new Set();
+			neighbours.set(b, setB);
 		}
+		setB.add(a);
+	};
+	loops.forEach((loop, id) => {
+		const keys = loop.map(keyOf);
+		loop.forEach((v, i) => {
+			const key = keys[i];
+			coords.set(key, v);
+			link(key, keys[(i + 1) % loop.length]);
+			let using = usingLoops.get(key);
+			if (using === undefined) {
+				using = new Set();
+				usingLoops.set(key, using);
+			}
+			using.add(id);
+		});
+	});
+	
+	const pending: string[] = [];
+	for (const [key, set] of neighbours) {
+		if (set.size === 2) pending.push(key);
+	}
+	
+	for (let next = 0; next < pending.length; next++) {
+		const key = pending[next];
+		const set = neighbours.get(key);
+		if (set === undefined || set.size !== 2) continue;
+		const [p, q] = [...set];
+		if (
+			!isBetweenCollinear(
+				coords.get(p)!,
+				coords.get(key)!,
+				coords.get(q)!,
+			)
+		) {
+			continue;
+		}
+		const affected = [...(usingLoops.get(key) ?? [])];
+		if (
+			affected.length === 0 ||
+			affected.some((id) => loops[id].length - 1 < 3)
+		) {
+			continue;
+		}
+		for (const id of affected) {
+			const loop = loops[id];
+			loop.splice(loop.findIndex((v) => keyOf(v) === key), 1);
+		}
+		usingLoops.delete(key);
+		neighbours.delete(key);
+		const pNeighbours = neighbours.get(p)!;
+		pNeighbours.delete(key);
+		pNeighbours.add(q);
+		const qNeighbours = neighbours.get(q)!;
+		qNeighbours.delete(key);
+		qNeighbours.add(p);
+		if (pNeighbours.size === 2) pending.push(p);
+		if (qNeighbours.size === 2) pending.push(q);
 	}
 }
 
