@@ -636,6 +636,25 @@ vertex caching mirror `marchingCubes`.
   a `1e-9` offset produced microscopic triangles along exact-zero grid planes that merged into
   non-manifold vertices after binary STL float32 rounding, and broke `simplify` + triangulation.
 
+## 2026-12-29 - Smoother marching cubes diagonals - Master Pickle
+
+Reduced diagonal shading grain on curved `marchingCubes` surfaces without changing which grid
+edges are crossed:
+
+- A grid-edge crossing now takes one secant step along the SDF after linear interpolation,
+  cutting the O(step^2) error from sampling only corner distances.  Because the refined vertex
+  stays on the same grid edge, all cubes sharing that edge compute the same position.
+- Each cube's cross-section is re-split along interior diagonals when doing so reduces squared
+  normal error against the SDF gradient plus a dihedral-angle penalty.  Only edges whose two
+  endpoints lie on non-cofacial grid edges, and whose quad is convex in projection, are eligible
+  for flipping; cube-face segments never change, so adjacent cubes keep agreeing on their shared
+  faces regardless of processing order.
+
+On the `p2658` conical seats with `expand::2` and resolution 50, RMS triangle-normal error against
+the SDF gradient drops from 11.42° to 6.46° (circumferential component 0.099 -> 0.060), with the
+surface still manifold after `simplify prune` and float32 STL round-trip.  Remaining banding comes
+from grid-vertex quantization, not diagonal choice.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.

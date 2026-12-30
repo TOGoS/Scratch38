@@ -69,6 +69,33 @@ Deno.test("marching cubes stays manifold on a thin feature and exact-zero grid c
 	checkManifold(makeObject3d([boxOnGrid]));
 });
 
+Deno.test("marching cubes stays manifold on curved saddle surfaces", () => {
+	// Curved fields produce many ambiguous cube cases and interior diagonals to flip.
+	const fields = [
+		([x, y, z]: [number, number, number]) =>
+			Math.hypot(Math.hypot(x, y) - 0.6, z) - 0.25,
+		([x, y, z]: [number, number, number]) =>
+			Math.max(
+				Math.sin(4 * x) * Math.cos(4 * y) +
+					Math.sin(4 * y) * Math.cos(4 * z) +
+					Math.sin(4 * z) * Math.cos(4 * x),
+				Math.hypot(x, y, z) - 0.85,
+			),
+	];
+	for (const distance of fields) {
+		for (const resolution of [7, 10, 13, 16]) {
+			const triangles = marchingCubes(
+				distance,
+				SPHERE_BOUNDS,
+				resolution,
+			);
+			assert(triangles.length > 0);
+			assert(volumeOf(triangles) > 0);
+			checkManifold(makeObject3d([triangles]));
+		}
+	}
+});
+
 Deno.test("marching cubes returns nothing for empty bounds", () => {
 	assertEquals(
 		marchingCubes(sphereDistance, {
