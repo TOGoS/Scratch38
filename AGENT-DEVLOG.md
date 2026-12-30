@@ -655,6 +655,17 @@ the SDF gradient drops from 11.42° to 6.46° (circumferential component 0.099 -
 surface still manifold after `simplify prune` and float32 STL round-trip.  Remaining banding comes
 from grid-vertex quantization, not diagonal choice.
 
+## 2026-12-29 - Linear-time polyhedron merging in simplify - Master Pickle
+
+`mergePolyhedrons` grew its per-component face lists and per-face match lists using spread copies
+(`[...list, item]`), making simplification quadratic in the number of input triangles. It also joined
+component roots by reparenting one root to another, which could build long union-find chains. Both
+now append in place, and union uses rank with iterative path compression.
+
+On `p2658` with `to-polyhedron/marching-tetrahedrons::100 simplify`, simplification drops from
+about 326s to 16s (whole pipeline ~14s, comparable to marching cubes), producing byte-identical
+output.
+
 ## To-do
 
 Keep this section at the end of the devlog until we have a more formal task list.

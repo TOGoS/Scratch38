@@ -307,14 +307,39 @@ export function splitSharedLines(loop: Loop): Loop[] {
  */
 function mergePolyhedrons(polyhedrons: Loop[][]): Loop[][] {
 	const parent = polyhedrons.map((_, i) => i);
-	const find = (i: number): number =>
-		parent[i] === i ? i : (parent[i] = find(parent[i]));
-		
+	const rank = new Uint32Array(polyhedrons.length);
+	const find = (i: number): number => {
+		let root = i;
+		while (parent[root] !== root) root = parent[root];
+		while (parent[i] !== root) {
+			const next = parent[i];
+			parent[i] = root;
+			i = next;
+		}
+		return root;
+	};
+	const union = (a: number, b: number): void => {
+		const ra = find(a);
+		const rb = find(b);
+		if (ra === rb) return;
+		if (rank[ra] < rank[rb]) parent[ra] = rb;
+		else if (rank[ra] > rank[rb]) parent[rb] = ra;
+		else {
+			parent[rb] = ra;
+			rank[ra]++;
+		}
+	};
+	
 	const byFace = new Map<string, { p: number; f: number }[]>();
 	polyhedrons.forEach((faces, p) =>
 		faces.forEach((loop, f) => {
 			const key = faceKey(loop);
-			byFace.set(key, [...(byFace.get(key) ?? []), { p, f }]);
+			let list = byFace.get(key);
+			if (list === undefined) {
+				list = [];
+				byFace.set(key, list);
+			}
+			list.push({ p, f });
 		})
 	);
 	
@@ -328,7 +353,7 @@ function mergePolyhedrons(polyhedrons: Loop[][]): Loop[][] {
 			if (partner === undefined) return;
 			matched.add(id);
 			matched.add(`${partner.p}:${partner.f}`);
-			parent[find(partner.p)] = find(p);
+			union(partner.p, p);
 		})
 	);
 	
@@ -337,7 +362,12 @@ function mergePolyhedrons(polyhedrons: Loop[][]): Loop[][] {
 		faces.forEach((loop, f) => {
 			if (matched.has(`${p}:${f}`)) return;
 			const root = find(p);
-			groups.set(root, [...(groups.get(root) ?? []), loop]);
+			let list = groups.get(root);
+			if (list === undefined) {
+				list = [];
+				groups.set(root, list);
+			}
+			list.push(loop);
 		})
 	);
 	return [...groups.values()];
