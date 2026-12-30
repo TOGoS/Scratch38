@@ -209,6 +209,12 @@ export function marchingCubes(
 					t = Math.max(0, Math.min(1, refined));
 				}
 			}
+			// Keep crossings a fixed binary fraction of a cell away from grid corners. A crossing
+			// that lands within float32 precision of a corner can round onto it in binary STL,
+			// collapsing distinct edges and producing non-manifold / self-crossing simplified faces.
+			const EDGE_MARGIN = 1 / 256;
+			if (t < EDGE_MARGIN) t = EDGE_MARGIN;
+			if (t > 1 - EDGE_MARGIN) t = 1 - EDGE_MARGIN;
 			position = pointAt(t);
 		}
 		const index = positions.length;

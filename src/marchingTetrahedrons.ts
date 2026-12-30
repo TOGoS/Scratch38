@@ -64,22 +64,23 @@ export function marchingTetrahedrons(
 	const values = new Float64Array(counts[0] * counts[1] * counts[2]);
 	const valueIndex = (i: number, j: number, k: number): number =>
 		(i * counts[1] + j) * counts[2] + k;
-	// Snap near-zero distances to a small positive value rather than exact 0. Keeping every
-	// sample strictly non-zero means cross-sections never pass through corners: two tets sharing
-	// a face always cut it along the exact same segment (so every directed edge pairs with its
-	// reverse), and cut points never collapse onto grid corners. Positive matches `0` being
-	// outside (`value < 0` is inside), shifting the surface outward by ~zeroTolerance. The
-	// tolerance is 1e-3 of a cell rather than machine epsilon so that the shifted surface stays
-	// clear of the grid plane by far more than float32 precision; a 1e-9 offset vanishes under
-	// float32 STL rounding and merges neighboring vertices into non-manifold corners.
+	// Offset the whole field by a small positive amount instead of evaluating at 0. Keeping
+	// every sample strictly non-zero means cross-sections never pass through corners: two tets
+	// sharing a face always cut it along the exact same segment (so every directed edge pairs
+	// with its reverse), and cut points never collapse onto grid corners. The offset is 1e-3 of
+	// a cell rather than machine epsilon so that the shifted surface stays clear of the grid
+	// plane by far more than float32 precision; a 1e-9 offset vanishes under float32 STL
+	// rounding and merges neighboring vertices into non-manifold corners. A uniform offset
+	// moves the surface smoothly, unlike clamping near-zero samples to a constant, which
+	// creates a plateau around grid corners and produces sliver triangles where the plateau
+	// ends.
 	const zeroTolerance = 1e-3 * step;
 	for (let i = 0; i < counts[0]; i++) {
 		for (let j = 0; j < counts[1]; j++) {
 			for (let k = 0; k < counts[2]; k++) {
-				const d = distance(gridPoint(start, step, [i, j, k]));
-				values[valueIndex(i, j, k)] = Math.abs(d) <= zeroTolerance
-					? zeroTolerance
-					: d;
+				const d = distance(gridPoint(start, step, [i, j, k])) +
+					zeroTolerance;
+				values[valueIndex(i, j, k)] = d === 0 ? Number.MIN_VALUE : d;
 			}
 		}
 	}
@@ -100,7 +101,14 @@ export function marchingTetrahedrons(
 		if (cached !== undefined) return cached;
 		const firstValue = values[valueIndex(first[0], first[1], first[2])];
 		const secondValue = values[valueIndex(second[0], second[1], second[2])];
-		const t = firstValue / (firstValue - secondValue);
+		let t = firstValue / (firstValue - secondValue);
+		// Push cut points that are extremely close to a grid corner away from it by a small,
+		// fixed fraction of a cell. A crossing that lands within float32 precision of a grid
+		// corner can round onto that corner in a binary STL, merging distinct edges; keeping a
+		// small margin preserves edge identity while barely moving the surface.
+		const EDGE_MARGIN = 1 / 256;
+		if (t < EDGE_MARGIN) t = EDGE_MARGIN;
+		if (t > 1 - EDGE_MARGIN) t = 1 - EDGE_MARGIN;
 		const position: Vertex = [
 			start[0] + (first[0] + t * (second[0] - first[0])) * step,
 			start[1] + (first[1] + t * (second[1] - first[1])) * step,
